@@ -156,3 +156,34 @@ static func lluvia(cantidad: int) -> GPUParticles3D:
 	p.draw_pass_1 = q
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return p
+
+
+## Explosión de mina o bomba (un solo disparo)
+static func explosion(grande: bool) -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.amount = 60 if grande else 30
+	p.lifetime = 1.2
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.emitting = false
+	p.local_coords = false
+	p.visibility_aabb = AABB(Vector3(-20, -5, -20), Vector3(40, 30, 40))
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0, 1, 0)
+	pm.spread = 70.0
+	pm.initial_velocity_min = 4.0 if grande else 2.0
+	pm.initial_velocity_max = 14.0 if grande else 7.0
+	pm.gravity = Vector3(0, -6.0, 0)
+	pm.damping_min = 2.0
+	pm.damping_max = 4.0
+	pm.scale_min = 1.0
+	pm.scale_max = 2.5 if grande else 1.5
+	pm.scale_curve = _curva(0.6, 2.5)
+	pm.color_ramp = _rampa(Color(1.0, 0.75, 0.3, 1.0), Color(0.25, 0.22, 0.2, 0.0))
+	p.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(1.4, 1.4)
+	q.material = _mat_billboard(tex_suave())
+	p.draw_pass_1 = q
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p

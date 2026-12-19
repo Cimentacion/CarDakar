@@ -41,8 +41,8 @@ func _process(_dt: float) -> void:
 		var propios := carrera.jugadores_coches.filter(func(x): return not x.remoto)
 		var nj := propios.size()
 		for c: CocheSim in propios:
-			var motor: float = c.st["motor"]
-			freqs.append((14.0 + c.rpm * (34.0 + motor * 10.0 + float(c.st["turbo"]) * 6.0)) * float(c.st.get("tono", 1.0)))
+			var hp: float = c.st["hp"]
+			freqs.append((14.0 + c.rpm * (30.0 + sqrt(hp) * 3.0)) * float(c.st.get("tono", 1.0)))
 			amps.append(0.55 / maxf(1.0, nj * 0.8))
 		viento = clampf(carrera.clima.fuerza / 30.0, 0.0, 0.8)
 		trueno = carrera.clima.trueno

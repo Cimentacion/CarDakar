@@ -1,24 +1,30 @@
 class_name Carrera
 extends Node3D
-## Una carrera: desierto, clima, 100 coches (jugadores + IA), choques, clasificación y 60 s de reloj.
+## Una carrera: desierto, ruta con curvas, clima, 100 coches, armas, choques, clasificación y 60 s de reloj.
+## El avance de cada coche se mide desde SU sitio de salida, así que da igual la fila en la que empieces.
 
 signal terminada
+signal arma_evento(d: Dictionary)
+signal arma_golpe(coche_id: int, efecto: String, extra: Vector3)
+signal pide_disparo(d: Dictionary)
 
 const DURACION := 60.0
 const N_COCHES := 100
 const RADIO_CHOQUE := 1.6
+const COLUMNAS := 20
 
 var terreno: Terreno
 var clima: Clima
+var armas: Armas
 var coches: Array = []
 var jugadores_coches: Array = []
 var dispositivos: Array = []
 var visuales: Array = []
 var ia: Array = []
-var mm_cuerpo: MultiMesh
+var grupos_ia := {}                 # carrocería -> {"mm": MultiMesh, "coches": [CocheSim], "info": {}}
 var mm_ruedas: MultiMesh
 var humo_pool: Array = []
-var estado := "espera"        # espera, cuenta, corriendo, fin
+var estado := "espera"
 var demo := false
 var tiempo := 0.0
 var cuenta := 3.0
@@ -31,8 +37,7 @@ var rol := "local"
 var mi_jugador := 0
 
 
-## jugadores: [{"mejoras", "garrafas", "color", "nombre", "dispositivo", "remoto", "fuente"}]
-## rol: "local" (pantalla partida), "host" o "cliente" (online)
+## jugadores: [{"cfg", "nombre", "dispositivo", "remoto", "persistir"}]; rivales_lista: [{"nombre", "coche", "nervio"}]
 func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, rol_ := "local",
 		rivales_lista: Array = [], mi := 0) -> void:
 	demo = es_demo
@@ -50,12 +55,18 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	add_child(clima)
 	clima.configurar(tipo_clima, semilla + 5, terreno, jugadores.size() <= 2 or rol != "local")
 	clima.remoto = rol == "cliente"
+	armas = Armas.new()
+	armas.carrera = self
+	armas.autoridad = rol != "cliente"
+	add_child(armas)
+	armas.evento.connect(func(d): arma_evento.emit(d))
+	armas.golpe.connect(func(id, ef, ex): arma_golpe.emit(id, ef, ex))
 
-	# reparto de la parrilla: igual en todos los aparatos (misma semilla)
+	# parrilla: 5 filas de 20; los humanos delante en el centro. Igual en todos los aparatos.
 	var huecos: Array = []
 	for i in N_COCHES:
 		huecos.append(i)
-	var huecos_jug := [12, 13, 11, 14]
+	var huecos_jug := [9, 10, 8, 11]
 	for h in huecos_jug.slice(0, jugadores.size()):
 		huecos.erase(h)
 	var rng_p := RandomNumberGenerator.new()
@@ -74,34 +85,39 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 			var j: Dictionary = jugadores[i]
 			c.es_jugador = true
 			c.jugador = i
-			c.color = j["color"]
+			c.color = Datos.COLORES[i]
 			c.nombre = j["nombre"]
-			c.configurar(j["mejoras"])
-			c.garrafas = j["garrafas"].duplicate()
-			c.fuente = j.get("fuente", {})
+			c.configurar(j["cfg"])
+			c.garrafas = (j["cfg"]["garrafas"] as Array).duplicate()
+			c.fuente = j["cfg"] if j.get("persistir", false) else {}
 			c.remoto = bool(j.get("remoto", false))
 			hueco = huecos_jug[i]
 			jugadores_coches.append(c)
 			dispositivos.append(j.get("dispositivo", ""))
 		else:
-			# los 96 rivales son siempre los mismos y compran sus mejoras
 			var k := i - jugadores.size()
 			var r: Dictionary = rivales_lista[k % rivales_lista.size()]
 			c.rival = k
-			c.configurar(r["mejoras"])
-			c.garrafas = r["garrafas"].duplicate()
-			c.fuente = r if rol != "cliente" else {}
-			c.color = Color.html(r["color"])
+			c.configurar(r["coche"])
+			c.garrafas = (r["coche"]["garrafas"] as Array).duplicate()
+			c.fuente = r["coche"] if rol != "cliente" and not demo else {}
 			c.nombre = r["nombre"]
-			c.ia_nervio = r.get("nervio", 0.1)
+			c.ia_nervio = float(r.get("nervio", 0.1))
+			c.ia_carril = rng_p.randf_range(-25.0, 25.0)
 			c.remoto = rol == "cliente"
 			hueco = huecos.pop_back()
 			ia.append(c)
-		var fila := hueco / 25
-		var col := hueco % 25
-		c.pos = terreno.punto(-6.0 - fila * 8.0, (col - 12) * 5.0)
-		c.yaw = atan2(terreno.dir.x, terreno.dir.z)
+		var fila := hueco / COLUMNAS
+		var col := hueco % COLUMNAS
+		var av := -5.0 - fila * 7.0
+		var la := (col - 9.5) * 4.8
+		c.pos = terreno.punto(av, la)
+		c.yaw = terreno.ruta.rumbo(0.0)
 		c.ia_yaw = c.yaw
+		c.avance = av
+		c.avance_salida = av
+		c.lateral = la
+		c.ruta_idx = 0
 		c.normal_suelo = terreno.normal(c.pos.x, c.pos.z)
 		c._orientar()
 		coches.append(c)
@@ -119,21 +135,36 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 
 
 func _crear_multimesh() -> void:
-	mm_cuerpo = MultiMesh.new()
-	mm_cuerpo.transform_format = MultiMesh.TRANSFORM_3D
-	mm_cuerpo.use_colors = true
-	mm_cuerpo.mesh = ModeloCoche.malla_ia()
-	mm_cuerpo.instance_count = ia.size()
-	for i in ia.size():
-		mm_cuerpo.set_instance_color(i, ia[i].color)
-	var a := MultiMeshInstance3D.new()
-	a.multimesh = mm_cuerpo
-	a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(a)
+	for c: CocheSim in ia:
+		var tipo: String = c.cfg["carroceria"]
+		if not grupos_ia.has(tipo):
+			grupos_ia[tipo] = {"coches": []}
+		grupos_ia[tipo]["coches"].append(c)
+	var n_ruedas := 0
+	for tipo in grupos_ia.keys():
+		var g: Dictionary = grupos_ia[tipo]
+		var malla := ModeloCoche.malla_ia(tipo)
+		g["info"] = malla.get_meta("info")
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = malla
+		mm.instance_count = g["coches"].size()
+		for i in g["coches"].size():
+			var c: CocheSim = g["coches"][i]
+			var i1 := maxi(0, Datos.PALETA.find(str(c.cfg["c1"])))
+			var i2 := maxi(0, Datos.PALETA.find(str(c.cfg["c2"])))
+			mm.set_instance_custom_data(i, Color(i1, i2, int(c.cfg["patron"]), 0))
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		g["mm"] = mm
+		n_ruedas += g["coches"].size() * (g["info"]["ruedas"] as Array).size()
 	mm_ruedas = MultiMesh.new()
 	mm_ruedas.transform_format = MultiMesh.TRANSFORM_3D
 	mm_ruedas.mesh = ModeloCoche.malla_rueda()
-	mm_ruedas.instance_count = ia.size() * 4
+	mm_ruedas.instance_count = n_ruedas
 	var b := MultiMeshInstance3D.new()
 	b.multimesh = mm_ruedas
 	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -141,32 +172,79 @@ func _crear_multimesh() -> void:
 
 
 func _crear_visual(c: CocheSim) -> void:
+	var marcador_capas := 0
 	if c.jugador < visuales.size() and visuales[c.jugador] != null:
-		visuales[c.jugador]["nodo"].queue_free()
-		for h in visuales[c.jugador]["humos"]:
+		var viejo: Dictionary = visuales[c.jugador]
+		marcador_capas = viejo["marcador"].get_child(0).layers
+		viejo["nodo"].queue_free()
+		for h in viejo["humos"]:
 			h.queue_free()
-		visuales[c.jugador]["polvo"].queue_free()
-	var nodo := ModeloCoche.construir(c.mejoras, c.color, c.garrafas.size())
+		viejo["polvo"].queue_free()
+		viejo["marcador"].queue_free()
+	var nodo := ModeloCoche.construir(c.cfg)
 	add_child(nodo)
 	var humos: Array = []
+	var marcas: Array = []
 	for m in nodo.get_meta("puntas"):
 		var h := Efectos.humo(56)
 		add_child(h)
-		humos.append({"p": h, "m": m})
+		humos.append(h)
+		marcas.append(m)
 	var polvo := Efectos.polvo()
 	add_child(polvo)
-	var v := {"nodo": nodo, "humos": humos.map(func(x): return x["p"]), "marcas": humos.map(func(x): return x["m"]),
-		"polvo": polvo, "giro_ruedas": 0.0}
+	# triángulo encima de los humanos (no se ve en la vista del propio jugador)
+	var marcador := Node3D.new()
+	var tri := MeshInstance3D.new()
+	var pm := PrismMesh.new()
+	pm.size = Vector3(1.1, 0.9, 0.25)
+	tri.mesh = pm
+	tri.rotation = Vector3(PI, 0, 0)
+	var mt := StandardMaterial3D.new()
+	mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mt.albedo_color = Datos.COLORES[c.jugador % 4]
+	tri.material_override = mt
+	tri.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	marcador.add_child(tri)
+	var et := Label3D.new()
+	et.text = c.nombre
+	et.font_size = 96
+	et.outline_size = 22
+	et.pixel_size = 0.012
+	et.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	et.position = Vector3(0, 0.9, 0)
+	et.modulate = Datos.COLORES[c.jugador % 4].lightened(0.3)
+	et.no_depth_test = true
+	marcador.add_child(et)
+	if marcador_capas != 0:
+		tri.layers = marcador_capas
+		et.layers = marcador_capas
+	add_child(marcador)
+	var v := {"nodo": nodo, "humos": humos, "marcas": marcas, "polvo": polvo, "giro_ruedas": 0.0, "marcador": marcador,
+		"techo": float(nodo.get_meta("techo"))}
 	while visuales.size() <= c.jugador:
 		visuales.append(null)
 	visuales[c.jugador] = v
 
 
-## Llamar tras comprar en el garaje (o cuando llegan las compras de otro jugador online)
-func actualizar_jugador(i: int, mejoras: Dictionary, garrafas: Array) -> void:
+## seguidos[i] = coche al que sigue la vista i. El triángulo de un coche no sale en su propia vista.
+func configurar_marcadores(seguidos: Array) -> void:
+	for c: CocheSim in jugadores_coches:
+		var capas := 0
+		for i in 4:
+			if i >= seguidos.size() or seguidos[i] != c:
+				capas |= 1 << (10 + i)
+		var m: Node3D = visuales[c.jugador]["marcador"]
+		for ch in m.get_children():
+			ch.layers = capas
+
+
+func actualizar_jugador(i: int, cfg: Dictionary) -> void:
 	var c: CocheSim = jugadores_coches[i]
-	c.configurar(mejoras)
-	c.garrafas = garrafas.duplicate()
+	var comb := c.combustible
+	c.configurar(cfg)
+	c.garrafas = (cfg["garrafas"] as Array).duplicate()
+	if c.remoto:
+		c.combustible = comb
 	_crear_visual(c)
 
 
@@ -174,10 +252,19 @@ func empezar() -> void:
 	estado = "cuenta"
 	cuenta = 3.0
 	tiempo = 0.0
+	# ¿se romperá el motor trucado en esta carrera?
+	for c: CocheSim in coches:
+		if not c.remoto and not c.roto and rng.randf() < float(c.st["riesgo"]):
+			c.rotura_t = rng.randf_range(6.0, 55.0)
 
 
 func restante() -> float:
 	return maxf(0.0, DURACION - tiempo)
+
+
+func actualizar_terreno(focos: Array) -> void:
+	if terreno:
+		terreno.actualizar(focos, 3)
 
 
 func _physics_process(dt: float) -> void:
@@ -192,7 +279,6 @@ func _physics_process(dt: float) -> void:
 			_terminar()
 			return
 
-	# controles
 	for i in jugadores_coches.size():
 		var c: CocheSim = jugadores_coches[i]
 		var dev: String = dispositivos[i]
@@ -202,15 +288,20 @@ func _physics_process(dt: float) -> void:
 			c.gas = 0.0
 			c.freno = 1.0
 			c.giro = 0.0
+			c.disparar = false
 		elif dev == "bot":   # TODO-TESTEO
 			_ia_decidir(c, dt)
+			c.disparar = c.arma != ""
 		else:
 			c.gas = Entrada.valor(dev, "gas")
 			c.freno = Entrada.valor(dev, "freno")
 			c.giro = Entrada.valor(dev, "giro")
 			c.repostar = Entrada.valor(dev, "repostar") > 0.5
+			c.disparar = Entrada.valor(dev, "arma") > 0.5
 			if Entrada.pulsado(dev, "motor"):
 				c.pide_motor = true
+			if Entrada.pulsado(dev, "ruedas"):
+				c.pide_ruedas = true
 	for c: CocheSim in ia:
 		if c.remoto:
 			continue
@@ -226,17 +317,28 @@ func _physics_process(dt: float) -> void:
 	for c: CocheSim in coches:
 		if c.remoto:
 			c.seguir_red(dt)
-			c.progreso = terreno.a_carrera(c.pos.x, c.pos.z).x
 		else:
 			c.paso(dt, terreno, v, clima.mult_agarre)
-			_limites(c)
 			locales.append(c)
+			if corriendo and c.rotura_t > 0.0:
+				c.rotura_t -= dt
+				if c.rotura_t <= 0.0:
+					c.rotura_t = -1.0
+					c.romper_motor()
+			if corriendo and c.arma != "":
+				var d := armas.intentar(c, dt)
+				if not d.is_empty():
+					if armas.autoridad:
+						armas.crear(d)
+					else:
+						pide_disparo.emit(d)
+		_ruta(c)
 	_choques()
 	var lider := 0.0
 	for c: CocheSim in jugadores_coches:
-		lider = maxf(lider, c.progreso)
+		lider = maxf(lider, c.avance)
 	if demo and jugadores_coches.is_empty():
-		lider = clasificacion[0].progreso if not clasificacion.is_empty() else 0.0
+		lider = clasificacion[0].avance if not clasificacion.is_empty() else 0.0
 	clima.aplicar(locales, dt, lider, corriendo)
 
 	_orden_t -= dt
@@ -245,17 +347,19 @@ func _physics_process(dt: float) -> void:
 		_ordenar()
 
 
-func _limites(c: CocheSim) -> void:
-	var k := terreno.a_carrera(c.pos.x, c.pos.z)
-	c.progreso = k.x
-	if absf(k.y) > Terreno.BORDE + 50.0:
-		var vuelta := -terreno.lado * signf(k.y)
-		c.vel += vuelta * 6.0 * get_physics_process_delta_time()
+## Proyecta el coche sobre la ruta y le empuja de vuelta si se aleja demasiado
+func _ruta(c: CocheSim) -> void:
+	var r := terreno.ruta.proyectar(c.pos.x, c.pos.z, c.ruta_idx)
+	c.avance = r.x
+	c.lateral = r.y
+	c.ruta_idx = int(r.z)
+	c.progreso = c.avance - c.avance_salida
+	if not c.remoto and absf(c.lateral) > Terreno.BORDE:
+		var t := terreno.ruta.direccion(c.avance)
+		var izq := Vector3(t.y, 0, -t.x)
+		c.vel -= izq * signf(c.lateral) * 8.0 * get_physics_process_delta_time()
 		if c.es_jugador and c.aviso_t <= 0.0:
-			c.avisar("¡Te sales del mapa!", 0.8)
-	if k.x > Terreno.LARGO - 40.0:
-		c.vel.x *= 0.9
-		c.vel.z *= 0.9
+			c.avisar("¡Te sales de la ruta!", 0.8)
 
 
 func _ordenar() -> void:
@@ -290,10 +394,10 @@ func _choques() -> void:
 					var d2 := dx * dx + dz * dz
 					if d2 >= min_d * min_d or absf(o.pos.y - c.pos.y) > 1.6:
 						continue
-					var d := sqrt(d2)
-					var n := Vector3(dx / d, 0, dz / d) if d > 0.001 else Vector3(1, 0, 0)
 					if c.remoto and o.remoto:
 						continue
+					var d := sqrt(d2)
+					var n := Vector3(dx / d, 0, dz / d) if d > 0.001 else Vector3(1, 0, 0)
 					var kc := 0.0 if c.remoto else (1.0 if o.remoto else 0.5)
 					var ko := 0.0 if o.remoto else (1.0 if c.remoto else 0.5)
 					var meter := min_d - d
@@ -314,20 +418,19 @@ func _ia_decidir(c: CocheSim, dt: float) -> void:
 	c.ia_t -= dt
 	if c.ia_t <= 0.0:
 		c.ia_t = rng.randf_range(0.2, 0.35)
-		var base := atan2(terreno.dir.x, terreno.dir.z)
-		var k := terreno.a_carrera(c.pos.x, c.pos.z)
-		if absf(k.y) > 110.0:
-			base -= signf(k.y) * 0.5   # lateral + = lado izquierdo: vuelve girando a la derecha
+		var mirar := 10.0 + absf(c.vf) * 1.6
+		var objetivo := terreno.ruta.punto(c.avance + mirar, clampf(c.ia_carril, -60.0, 60.0))
+		var base := atan2(objetivo.x - c.pos.x, objetivo.y - c.pos.z)
 		var mejor := base
 		var coste_min := INF
-		var mirar := 7.0 + absf(c.vf) * 1.5
+		var mirar2 := 7.0 + absf(c.vf) * 1.2
 		var h0 := terreno.altura(c.pos.x, c.pos.z)
-		var debil := 2.5 / float(c.st["acel"])
+		var debil := clampf(60.0 / maxf(1.0, float(c.st["hp"]) / float(c.st["masa_kg"]) * 1000.0), 0.05, 3.0)
 		for off in [-0.5, -0.25, 0.0, 0.25, 0.5]:
 			var a: float = base + off
-			var px := c.pos.x + sin(a) * mirar
-			var pz := c.pos.z + cos(a) * mirar
-			var sube := maxf(0.0, terreno.altura(px, pz) - h0) / mirar
+			var px := c.pos.x + sin(a) * mirar2
+			var pz := c.pos.z + cos(a) * mirar2
+			var sube := maxf(0.0, terreno.altura(px, pz) - h0) / mirar2
 			var coste := sube * 18.0 * debil + terreno.blandura(px, pz) * 2.2 * float(c.st["arena"]) + absf(off) * 0.9
 			if coste < coste_min:
 				coste_min = coste
@@ -335,7 +438,7 @@ func _ia_decidir(c: CocheSim, dt: float) -> void:
 		c.ia_yaw = mejor + rng.randf_range(-1.0, 1.0) * c.ia_nervio
 		if c.atascado():
 			c.ia_sentido = -c.ia_sentido
-	# gasolina: apagar, vaciar garrafa, encender
+	# gasolina
 	var cap: float = c.st["deposito"]
 	if c.motor_on and c.combustible < cap * 0.1 and not c.garrafas.is_empty():
 		c.pide_motor = true
@@ -348,6 +451,8 @@ func _ia_decidir(c: CocheSim, dt: float) -> void:
 				c.pide_motor = true
 	else:
 		c.repostar = false
+	if c.pinchado and c.repuestos > 0 and c.cambiando_t <= 0.0:
+		c.pide_ruedas = true
 	var d := wrapf(c.ia_yaw - c.yaw, -PI, PI)
 	c.giro = clampf(-d * 2.5, -1.0, 1.0)
 	if c.atascado():
@@ -359,6 +464,24 @@ func _ia_decidir(c: CocheSim, dt: float) -> void:
 		if absf(c.lat_acel) > float(c.st["umbral_vuelco"]) * 0.8:
 			c.gas = 0.3
 			c.giro *= 0.5
+		# frena antes de las curvas si va muy rápido
+		if absf(d) > 0.5 and c.vf > 25.0:
+			c.gas = 0.0
+			c.freno = 0.5
+
+
+func _persistir(c: CocheSim) -> void:
+	if c.fuente.is_empty():
+		return
+	var quedan: Array = []
+	for l in c.garrafas:
+		if float(l) > 0.05:
+			quedan.append(snappedf(float(l), 0.1))
+	c.fuente["garrafas"] = quedan
+	c.fuente["desgaste"] = snappedf(minf(c.desgaste, 1.0), 0.001)
+	c.fuente["repuestos"] = c.repuestos
+	if c.roto:
+		c.fuente["roto"] = true
 
 
 func _terminar() -> void:
@@ -367,40 +490,50 @@ func _terminar() -> void:
 	for c: CocheSim in coches:
 		c.gas = 0.0
 		c.freno = 1.0
-		# las garrafas que sobran se guardan para la próxima
-		if not demo and not c.fuente.is_empty():
-			var quedan: Array = []
-			for l in c.garrafas:
-				if float(l) > 0.05:
-					quedan.append(snappedf(float(l), 0.1))
-			c.fuente["garrafas"] = quedan
+		_persistir(c)
 	terminada.emit()
+
+
+func terminar_remoto() -> void:
+	estado = "fin"
+	_ordenar()
+	for c: CocheSim in jugadores_coches:
+		if not c.remoto:
+			_persistir(c)
 
 
 # ------------------------------------------------------------------ visual
 
 func _process(dt: float) -> void:
-	for i in ia.size():
-		var c: CocheSim = ia[i]
-		var tr := c.transformacion()
-		mm_cuerpo.set_instance_transform(i, tr)
-		var r := 0.42
-		var ruedas := [Vector3(0.98, r, 1.25), Vector3(-0.98, r, 1.25), Vector3(0.98, r, -1.25), Vector3(-0.98, r, -1.25)]
-		for k in 4:
-			var b := Basis(Vector3(0, 0, 1), PI * 0.5).scaled(Vector3(r, 0.34, r))
-			mm_ruedas.set_instance_transform(i * 4 + k, tr * Transform3D(b, ruedas[k]))
+	var k_rueda := 0
+	for tipo in grupos_ia.keys():
+		var g: Dictionary = grupos_ia[tipo]
+		var mm: MultiMesh = g["mm"]
+		var info: Dictionary = g["info"]
+		var r: float = info["radio"]
+		var w: float = info["ancho_rueda"]
+		var b := Basis().scaled(Vector3(w, r, r))
+		for i in g["coches"].size():
+			var c: CocheSim = g["coches"][i]
+			var tr := c.transformacion()
+			mm.set_instance_transform(i, tr)
+			for p in info["ruedas"]:
+				mm_ruedas.set_instance_transform(k_rueda, tr * Transform3D(b, p))
+				k_rueda += 1
 
 	for c: CocheSim in jugadores_coches:
 		var v: Dictionary = visuales[c.jugador]
 		var nodo: Node3D = v["nodo"]
 		nodo.transform = c.transformacion()
+		v["marcador"].position = c.pos + Vector3(0, float(v["techo"]) + 1.6, 0)
 		v["giro_ruedas"] += c.vf * dt / float(nodo.get_meta("radio"))
 		var ruedas: Array = nodo.get_meta("ruedas")
 		for k in ruedas.size():
 			var piv: Node3D = ruedas[k]
-			var delante := k < 2
-			piv.rotation = Vector3(v["giro_ruedas"], -c.giro * 0.45 if delante else 0.0, 0)
+			piv.rotation = Vector3(v["giro_ruedas"], -c.giro * 0.45 if k < 2 else 0.0, 0)
 		var humo_k := float(c.st["humo"]) * (0.35 + 0.65 * c.rpm)
+		if c.roto_en_carrera:
+			humo_k = 2.5
 		if c.volcado_t > 0.0:
 			humo_k = 0.6
 		for j in v["humos"].size():
@@ -411,8 +544,8 @@ func _process(dt: float) -> void:
 			p.emitting = c.motor_on or c.volcado_t > 0.0
 		var polvo: GPUParticles3D = v["polvo"]
 		polvo.global_position = nodo.global_transform * Vector3(0, 0.2, -1.6)
-		polvo.emitting = c.en_suelo and (absf(c.vf) > 2.0 or (c.atascado() and c.gas > 0.1))
-		polvo.amount_ratio = clampf(0.3 + c.en_arena + absf(c.vf) / 20.0, 0.2, 1.0)
+		polvo.emitting = c.en_suelo and (absf(c.vf) > 2.0 or c.patina or (c.atascado() and c.gas > 0.1))
+		polvo.amount_ratio = clampf(0.3 + c.en_arena + absf(c.vf) / 20.0 + (0.5 if c.patina else 0.0), 0.2, 1.0)
 
 	_humo_t -= dt
 	if _humo_t <= 0.0:
@@ -424,12 +557,11 @@ func _process(dt: float) -> void:
 		if c == null:
 			h.emitting = false
 			continue
-		h.global_position = c.transformacion() * Vector3(-0.9, 2.3, 0.45)
+		h.global_position = c.transformacion() * Vector3(-0.5, 0.6, -2.0)
 		h.amount_ratio = clampf(float(c.st["humo"]) * (0.3 + 0.7 * c.rpm) / 2.5, 0.05, 1.0)
 		h.emitting = c.motor_on
 
 
-## Las 14 columnas de humo de la IA van a los rivales más cercanos a algún jugador
 func _repartir_humo() -> void:
 	var refs: Array = []
 	for c: CocheSim in jugadores_coches:
@@ -455,7 +587,6 @@ func _repartir_humo() -> void:
 const ESTADOS := ["espera", "cuenta", "corriendo", "fin"]
 
 
-## Anfitrión → todos: reloj, clima y los 100 coches
 func empaquetar() -> PackedByteArray:
 	var a := PackedFloat32Array([float(ESTADOS.find(estado)), cuenta, tiempo])
 	a.append_array(clima.estado_red())
@@ -482,7 +613,6 @@ func aplicar_snapshot(b: PackedByteArray) -> void:
 		i += CocheSim.TAM_RED
 
 
-## Cliente → anfitrión: su propio coche
 func empaquetar_propio() -> PackedByteArray:
 	var a := PackedFloat32Array()
 	jugadores_coches[mi_jugador].empaquetar(a)
@@ -495,15 +625,3 @@ func aplicar_coche(indice: int, b: PackedByteArray) -> void:
 	var a := b.to_float32_array()
 	if a.size() >= CocheSim.TAM_RED:
 		jugadores_coches[indice].desempaquetar(a, 0)
-
-
-func terminar_remoto() -> void:
-	estado = "fin"
-	_ordenar()
-	for c: CocheSim in jugadores_coches:
-		if not c.remoto and not c.fuente.is_empty():
-			var quedan: Array = []
-			for l in c.garrafas:
-				if float(l) > 0.05:
-					quedan.append(snappedf(float(l), 0.1))
-			c.fuente["garrafas"] = quedan

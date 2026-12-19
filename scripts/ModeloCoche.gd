@@ -1,167 +1,516 @@
 class_name ModeloCoche
 extends RefCounted
-## Coches hechos con cajas. El modelo mira hacia +Z y su origen está en el suelo.
+## Coches hechos a mano con bloques. Miran hacia +Z, origen en el suelo.
+## Las piezas pintables llevan el alfa del color de vértice a 0: el shader las pinta con
+## dos colores y un patrón (liso, degradado, franjas, dos tonos, rayo, cuadros, llamas, desierto) y les echa polvo.
 
-static var _mat_vc: StandardMaterial3D
-static var _mat_rueda: StandardMaterial3D
-static var _malla_rueda: CylinderMesh
+const OSCURO := Color(0.09, 0.1, 0.12)
+const CRISTAL := Color(0.1, 0.14, 0.19)
+const GRIS := Color(0.36, 0.36, 0.38)
+const CROMO := Color(0.78, 0.79, 0.8)
+const ROJO := Color(0.75, 0.1, 0.07)
+const FARO := Color(1, 0.95, 0.75)
+const INTERIOR := Color(0.16, 0.13, 0.11)
 
-
-static func mat_vc() -> StandardMaterial3D:
-	if _mat_vc == null:
-		_mat_vc = StandardMaterial3D.new()
-		_mat_vc.vertex_color_use_as_albedo = true
-		_mat_vc.roughness = 0.75
-	return _mat_vc
-
-
-static func mat_rueda() -> StandardMaterial3D:
-	if _mat_rueda == null:
-		_mat_rueda = StandardMaterial3D.new()
-		_mat_rueda.albedo_color = Color(0.09, 0.08, 0.08)
-		_mat_rueda.roughness = 1.0
-	return _mat_rueda
+static var _shader: Shader
+static var _mat_ia: ShaderMaterial
+static var _mallas_ia := {}
+static var _malla_rueda: ArrayMesh
+static var _mat_fijo: StandardMaterial3D
 
 
-static func malla_rueda() -> CylinderMesh:
+static func shader() -> Shader:
+	if _shader == null:
+		_shader = Shader.new()
+		_shader.code = """
+shader_type spatial;
+uniform bool usar_custom = false;
+uniform vec3 c1 : source_color = vec3(0.8, 0.2, 0.1);
+uniform vec3 c2 : source_color = vec3(0.95, 0.95, 0.9);
+uniform float patron = 0.0;
+uniform float suciedad = 0.35;
+uniform vec3 paleta[16];
+varying vec3 lp;
+varying vec3 p1;
+varying vec3 p2;
+varying float pat;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void vertex() {
+	lp = VERTEX;
+	if (usar_custom) {
+		p1 = paleta[int(INSTANCE_CUSTOM.r + 0.5)];
+		p2 = paleta[int(INSTANCE_CUSTOM.g + 0.5)];
+		pat = INSTANCE_CUSTOM.b;
+	} else {
+		p1 = c1;
+		p2 = c2;
+		pat = patron;
+	}
+}
+void fragment() {
+	vec3 base = COLOR.rgb;
+	if (COLOR.a < 0.5) {
+		float t = 0.0;
+		int pid = int(pat + 0.5);
+		if (pid == 1) { t = smoothstep(0.35, 1.7, lp.y); }
+		else if (pid == 2) { t = step(abs(lp.x), 0.2) * step(0.05, abs(abs(lp.x) - 0.1) + 0.06); }
+		else if (pid == 3) { t = step(1.12, lp.y); }
+		else if (pid == 4) { t = step(abs(lp.y - 0.78 + lp.z * 0.12 + sin(lp.z * 3.0) * 0.06), 0.07); }
+		else if (pid == 5) { t = mod(floor(lp.x * 3.0) + floor(lp.z * 3.0) + floor(lp.y * 3.0), 2.0); }
+		else if (pid == 6) { float fl = 0.55 + 0.22 * sin(lp.x * 7.0 + lp.z * 2.0) + 0.12 * sin(lp.x * 17.0); t = step(lp.y + (lp.z - 1.0) * 0.35, fl) * step(-0.2, lp.z); }
+		else if (pid == 7) { t = smoothstep(-2.0, 2.2, lp.z + sin(lp.y * 5.0) * 0.4); }
+		vec3 col = mix(p1, p2, clamp(t, 0.0, 1.0));
+		float polvo = smoothstep(0.95, 0.15, lp.y) * suciedad * (0.65 + 0.35 * hash(floor(lp.xz * 9.0)));
+		col = mix(col, vec3(0.6, 0.46, 0.3), polvo);
+		base = col;
+		METALLIC = 0.3;
+		ROUGHNESS = 0.32 + polvo * 0.5;
+	} else {
+		ROUGHNESS = 0.75;
+	}
+	ALBEDO = base;
+}
+"""
+	return _shader
+
+
+static func material_pintura(c1: Color, c2: Color, patron: int) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = shader()
+	m.set_shader_parameter("c1", c1)
+	m.set_shader_parameter("c2", c2)
+	m.set_shader_parameter("patron", float(patron))
+	return m
+
+
+static func material_ia() -> ShaderMaterial:
+	if _mat_ia == null:
+		_mat_ia = ShaderMaterial.new()
+		_mat_ia.shader = shader()
+		_mat_ia.set_shader_parameter("usar_custom", true)
+		var pal := PackedVector3Array()
+		for h in Datos.PALETA:
+			var c := Color.html(h)
+			pal.append(Vector3(c.r, c.g, c.b))
+		_mat_ia.set_shader_parameter("paleta", pal)
+		_mat_ia.set_shader_parameter("suciedad", 0.45)
+	return _mat_ia
+
+
+static func malla_rueda() -> ArrayMesh:
 	if _malla_rueda == null:
-		_malla_rueda = CylinderMesh.new()
-		_malla_rueda.top_radius = 1.0
-		_malla_rueda.bottom_radius = 1.0
-		_malla_rueda.height = 1.0
-		_malla_rueda.radial_segments = 10
-		_malla_rueda.rings = 1
-		_malla_rueda.material = mat_rueda()
+		var s := SurfaceTool.new()
+		s.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var seg := 12
+		for i in seg:
+			var a0 := TAU * i / seg
+			var a1 := TAU * (i + 1) / seg
+			var p0 := Vector3(0, cos(a0), sin(a0))
+			var p1 := Vector3(0, cos(a1), sin(a1))
+			# banda de rodadura
+			_quad(s, p0 + Vector3(-0.5, 0, 0), p1 + Vector3(-0.5, 0, 0), p1 + Vector3(0.5, 0, 0), p0 + Vector3(0.5, 0, 0), Color(0.08, 0.07, 0.07, 1), Vector3.ZERO)
+			# flancos y llanta
+			for lado in [-0.5, 0.5]:
+				var cx := Vector3(lado, 0, 0)
+				_tri(s, cx, cx + p0, cx + p1, Color(0.1, 0.09, 0.09, 1), Vector3(-lado, 0, 0) * 0.0 + Vector3(lado * 2.0, 0, 0))
+				_tri(s, cx * 1.02, cx * 1.02 + p0 * 0.58, cx * 1.02 + p1 * 0.58, Color(0.68, 0.68, 0.7, 1), Vector3(lado * 2.0, 0, 0))
+		_malla_rueda = s.commit()
+		_malla_rueda.surface_set_material(0, mat_fijo())
 	return _malla_rueda
 
 
-static func caja(s: SurfaceTool, c: Vector3, t: Vector3, col: Color) -> void:
-	var h := t * 0.5
-	var caras := [
-		[Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)],
-		[Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0)],
-		[Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(1, 0, 0)],
-		[Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1)],
-		[Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0)],
-		[Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 0, 0)],
-	]
-	var luz := [1.0, 0.9, 1.08, 0.6, 0.95, 0.88]
-	for i in 6:
-		var n: Vector3 = caras[i][0]
-		var u: Vector3 = caras[i][1]
-		var v: Vector3 = caras[i][2]
-		var cc: Vector3 = c + n * h
-		var uu: Vector3 = u * h
-		var vv: Vector3 = v * h
-		var p := [cc - uu - vv, cc + uu - vv, cc + uu + vv, cc - uu + vv]
-		var colf: Color = col * luz[i]
-		colf.a = 1.0
-		for k in [0, 2, 1, 0, 3, 2]:
-			s.set_normal(n)
-			s.set_color(colf)
-			s.add_vertex(p[k])
+static func mat_fijo() -> StandardMaterial3D:
+	if _mat_fijo == null:
+		_mat_fijo = StandardMaterial3D.new()
+		_mat_fijo.vertex_color_use_as_albedo = true
+		_mat_fijo.roughness = 0.85
+	return _mat_fijo
 
 
-static func _cuerpo(s: SurfaceTool, mej: Dictionary, col: Color, oxido: bool, n_garrafas := 0) -> Dictionary:
-	var ru := float(mej.get("ruedas", 0))
-	var su := float(mej.get("suspension", 0))
-	var tu := int(mej.get("turbo", 0))
-	var av := int(mej.get("antivuelco", 0))
-	var la := int(mej.get("lastre", 0))
-	var es := int(mej.get("escape", 0))
-	var r := 0.42 + 0.06 * ru
-	var bajo := r + 0.12 + 0.07 * su
-	var oscuro := Color(0.10, 0.11, 0.13)
-	var gris := Color(0.35, 0.35, 0.36)
-	var marron := Color(0.45, 0.25, 0.12)
-	# chasis y capó
-	caja(s, Vector3(0, bajo + 0.28, 0), Vector3(1.8, 0.56, 3.8), col)
-	caja(s, Vector3(0, bajo + 0.02, 0), Vector3(1.6, 0.12, 3.5), oscuro)
-	# cabina
-	var techo := bajo + 0.56
-	caja(s, Vector3(0, techo + 0.33, -0.35), Vector3(1.62, 0.66, 1.9), col * 0.92)
-	caja(s, Vector3(0, techo + 0.38, -0.35), Vector3(1.66, 0.34, 1.6), oscuro)
-	caja(s, Vector3(0, techo + 0.38, 0.55), Vector3(1.5, 0.34, 0.06), oscuro)
-	# defensa delantera y faros
-	caja(s, Vector3(0, bajo + 0.25, 1.98), Vector3(1.9, 0.12, 0.12), gris)
-	caja(s, Vector3(0.6, bajo + 0.45, 2.0), Vector3(0.1, 0.5, 0.1), gris)
-	caja(s, Vector3(-0.6, bajo + 0.45, 2.0), Vector3(0.1, 0.5, 0.1), gris)
-	caja(s, Vector3(0.55, bajo + 0.42, 1.91), Vector3(0.28, 0.18, 0.04), Color(1, 0.95, 0.7))
-	caja(s, Vector3(-0.55, bajo + 0.42, 1.91), Vector3(0.28, 0.18, 0.04), Color(1, 0.95, 0.7))
-	# baca con rueda de repuesto y bidones
-	caja(s, Vector3(0, techo + 0.7, -0.4), Vector3(1.5, 0.06, 1.7), gris)
-	caja(s, Vector3(0, techo + 0.85, -0.7), Vector3(0.9, 0.25, 0.9), oscuro)
-	caja(s, Vector3(0.5, bajo + 0.75, -1.6), Vector3(0.3, 0.45, 0.3), Color(0.7, 0.15, 0.1))
-	# dorsal
-	caja(s, Vector3(0.91, bajo + 0.32, 0.3), Vector3(0.02, 0.36, 0.6), Color(0.95, 0.95, 0.9))
-	caja(s, Vector3(-0.91, bajo + 0.32, 0.3), Vector3(0.02, 0.36, 0.6), Color(0.95, 0.95, 0.9))
-	if oxido:
-		caja(s, Vector3(0.6, bajo + 0.57, 1.2), Vector3(0.5, 0.02, 0.4), marron)
-		caja(s, Vector3(-0.91, bajo + 0.15, -1.1), Vector3(0.02, 0.25, 0.7), marron)
-		caja(s, Vector3(-0.3, bajo + 0.57, 1.5), Vector3(0.3, 0.02, 0.3), marron * 0.9)
-	# turbo: toma de aire en el capó
-	if tu > 0:
-		var tam := 0.25 + 0.1 * tu
-		caja(s, Vector3(0, bajo + 0.62 + tam * 0.25, 1.05), Vector3(0.5 + 0.08 * tu, tam * 0.5, 0.7), oscuro)
-	# antivuelco: jaula exterior
-	if av > 0:
-		for x in [-0.86, 0.86]:
-			caja(s, Vector3(x, techo + 0.4, 0.55), Vector3(0.08, 0.85, 0.08), gris)
-			caja(s, Vector3(x, techo + 0.4, -1.25), Vector3(0.08, 0.85, 0.08), gris)
-			caja(s, Vector3(x, techo + 0.82, -0.35), Vector3(0.08, 0.08, 1.9), gris)
-		if av > 1:
-			caja(s, Vector3(0, techo + 0.82, 0.55), Vector3(1.8, 0.08, 0.08), gris)
-			caja(s, Vector3(0, techo + 0.82, -1.25), Vector3(1.8, 0.08, 0.08), gris)
-		if av > 2:
-			for x in [-1.0, 1.0]:
-				caja(s, Vector3(x, bajo + 0.3, 0), Vector3(0.08, 0.08, 3.6), gris)
-	# lastre: sacos atrás
-	for i in la:
-		caja(s, Vector3(-0.45 + i * 0.45, bajo + 0.7, -1.6), Vector3(0.4, 0.3, 0.45), Color(0.6, 0.5, 0.33))
-	# piezas que se ven: alerón, protección de bajos y algunos motores
-	var al := int(mej.get("aleron", 0))
+# ------------------------------------------------------------------ geometría
+
+static func _tri(s: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color, fuera: Vector3) -> void:
+	var n := (b - a).cross(c - a).normalized()
+	if n.dot(fuera) < 0.0:
+		var t := b
+		b = c
+		c = t
+		n = -n
+	# Godot: cara frontal en sentido horario visto desde fuera
+	for p in [a, c, b]:
+		s.set_normal(n)
+		s.set_color(col)
+		s.add_vertex(p)
+
+
+static func _quad(s: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, centro: Vector3) -> void:
+	var fuera := (a + b + c + d) * 0.25 - centro
+	_tri(s, a, b, c, col, fuera)
+	_tri(s, a, c, d, col, fuera)
+
+
+## Caja con el techo encogido: sf delante, sb detrás, ss a los lados (para parabrisas y lunetas)
+static func bloque(s: SurfaceTool, c: Vector3, t: Vector3, col: Color, sf := 0.0, sb := 0.0, ss := 0.0, pintar := false) -> void:
+	var hx := t.x * 0.5
+	var hz := t.z * 0.5
+	var y0 := c.y - t.y * 0.5
+	var y1 := c.y + t.y * 0.5
+	var k := Color(col.r, col.g, col.b, 0.0 if pintar else 1.0)
+	var b0 := c + Vector3(-hx, -t.y * 0.5, -hz)
+	var b1 := c + Vector3(hx, -t.y * 0.5, -hz)
+	var b2 := c + Vector3(hx, -t.y * 0.5, hz)
+	var b3 := c + Vector3(-hx, -t.y * 0.5, hz)
+	var t0 := c + Vector3(-hx + ss, t.y * 0.5, -hz + sb)
+	var t1 := c + Vector3(hx - ss, t.y * 0.5, -hz + sb)
+	var t2 := c + Vector3(hx - ss, t.y * 0.5, hz - sf)
+	var t3 := c + Vector3(-hx + ss, t.y * 0.5, hz - sf)
+	_quad(s, b0, b1, b2, b3, k * Color(0.6, 0.6, 0.6, 1), c)
+	_quad(s, t0, t1, t2, t3, k * Color(1.08, 1.08, 1.08, 1), c)
+	_quad(s, b3, b2, t2, t3, k * Color(0.95, 0.95, 0.95, 1), c)
+	_quad(s, b0, b1, t1, t0, k * Color(0.88, 0.88, 0.88, 1), c)
+	_quad(s, b1, b2, t2, t1, k, c)
+	_quad(s, b0, b3, t3, t0, k * Color(0.92, 0.92, 0.92, 1), c)
+
+
+static func _pinta(s: SurfaceTool, c: Vector3, t: Vector3, sf := 0.0, sb := 0.0, ss := 0.0) -> void:
+	bloque(s, c, t, Color.WHITE, sf, sb, ss, true)
+
+
+## Cabina: chapa abajo, cristales en medio y techo (cada parte se puede quitar en el desguace)
+static func _cabina(s: SurfaceTool, zc: float, largo: float, ancho: float, y0: float, alto: float, sf: float, sb: float, q: Array) -> float:
+	var y_cr := y0 + alto * 0.28
+	var alto_cr := alto * 0.55
+	_pinta(s, Vector3(0, y0 + alto * 0.14, zc), Vector3(ancho, alto * 0.28, largo))
+	var frac_f := sf * (alto_cr / alto)
+	var frac_b := sb * (alto_cr / alto)
+	if not q.has("cristales"):
+		bloque(s, Vector3(0, y_cr + alto_cr * 0.5, zc), Vector3(ancho * 0.98, alto_cr, largo), CRISTAL, frac_f, frac_b, 0.06)
+	else:
+		for zz in [zc + largo * 0.5 - frac_f - 0.06, zc - largo * 0.5 + frac_b + 0.06]:
+			for xx in [-ancho * 0.45, ancho * 0.45]:
+				_pinta(s, Vector3(xx, y_cr + alto_cr * 0.5, zz), Vector3(0.08, alto_cr, 0.08))
+	var y_t := y_cr + alto_cr
+	if not q.has("techo"):
+		_pinta(s, Vector3(0, y_t + alto * 0.08, zc - (sf - sb) * 0.5), Vector3(ancho * 0.94, alto * 0.16, largo - sf - sb), 0.05, 0.05, 0.04)
+	if q.has("techo") or q.has("cristales"):
+		# asientos a la vista
+		bloque(s, Vector3(0.38, y0 + alto * 0.45, zc - 0.1), Vector3(0.5, 0.6, 0.5), INTERIOR)
+		if not q.has("asiento"):
+			bloque(s, Vector3(-0.38, y0 + alto * 0.45, zc - 0.1), Vector3(0.5, 0.6, 0.5), INTERIOR)
+		if not q.has("traseros") and largo > 1.8:
+			bloque(s, Vector3(0, y0 + alto * 0.4, zc - largo * 0.35), Vector3(ancho * 0.85, 0.5, 0.4), INTERIOR)
+	return y_t + alto * 0.16
+
+
+static func _puertas(s: SurfaceTool, zc: float, largo: float, ancho: float, y0: float, alto: float, q: Array) -> void:
+	for lado in [-1.0, 1.0]:
+		var x: float = lado * (ancho * 0.5 + 0.015)
+		if q.has("puertas"):
+			bloque(s, Vector3(x * 0.98, y0 + alto * 0.5, zc), Vector3(0.04, alto * 0.8, largo * 0.85), INTERIOR)
+		else:
+			_pinta(s, Vector3(x, y0 + alto * 0.5, zc), Vector3(0.03, alto * 0.86, largo * 0.88))
+			bloque(s, Vector3(x * 1.006, y0 + alto * 0.5, zc), Vector3(0.02, alto * 0.86, 0.025), OSCURO)
+			bloque(s, Vector3(x * 1.01, y0 + alto * 0.65, zc + largo * 0.18), Vector3(0.03, 0.05, 0.16), CROMO)
+
+
+static func _morro(s: SurfaceTool, z_frente: float, ancho: float, y: float, q: Array) -> void:
+	for xx in [-ancho * 0.33, ancho * 0.33]:
+		bloque(s, Vector3(xx, y, z_frente + 0.01), Vector3(0.3, 0.16, 0.04), FARO)
+	bloque(s, Vector3(0, y - 0.02, z_frente + 0.012), Vector3(ancho * 0.36, 0.16, 0.03), OSCURO)
+	if not q.has("paragolpes"):
+		bloque(s, Vector3(0, y - 0.22, z_frente + 0.08), Vector3(ancho * 1.02, 0.14, 0.16), GRIS)
+
+
+static func _cola(s: SurfaceTool, z_cola: float, ancho: float, y: float, q: Array) -> void:
+	for xx in [-ancho * 0.38, ancho * 0.38]:
+		bloque(s, Vector3(xx, y, z_cola - 0.01), Vector3(0.26, 0.12, 0.04), ROJO)
+	if not q.has("paragolpes"):
+		bloque(s, Vector3(0, y - 0.2, z_cola - 0.08), Vector3(ancho * 1.02, 0.14, 0.16), GRIS)
+
+
+static func _motor_visto(s: SurfaceTool, zc: float, y: float, cfg: Dictionary) -> void:
+	bloque(s, Vector3(0, y + 0.18, zc), Vector3(0.7, 0.36, 0.6), Color(0.3, 0.3, 0.32))
+	var i := 0
+	for p in cfg.get("slots", []):
+		if p == "":
+			continue
+		var x := -0.32 + (i % 4) * 0.21
+		var col := Color(0.8, 0.8, 0.82) if str(p).contains("turbo") or p == "compresor" else (Color(0.7, 0.15, 0.1) if p == "nitro" else Color(0.55, 0.5, 0.42))
+		bloque(s, Vector3(x, y + 0.42 + (i / 4) * 0.1, zc + 0.1), Vector3(0.16, 0.16, 0.16), col)
+		i += 1
+
+
+# ------------------------------------------------------------------ carrocerías
+
+## Construye la carrocería y devuelve dónde van ruedas, escapes, torreta, techo...
+static func _cuerpo(s: SurfaceTool, cfg: Dictionary, detalle: bool) -> Dictionary:
+	var tipo: String = cfg.get("carroceria", "utilitario")
+	var q: Array = cfg.get("quitado", []) if detalle else []
+	var niv: Dictionary = cfg.get("niv", {})
+	var rd: String = cfg.get("ruedas", "serie")
+	var su := float(niv.get("suspension", 0))
+	var r := 0.4
+	var info := {"ruedas": [], "radio": r, "ancho_rueda": 0.3, "techo": 1.5, "escapes": [], "largo": 3.8, "ancho": 1.7}
+	var capo_visible := not q.has("capo")
+	match tipo:
+		"utilitario", "ranchera", "cajon":
+			var largo := 3.6 if tipo == "utilitario" else (4.25 if tipo == "ranchera" else 3.3)
+			var ancho := 1.66 if tipo != "cajon" else 1.56
+			r = 0.38
+			var y0 := r + 0.1 + 0.05 * su
+			_pinta(s, Vector3(0, y0 + 0.28, 0), Vector3(ancho, 0.56, largo), 0.25 if tipo != "cajon" else 0.05, 0.1, 0.0)
+			var zc := -0.35 if tipo == "utilitario" else (-0.45 if tipo == "ranchera" else -0.25)
+			var lc := 1.9 if tipo == "utilitario" else (2.6 if tipo == "ranchera" else 1.9)
+			var sf := 0.55 if tipo != "cajon" else 0.18
+			var sb := 0.35 if tipo == "utilitario" else (0.06 if tipo == "ranchera" else 0.08)
+			info["techo"] = _cabina(s, zc, lc, ancho * 0.94, y0 + 0.56, 0.72 if tipo != "cajon" else 0.82, sf, sb, q)
+			_puertas(s, zc + 0.1, lc * 0.9, ancho, y0, 0.56, q)
+			if capo_visible:
+				_pinta(s, Vector3(0, y0 + 0.58, largo * 0.5 - (largo * 0.5 + zc - lc * 0.5) * 0.5), Vector3(ancho * 0.92, 0.04, largo * 0.5 + zc - lc * 0.5 + 0.1))
+				if tipo == "cajon":
+					for xx in [-0.4, -0.2, 0.0, 0.2, 0.4]:
+						bloque(s, Vector3(xx, y0 + 0.61, largo * 0.32), Vector3(0.03, 0.02, 0.8), OSCURO)
+			else:
+				_motor_visto(s, largo * 0.32, y0 + 0.3, cfg)
+			_morro(s, largo * 0.5, ancho, y0 + 0.32, q)
+			_cola(s, -largo * 0.5, ancho, y0 + 0.36, q)
+			var ej := largo * 0.33
+			info["ruedas"] = [Vector3(ancho * 0.5, r, ej), Vector3(-ancho * 0.5, r, ej), Vector3(ancho * 0.5, r, -ej), Vector3(-ancho * 0.5, r, -ej)]
+			info["escapes"] = [Vector3(-ancho * 0.3, y0 + 0.05, -largo * 0.5 - 0.05)]
+			info["largo"] = largo
+			info["ancho"] = ancho
+		"todoterreno":
+			r = 0.5
+			var y0 := r + 0.25 + 0.06 * su
+			_pinta(s, Vector3(0, y0 + 0.35, 0), Vector3(1.8, 0.7, 4.0), 0.1, 0.05)
+			info["techo"] = _cabina(s, -0.45, 2.5, 1.72, y0 + 0.7, 0.85, 0.3, 0.05, q)
+			_puertas(s, -0.2, 2.2, 1.8, y0, 0.7, q)
+			if capo_visible:
+				_pinta(s, Vector3(0, y0 + 0.72, 1.3), Vector3(1.7, 0.05, 1.4))
+			else:
+				_motor_visto(s, 1.3, y0 + 0.4, cfg)
+			_morro(s, 2.0, 1.8, y0 + 0.4, q)
+			_cola(s, -2.0, 1.8, y0 + 0.45, q)
+			bloque(s, Vector3(0, y0 + 0.5, -2.12), Vector3(0.25, 0.8, 0.8), Color(0.08, 0.07, 0.07))   # rueda de repuesto
+			if not q.has("paragolpes"):
+				for xx in [-0.55, 0.55]:
+					bloque(s, Vector3(xx, y0 + 0.45, 2.15), Vector3(0.08, 0.6, 0.08), GRIS)
+				bloque(s, Vector3(0, y0 + 0.72, 2.15), Vector3(1.2, 0.08, 0.08), GRIS)
+			bloque(s, Vector3(0, info["techo"] + 0.08, -0.45), Vector3(1.5, 0.06, 2.2), GRIS)
+			info["ruedas"] = [Vector3(0.92, r, 1.35), Vector3(-0.92, r, 1.35), Vector3(0.92, r, -1.35), Vector3(-0.92, r, -1.35)]
+			info["escapes"] = [Vector3(-0.95, info["techo"] + 0.3, 0.5)]
+			info["largo"] = 4.0
+			info["ancho"] = 1.8
+		"buggy":
+			r = 0.5
+			var y0 := r + 0.05 + 0.06 * su
+			bloque(s, Vector3(0, y0, 0), Vector3(1.4, 0.12, 3.4), GRIS)
+			_pinta(s, Vector3(0, y0 + 0.25, 1.35), Vector3(1.2, 0.35, 0.8), 0.35, 0.0, 0.1)
+			for xx in [-0.75, 0.75]:
+				_pinta(s, Vector3(xx, y0 + 0.2, -0.1), Vector3(0.3, 0.3, 1.6), 0.2, 0.2)
+			var tub := Color(0.2, 0.2, 0.22)
+			for xx in [-0.6, 0.6]:
+				bloque(s, Vector3(xx, y0 + 0.6, 0.55), Vector3(0.07, 1.0, 0.07), tub)
+				bloque(s, Vector3(xx, y0 + 0.6, -0.65), Vector3(0.07, 1.0, 0.07), tub)
+				bloque(s, Vector3(xx, y0 + 1.1, -0.05), Vector3(0.07, 0.07, 1.3), tub)
+			bloque(s, Vector3(0, y0 + 1.1, 0.55), Vector3(1.27, 0.07, 0.07), tub)
+			bloque(s, Vector3(0, y0 + 1.1, -0.65), Vector3(1.27, 0.07, 0.07), tub)
+			bloque(s, Vector3(0, y0 + 0.4, 0.0), Vector3(0.5, 0.6, 0.5), INTERIOR)
+			if not q.has("asiento"):
+				bloque(s, Vector3(0.0, y0 + 0.4, 0.0), Vector3(0.9, 0.5, 0.45), INTERIOR)
+			_motor_visto(s, -1.15, y0 + 0.05, cfg)
+			info["techo"] = y0 + 1.15
+			info["ruedas"] = [Vector3(0.95, r, 1.25), Vector3(-0.95, r, 1.25), Vector3(1.0, r, -1.2), Vector3(-1.0, r, -1.2)]
+			info["escapes"] = [Vector3(0.3, y0 + 0.5, -1.75), Vector3(-0.3, y0 + 0.5, -1.75)]
+			info["ancho_rueda"] = 0.42
+			info["largo"] = 3.4
+			info["ancho"] = 1.6
+		"pickup":
+			r = 0.46
+			var y0 := r + 0.2 + 0.06 * su
+			_pinta(s, Vector3(0, y0 + 0.32, 0.9), Vector3(1.9, 0.64, 2.6), 0.15)
+			info["techo"] = _cabina(s, 0.55, 1.5, 1.82, y0 + 0.64, 0.85, 0.35, 0.05, q)
+			_puertas(s, 0.55, 1.4, 1.9, y0, 0.64, q)
+			if capo_visible:
+				_pinta(s, Vector3(0, y0 + 0.66, 1.75), Vector3(1.8, 0.05, 1.0))
+			else:
+				_motor_visto(s, 1.75, y0 + 0.35, cfg)
+			# caja de carga
+			_pinta(s, Vector3(0, y0 + 0.12, -1.3), Vector3(1.9, 0.24, 2.0))
+			for xx in [-0.92, 0.92]:
+				_pinta(s, Vector3(xx, y0 + 0.5, -1.3), Vector3(0.06, 0.55, 2.0))
+			_pinta(s, Vector3(0, y0 + 0.5, -2.28), Vector3(1.9, 0.55, 0.06))
+			_morro(s, 2.2, 1.9, y0 + 0.38, q)
+			_cola(s, -2.32, 1.9, y0 + 0.5, q)
+			info["ruedas"] = [Vector3(0.96, r, 1.5), Vector3(-0.96, r, 1.5), Vector3(0.96, r, -1.4), Vector3(-0.96, r, -1.4)]
+			info["escapes"] = [Vector3(-0.98, info["techo"] + 0.35, 0.0), Vector3(0.98, info["techo"] + 0.35, 0.0)]
+			info["largo"] = 4.6
+			info["ancho"] = 1.9
+		"prototipo":
+			r = 0.44
+			var y0 := r + 0.05 + 0.04 * su
+			_pinta(s, Vector3(0, y0 + 0.25, 0), Vector3(2.0, 0.5, 4.4), 1.4, 0.3, 0.15)
+			bloque(s, Vector3(0, y0 + 0.78, -0.2), Vector3(1.1, 0.55, 1.6), CRISTAL if not q.has("cristales") else INTERIOR, 0.6, 0.3, 0.12)
+			for xx in [-0.9, 0.9]:
+				_pinta(s, Vector3(xx, y0 + 0.5, -1.2), Vector3(0.35, 0.35, 1.2), 0.5, 0.0, 0.08)
+				bloque(s, Vector3(xx * 1.05, y0 + 0.55, -0.55), Vector3(0.1, 0.18, 0.3), OSCURO)
+			_pinta(s, Vector3(0, y0 + 0.95, -2.05), Vector3(1.9, 0.06, 0.45))
+			for xx in [-0.8, 0.8]:
+				bloque(s, Vector3(xx, y0 + 0.75, -2.05), Vector3(0.05, 0.4, 0.3), GRIS)
+			for xx in [-0.6, 0.6]:
+				bloque(s, Vector3(xx, y0 + 0.28, 2.18), Vector3(0.35, 0.08, 0.04), FARO)
+			info["techo"] = y0 + 1.06
+			info["ruedas"] = [Vector3(1.0, r, 1.45), Vector3(-1.0, r, 1.45), Vector3(1.0, r, -1.45), Vector3(-1.0, r, -1.45)]
+			info["escapes"] = [Vector3(0.25, y0 + 0.3, -2.25), Vector3(-0.25, y0 + 0.3, -2.25)]
+			info["ancho_rueda"] = 0.38
+			info["largo"] = 4.4
+			info["ancho"] = 2.0
+		"camion":
+			r = 0.6
+			var y0 := r + 0.35 + 0.05 * su
+			_pinta(s, Vector3(0, y0 + 0.2, 0), Vector3(2.3, 0.4, 7.0))
+			info["techo"] = _cabina(s, 2.4, 2.0, 2.3, y0 + 0.4, 1.6, 0.25, 0.0, q)
+			_puertas(s, 2.4, 1.8, 2.3, y0 + 0.4, 0.5, q)
+			_morro(s, 3.42, 2.3, y0 + 0.6, q)
+			bloque(s, Vector3(0, y0 + 1.55, -1.1), Vector3(2.4, 2.1, 4.6), Color(0.85, 0.85, 0.82))
+			_pinta(s, Vector3(0, y0 + 1.1, -1.1), Vector3(2.42, 0.5, 4.62))
+			_cola(s, -3.42, 2.3, y0 + 0.5, q)
+			info["ruedas"] = [Vector3(1.1, r, 2.5), Vector3(-1.1, r, 2.5), Vector3(1.1, r, -1.2), Vector3(-1.1, r, -1.2),
+				Vector3(1.1, r, -2.6), Vector3(-1.1, r, -2.6)]
+			info["escapes"] = [Vector3(-1.15, info["techo"] + 0.6, 1.5)]
+			info["ancho_rueda"] = 0.45
+			info["largo"] = 7.0
+			info["ancho"] = 2.4
+		"barchetta":
+			r = 0.38
+			var y0 := r + 0.06 + 0.04 * su
+			_pinta(s, Vector3(0, y0 + 0.22, 0), Vector3(1.75, 0.44, 4.1), 0.9, 0.5, 0.18)
+			bloque(s, Vector3(0, y0 + 0.55, 0.35), Vector3(1.3, 0.25, 0.08), CRISTAL if not q.has("cristales") else INTERIOR)
+			bloque(s, Vector3(0.38, y0 + 0.4, -0.2), Vector3(0.45, 0.4, 0.45), INTERIOR)
+			if not q.has("asiento"):
+				bloque(s, Vector3(-0.38, y0 + 0.4, -0.2), Vector3(0.45, 0.4, 0.45), INTERIOR)
+			_pinta(s, Vector3(0.38, y0 + 0.55, -0.6), Vector3(0.4, 0.3, 0.6), 0.0, 0.4, 0.08)
+			_morro(s, 2.05, 1.6, y0 + 0.2, q)
+			_cola(s, -2.05, 1.6, y0 + 0.25, q)
+			info["techo"] = y0 + 0.7
+			info["ruedas"] = [Vector3(0.85, r, 1.4), Vector3(-0.85, r, 1.4), Vector3(0.85, r, -1.35), Vector3(-0.85, r, -1.35)]
+			info["escapes"] = [Vector3(0.4, y0 + 0.1, -2.1), Vector3(-0.4, y0 + 0.1, -2.1)]
+			info["largo"] = 4.1
+			info["ancho"] = 1.75
+		"furgo":
+			r = 0.42
+			var y0 := r + 0.15 + 0.05 * su
+			_pinta(s, Vector3(0, y0 + 0.95, -0.2), Vector3(1.9, 1.9, 4.3), 0.0, 0.0, 0.05)
+			_pinta(s, Vector3(0, y0 + 0.35, 2.05), Vector3(1.9, 0.7, 0.6), 0.25)
+			if not q.has("cristales"):
+				bloque(s, Vector3(0, y0 + 1.35, 1.94), Vector3(1.7, 0.7, 0.06), CRISTAL)
+			_puertas(s, 1.4, 1.0, 1.9, y0 + 0.3, 1.2, q)
+			_morro(s, 2.36, 1.8, y0 + 0.35, q)
+			_cola(s, -2.36, 1.8, y0 + 0.4, q)
+			info["techo"] = y0 + 1.9
+			info["ruedas"] = [Vector3(0.95, r, 1.6), Vector3(-0.95, r, 1.6), Vector3(0.95, r, -1.6), Vector3(-0.95, r, -1.6)]
+			info["escapes"] = [Vector3(-0.6, y0 + 0.05, -2.4)]
+			info["largo"] = 4.8
+			info["ancho"] = 1.9
+		_:  # funebre
+			r = 0.4
+			var y0 := r + 0.12 + 0.05 * su
+			_pinta(s, Vector3(0, y0 + 0.3, 0), Vector3(1.85, 0.6, 5.6), 0.4, 0.1)
+			info["techo"] = _cabina(s, -0.6, 3.6, 1.8, y0 + 0.6, 0.8, 0.4, 0.05, q)
+			_puertas(s, 0.5, 1.6, 1.85, y0, 0.6, q)
+			for xx in [-0.92, 0.92]:
+				bloque(s, Vector3(xx, y0 + 1.05, -1.4), Vector3(0.03, 0.3, 0.9), CROMO)
+			if capo_visible:
+				_pinta(s, Vector3(0, y0 + 0.62, 2.0), Vector3(1.75, 0.04, 1.4))
+			else:
+				_motor_visto(s, 2.0, y0 + 0.35, cfg)
+			_morro(s, 2.8, 1.85, y0 + 0.35, q)
+			_cola(s, -2.8, 1.85, y0 + 0.4, q)
+			info["ruedas"] = [Vector3(0.93, r, 1.95), Vector3(-0.93, r, 1.95), Vector3(0.93, r, -1.85), Vector3(-0.93, r, -1.85)]
+			info["escapes"] = [Vector3(-0.6, y0 + 0.05, -2.85)]
+			info["largo"] = 5.6
+			info["ancho"] = 1.85
+	# ruedas según el tipo de neumático
+	var fac := 1.0
+	if rd == "balonas":
+		fac = 1.18
+	elif rd == "macizas":
+		fac = 0.9
+	elif rd == "avion":
+		fac = 1.1
+	r *= fac
+	var ruedas: Array = []
+	for p in info["ruedas"]:
+		ruedas.append(Vector3(p.x, r, p.z))
+	info["ruedas"] = ruedas
+	info["radio"] = r
+	if detalle:
+		_extras(s, cfg, info)
+	return info
+
+
+## Piezas que se ven: alerón, carenado, jaula, lastre, garrafas, repuestos, toma del turbo, escape, arma
+static func _extras(s: SurfaceTool, cfg: Dictionary, info: Dictionary) -> void:
+	var niv: Dictionary = cfg.get("niv", {})
+	var techo: float = info["techo"]
+	var largo: float = info["largo"]
+	var ancho: float = info["ancho"]
+	var al := int(niv.get("aleron", 0))
 	if al > 0:
-		caja(s, Vector3(0, techo + 0.55 + 0.1 * al, -1.75), Vector3(1.7, 0.06, 0.45 + 0.1 * al), oscuro)
-		caja(s, Vector3(0.7, techo + 0.3, -1.75), Vector3(0.06, 0.5 + 0.2 * al, 0.2), gris)
-		caja(s, Vector3(-0.7, techo + 0.3, -1.75), Vector3(0.06, 0.5 + 0.2 * al, 0.2), gris)
-	if int(mej.get("bajos", 0)) > 0:
-		caja(s, Vector3(0, bajo - 0.04, 0.9), Vector3(1.5, 0.06, 1.8), Color(0.55, 0.56, 0.58))
-	match str(mej.get("motor_tipo", "bici")):
-		"v8":
-			caja(s, Vector3(0, bajo + 0.75, 1.1), Vector3(0.6, 0.3, 0.6), Color(0.75, 0.75, 0.78))
-			caja(s, Vector3(0, bajo + 0.95, 1.1), Vector3(0.45, 0.12, 0.4), oscuro)
-		"dakar":
-			caja(s, Vector3(0, techo + 0.75, 0.3), Vector3(1.4, 0.12, 0.2), Color(0.95, 0.95, 0.85))
-		"rotativo":
-			caja(s, Vector3(0, bajo + 0.58, 1.3), Vector3(1.0, 0.04, 0.9), Color(0.9, 0.9, 0.9))
-		"tractor":
-			caja(s, Vector3(0.6, bajo + 0.9, 1.4), Vector3(0.14, 0.7, 0.14), oscuro)
-	# garrafas atadas en la baca y en los laterales
-	var huecos_g := [Vector3(-0.45, techo + 0.92, 0.2), Vector3(0.45, techo + 0.92, 0.2),
-		Vector3(-0.98, bajo + 0.75, -1.0), Vector3(0.98, bajo + 0.75, -1.0)]
-	for i in mini(n_garrafas, huecos_g.size()):
-		caja(s, huecos_g[i], Vector3(0.36, 0.42, 0.18) if i < 2 else Vector3(0.18, 0.42, 0.36), Color(0.75, 0.12, 0.08))
-	# escape tipo snorkel (más grande y doble con el "escape rabioso")
-	var grosor := 0.12 + 0.03 * es
-	var alto := 1.25 + 0.15 * es
-	var puntas := [Vector3(-0.9, techo + alto - 0.5, 0.45)]
-	caja(s, Vector3(-0.9, bajo + alto * 0.5 + 0.1, 0.45), Vector3(grosor, alto + 0.2, grosor), gris)
-	if es >= 2:
-		caja(s, Vector3(0.9, bajo + alto * 0.5 + 0.1, 0.45), Vector3(grosor, alto + 0.2, grosor), gris)
-		puntas.append(Vector3(0.9, techo + alto - 0.5, 0.45))
-	var ruedas := [Vector3(0.98, r, 1.25), Vector3(-0.98, r, 1.25), Vector3(0.98, r, -1.25), Vector3(-0.98, r, -1.25)]
-	return {"radio": r, "puntas": puntas, "ruedas": ruedas}
+		var yy := techo - 0.2 + 0.1 * al
+		bloque(s, Vector3(0, yy, -largo * 0.47), Vector3(ancho * 0.95, 0.05, 0.4 + 0.08 * al), OSCURO)
+		for xx in [-ancho * 0.4, ancho * 0.4]:
+			bloque(s, Vector3(xx, yy - 0.25, -largo * 0.47), Vector3(0.05, 0.5, 0.2), GRIS)
+	if int(niv.get("carenado", 0)) > 0:
+		bloque(s, Vector3(0, 0.3, largo * 0.5 + 0.12), Vector3(ancho, 0.05, 0.3), OSCURO)
+		for xx in [-ancho * 0.51, ancho * 0.51]:
+			bloque(s, Vector3(xx, 0.32, 0), Vector3(0.05, 0.12, largo * 0.6), OSCURO)
+	var av := int(niv.get("antivuelco", 0))
+	if av >= 2 and cfg.get("carroceria", "") != "buggy":
+		for xx in [-ancho * 0.48, ancho * 0.48]:
+			bloque(s, Vector3(xx, techo + 0.12, -0.3), Vector3(0.06, 0.06, 1.8), GRIS)
+	for i in int(niv.get("lastre", 0)):
+		bloque(s, Vector3(-0.5 + (i % 3) * 0.5, techo + 0.15 + (i / 3) * 0.25, -0.9), Vector3(0.45, 0.25, 0.4), Color(0.6, 0.5, 0.33))
+	var huecos := [Vector3(-0.42, techo + 0.24, 0.1), Vector3(0.42, techo + 0.24, 0.1), Vector3(-0.42, techo + 0.24, 0.45), Vector3(0.42, techo + 0.24, 0.45)]
+	var garr: Array = cfg.get("garrafas", [])
+	for i in mini(garr.size(), 4):
+		bloque(s, huecos[i], Vector3(0.32, 0.42, 0.18), Color(0.78, 0.12, 0.08))
+	for i in mini(int(cfg.get("repuestos", 0)), 2):
+		bloque(s, Vector3(0, techo + 0.12 + i * 0.25, -0.7 - 0.0), Vector3(0.9, 0.22, 0.9), Color(0.08, 0.07, 0.07))
+	var slots: Array = cfg.get("slots", [])
+	var turbos := 0
+	for p in slots:
+		if str(p).contains("turbo") or p == "compresor":
+			turbos += 1
+	if turbos > 0 and not (cfg.get("quitado", []) as Array).has("capo") and cfg.get("carroceria", "") in ["utilitario", "ranchera", "cajon", "todoterreno", "pickup", "funebre"]:
+		bloque(s, Vector3(0, techo * 0.55, largo * 0.3), Vector3(0.45 + 0.08 * turbos, 0.12 + 0.04 * turbos, 0.6), OSCURO, 0.2, 0.0, 0.05)
+	if slots.has("escape"):
+		for e in info["escapes"]:
+			bloque(s, e + Vector3(0, 0, -0.1), Vector3(0.16, 0.16, 0.35), CROMO)
+	var arma_id: String = cfg.get("arma", "")
+	if arma_id == "clavos" or arma_id == "perfora":
+		bloque(s, Vector3(0, techo + 0.2, -0.2), Vector3(0.5, 0.25, 0.5), OSCURO)
+		bloque(s, Vector3(0, techo + 0.3, 0.3), Vector3(0.12, 0.12, 0.8), GRIS)
+	elif arma_id == "minas":
+		bloque(s, Vector3(0, 0.6, -largo * 0.5 - 0.15), Vector3(0.8, 0.3, 0.3), Color(0.25, 0.3, 0.2))
+	elif arma_id == "bombas":
+		bloque(s, Vector3(0, techo + 0.2, -0.6), Vector3(0.6, 0.35, 0.5), Color(0.25, 0.3, 0.2))
 
 
-## Coche de jugador: nodo con malla, ruedas y marcadores de escape
-static func construir(mej: Dictionary, col: Color, n_garrafas := 0) -> Node3D:
+# ------------------------------------------------------------------ montaje
+
+## Coche de jugador: nodo con malla pintada, ruedas que giran y marcadores de escape
+static func construir(cfg: Dictionary, col_jugador := Color(-1, 0, 0)) -> Node3D:
 	var raiz := Node3D.new()
 	var s := SurfaceTool.new()
 	s.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var info := _cuerpo(s, mej, col, int(mej.get("motor", 0)) < 2, n_garrafas)
+	var info := _cuerpo(s, cfg, true)
 	var mi := MeshInstance3D.new()
 	mi.mesh = s.commit()
-	mi.material_override = mat_vc()
+	var c1 := Color.html(str(cfg.get("c1", "c83a24")))
+	if col_jugador.r >= 0.0:
+		c1 = col_jugador
+	mi.material_override = material_pintura(c1, Color.html(str(cfg.get("c2", "e8e2d0"))), int(cfg.get("patron", 0)))
 	mi.name = "Cuerpo"
 	raiz.add_child(mi)
 	var r: float = info["radio"]
@@ -172,27 +521,31 @@ static func construir(mej: Dictionary, col: Color, n_garrafas := 0) -> Node3D:
 		raiz.add_child(pivote)
 		var rueda := MeshInstance3D.new()
 		rueda.mesh = malla_rueda()
-		rueda.scale = Vector3(r, 0.34, r)
-		rueda.rotation = Vector3(0, 0, PI * 0.5)
+		rueda.scale = Vector3(float(info["ancho_rueda"]), r, r)
 		pivote.add_child(rueda)
 		ruedas.append(pivote)
 	raiz.set_meta("ruedas", ruedas)
 	raiz.set_meta("radio", r)
 	var puntas: Array = []
-	for p in info["puntas"]:
+	for p in info["escapes"]:
 		var m := Marker3D.new()
 		m.position = p
 		raiz.add_child(m)
 		puntas.append(m)
 	raiz.set_meta("puntas", puntas)
+	raiz.set_meta("techo", info["techo"])
 	return raiz
 
 
-## Malla única de carrocería para los coches de la IA (MultiMesh, color por instancia)
-static func malla_ia() -> ArrayMesh:
-	var s := SurfaceTool.new()
-	s.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_cuerpo(s, Datos.mejoras_vacias(), Color(1, 1, 1), false)
-	var m := s.commit()
-	m.surface_set_material(0, mat_vc())
-	return m
+## Malla de carrocería para los rivales (MultiMesh, colores por instancia), una por tipo
+static func malla_ia(tipo: String) -> ArrayMesh:
+	if not _mallas_ia.has(tipo):
+		var s := SurfaceTool.new()
+		s.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var cfg := Datos.coche_nuevo(tipo)
+		var info := _cuerpo(s, cfg, false)
+		var m := s.commit()
+		m.surface_set_material(0, material_ia())
+		m.set_meta("info", info)
+		_mallas_ia[tipo] = m
+	return _mallas_ia[tipo]

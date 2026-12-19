@@ -1,16 +1,18 @@
 class_name CocheSim
 extends RefCounted
-## Física arcade de un coche, sin motor de físicas: barata para mover 100 a la vez.
+## Física arcade de un coche, sin motor de físicas (100 a la vez).
+## Fuerza = potencia / velocidad, limitada por el agarre; frenan el aire, la rodadura y la arena.
 ## El modelo mira hacia +Z. lat = eje +X local del coche (su izquierda).
 
 const G := 9.8
+const TAM_RED := 15
 
 var id := 0
 var nombre := ""
 var es_jugador := false
 var jugador := -1
 var color := Color.WHITE
-var mejoras := {}
+var cfg := {}
 var st := {}
 
 var pos := Vector3.ZERO
@@ -31,6 +33,10 @@ var marcha := 1
 var rpm := 0.25
 var vf := 0.0
 var progreso := 0.0
+var avance := 0.0
+var avance_salida := 0.0
+var lateral := 0.0
+var ruta_idx := -1
 var puesto := 100
 var gas := 0.0
 var freno := 0.0
@@ -41,38 +47,80 @@ var aviso_t := 0.0
 var en_arena := 0.0
 var lat_acel := 0.0
 var golpe := 0.0
-var levantado := 0.0     # tiempo en el aire por viento/remolino/rayo
-var vueltas_dadas := 0   # volcadas en esta carrera
+var patina := false
+var levantado := 0.0
+var vueltas_dadas := 0
 
 # combustible
 var combustible := 6.0
-var garrafas: Array = []    # litros que quedan en cada garrafa
+var garrafas: Array = []
 var motor_on := true
-var pide_motor := false     # pulsación del botón MOTOR (flanco)
-var repostar := false       # botón GARRAFA mantenido
+var pide_motor := false
+var repostar := false
 var repostando := false
-var fuente: Dictionary = {} # ranura o rival de donde salen las garrafas
+var fuente: Dictionary = {}
 var rival := -1
 
-# online: si es remoto no se simula aquí, se sigue lo que llega por la red
+# ruedas, motor y armas
+var desgaste := 0.0
+var pinchado := false
+var repuestos := 0
+var cambiando_t := 0.0
+var pide_ruedas := false
+var rotura_t := -1.0          # segundos hasta que se rompe el motor trucado (-1 = no se rompe)
+var roto := false
+var roto_en_carrera := false
+var arma := ""
+var municion := 0
+var disparar := false
+var lento_t := 0.0
+
+# online
 var remoto := false
 var net_pos := Vector3.ZERO
 var net_vel := Vector3.ZERO
 var net_rot := Quaternion.IDENTITY
 var net_ok := false
-const TAM_RED := 15
 
 # IA
 var ia_yaw := 0.0
 var ia_t := 0.0
 var ia_sentido := 1.0
 var ia_nervio := 0.0
+var ia_carril := 0.0
 
 
-func configurar(mej: Dictionary) -> void:
-	mejoras = mej
-	st = Datos.stats(mej)
+func configurar(c: Dictionary) -> void:
+	cfg = c
+	st = Datos.stats(c)
 	combustible = float(st["deposito"])
+	desgaste = float(c.get("desgaste", 0.0))
+	pinchado = desgaste >= 1.0
+	repuestos = int(c.get("repuestos", 0))
+	roto = bool(c.get("roto", false))
+	arma = str(c.get("arma", ""))
+	municion = int(Datos.arma(arma).get("municion", 0)) if arma != "" else 0
+
+
+func adelante() -> Vector3:
+	return Vector3(sin(yaw), 0.0, cos(yaw))
+
+
+func izquierda() -> Vector3:
+	return Vector3(cos(yaw), 0.0, -sin(yaw))
+
+
+func atascado() -> bool:
+	return atasco >= 1.0
+
+
+func avisar(t: String, dur := 1.6) -> void:
+	aviso = t
+	aviso_t = dur
+
+
+func kmh() -> float:
+	return absf(vf) * 3.6
 
 
 func litros_totales() -> float:
@@ -82,10 +130,20 @@ func litros_totales() -> float:
 	return t
 
 
-## La gasolina (en el depósito y en garrafas) pesa: ~0,75 kg por litro
-func lastre_gasolina() -> float:
-	return 1.0 + 0.008 * litros_totales()
+## Masa real ahora mismo: coche + gasolina (0,75 kg/L), descontando repuestos usados
+func masa_kg() -> float:
+	var usados := int(cfg.get("repuestos", 0)) - repuestos
+	return float(st["masa_kg"]) - usados * float(st["peso_rueda"]) + 0.75 * litros_totales()
 
+
+func potencia_w() -> float:
+	var hp: float = st["hp"]
+	if roto_en_carrera:
+		hp = hp / (1.0 + float(cfg.get("truco", 0.0))) * 0.7
+	return hp * 745.7 * 0.85
+
+
+# ------------------------------------------------------------------ combustible, ruedas, motor
 
 func _combustible(dt: float) -> void:
 	repostando = false
@@ -101,7 +159,7 @@ func _combustible(dt: float) -> void:
 		else:
 			avisar("¡Sin gasolina! Mantén GARRAFA", 1.5)
 	if motor_on:
-		combustible -= (0.012 + float(st["consumo"]) * gas) * dt
+		combustible -= (0.012 + float(st["consumo"]) * gas) * sqrt(masa_kg() / 1000.0) * dt
 		if combustible <= 0.0:
 			combustible = 0.0
 			motor_on = false
@@ -131,26 +189,48 @@ func _combustible(dt: float) -> void:
 					avisar("Garrafa vacía", 0.8)
 
 
-func adelante() -> Vector3:
-	return Vector3(sin(yaw), 0.0, cos(yaw))
+func _ruedas(dt: float, rug: float) -> void:
+	if pide_ruedas:
+		pide_ruedas = false
+		if cambiando_t > 0.0:
+			pass
+		elif repuestos <= 0:
+			avisar("No llevas ruedas de repuesto", 1.2)
+		else:
+			cambiando_t = 4.0
+			avisar("Cambiando ruedas…", 4.0)
+	if cambiando_t > 0.0:
+		cambiando_t -= dt
+		if cambiando_t <= 0.0:
+			repuestos -= 1
+			desgaste = 0.0
+			pinchado = false
+			avisar("¡Ruedas nuevas!", 1.0)
+		return
+	var v := absf(vf)
+	if v < 0.5 or not en_suelo:
+		return
+	var exceso := 4.0 if v > float(st["vel_rueda"]) else 1.0
+	desgaste += dt * v * 0.00004 * float(st["desgaste_k"]) * exceso * (1.0 + rug * 0.6 + (2.0 if patina else 0.0) + absf(lat_acel) / 20.0)
+	if not pinchado:
+		var reventon := v > float(st["vel_rueda"]) * 1.12 and randf() < 0.15 * dt
+		if desgaste >= 1.0 or reventon:
+			desgaste = minf(desgaste, 1.0) if not reventon else maxf(desgaste, 0.95)
+			pinchado = true
+			golpe = 0.6
+			avisar("¡PINCHAZO!  pulsa RUEDAS" if repuestos > 0 else "¡PINCHAZO! y sin repuesto…", 2.5)
 
 
-func izquierda() -> Vector3:
-	return Vector3(cos(yaw), 0.0, -sin(yaw))
+func romper_motor() -> void:
+	if roto_en_carrera:
+		return
+	roto_en_carrera = true
+	roto = true
+	golpe = 0.8
+	avisar("¡MOTOR ROTO!  rinde un 30 % menos", 3.0)
 
 
-func atascado() -> bool:
-	return atasco >= 1.0
-
-
-func avisar(t: String, dur := 1.6) -> void:
-	aviso = t
-	aviso_t = dur
-
-
-func kmh() -> float:
-	return absf(vf) * 3.6
-
+# ------------------------------------------------------------------ paso
 
 func paso(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> void:
 	if aviso_t > 0.0:
@@ -158,7 +238,7 @@ func paso(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> void:
 		if aviso_t <= 0.0:
 			aviso = ""
 	golpe = move_toward(golpe, 0.0, dt * 2.0)
-
+	lento_t = maxf(0.0, lento_t - dt)
 	_combustible(dt)
 	if volcado_t > 0.0:
 		_paso_volcado(dt, t)
@@ -172,61 +252,83 @@ func paso(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> void:
 func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> void:
 	var fwd := adelante()
 	var lat := izquierda()
-	var h := t.altura(pos.x, pos.z)
-	var s := t.blandura(pos.x, pos.z)
+	var m4 := t.muestra(pos.x, pos.z)
+	var h := m4.x
+	var s := m4.y
+	var mu_suelo := m4.z * mult_agarre
 	en_arena = s
-	normal_suelo = normal_suelo.lerp(t.normal(pos.x, pos.z), minf(1.0, dt * 8.0)).normalized()
+	_ruedas(dt, m4.w)
+	var h_del := t.altura(pos.x + fwd.x, pos.z + fwd.z)
+	var h_lat := t.altura(pos.x + lat.x, pos.z + lat.z)
+	var nrm := (Vector3(0, 1, 0) - fwd * (h_del - h) - lat * (h_lat - h)).normalized()
+	normal_suelo = normal_suelo.lerp(nrm, minf(1.0, dt * 8.0)).normalized()
 
 	vf = vel.x * fwd.x + vel.z * fwd.z
 	var vl := vel.x * lat.x + vel.z * lat.z
-	var top: float = st["top"]
+	var v := absf(vf)
+	var masa := masa_kg()
 	var nm: int = st["marchas"]
-	var arena_k: float = st["arena"]
-
-	# caja automática
-	var frac := absf(vf) / maxf(top, 0.1) * nm
+	var top_caja: float = st["top_caja"]
+	var frac := v / maxf(top_caja, 0.1) * nm
 	marcha = clampi(int(frac) + 1, 1, nm)
-	var mult_marcha := lerpf(1.0, 0.55, float(marcha - 1) / maxf(1.0, nm - 1.0))
 
+	# agarre
+	var grip := lerpf(float(st["grip_duro"]), float(st["grip_arena"]), s) * mu_suelo
+	grip *= 1.0 - 0.3 * desgaste * desgaste
+	if pinchado:
+		grip *= 0.45
+	var carga := float(st["carga"]) * v * v / 900.0
+	var g := gas if (motor_on and cambiando_t <= 0.0) else 0.0
+	var f_trac := grip * masa * G * (0.55 + 0.03 * float(st["embrague"]) + carga)
+	var f_mot := potencia_w() / maxf(v, 2.5)
 	var acc := 0.0
-	var top_ef := top * (1.0 - 0.45 * s * arena_k)
-	var g := gas if motor_on else 0.0
-	var acel_ef: float = float(st["acel"]) / lastre_gasolina()
+	patina = false
 	if g > 0.05:
 		if vf < -0.3:
-			acc += 5.0 * g
-		elif vf < top_ef:
-			acc += acel_ef * mult_marcha * g
-	if freno > 0.05:
+			acc += 6.0 * g
+		else:
+			var f := minf(f_mot, f_trac)
+			patina = f_mot > f_trac * 1.05 and v < 25.0
+			acc += f * g / masa
+	if freno > 0.05 or cambiando_t > 0.0:
+		var fr := 1.0 if cambiando_t > 0.0 else freno
 		if vf > 0.3:
-			acc -= 6.0 * freno
-		elif vf > -top_ef * 0.4 and motor_on:
-			acc -= acel_ef * 0.6 * freno
+			acc -= 7.0 * fr * clampf(grip, 0.3, 1.3)
+		elif motor_on and cambiando_t <= 0.0:
+			acc -= minf(f_mot, f_trac) * 0.5 * fr / masa
 	# pendiente
-	var h_del := t.altura(pos.x + fwd.x, pos.z + fwd.z)
 	var pend := h_del - h
 	acc -= G * pend / sqrt(1.0 + pend * pend)
 	vf += acc * dt
-	# rodadura: la arena blanda frena muchísimo a las ruedas malas
-	var roz := (0.3 + s * 1.7 * arena_k) * dt
-	if absf(vf) <= roz:
+	# resistencias: aire, rodadura y arena blanda
+	var res := (0.6 * float(st["cda"]) * v * v + masa * G * (0.015 + s * 0.22 * float(st["arena"]))) / masa
+	var dec := res * dt
+	if absf(vf) <= dec:
 		vf = 0.0
 	else:
-		vf -= signf(vf) * roz
-	if vf > top_ef:
-		vf = move_toward(vf, top_ef, 3.0 * dt)
+		vf -= signf(vf) * dec
+	var tope := top_caja
+	if pinchado:
+		tope *= 0.45
+	if lento_t > 0.0:
+		tope = minf(tope, v * 0.98)
+	if vf > tope:
+		vf = move_toward(vf, tope, 4.0 * dt)
+	if vf < -tope * 0.35 - 0.5:
+		vf = -tope * 0.35 - 0.5
 
 	# atascos en arena blanda
 	var empujando := motor_on and (gas > 0.1 or freno > 0.1)
+	var arena_k: float = st["arena"]
 	if s > 0.5 and absf(vf) < 0.7 and empujando:
-		atasco = minf(1.6, atasco + dt * s * arena_k * 1.4 * (1.0 - 0.25 * float(st.get("dif", 0.0))))
+		atasco = minf(1.6, atasco + dt * s * arena_k * 1.4 * (1.0 - 0.15 * float(st["dif"])))
 	elif absf(vf) > 1.5:
 		atasco = maxf(0.0, atasco - dt)
 	if atasco >= 1.0:
 		vf = clampf(vf, -0.35, 0.35)
 		var sentido := 1.0 if gas > 0.5 else (-1.0 if freno > 0.5 else 0.0)
 		if sentido != 0.0 and sentido != ultimo_sentido:
-			meneo += 0.3 + 0.12 * float(st.get("dif", 0.0))
+			meneo += 0.3 + 0.1 * float(st["dif"])
 			ultimo_sentido = sentido
 		meneo = maxf(0.0, meneo - dt * 0.12)
 		if meneo >= 1.0:
@@ -238,30 +340,34 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 			avisar("¡ATASCADO!  alterna GAS y FRENO", 0.5)
 	hundido = lerpf(hundido, clampf(atasco, 0.0, 1.0) * 0.32 + s * 0.07, dt * 2.0)
 
-	# dirección (baila con suspensión mala)
-	_fase_baile += dt * (1.3 + absf(vf) * 0.35)
+	# dirección
+	_fase_baile += dt * (1.3 + v * 0.35)
 	var baile := float(st["baile"]) * (sin(_fase_baile * 2.1) * 0.6 + sin(_fase_baile * 5.3) * 0.4)
+	if pinchado:
+		baile += 0.35 * sin(_fase_baile * 1.3)
 	var giro_ef := clampf(giro + baile * 0.55, -1.2, 1.2)
-	var max_rate := 1.5 / (1.0 + absf(vf) / 8.0)
+	var max_rate := 1.6 / (1.0 + v / 16.0)
 	var sentido_mov := 1.0 if vf >= 0.0 else -1.0
-	var objetivo := -giro_ef * max_rate * clampf(absf(vf) / 2.0, 0.0, 1.0) * sentido_mov
+	var objetivo := -giro_ef * max_rate * clampf(v / 2.0, 0.0, 1.0) * sentido_mov
 	yaw_rate = lerpf(yaw_rate, objetivo, minf(1.0, float(st["giro_resp"]) * dt))
+	if cambiando_t > 0.0:
+		yaw_rate = 0.0
 	yaw += yaw_rate * dt
 	fwd = adelante()
 	lat = izquierda()
 
 	# agarre lateral
-	vl *= exp(-float(st["agarre"]) * mult_agarre * (1.0 - 0.45 * s) * dt * 2.0)
+	var agarre := 1.5 + 3.0 * grip + 6.0 * carga
+	vl *= exp(-agarre * (1.0 - 0.45 * s) * dt * 2.0)
 	lat_acel = vf * yaw_rate
 
 	# viento lateral
-	var masa := float(st["masa"]) + 0.004 * litros_totales()
-	var empuje := Vector3(viento.x, 0.0, viento.y) * (0.03 / masa)
+	var empuje := Vector3(viento.x, 0.0, viento.y) * (0.03 * float(st["viento_k"]))
 	var vh := fwd * vf + lat * vl + empuje * dt
 	vel.x = vh.x
 	vel.z = vh.z
 
-	# vertical: el coche sigue el suelo salvo que el suelo "caiga" más rápido que la gravedad
+	# vertical: sigue el suelo salvo que el suelo "caiga" más rápido que la gravedad (saltos)
 	var nx := pos.x + vel.x * dt
 	var nz := pos.z + vel.z * dt
 	var h2 := t.altura(nx, nz)
@@ -269,23 +375,26 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	var vy_aire := vel.y - G * dt
 	pos.x = nx
 	pos.z = nz
-	if vy_aire > vy_suelo + 1.2 and absf(vf) > 4.0:
+	if vy_aire > vy_suelo + 1.2 and v > 4.0:
 		en_suelo = false
 		vel.y = vy_aire
 		pos.y = h2 + 0.02
-		giro_aire = lat * (0.25 + 0.04 * absf(vf) / 10.0)
+		giro_aire = lat * (0.25 + 0.04 * v / 10.0)
 	else:
 		vel.y = vy_suelo
 		pos.y = h2
+		# baches de la hamada
+		if m4.w > 0.6 and v > 15.0 and randf() < m4.w * dt * v / 40.0:
+			golpe = maxf(golpe, 0.25)
 
 	# vuelcos por curva y por ladera
-	var umbral: float = st["umbral_vuelco"]
-	var lado_pend := t.altura(pos.x + lat.x, pos.z + lat.z) - h2
-	if absf(lat_acel) > umbral and absf(vf) > 3.0:
+	var umbral: float = float(st["umbral_vuelco"]) + carga * 6.0
+	var lado_pend := h_lat - h
+	if absf(lat_acel) > umbral and v > 3.0:
 		vuelco += signf(lat_acel) * (absf(lat_acel) - umbral) * dt * 0.9
 		if aviso_t <= 0.0:
 			avisar("¡A DOS RUEDAS!", 0.6)
-	elif absf(lado_pend) > 0.6 + 0.15 * float(st["antivuelco"]):
+	elif absf(lado_pend) > 0.6 + 0.12 * float(st["antivuelco"]):
 		vuelco += signf(lado_pend) * dt * 0.7
 	else:
 		vuelco = move_toward(vuelco, 0.0, dt * 1.6)
@@ -293,9 +402,8 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 		volcar()
 		return
 
-	# rpm para el sonido
 	var dentro := clampf(frac - (marcha - 1), 0.0, 1.0)
-	var rpm_obj := 0.95 if (atascado() and empujando) else (0.25 + 0.75 * dentro * (1.0 if g > 0.05 or absf(vf) > 0.5 else 0.3))
+	var rpm_obj := 0.95 if ((atascado() and empujando) or patina) else (0.25 + 0.75 * dentro * (1.0 if g > 0.05 or v > 0.5 else 0.3))
 	rpm = lerpf(rpm, rpm_obj if motor_on else 0.0, dt * 6.0)
 	_orientar()
 
@@ -310,10 +418,15 @@ func _orientar() -> void:
 
 
 func _paso_aire(dt: float, t: Terreno, viento: Vector2) -> void:
-	var m: float = st["masa"]
-	vel.x += viento.x * 0.10 / m * dt
-	vel.z += viento.y * 0.10 / m * dt
+	var k := 0.10 * float(st["viento_k"])
+	vel.x += viento.x * k * dt
+	vel.z += viento.y * k * dt
 	vel.y -= G * dt
+	var v := Vector2(vel.x, vel.z).length()
+	var arrastre := 0.6 * float(st["cda"]) * v * v / masa_kg()
+	if v > 0.1:
+		vel.x -= vel.x / v * arrastre * dt
+		vel.z -= vel.z / v * arrastre * dt
 	pos += vel * dt
 	levantado = maxf(0.0, levantado - dt)
 	var gl := giro_aire.length()
@@ -339,15 +452,16 @@ func _aterrizar(t: Terreno, impacto: float) -> void:
 	if base.y.dot(n) < 0.35:
 		volcar()
 		return
-	var aguante := 3.0 + float(st["susp"]) * 1.6 + float(st.get("bajos", 0.0)) * 1.2
+	var aguante := 3.0 + float(st["susp"]) * 1.2 + float(st["bajos"]) * 1.0
 	golpe = clampf(impacto / 9.0, 0.0, 1.0)
 	if impacto > aguante:
 		var dano := impacto - aguante
-		var k := clampf(1.0 - dano * 0.12 / (1.0 + 0.5 * float(st.get("bajos", 0.0))), 0.3, 1.0)
+		var k := clampf(1.0 - dano * 0.12 / (1.0 + 0.4 * maxf(0.0, float(st["bajos"]))), 0.3, 1.0)
 		vel.x *= k
 		vel.z *= k
 		avisar("¡CASTAÑAZO!", 1.0)
-		if dano > 4.0 + float(st["susp"]) * 0.5 and randf() < 0.35 - float(st["antivuelco"]) * 0.08:
+		desgaste += dano * 0.003
+		if dano > 4.0 + float(st["susp"]) * 0.4 and randf() < 0.35 - float(st["antivuelco"]) * 0.05:
 			volcar()
 			return
 	vel.y = 0.0
@@ -403,6 +517,24 @@ func lanzar(impulso: Vector3, giro_extra: Vector3, texto := "¡VUELAS!") -> void
 	avisar(texto, 1.4)
 
 
+## Efectos de las armas
+func recibir(efecto: String, extra := Vector3.ZERO) -> void:
+	match efecto:
+		"clavos":
+			vel.x *= 0.65
+			vel.z *= 0.65
+			lento_t = 1.5
+			desgaste = minf(1.0, desgaste + 0.04)
+			avisar("¡CLAVOS!", 1.0)
+		"perfora":
+			combustible = maxf(0.0, combustible - 1.5)
+			avisar("¡TE HAN AGUJEREADO EL DEPÓSITO!", 1.2)
+		"mina":
+			lanzar(Vector3(0, 9.0, 0) + extra, Vector3(randf_range(-3, 3), randf_range(-2, 2), randf_range(-3, 3)), "¡MINA!")
+		"bomba":
+			lanzar(Vector3(0, 7.0, 0) + extra, Vector3(randf_range(-3, 3), randf_range(-2, 2), randf_range(-3, 3)), "¡BOMBA!")
+
+
 func transformacion() -> Transform3D:
 	var o := pos - Vector3(0, hundido, 0)
 	if volcado_t > 0.0:
@@ -414,7 +546,8 @@ func transformacion() -> Transform3D:
 
 func empaquetar(a: PackedFloat32Array) -> void:
 	var q := base.get_rotation_quaternion()
-	var flags := (1 if volcado_t > 0.0 else 0) | (2 if motor_on else 0) | (4 if en_suelo else 0) | (8 if repostando else 0)
+	var flags := (1 if volcado_t > 0.0 else 0) | (2 if motor_on else 0) | (4 if en_suelo else 0) | (8 if repostando else 0) \
+		| (16 if pinchado else 0) | (32 if cambiando_t > 0.0 else 0) | (64 if roto_en_carrera else 0)
 	a.append_array([pos.x, pos.y, pos.z, vel.x, vel.y, vel.z, q.x, q.y, q.z, q.w, rpm, float(flags), giro, hundido, combustible])
 
 
@@ -428,6 +561,9 @@ func desempaquetar(a: PackedFloat32Array, i: int) -> void:
 	motor_on = (f & 2) != 0
 	en_suelo = (f & 4) != 0
 	repostando = (f & 8) != 0
+	pinchado = (f & 16) != 0
+	cambiando_t = 1.0 if f & 32 else 0.0
+	roto_en_carrera = (f & 64) != 0
 	giro = a[i + 12]
 	hundido = a[i + 13]
 	combustible = a[i + 14]
@@ -437,7 +573,7 @@ func desempaquetar(a: PackedFloat32Array, i: int) -> void:
 	net_ok = true
 
 
-## Avanza un coche remoto: extrapola con su velocidad y se corrige hacia el último dato
+## Coche remoto: extrapola con su velocidad y se corrige hacia el último dato
 func seguir_red(dt: float) -> void:
 	if not net_ok:
 		return

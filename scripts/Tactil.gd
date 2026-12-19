@@ -11,6 +11,7 @@ var toques := {}
 var lienzo: Control
 var _toque_nuevo := false
 var botones := {}
+var con_arma := false
 
 
 func _ready() -> void:
@@ -46,6 +47,8 @@ func _calcular_botones() -> void:
 		botones["gas"] = Rect2(w * 0.81, h * 0.45, w * 0.18, h * 0.52)
 		botones["motor"] = Rect2(w * 0.66, h * 0.40, w * 0.14, h * 0.2)
 		botones["repostar"] = Rect2(w * 0.01, h * 0.33, w * 0.27, h * 0.2)
+		if con_arma:
+			botones["arma"] = Rect2(w * 0.81, h * 0.25, w * 0.18, h * 0.18)
 	elif modo == "menu":
 		botones["arriba"] = Rect2(w * 0.86, h * 0.22, w * 0.13, h * 0.2)
 		botones["abajo"] = Rect2(w * 0.86, h * 0.44, w * 0.13, h * 0.2)
@@ -73,6 +76,7 @@ func _process(_dt: float) -> void:
 						"tab_der": t["der"] = true
 						"motor": t["motor"] = true
 						"repostar": t["repostar"] = true
+						"arma": t["arma"] = true
 	t["giro"] = clampf(t["giro"], -1.0, 1.0)
 	Entrada.tactil = t
 	_toque_nuevo = false
@@ -84,7 +88,7 @@ func _dibujar() -> void:
 	if modo == "oculto" or modo == "unirse":
 		return
 	var etiquetas := {"izq": "◀", "der": "▶", "gas": "GAS", "freno": "FRENO", "arriba": "▲",
-		"abajo": "▼", "aceptar": "✓", "motor": "MOTOR", "repostar": "GARRAFA (mantén)"}
+		"abajo": "▼", "aceptar": "✓", "motor": "MOTOR", "repostar": "GARRAFA (mantén)", "arma": "ARMA"}
 	var fuente := ThemeDB.fallback_font
 	for nombre in botones.keys():
 		var r: Rect2 = botones[nombre]

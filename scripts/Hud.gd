@@ -21,6 +21,10 @@ var barra_fondo: ColorRect
 var barra: ColorRect
 var flecha: Polygon2D
 var flecha_viento: Polygon2D
+var caja_ruedas: Panel
+var l_ruedas: Label
+var l_estado: Label
+var rect_ruedas := Rect2()
 var l_gasolina: Label
 var gas_fondo: ColorRect
 var gas_barra: ColorRect
@@ -83,6 +87,19 @@ func _ready() -> void:
 	l_vel.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	l_max.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	l_gasolina = _label(19, Color(0.95, 0.92, 0.8))
+	caja_ruedas = Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.1, 0.08, 0.06, 0.75)
+	sb.border_color = Color(1, 0.8, 0.3)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(6)
+	caja_ruedas.add_theme_stylebox_override("panel", sb)
+	caja_ruedas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(caja_ruedas)
+	l_ruedas = _label(17, Color(1, 0.95, 0.8))
+	l_ruedas.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l_ruedas.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l_estado = _label(17, Color(1, 0.85, 0.6))
 	l_gasolina.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	gas_fondo = ColorRect.new()
 	gas_fondo.color = Color(0, 0, 0, 0.45)
@@ -117,7 +134,7 @@ func _label(tam: int, col := Color.WHITE) -> Label:
 
 func mostrar_carrera(v: bool) -> void:
 	for n in [l_puesto, l_total, l_tiempo, l_dist, l_vel, l_unid, l_max, l_aviso, l_cuenta, l_clima,
-			barra_fondo, barra, flecha, flecha_viento, l_gasolina, gas_fondo, gas_barra]:
+			barra_fondo, barra, flecha, flecha_viento, l_gasolina, gas_fondo, gas_barra, caja_ruedas, l_ruedas, l_estado]:
 		n.visible = v
 
 
@@ -154,7 +171,8 @@ func _process(_dt: float) -> void:
 	var cf := -camara.global_basis.z
 	cf.y = 0.0
 	cf = cf.normalized()
-	var d := carrera.terreno.dir
+	var t2 := carrera.terreno.ruta.direccion(coche.avance + 45.0)
+	var d := Vector3(t2.x, 0, t2.y)
 	var ang := atan2(cf.cross(d).y, cf.dot(d))
 	flecha.rotation = -ang
 	flecha.position = Vector2(s.x * 0.5, 44.0 * esc)
@@ -183,6 +201,32 @@ func _process(_dt: float) -> void:
 	barra.position = barra_fondo.position
 	barra.size = Vector2(bw * clampf(kmh / maxf(top, 1.0), 0.0, 1.0), 6 * esc)
 	barra.color = Color(1, 0.25, 0.15) if kmh >= top - 0.5 else Color(1, 0.6, 0.15)
+
+	# ruedas (botón arriba a la derecha), arma y motor
+	var bw2 := 200.0 * esc
+	rect_ruedas = Rect2(s.x - bw2 - m, m * 0.5 + 58.0 * esc, bw2, 52.0 * esc)
+	caja_ruedas.position = rect_ruedas.position
+	caja_ruedas.size = rect_ruedas.size
+	l_ruedas.position = rect_ruedas.position
+	l_ruedas.size = rect_ruedas.size
+	var gastadas := int(round(clampf(coche.desgaste, 0.0, 1.0) * 100.0))
+	if coche.cambiando_t > 0.0:
+		l_ruedas.text = "CAMBIANDO… %.1f s" % coche.cambiando_t
+	else:
+		l_ruedas.text = "CAMBIAR RUEDAS (%d)\n%s" % [coche.repuestos, "¡PINCHADA!" if coche.pinchado else "gastadas %d %%" % gastadas]
+	var sbr: StyleBoxFlat = caja_ruedas.get_theme_stylebox("panel")
+	sbr.border_color = Color(1, 0.25, 0.2) if coche.pinchado else (Color(1, 0.7, 0.2) if gastadas > 70 else Color(0.8, 0.75, 0.6, 0.6))
+	var est := ""
+	if coche.arma != "":
+		est += "%s ×%d\n" % [Datos.arma(coche.arma).get("nombre", ""), coche.municion]
+	if coche.roto_en_carrera:
+		est += "MOTOR ROTO (−30 %)\n"
+	elif float(coche.cfg.get("truco", 0.0)) > 0.0:
+		est += "Trucado +%d %%\n" % int(round(float(coche.cfg["truco"]) * 100.0))
+	l_estado.text = est
+	l_estado.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	l_estado.size = Vector2(300 * esc, 0)
+	l_estado.position = Vector2(s.x - 300 * esc - m, rect_ruedas.end.y + 4 * esc)
 
 	# gasolina y garrafas
 	var cap: float = coche.st["deposito"]

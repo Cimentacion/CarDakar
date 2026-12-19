@@ -97,6 +97,11 @@ func _ready() -> void:
 	Red.coche_remoto.connect(func(id, b):
 		if modo == "host" and carrera and estado == Estado.CARRERA:
 			carrera.aplicar_coche(orden.find(id), b))
+	var pa := OS.get_environment("PYC_ARMA")   # TODO-TESTEO
+	if pa != "":
+		for r in Datos.ranuras:
+			r["armas"] = [pa]
+			r["coche"]["arma"] = pa
 	_prueba = OS.get_environment("PYC_PRUEBA")
 	_prueba_online = OS.get_environment("PYC_ONLINE")
 	_captura = OS.get_environment("PYC_CAPTURA")
@@ -107,7 +112,18 @@ func _ready() -> void:
 			Datos.jugadores.append({"ranura": i, "dispositivo": "bot"})
 		if partes.size() > 2:
 			for r in Datos.ranuras:
-				r["mejoras"] = Datos.mejoras_ia(int(partes[2]), RandomNumberGenerator.new())
+				r["dinero"] = int(partes[2]) * 500
+		var pc := OS.get_environment("PYC_COCHE")   # TODO-TESTEO: "carroceria:motor:caja:ruedas"
+		if pc != "":
+			var q := pc.split(":")
+			for r2 in Datos.ranuras:
+				r2["coche"]["carroceria"] = q[0]
+				Datos.montar_motor(r2, q[1])
+				r2["coche"]["niv"]["caja"] = int(q[2])
+				r2["coche"]["ruedas"] = q[3]
+				r2["coche"]["slots"] = ["turbo_g", "iny_avion", "turbo_g", "iny_avion", "culata", "intercooler", "levas", "bomba", "inyector"].slice(0, r2["coche"]["slots"].size())
+				r2["coche"]["niv"]["carenado"] = 5
+				r2["coche"]["niv"]["deposito"] = 8
 		_preparar_local(int(partes[1]) if partes.size() > 1 else -1)
 	else:
 		_ir_menu()
@@ -392,6 +408,13 @@ func _nueva_carrera(semilla: int, tipo: int, jugadores: Array, demo: bool, rival
 	var rol := "local" if demo else modo
 	carrera.preparar(semilla, tipo, jugadores, demo, rol, rivales, mi_indice if modo != "local" else 0)
 	carrera.terminada.connect(_on_terminada)
+	if modo == "cliente" and not demo:
+		carrera.pide_disparo.connect(func(d): Red.enviar({"t": "disparo", "d": d}, 1))
+	if modo == "host" and not demo:
+		carrera.arma_evento.connect(func(d): Red.enviar(d))
+		carrera.arma_golpe.connect(func(id, ef, ex):
+			if id < orden.size():
+				Red.enviar({"t": "golpe", "e": ef, "x": ex}, orden[id]))
 	if modo == "host":
 		carrera.clima.rayo.connect(func(p): Red.enviar({"t": "rayo", "p": p}))
 	audio.carrera = carrera
@@ -421,6 +444,10 @@ func _iniciar_carrera() -> void:
 	carrera.empezar()
 	var hay_tactil := unidos.has("tactil") or modo != "local"
 	tactil.modo = "carrera" if hay_tactil and DisplayServer.is_touchscreen_available() else "oculto"
+	tactil.con_arma = false
+	for c: CocheSim in carrera.jugadores_coches:
+		if not c.remoto and c.arma != "":
+			tactil.con_arma = true
 
 
 func _entrar_garaje() -> void:
@@ -431,6 +458,16 @@ func _entrar_garaje() -> void:
 			v["garaje"].visible = true
 			v["garaje"].listo = false
 		v["hud"].mostrar_carrera(false)
+	var ps := OS.get_environment("PYC_SECCION")   # TODO-TESTEO
+	if ps != "":
+		for v in vistas:
+			if v["garaje"]:
+				var q := ps.split(":")
+				v["garaje"].seccion = q[0]
+				if q.size() > 1:
+					v["garaje"].slot_abierto = int(q[1])
+				if q.size() > 2:
+					v["garaje"].sel = int(q[2])
 	# en el garaje se toca directamente en las pestañas y piezas
 	tactil.modo = "oculto"
 
@@ -449,8 +486,8 @@ func _jugadores_locales() -> Array:
 	for i in Datos.jugadores.size():
 		var j: Dictionary = Datos.jugadores[i]
 		var r: Dictionary = Datos.ranuras[j["ranura"]]
-		lista.append({"mejoras": r["mejoras"], "garrafas": r["garrafas"], "color": Datos.COLORES[j["ranura"]],
-			"nombre": "J%d" % (i + 1), "dispositivo": j["dispositivo"], "remoto": false, "fuente": r})
+		lista.append({"cfg": r["coche"], "nombre": "J%d" % (i + 1), "dispositivo": j["dispositivo"], "remoto": false,
+			"persistir": true})
 	return lista
 
 
@@ -495,6 +532,7 @@ func _on_terminada() -> void:
 		if c.rival >= 0:
 			p_riv[c.rival] = c.puesto
 	Datos.liquidar_rivales(p_riv)
+	Datos.generar_chatarra()
 	Datos.carrera_num += 1
 	if modo == "local":
 		for i in carrera.jugadores_coches.size():
@@ -601,7 +639,7 @@ func _texto_lobby() -> void:
 
 
 func _mis_datos() -> Dictionary:
-	return {"mejoras": Datos.ranuras[0]["mejoras"], "garrafas": Datos.ranuras[0]["garrafas"]}
+	return {"cfg": Datos.ranuras[0]["coche"]}
 
 
 func _on_red_conectado(id: int) -> void:
@@ -640,8 +678,7 @@ func _on_red_mensaje(de: int, d: Dictionary) -> void:
 	match t:
 		"hola":
 			if modo == "host" and info_red.has(de):
-				info_red[de]["mejoras"] = d["mejoras"]
-				info_red[de]["garrafas"] = d["garrafas"]
+				info_red[de]["cfg"] = Datos.normalizar(d["cfg"])
 		"lobby":
 			orden = d["orden"]
 			mi_indice = orden.find(Red.mi_id)
@@ -656,15 +693,45 @@ func _on_red_mensaje(de: int, d: Dictionary) -> void:
 		"listo":
 			if modo == "host" and info_red.has(de):
 				info_red[de]["listo"] = bool(d["v"])
-				info_red[de]["mejoras"] = d["mejoras"]
-				info_red[de]["garrafas"] = d["garrafas"]
+				info_red[de]["cfg"] = Datos.normalizar(d["cfg"])
 				var i := orden.find(de)
 				if carrera and i >= 0:
-					carrera.actualizar_jugador(i, d["mejoras"], d["garrafas"])
+					carrera.actualizar_jugador(i, info_red[de]["cfg"])
 				_comprobar_listos()
 		"empezar":
 			if modo == "cliente":
 				_on_empezar(d)
+		"disparo":
+			if modo == "host" and carrera:
+				var dd: Dictionary = d["d"]
+				carrera.armas.crear(dd)
+		"arma_fx":
+			if modo == "cliente" and carrera:
+				if d["op"] == "crear":
+					carrera.armas.crear(d["d"])
+				else:
+					carrera.armas.boom_visual(int(d["oid"]), d["p"], bool(d["g"]))
+		"golpe":
+			if carrera:
+				carrera.jugadores_coches[mi_indice].recibir(d["e"], d["x"])
+		"pide_chatarra":
+			if modo == "host":
+				var o := _oferta(str(d["id"]))
+				var i_j := orden.find(de)
+				if not o.is_empty() and o["vendido"] == "" and i_j >= 0:
+					o["vendido"] = "J%d" % (i_j + 1)
+					Red.enviar({"t": "chatarra_ok", "id": o["id"]}, de)
+					Red.enviar({"t": "chatarra", "lista": Datos.chatarra})
+					Datos.guardar()
+				else:
+					Red.enviar({"t": "chatarra_no"}, de)
+		"chatarra":
+			if modo == "cliente":
+				Datos.chatarra = d["lista"]
+		"chatarra_ok":
+			_cobrar_chatarra(Datos.ranuras[0], str(d["id"]), "")
+		"chatarra_no":
+			_avisar_garajes("¡Se te han adelantado! Ya está vendido")
 		"rayo":
 			if modo == "cliente" and carrera:
 				carrera.clima.rayo_en(d["p"], [carrera.jugadores_coches[mi_indice]])
@@ -683,13 +750,14 @@ func _on_red_mensaje(de: int, d: Dictionary) -> void:
 func _host_empezar() -> void:
 	if modo != "host":
 		return
-	info_red[1] = {"listo": false, "mejoras": Datos.ranuras[0]["mejoras"], "garrafas": Datos.ranuras[0]["garrafas"]}
+	info_red[1] = {"listo": false, "cfg": Datos.ranuras[0]["coche"]}
 	var coches: Array = []
 	for id in orden:
 		var inf: Dictionary = info_red.get(id, {})
-		coches.append({"mejoras": inf.get("mejoras", Datos.mejoras_vacias()), "garrafas": inf.get("garrafas", [])})
+		coches.append({"cfg": inf.get("cfg", Datos.coche_nuevo())})
 	var d := {"t": "preparar", "semilla": randi(), "tipo": _elegir_clima(Datos.carrera_num), "orden": orden,
-		"coches": coches, "rivales": Datos.rivales, "num": Datos.carrera_num + 1, "mercado": Datos.mercado}
+		"coches": coches, "rivales": Datos.rivales, "num": Datos.carrera_num + 1, "mercado": Datos.mercado,
+		"chatarra": Datos.chatarra}
 	Red.enviar(d)
 	_on_preparar(d)
 
@@ -713,11 +781,12 @@ func _on_preparar(d: Dictionary) -> void:
 		var propio: bool = i == mi_indice
 		var co: Dictionary = d["coches"][i]
 		jugadores.append({
-			"mejoras": Datos.ranuras[0]["mejoras"] if propio else co["mejoras"],
-			"garrafas": Datos.ranuras[0]["garrafas"] if propio else co["garrafas"],
-			"color": Datos.COLORES[i], "nombre": "J%d" % (i + 1),
+			"cfg": Datos.ranuras[0]["coche"] if propio else Datos.normalizar(co["cfg"]),
+			"nombre": "J%d" % (i + 1),
 			"dispositivo": ("bot" if _prueba_online != "" else "todos") if propio else "",
-			"remoto": not propio, "fuente": Datos.ranuras[0] if propio else {}})
+			"remoto": not propio, "persistir": propio})
+	if modo == "cliente":
+		Datos.chatarra = d.get("chatarra", [])
 	for id in orden:
 		if info_red.has(id):
 			info_red[id]["listo"] = info_red[id].get("fuera", false)
@@ -727,10 +796,58 @@ func _on_preparar(d: Dictionary) -> void:
 	_entrar_garaje()
 
 
+# ------------------------------------------------------------------ chatarrería (compartida)
+
+func _oferta(oid: String) -> Dictionary:
+	for o in Datos.chatarra:
+		if o["id"] == oid:
+			return o
+	return {}
+
+
+func _pedir_chatarra(g: GarajeUI, oid: String) -> void:
+	var o := _oferta(oid)
+	if o.is_empty() or o["vendido"] != "":
+		g._avisar("Ya está vendido")
+		return
+	if modo == "cliente":
+		Red.enviar({"t": "pide_chatarra", "id": oid}, 1)
+		g._avisar("Comprando…")
+		return
+	_cobrar_chatarra(Datos.ranuras[g.ranura_idx], oid, "J%d" % (g.jugador + 1))
+	if modo == "host":
+		Red.enviar({"t": "chatarra", "lista": Datos.chatarra})
+
+
+func _cobrar_chatarra(ranura: Dictionary, oid: String, quien: String) -> void:
+	var o := _oferta(oid)
+	if o.is_empty():
+		return
+	if int(ranura["dinero"]) < int(o["precio"]):
+		_avisar_garajes("No te llega la pasta")
+		return
+	ranura["dinero"] = int(ranura["dinero"]) - int(o["precio"])
+	if quien != "":
+		o["vendido"] = quien
+	elif o["vendido"] == "":
+		o["vendido"] = "tú"
+	var txt := Datos.entregar_chatarra(ranura, o)
+	Datos.guardar()
+	for v in vistas:
+		if v["garaje"] and Datos.ranuras[v["garaje"].ranura_idx] == ranura:
+			v["garaje"]._hecho("¡Comprado! " + txt)
+
+
+func _avisar_garajes(t: String) -> void:
+	for v in vistas:
+		if v["garaje"]:
+			v["garaje"]._avisar(t)
+
+
 func _enviar_listo(v: bool) -> void:
 	var dat := _mis_datos()
 	if modo == "host":
-		info_red[1] = {"listo": v, "mejoras": dat["mejoras"], "garrafas": dat["garrafas"]}
+		info_red[1] = {"listo": v, "cfg": dat["cfg"]}
 		_comprobar_listos()
 	else:
 		Red.enviar(dat.merged({"t": "listo", "v": v}), 1)
@@ -745,7 +862,7 @@ func _comprobar_listos() -> void:
 	var coches: Array = []
 	for id in orden:
 		var inf: Dictionary = info_red[id]
-		coches.append({"mejoras": inf.get("mejoras", Datos.mejoras_vacias()), "garrafas": inf.get("garrafas", [])})
+		coches.append({"cfg": inf.get("cfg", Datos.coche_nuevo())})
 	var d := {"t": "empezar", "coches": coches}
 	Red.enviar(d)
 	_on_empezar(d)
@@ -756,7 +873,7 @@ func _on_empezar(d: Dictionary) -> void:
 		return
 	for i in orden.size():
 		if i != mi_indice:
-			carrera.actualizar_jugador(i, d["coches"][i]["mejoras"], d["coches"][i]["garrafas"])
+			carrera.actualizar_jugador(i, Datos.normalizar(d["coches"][i]["cfg"]))
 	_iniciar_carrera()
 
 
@@ -791,7 +908,7 @@ func _crear_vistas(indices: Array, n: int) -> void:
 		cont.add_child(sv)
 		var cam := Camera3D.new()
 		cam.fov = 70.0
-		cam.far = 900.0
+		cam.far = 650.0
 		cam.near = 0.15
 		cam.cull_mask = 0x3FF | (1 << (10 + i))
 		sv.add_child(cam)
@@ -814,8 +931,8 @@ func _crear_vistas(indices: Array, n: int) -> void:
 			garaje.mercado = mercado_vista
 			garaje.visible = false
 			garaje.comprado.connect(func(j):
-				var r: Dictionary = Datos.ranuras[garaje.ranura_idx]
-				carrera.actualizar_jugador(j, r["mejoras"], r["garrafas"]))
+				carrera.actualizar_jugador(j, Datos.ranuras[garaje.ranura_idx]["coche"]))
+			garaje.pide_chatarra.connect(func(oid): _pedir_chatarra(garaje, oid))
 		hud.coche = coche
 		sv.add_child(hud)
 		if garaje:
@@ -829,6 +946,10 @@ func _crear_vistas(indices: Array, n: int) -> void:
 			parts.append(p)
 		vistas.append({"cont": cont, "sv": sv, "cam": cam, "hud": hud, "garaje": garaje, "coche": coche,
 			"parts": parts, "cam_pos": Vector3.ZERO, "orbita": float(i) * 1.3, "nueva": true})
+	var seguidos: Array = []
+	for v in vistas:
+		seguidos.append(v["coche"])
+	carrera.configurar_marcadores(seguidos)
 	if n == 3:
 		extra = Panel.new()
 		extra.add_theme_stylebox_override("panel", _caja(Color(0.1, 0.07, 0.05)))
@@ -963,6 +1084,14 @@ func _input(ev: InputEvent) -> void:
 			if v["garaje"] and r.has_point(ev.position) and r.size.x > 1.0:
 				var g: GarajeUI = v["garaje"]
 				g.pulsar((ev.position - cont.position) / r.size * g.size)
+	if estado == Estado.CARRERA and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+		for v in vistas:
+			var cont2: SubViewportContainer = v["cont"]
+			var r2 := Rect2(cont2.position, cont2.size)
+			if v["coche"] and not v["coche"].remoto and r2.has_point(ev.position) and r2.size.x > 1.0:
+				var h: Hud = v["hud"]
+				if h.rect_ruedas.has_point((ev.position - cont2.position) / r2.size * h.size):
+					v["coche"].pide_ruedas = true
 
 
 func _unhandled_input(ev: InputEvent) -> void:
@@ -978,6 +1107,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 func _camaras(dt: float) -> void:
 	if carrera == null:
 		return
+	var focos: Array = []
+	for v in vistas:
+		focos.append(v["cam"].global_position)
+	carrera.actualizar_terreno(focos)
 	for v in vistas:
 		var cam: Camera3D = v["cam"]
 		var c: CocheSim = v["coche"]

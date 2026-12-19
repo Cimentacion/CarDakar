@@ -1,86 +1,118 @@
 class_name Terreno
 extends Node3D
-## Desierto procedural: una franja larga desde el origen en la dirección de la carrera.
-## altura() y blandura() son funciones puras: la física de los 100 coches las usa sin colisiones.
+## Desierto infinito: se genera por trozos alrededor de las cámaras.
+## Tipos de suelo (zonas): ERG (dunas de arena), HAMADA (llanura de piedras, dura y bacheada),
+## FESH-FESH (polvo finísimo, te hunde) y CHOTT (salar blanco, plano y resbaladizo).
+## Las dunas son transversales al viento: ladera suave de barlovento y cara de avalancha empinada.
 
-const LARGO := 2750.0
-const ANCHO := 230.0        # medio ancho generado
-const BORDE := 150.0        # a partir de aquí se levantan dunas enormes
 const TAM_TROZO := 64.0
-const CELDAS := 16
+const RADIO := 470.0
+const RADIO_LOD := 230.0
+const BORDE := 150.0          # a partir de aquí te empuja de vuelta a la pista
+const ANCHO_PISTA := 5.0
 
+var ruta := Ruta.new()
 var origen := Vector3.ZERO
-var dir := Vector3(0, 0, 1)
+var dir := Vector3(0, 0, 1)       # dirección de salida (para el clima y la parrilla)
 var lado := Vector3(1, 0, 0)
-var _dir2 := Vector2(0, 1)
-var _lado2 := Vector2(1, 0)
-var n_ondula := FastNoiseLite.new()
-var n_duna := FastNoiseLite.new()
-var n_rizo := FastNoiseLite.new()
-var n_blanda := FastNoiseLite.new()
+var eje_dunas := Vector2(1, 0)
 var mojado := 0.0
 var material: ShaderMaterial
 var rng := RandomNumberGenerator.new()
+var semilla := 0
+var trozos := {}                   # Vector2i -> {"nodo": Node3D, "lod": int}
+
+var n_zona := FastNoiseLite.new()
+var n_zona2 := FastNoiseLite.new()
+var n_warp := FastNoiseLite.new()
+var n_campo := FastNoiseLite.new()
+var n_fase := FastNoiseLite.new()
+var n_ondula := FastNoiseLite.new()
+var n_rizo := FastNoiseLite.new()
+var n_piedra := FastNoiseLite.new()
+var n_blanda := FastNoiseLite.new()
+
+static var _malla_roca: Mesh
+static var _malla_mata: Mesh
 
 
-func configurar(semilla: int, angulo: float) -> void:
-	rng.seed = semilla
+func configurar(sem: int, angulo: float) -> void:
+	semilla = sem
+	rng.seed = sem
 	dir = Vector3(sin(angulo), 0, cos(angulo))
 	lado = Vector3(cos(angulo), 0, -sin(angulo))
-	_dir2 = Vector2(dir.x, dir.z)
-	_lado2 = Vector2(lado.x, lado.z)
-	for n in [n_ondula, n_duna, n_rizo, n_blanda]:
+	ruta.construir(sem, angulo)
+	var ae := rng.randf() * TAU
+	eje_dunas = Vector2(cos(ae), sin(ae))
+	var cfg := [[n_zona, 0.0011], [n_zona2, 0.0015], [n_warp, 0.004], [n_campo, 0.0035], [n_fase, 0.006],
+		[n_ondula, 0.003], [n_rizo, 0.06], [n_piedra, 0.12], [n_blanda, 0.02]]
+	for i in cfg.size():
+		var n: FastNoiseLite = cfg[i][0]
 		n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 		n.fractal_type = FastNoiseLite.FRACTAL_NONE
-	n_ondula.seed = semilla
-	n_ondula.frequency = 0.0045
-	n_duna.seed = semilla + 11
-	n_duna.frequency = 0.0075
-	n_rizo.seed = semilla + 23
-	n_rizo.frequency = 0.06
-	n_blanda.seed = semilla + 37
-	n_blanda.frequency = 0.018
+		n.seed = sem + i * 13
+		n.frequency = cfg[i][1]
 
 
-## Coordenadas de carrera: x = avance, y = lateral
-func a_carrera(x: float, z: float) -> Vector2:
-	var r := Vector2(x - origen.x, z - origen.z)
-	return Vector2(r.dot(_dir2), r.dot(_lado2))
+# ------------------------------------------------------------------ funciones del suelo
+
+## Pesos de cada zona: x = erg, y = hamada, z = fesh-fesh, w = chott
+func zonas(x: float, z: float) -> Vector4:
+	var d0 := sqrt(x * x + z * z)
+	var n1 := n_zona.get_noise_2d(x, z)
+	var n2 := n_zona2.get_noise_2d(x, z)
+	var ham := smoothstep(0.12, 0.32, n1)
+	ham = maxf(ham, 1.0 - smoothstep(170.0, 270.0, d0))    # salida dura; a los ~250 m cambia
+	var chott := smoothstep(0.42, 0.58, -n2) * (1.0 - ham)
+	var fesh := smoothstep(0.3, 0.48, n2) * (1.0 - ham)
+	var erg := maxf(0.0, 1.0 - ham - chott - fesh)
+	return Vector4(erg, ham, fesh, chott)
 
 
-func punto(avance: float, lateral: float) -> Vector3:
-	var p := origen + dir * avance + lado * lateral
-	p.y = altura(p.x, p.z)
-	return p
-
-
-func altura(x: float, z: float) -> float:
-	var c := a_carrera(x, z)
-	var av := c.x
-	var la := c.y
-	# Las dunas grandes crecen según avanzas: al principio (coches cutres) casi llano
-	var fuerza := clampf((av - 60.0) / 1100.0, 0.0, 1.0)
-	var h := n_ondula.get_noise_2d(x, z) * (2.0 + 5.0 * fuerza)
-	# crestas de duna, estiradas en perpendicular a la marcha
-	var d := 1.0 - absf(n_duna.get_noise_2d(av * 1.3, la * 0.45))
-	h += d * d * d * (1.5 + 9.0 * fuerza)
-	h += n_rizo.get_noise_2d(x, z) * 0.3
-	# zona de salida aplanada
-	var dist0 := Vector2(av, la * 0.6).length()
-	h *= smoothstep(35.0, 110.0, dist0)
-	var al := absf(la)
-	if al > BORDE:
-		var k := (al - BORDE) / 60.0
-		h += k * k * 22.0
+func _altura_con(x: float, z: float, zw: Vector4) -> float:
+	var d0 := sqrt(x * x + z * z)
+	var fuerza := smoothstep(60.0, 700.0, d0)
+	var p := Vector2(x, z)
+	var u := p.dot(eje_dunas) + n_warp.get_noise_2d(x, z) * 38.0
+	var v := p.x * -eje_dunas.y + p.y * eje_dunas.x
+	var campo := n_campo.get_noise_2d(x * 0.8, z * 0.8) * 0.5 + 0.5
+	var lam := 75.0 + 55.0 * campo
+	var ph := fposmod(u / lam + n_fase.get_noise_1d(v) * 0.8, 1.0)
+	var perfil: float
+	if ph < 0.74:
+		var a := ph / 0.74
+		perfil = a * a * (3.0 - 2.0 * a)
+	else:
+		var b := (ph - 0.74) / 0.26
+		perfil = 1.0 - b * b * (3.0 - 2.0 * b)
+	var dunas := perfil * (2.5 + 17.0 * pow(campo, 1.4)) * zw.x * fuerza
+	var ond := n_ondula.get_noise_2d(x, z)
+	var h := dunas + ond * (2.0 + 7.0 * zw.x * fuerza) + ond * 2.0 * zw.z
+	h += n_piedra.get_noise_2d(x, z) * 0.35 * zw.y
+	h += n_rizo.get_noise_2d(x, z) * 0.2 * (zw.x + zw.z)
+	h = lerpf(h, -1.2 + n_rizo.get_noise_2d(x, z) * 0.04, zw.w)
+	h *= smoothstep(30.0, 110.0, d0)
 	return h
 
 
+func altura(x: float, z: float) -> float:
+	return _altura_con(x, z, zonas(x, z))
+
+
+## Vector4(altura, blandura 0..1, agarre del suelo, rugosidad)
+func muestra(x: float, z: float) -> Vector4:
+	var zw := zonas(x, z)
+	var h := _altura_con(x, z, zw)
+	var bl := clampf(n_blanda.get_noise_2d(x, z) * 1.5 + 0.35, 0.0, 1.0)
+	var s := zw.x * bl * 0.85 + zw.y * 0.03 + zw.z * 0.95 + zw.w * 0.08
+	s *= 1.0 - mojado * 0.55
+	var mu := 1.0 - 0.35 * zw.w - 0.1 * mojado
+	var rug := zw.y * 1.0 + 0.15
+	return Vector4(h, s, mu, rug)
+
+
 func blandura(x: float, z: float) -> float:
-	var c := a_carrera(x, z)
-	if Vector2(c.x, c.y).length() < 45.0:
-		return 0.0
-	var s := n_blanda.get_noise_2d(x, z) * 1.7 + 0.25
-	return clampf(s, 0.0, 1.0) * (1.0 - mojado * 0.55)
+	return muestra(x, z).y
 
 
 func normal(x: float, z: float) -> Vector3:
@@ -89,7 +121,18 @@ func normal(x: float, z: float) -> Vector3:
 	return Vector3(hx, 2.0, hz).normalized()
 
 
-# ---------------------------------------------------------------- mallas
+## Coordenadas de carrera: x = avance por la ruta, y = lateral (positivo a la izquierda)
+func a_carrera(x: float, z: float, pista := -1) -> Vector2:
+	var r := ruta.proyectar(x, z, pista)
+	return Vector2(r.x, r.y)
+
+
+func punto(avance: float, lateral: float) -> Vector3:
+	var q := ruta.punto(avance, lateral)
+	return Vector3(q.x, altura(q.x, q.y), q.y)
+
+
+# ------------------------------------------------------------------ construcción
 
 func construir() -> void:
 	var sh := Shader.new()
@@ -98,13 +141,26 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
 uniform sampler2D ruido : repeat_enable, filter_linear_mipmap;
 uniform float mojado = 0.0;
+uniform vec2 eje = vec2(1.0, 0.0);
 varying vec3 wpos;
-void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+varying vec3 wnor;
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wnor = NORMAL;
+}
 void fragment() {
 	float n = texture(ruido, wpos.xz * 0.045).r;
 	float n2 = texture(ruido, wpos.xz * 0.29 + vec2(0.37, 0.11)).r;
-	float rip = sin(wpos.x * 1.9 + wpos.z * 0.7 + n * 7.0) * 0.5 + 0.5;
-	vec3 c = COLOR.rgb * (0.84 + 0.2 * n + 0.07 * n2) * (0.95 + 0.05 * rip);
+	float n3 = texture(ruido, wpos.xz * 1.7).r;
+	float ham = COLOR.a;
+	// rizos de arena perpendiculares al viento
+	float u = dot(wpos.xz, eje);
+	float rip = sin(u * 2.2 + n * 9.0) * 0.5 + 0.5;
+	vec3 c = COLOR.rgb * (0.86 + 0.2 * n + 0.07 * n2);
+	c *= mix(0.94 + 0.08 * rip, 1.0, ham);
+	// piedrecitas en la hamada
+	float piedra = smoothstep(0.68, 0.74, n3) * ham;
+	c = mix(c, vec3(0.2, 0.16, 0.13), piedra * 0.8);
 	c = mix(c, c * vec3(0.55, 0.5, 0.48), mojado);
 	ALBEDO = c;
 	ROUGHNESS = mix(0.95, 0.45, mojado);
@@ -121,57 +177,80 @@ void fragment() {
 	nt.noise = fn
 	material.set_shader_parameter("ruido", nt)
 	material.set_shader_parameter("mojado", mojado)
-
-	# Recorre la rejilla mundial y se queda con los trozos dentro de la franja
-	var esquinas := [punto_plano(-160, -ANCHO), punto_plano(-160, ANCHO),
-		punto_plano(LARGO, -ANCHO), punto_plano(LARGO, ANCHO)]
-	var mn := Vector2(INF, INF)
-	var mx := Vector2(-INF, -INF)
-	for e in esquinas:
-		mn = Vector2(minf(mn.x, e.x), minf(mn.y, e.y))
-		mx = Vector2(maxf(mx.x, e.x), maxf(mx.y, e.y))
-	var i0 := int(floor(mn.x / TAM_TROZO))
-	var i1 := int(ceil(mx.x / TAM_TROZO))
-	var j0 := int(floor(mn.y / TAM_TROZO))
-	var j1 := int(ceil(mx.y / TAM_TROZO))
-	for i in range(i0, i1):
-		for j in range(j0, j1):
-			var cx := (i + 0.5) * TAM_TROZO
-			var cz := (j + 0.5) * TAM_TROZO
-			var c := a_carrera(cx, cz)
-			if c.x < -160.0 - 46.0 or c.x > LARGO + 46.0 or absf(c.y) > ANCHO + 46.0:
-				continue
-			_trozo(i * TAM_TROZO, j * TAM_TROZO)
-	_decorado()
+	material.set_shader_parameter("eje", eje_dunas)
+	_construir_pista()
+	_construir_marcas()
+	actualizar([Vector3.ZERO], 100000)
 
 
-func punto_plano(avance: float, lateral: float) -> Vector2:
-	var p := origen + dir * avance + lado * lateral
-	return Vector2(p.x, p.z)
+## Mantiene generados los trozos alrededor de los focos (cámaras). presupuesto = trozos nuevos por llamada
+func actualizar(focos: Array, presupuesto := 3) -> void:
+	var necesarios := {}
+	var r_celdas := int(ceil(RADIO / TAM_TROZO))
+	for f in focos:
+		var fc := Vector2i(int(floor(f.x / TAM_TROZO)), int(floor(f.z / TAM_TROZO)))
+		for dx in range(-r_celdas, r_celdas + 1):
+			for dz in range(-r_celdas, r_celdas + 1):
+				var k := fc + Vector2i(dx, dz)
+				var centro := Vector2((k.x + 0.5) * TAM_TROZO, (k.y + 0.5) * TAM_TROZO)
+				var d := centro.distance_to(Vector2(f.x, f.z))
+				if d > RADIO:
+					continue
+				var lod := 0 if d < RADIO_LOD else 1
+				if not necesarios.has(k) or necesarios[k][0] > lod:
+					necesarios[k] = [lod, d]
+	# quitar los que sobran
+	for k in trozos.keys():
+		if not necesarios.has(k):
+			trozos[k]["nodo"].queue_free()
+			trozos.erase(k)
+	# construir los que faltan, primero los más cercanos
+	var pendientes: Array = []
+	for k in necesarios.keys():
+		var lod: int = necesarios[k][0]
+		if not trozos.has(k) or trozos[k]["lod"] != lod:
+			pendientes.append([necesarios[k][1], k, lod])
+	pendientes.sort_custom(func(a, b): return a[0] < b[0])
+	for i in mini(presupuesto, pendientes.size()):
+		var k2: Vector2i = pendientes[i][1]
+		if trozos.has(k2):
+			trozos[k2]["nodo"].queue_free()
+		trozos[k2] = {"nodo": _trozo(k2, pendientes[i][2]), "lod": pendientes[i][2]}
 
 
-func _trozo(x0: float, z0: float) -> void:
-	var paso := TAM_TROZO / CELDAS
-	var n := CELDAS + 1
-	# alturas con un borde extra para las normales
+func _trozo(k: Vector2i, lod: int) -> Node3D:
+	var celdas := 16 if lod == 0 else 6
+	var x0 := k.x * TAM_TROZO
+	var z0 := k.y * TAM_TROZO
+	var paso := TAM_TROZO / celdas
+	var n := celdas + 1
+	var w := n + 2
 	var hs := PackedFloat32Array()
-	hs.resize((n + 2) * (n + 2))
+	hs.resize(w * w)
+	var zs: Array = []
+	zs.resize(n * n)
 	for jz in range(-1, n + 1):
 		for ix in range(-1, n + 1):
-			hs[(jz + 1) * (n + 2) + (ix + 1)] = altura(x0 + ix * paso, z0 + jz * paso)
+			var x := x0 + ix * paso
+			var z := z0 + jz * paso
+			var zw := zonas(x, z)
+			hs[(jz + 1) * w + (ix + 1)] = _altura_con(x, z, zw)
+			if ix >= 0 and jz >= 0 and ix < n and jz < n:
+				zs[jz * n + ix] = zw
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var cols := PackedColorArray()
 	verts.resize(n * n)
 	norms.resize(n * n)
 	cols.resize(n * n)
-	var arena_a := Color(0.74, 0.52, 0.30)
-	var arena_blanda := Color(0.86, 0.68, 0.45)
-	var arena_oscura := Color(0.55, 0.35, 0.19)
+	var c_erg := Color(0.80, 0.57, 0.31)
+	var c_cara := Color(0.62, 0.41, 0.21)
+	var c_ham := Color(0.44, 0.35, 0.27)
+	var c_fesh := Color(0.90, 0.81, 0.64)
+	var c_chott := Color(0.88, 0.86, 0.80)
 	for jz in n:
 		for ix in n:
-			var k := jz * n + ix
-			var w := n + 2
+			var kk := jz * n + ix
 			var h := hs[(jz + 1) * w + (ix + 1)]
 			var hl := hs[(jz + 1) * w + ix]
 			var hr := hs[(jz + 1) * w + ix + 2]
@@ -179,16 +258,20 @@ func _trozo(x0: float, z0: float) -> void:
 			var hf := hs[(jz + 2) * w + ix + 1]
 			var x := x0 + ix * paso
 			var z := z0 + jz * paso
-			verts[k] = Vector3(x, h, z)
+			verts[kk] = Vector3(x, h, z)
 			var nn := Vector3(hl - hr, 2.0 * paso, hb - hf).normalized()
-			norms[k] = nn
-			var s := blandura(x, z)
-			var c := arena_a.lerp(arena_blanda, s * 0.8)
-			c = c.lerp(arena_oscura, clampf((1.0 - nn.y) * 2.5, 0.0, 0.6))
-			cols[k] = c
+			norms[kk] = nn
+			var zw: Vector4 = zs[kk]
+			var empinado := clampf((1.0 - nn.y) * 3.0, 0.0, 1.0)
+			var erg := c_erg.lerp(c_cara, empinado * 0.7)
+			var bl := clampf(n_blanda.get_noise_2d(x, z) * 1.5 + 0.35, 0.0, 1.0)
+			erg = erg.lerp(Color(0.88, 0.68, 0.42), bl * 0.35)
+			var c := erg * zw.x + c_ham * zw.y + c_fesh * zw.z + c_chott * zw.w
+			c.a = zw.y
+			cols[kk] = c
 	var idx := PackedInt32Array()
-	for jz in CELDAS:
-		for ix in CELDAS:
+	for jz in celdas:
+		for ix in celdas:
 			var a := jz * n + ix
 			var b := a + 1
 			var c2 := a + n
@@ -202,125 +285,177 @@ func _trozo(x0: float, z0: float) -> void:
 	arr[Mesh.ARRAY_INDEX] = idx
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var raiz := Node3D.new()
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	mi.material_override = material
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	raiz.add_child(mi)
+	if lod == 0:
+		_props(raiz, k, x0, z0)
+	add_child(raiz)
+	return raiz
+
+
+func _props(raiz: Node3D, k: Vector2i, x0: float, z0: float) -> void:
+	if _malla_roca == null:
+		var roca := SphereMesh.new()
+		roca.radius = 0.5
+		roca.height = 0.7
+		roca.radial_segments = 7
+		roca.rings = 3
+		var mr := StandardMaterial3D.new()
+		mr.albedo_color = Color(0.36, 0.27, 0.21)
+		mr.roughness = 1.0
+		roca.material = mr
+		_malla_roca = roca
+		var mata := SphereMesh.new()
+		mata.radius = 0.6
+		mata.height = 0.8
+		mata.radial_segments = 6
+		mata.rings = 3
+		var mm := StandardMaterial3D.new()
+		mm.albedo_color = Color(0.38, 0.34, 0.17)
+		mata.material = mm
+		_malla_mata = mata
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(Vector3i(k.x, k.y, semilla))
+	var cz := zonas(x0 + 32.0, z0 + 32.0)
+	var n_rocas := int(cz.y * 26.0 + cz.x * 2.0)
+	var n_matas := int(cz.x * 5.0 + cz.z * 2.0)
+	for tipo in 2:
+		var cuantos := n_rocas if tipo == 0 else n_matas
+		if cuantos <= 0:
+			continue
+		var mm2 := MultiMesh.new()
+		mm2.transform_format = MultiMesh.TRANSFORM_3D
+		mm2.mesh = _malla_roca if tipo == 0 else _malla_mata
+		mm2.instance_count = cuantos
+		for i in cuantos:
+			var x := x0 + r.randf() * TAM_TROZO
+			var z := z0 + r.randf() * TAM_TROZO
+			var e := r.randf_range(0.3, 1.4) if tipo == 0 else r.randf_range(0.5, 1.1)
+			if tipo == 0 and r.randf() < 0.06:
+				e = r.randf_range(2.5, 5.0)
+			var b := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(e, e * r.randf_range(0.5, 0.9), e * r.randf_range(0.7, 1.2)))
+			mm2.set_instance_transform(i, Transform3D(b, Vector3(x, altura(x, z) - e * 0.12, z)))
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm2
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		raiz.add_child(mmi)
+
+
+## Pista marcada por las rodadas: una cinta oscura que sigue la ruta
+func _construir_pista() -> void:
+	var verts := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var n := ruta.puntos.size()
+	for i in n:
+		var p := ruta.puntos[i]
+		var t := ruta.dirs[i]
+		var izq := Vector2(t.y, -t.x)
+		for s in [-1.0, 1.0]:
+			var q: Vector2 = p + izq * ANCHO_PISTA * s
+			verts.append(Vector3(q.x, altura(q.x, q.y) + 0.06, q.y))
+			uvs.append(Vector2((s + 1.0) * 0.5, i * Ruta.PASO / 10.0))
+		if i > 0:
+			var a := (i - 1) * 2
+			idx.append_array([a, a + 2, a + 1, a + 1, a + 2, a + 3])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode diffuse_lambert, specular_disabled, cull_disabled, depth_draw_never, blend_mix;
+void fragment() {
+	float x = UV.x;
+	float borde = smoothstep(0.0, 0.25, x) * smoothstep(1.0, 0.75, x);
+	float rodada = smoothstep(0.06, 0.0, abs(x - 0.3)) + smoothstep(0.06, 0.0, abs(x - 0.7));
+	float marcas = 0.5 + 0.5 * sin(UV.y * 40.0);
+	ALBEDO = vec3(0.42, 0.29, 0.17) * (0.85 + 0.15 * marcas * rodada);
+	ALPHA = borde * (0.32 + 0.35 * rodada);
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	mat.render_priority = -1
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+
+
+## Banderas cada 100 m, carteles de distancia cada 250 m y avisos de curva
+func _construir_marcas() -> void:
+	var mat_rojo := StandardMaterial3D.new()
+	mat_rojo.albedo_color = Color(0.9, 0.12, 0.1)
+	var mat_blanco := StandardMaterial3D.new()
+	mat_blanco.albedo_color = Color(0.95, 0.95, 0.9)
+	var poste := CylinderMesh.new()
+	poste.top_radius = 0.06
+	poste.bottom_radius = 0.08
+	poste.height = 3.0
+	poste.radial_segments = 5
+	poste.material = mat_blanco
+	var bandera := BoxMesh.new()
+	bandera.size = Vector3(0.05, 0.7, 1.0)
+	bandera.material = mat_rojo
+	var largo := ruta.largo()
+	var n := int(largo / 100.0)
+	for parte in 2:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = poste if parte == 0 else bandera
+		mm.instance_count = n * 2
+		for i in n:
+			var av := (i + 1) * 100.0
+			for s in 2:
+				var la := 9.5 if s == 0 else -9.5
+				var p := punto(av, la)
+				var b := Basis(Vector3.UP, ruta.rumbo(av))
+				var off := Vector3(0, 1.5, 0) if parte == 0 else Vector3(0, 2.6, 0) + b * Vector3(0, 0, -0.5)
+				mm.set_instance_transform(i * 2 + s, Transform3D(b, p + off))
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		add_child(mmi)
+	var av2 := 250.0
+	while av2 < largo:
+		var et := Label3D.new()
+		et.text = "%d m" % int(av2) if av2 < 1000.0 else "%.2f km" % (av2 / 1000.0)
+		et.font_size = 200
+		et.outline_size = 40
+		et.pixel_size = 0.02
+		et.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+		et.modulate = Color(1, 0.95, 0.85)
+		et.position = punto(av2, 0) + Vector3(0, 6.5, 0)
+		add_child(et)
+		av2 += 250.0
+	for c in ruta.curvas:
+		for extra in [-70.0, 0.0]:
+			var av3: float = c["avance"] + extra
+			if av3 < 30.0:
+				continue
+			var lado_s: float = -9.5 if c["signo"] > 0 else 9.5
+			var aviso := Label3D.new()
+			aviso.text = "▶▶▶" if c["signo"] > 0 else "◀◀◀"
+			aviso.font_size = 260
+			aviso.outline_size = 50
+			aviso.outline_modulate = Color(0.05, 0.05, 0.05)
+			aviso.modulate = Color(1, 0.85, 0.1)
+			aviso.pixel_size = 0.02
+			aviso.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+			aviso.position = punto(av3, -lado_s) + Vector3(0, 3.2, 0)
+			add_child(aviso)
 
 
 func poner_mojado(v: float) -> void:
 	mojado = v
 	if material:
 		material.set_shader_parameter("mojado", v)
-
-
-# ---------------------------------------------------------------- decorado
-
-func _decorado() -> void:
-	# piedras y matojos con MultiMesh (sin colisión)
-	var roca := SphereMesh.new()
-	roca.radius = 0.5
-	roca.height = 0.7
-	roca.radial_segments = 7
-	roca.rings = 3
-	var mat_roca := StandardMaterial3D.new()
-	mat_roca.albedo_color = Color(0.42, 0.30, 0.22)
-	mat_roca.roughness = 1.0
-	roca.material = mat_roca
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = roca
-	var n_rocas := 900
-	mm.instance_count = n_rocas
-	for i in n_rocas:
-		var av := rng.randf_range(-100.0, LARGO)
-		var la := rng.randf_range(-ANCHO, ANCHO)
-		var grande := absf(la) > 120.0 and rng.randf() < 0.5
-		var esc := rng.randf_range(2.5, 7.0) if grande else rng.randf_range(0.4, 1.3)
-		var p := punto(av, la)
-		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(esc, esc * rng.randf_range(0.5, 0.9), esc * rng.randf_range(0.7, 1.2)))
-		mm.set_instance_transform(i, Transform3D(b, p - Vector3(0, esc * 0.12, 0)))
-	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = mm
-	add_child(mmi)
-
-	var mata := SphereMesh.new()
-	mata.radius = 0.6
-	mata.height = 0.8
-	mata.radial_segments = 6
-	mata.rings = 3
-	var mat_mata := StandardMaterial3D.new()
-	mat_mata.albedo_color = Color(0.40, 0.36, 0.18)
-	mata.material = mat_mata
-	var mm2 := MultiMesh.new()
-	mm2.transform_format = MultiMesh.TRANSFORM_3D
-	mm2.mesh = mata
-	mm2.instance_count = 500
-	for i in 500:
-		var p2 := punto(rng.randf_range(-100.0, LARGO), rng.randf_range(-ANCHO, ANCHO))
-		var e2 := rng.randf_range(0.5, 1.2)
-		mm2.set_instance_transform(i, Transform3D(Basis().scaled(Vector3(e2, e2 * 0.6, e2)), p2))
-	var mmi2 := MultiMeshInstance3D.new()
-	mmi2.multimesh = mm2
-	add_child(mmi2)
-
-	# postes de distancia cada 250 m
-	var mat_rojo := StandardMaterial3D.new()
-	mat_rojo.albedo_color = Color(0.85, 0.12, 0.1)
-	var mat_blanco := StandardMaterial3D.new()
-	mat_blanco.albedo_color = Color(0.95, 0.95, 0.9)
-	var av_p := 250.0
-	while av_p < LARGO:
-		for lado_s in [-1.0, 1.0]:
-			for k in range(-2, 3):
-				var p3 := punto(av_p, lado_s * 14.0 + k * 45.0 * lado_s)
-				var poste := MeshInstance3D.new()
-				var cm := CylinderMesh.new()
-				cm.top_radius = 0.12
-				cm.bottom_radius = 0.12
-				cm.height = 4.0
-				cm.radial_segments = 6
-				poste.mesh = cm
-				poste.material_override = mat_rojo if k % 2 == 0 else mat_blanco
-				poste.position = p3 + Vector3(0, 2.0, 0)
-				add_child(poste)
-		var et := Label3D.new()
-		et.text = "%d m" % int(av_p)
-		et.font_size = 220
-		et.outline_size = 40
-		et.pixel_size = 0.02
-		et.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-		et.modulate = Color(1, 0.95, 0.85)
-		et.position = punto(av_p, 0) + Vector3(0, 7.0, 0)
-		add_child(et)
-		av_p += 250.0
-
-	# arco de salida
-	var mat_arco := StandardMaterial3D.new()
-	mat_arco.albedo_color = Color(0.15, 0.15, 0.17)
-	for lado_s in [-1.0, 1.0]:
-		var pa := punto(2.0, lado_s * 66.0)
-		var col := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(1.2, 9.0, 1.2)
-		col.mesh = bm
-		col.material_override = mat_arco
-		col.position = pa + Vector3(0, 4.5, 0)
-		add_child(col)
-	var pancarta := MeshInstance3D.new()
-	var bp := BoxMesh.new()
-	bp.size = Vector3(133.0, 2.4, 0.4)
-	pancarta.mesh = bp
-	pancarta.material_override = mat_rojo
-	var pc := punto(2.0, 0.0)
-	pancarta.transform = Transform3D(Basis(Vector3.UP, atan2(dir.x, dir.z)), Vector3(pc.x, punto(2.0, 66.0).y + 9.0, pc.z))
-	add_child(pancarta)
-	var cartel := Label3D.new()
-	cartel.text = "SALIDA  ·  POLVO Y CHATARRA  ·  SALIDA"
-	cartel.font_size = 200
-	cartel.outline_size = 30
-	cartel.pixel_size = 0.03
-	cartel.double_sided = true
-	cartel.transform = pancarta.transform.translated_local(Vector3(0, 0, -0.25)).rotated_local(Vector3.UP, PI)
-	add_child(cartel)
