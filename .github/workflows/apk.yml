@@ -62,6 +62,12 @@ jobs:
           $G --headless --path . --export-debug "Android" "$PWD/build/PolvoYChatarra.apk"
           $G --headless --path . --export-release "Windows" "$PWD/build/win/PolvoYChatarra.exe"
           test -s build/PolvoYChatarra.apk
+          # firma también con el esquema antiguo (v1) para instaladores y gestores de archivos quisquillosos
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" sign --ks firma/polvo.keystore --ks-pass pass:android --ks-key-alias androiddebugkey \
+            --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+            build/PolvoYChatarra.apk
+          "$BT/apksigner" verify --verbose build/PolvoYChatarra.apk | head -5
           test -s build/win/PolvoYChatarra.exe
           (cd build/win && zip -q ../PolvoYChatarra_Windows.zip *)
           ls -la build
