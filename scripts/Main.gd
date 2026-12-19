@@ -5,7 +5,7 @@ extends Node
 
 enum Estado {MENU, LOBBY, CARGANDO, GARAJE, CARRERA, RESULTADOS}
 
-const VERSION := 2
+const VERSION := 3
 ## Se mira primero CarDakar; si no existe o no tiene releases, la release "polvo" de cartografo
 const URLS_RELEASE := ["https://api.github.com/repos/Cimentacion/CarDakar/releases/latest",
 	"https://api.github.com/repos/Cimentacion/cartografo/releases/tags/polvo"]
@@ -30,6 +30,12 @@ var cargando: Label
 var extra: Panel
 var l_extra: Label
 var unidos: Array = []
+var tit: Label
+var sub: Label
+var b_nueva: Button
+var b_jugar_aqui: Button
+var b_salir: Button
+var _tam_ui := Vector2.ZERO
 var _demo_t := 0.0
 var _res_t := 0.0
 var _seguir_demo: CocheSim
@@ -119,53 +125,42 @@ func _crear_ui() -> void:
 	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(menu)
-	var tit := _label_ui(menu, 84, Color(1, 0.78, 0.35), 12)
+	tit = _label_ui(menu, 80, Color(1, 0.78, 0.35), 12)
 	tit.text = "POLVO Y CHATARRA"
-	tit.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	tit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tit.position = Vector2(-500, 30)
-	tit.size = Vector2(1000, 100)
-	var sub := _label_ui(menu, 24, Color(1, 0.95, 0.85))
+	sub = _label_ui(menu, 24, Color(1, 0.95, 0.85))
 	sub.text = "Rally cutre del desierto · 100 coches · 60 segundos · v%d" % VERSION
-	sub.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.position = Vector2(-500, 128)
-	sub.size = Vector2(1000, 40)
-	l_unidos = _label_ui(menu, 28, Color.WHITE, 8)
-	l_unidos.set_anchors_preset(Control.PRESET_CENTER_LEFT)
-	l_unidos.position = Vector2(60, -110)
-	l_unidos.size = Vector2(620, 200)
-	l_menu_info = _label_ui(menu, 17, Color(0.95, 0.9, 0.8))
-	l_menu_info.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	l_unidos = _label_ui(menu, 26, Color.WHITE, 8)
+	l_menu_info = _label_ui(menu, 16, Color(0.95, 0.9, 0.8))
 	l_menu_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l_menu_info.position = Vector2(-620, -118)
-	l_menu_info.size = Vector2(1240, 110)
-	var nueva := Button.new()
-	nueva.text = "  Nueva partida (borra el progreso)  "
-	nueva.add_theme_font_size_override("font_size", 16)
-	nueva.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	nueva.position = Vector2(16, 16)
-	nueva.size = Vector2(330, 40)
-	nueva.pressed.connect(func():
+	l_menu_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b_nueva = Button.new()
+	b_nueva.text = "  Nueva partida (borra el progreso)  "
+	b_nueva.add_theme_font_size_override("font_size", 16)
+	b_nueva.pressed.connect(func():
 		Datos.nueva_partida()
 		_texto_menu())
-	menu.add_child(nueva)
+	menu.add_child(b_nueva)
+	b_jugar_aqui = Button.new()
+	b_jugar_aqui.text = "JUGAR EN ESTE MÓVIL"
+	b_jugar_aqui.add_theme_font_size_override("font_size", 26)
+	b_jugar_aqui.pressed.connect(func():
+		if not unidos.has("tactil") and unidos.size() < 4:
+			unidos.append("tactil")
+		_empezar_partida())
+	b_jugar_aqui.visible = DisplayServer.is_touchscreen_available()
+	menu.add_child(b_jugar_aqui)
 	b_actualizar = Button.new()
 	b_actualizar.visible = false
 	b_actualizar.add_theme_font_size_override("font_size", 20)
 	b_actualizar.add_theme_color_override("font_color", Color(0.5, 1, 0.5))
-	b_actualizar.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	b_actualizar.position = Vector2(-470, 16)
-	b_actualizar.size = Vector2(450, 46)
 	b_actualizar.pressed.connect(func(): OS.shell_open(_url_descarga))
 	menu.add_child(b_actualizar)
 
 	# panel online del menú
 	panel_online = Panel.new()
 	panel_online.add_theme_stylebox_override("panel", _caja(Color(0.08, 0.06, 0.05, 0.8)))
-	panel_online.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-	panel_online.position = Vector2(-500, -130)
-	panel_online.size = Vector2(450, 250)
 	menu.add_child(panel_online)
 	var t_on := _label_ui(panel_online, 26, Color(1, 0.8, 0.4))
 	t_on.text = "ONLINE (un jugador por móvil)"
@@ -206,24 +201,15 @@ func _crear_ui() -> void:
 	lobby.visible = false
 	ui.add_child(lobby)
 	l_lobby = _label_ui(lobby, 30, Color.WHITE, 6)
-	l_lobby.set_anchors_preset(Control.PRESET_CENTER)
 	l_lobby.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l_lobby.position = Vector2(-560, -260)
-	l_lobby.size = Vector2(1120, 400)
 	b_empezar = Button.new()
 	b_empezar.text = "¡EMPEZAR!"
 	b_empezar.add_theme_font_size_override("font_size", 30)
-	b_empezar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	b_empezar.position = Vector2(-160, -170)
-	b_empezar.size = Vector2(320, 64)
 	b_empezar.pressed.connect(_host_empezar)
 	lobby.add_child(b_empezar)
-	var b_salir := Button.new()
+	b_salir = Button.new()
 	b_salir.text = "Salir"
 	b_salir.add_theme_font_size_override("font_size", 22)
-	b_salir.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	b_salir.position = Vector2(20, -70)
-	b_salir.size = Vector2(160, 50)
 	b_salir.pressed.connect(func():
 		Red.cerrar()
 		_ir_menu())
@@ -235,24 +221,48 @@ func _crear_ui() -> void:
 	resultados.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	resultados.visible = false
 	ui.add_child(resultados)
-	l_res = _label_ui(resultados, 21, Color.WHITE, 4)
-	l_res.position = Vector2(50, 30)
-	l_res_jug = _label_ui(resultados, 28, Color(1, 0.85, 0.4), 6)
-	l_res_jug.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	l_res_jug.position = Vector2(-560, 50)
-	l_res_jug.size = Vector2(530, 500)
-	l_mercado = _label_ui(resultados, 17, Color(0.75, 0.9, 1.0), 4)
-	l_mercado.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	l_mercado.position = Vector2(50, -230)
-	l_mercado.size = Vector2(900, 220)
+	l_res = _label_ui(resultados, 20, Color.WHITE, 4)
+	l_res_jug = _label_ui(resultados, 26, Color(1, 0.85, 0.4), 6)
+	l_mercado = _label_ui(resultados, 16, Color(0.75, 0.9, 1.0), 4)
 
 	cargando = _label_ui(ui, 40, Color(1, 0.85, 0.5), 8)
 	cargando.text = "Generando desierto…"
-	cargando.set_anchors_preset(Control.PRESET_CENTER)
 	cargando.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cargando.position = Vector2(-500, -30)
-	cargando.size = Vector2(1000, 60)
 	cargando.visible = false
+
+
+## Coloca toda la interfaz fija según el tamaño real de la pantalla (vale para 16:9, 20:9, etc.)
+func _maquetar() -> void:
+	var t := get_viewport().get_visible_rect().size
+	if t == _tam_ui:
+		return
+	_tam_ui = t
+	var W := t.x
+	var H := t.y
+	for c in [menu, lobby, resultados]:
+		_poner(c, Vector2.ZERO, t)
+	_poner(b_nueva, Vector2(16, 14), Vector2(330, 40))
+	_poner(b_actualizar, Vector2(W - 476, 14), Vector2(460, 46))
+	_poner(tit, Vector2(0, 58), Vector2(W, 96))
+	_poner(sub, Vector2(0, 152), Vector2(W, 36))
+	var col_izq := minf(W * 0.5, 620.0)
+	_poner(l_unidos, Vector2(40, 210), Vector2(col_izq, 190))
+	_poner(b_jugar_aqui, Vector2(40, 410), Vector2(minf(col_izq, 440.0), 64))
+	_poner(panel_online, Vector2(W - 476, 205), Vector2(450, 250))
+	_poner(l_menu_info, Vector2(20, H - 96), Vector2(W - 40, 90))
+	_poner(l_lobby, Vector2(0, 50), Vector2(W, 440))
+	_poner(b_empezar, Vector2(W * 0.5 - 160, H - 160), Vector2(320, 64))
+	_poner(b_salir, Vector2(20, H - 70), Vector2(160, 50))
+	_poner(l_res, Vector2(40, 24), Vector2(W * 0.6, H * 0.6))
+	_poner(l_res_jug, Vector2(W - 540, 40), Vector2(520, H * 0.7))
+	_poner(l_mercado, Vector2(40, H - 230), Vector2(W * 0.6, 220))
+	_poner(cargando, Vector2(0, H * 0.5 - 30), Vector2(W, 60))
+
+
+func _poner(c: Control, pos: Vector2, tam: Vector2) -> void:
+	c.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	c.position = pos
+	c.size = tam
 
 
 func _label_ui(padre: Node, tam: int, col: Color, borde := 4) -> Label:
@@ -278,7 +288,7 @@ func _texto_menu() -> void:
 		else:
 			t += "J%d · pulsa ACEPTAR para unirte\n" % (i + 1)
 	l_unidos.text = t
-	var info := "Progreso guardado: carrera %d   ·   Unirse/empezar: Espacio (WASD) · Enter (flechas) · A del mando · tocar la pantalla\n" % (Datos.carrera_num + 1)
+	var info := "Progreso guardado: carrera %d   ·   Unirse/empezar: Espacio (WASD) · Enter (flechas) · A del mando · en el móvil, el botón JUGAR EN ESTE MÓVIL\n" % (Datos.carrera_num + 1)
 	info += "Quien ya está unido vuelve a pulsar ACEPTAR para empezar\n"
 	info += "Motor on/off: F · Ctrl · Y (mando)   ·   Repostar con garrafa (mantén): R · Shift · LB (mando)"
 	l_menu_info.text = info
@@ -327,7 +337,7 @@ func _ir_menu() -> void:
 	cargando.visible = false
 	lobby.visible = false
 	menu.visible = true
-	tactil.modo = "unirse"
+	tactil.modo = "oculto"
 	_texto_menu()
 	_nueva_carrera(randi(), Clima.Tipo.DESPEJADO, [], true)
 	_seguir_demo = carrera.ia[randi() % carrera.ia.size()]
@@ -822,6 +832,7 @@ func _colocar_vistas() -> void:
 # ------------------------------------------------------------------ bucle
 
 func _process(dt: float) -> void:
+	_maquetar()
 	_colocar_vistas()
 	match estado:
 		Estado.MENU:
@@ -897,8 +908,6 @@ func _menu_entrada() -> void:
 				return
 			elif unidos.size() < 4:
 				unidos.append(dev)
-				if dev == "tactil":
-					tactil.modo = "menu"
 				_texto_menu()
 		if Entrada.pulsado(dev, "atras") and unidos.has(dev):
 			unidos.erase(dev)
@@ -967,6 +976,16 @@ func _camaras(dt: float) -> void:
 # TODO-TESTEO: capturas automáticas de la vista
 func _capturar(dt: float) -> void:
 	if _captura == "":
+		return
+	if OS.get_environment("PYC_MENU") != "":   # TODO-TESTEO: capturas del menú y la sala
+		_captura_t += dt
+		if _captura_t > 3.0 and _captura_n == 0:
+			_captura_n = 1
+			get_viewport().get_texture().get_image().save_png("%s/menu.png" % _captura)
+			_online_crear()
+		elif _captura_t > 6.0 and _captura_n == 1:
+			get_viewport().get_texture().get_image().save_png("%s/sala.png" % _captura)
+			get_tree().quit()
 		return
 	if estado == Estado.GARAJE:
 		_captura_t += dt
