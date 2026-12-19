@@ -1,0 +1,239 @@
+extends Node
+## Online por internet sin servidor propio:
+## - Señalización con el servidor público de PeerJS (WebSocket) usando un código de sala.
+## - Conexión directa entre móviles con WebRTC (extensión webrtc-native).
+## El anfitrión (id 1) manda; cada cliente conduce su propio coche.
+
+signal estado(texto: String)
+signal conectado(id: int)
+signal desconectado(id: int)
+signal mensaje(de: int, datos: Dictionary)
+signal snapshot(datos: PackedByteArray)
+signal coche_remoto(de: int, datos: PackedByteArray)
+
+const SERVIDOR := "wss://0.peerjs.com:443/peerjs"
+const PREFIJO := "polvoychatarra-v1-"
+const LETRAS := "ABCDEFGHJKLMNPQRSTUVWXYZ"
+const ICE := {"iceServers": [
+	{"urls": ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"]},
+	{"urls": ["turn:openrelay.metered.ca:80", "turn:openrelay.metered.ca:443?transport=tcp"],
+		"username": "openrelayproject", "credential": "openrelayproject"},
+]}
+
+var servidor := SERVIDOR    # TODO-TESTEO: se puede cambiar con PYC_SENAL
+var ws := WebSocketPeer.new()
+var activo := false
+var es_host := false
+var codigo := ""
+var mi_pj := ""
+var mi_id := 1
+var mp: WebRTCMultiplayerPeer
+var conexiones := {}    # id -> {"rtc": WebRTCPeerConnection, "pj": String}
+var _latido := 0.0
+var _ws_abierto := false
+var _join_t := 0.0
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var s := OS.get_environment("PYC_SENAL")
+	if s != "":
+		servidor = s
+	multiplayer.peer_connected.connect(func(id): conectado.emit(id))
+	multiplayer.peer_disconnected.connect(func(id):
+		conexiones.erase(id)
+		desconectado.emit(id))
+
+
+func disponible() -> bool:
+	return ClassDB.class_exists("WebRTCPeerConnectionExtension") or ClassDB.class_exists("WebRTCLibPeerConnection")
+
+
+func crear_sala() -> void:
+	cerrar()
+	es_host = true
+	mi_id = 1
+	codigo = ""
+	for i in 4:
+		codigo += LETRAS[randi() % LETRAS.length()]
+	if OS.get_environment("PYC_CODIGO") != "":   # TODO-TESTEO
+		codigo = OS.get_environment("PYC_CODIGO")
+	mi_pj = PREFIJO + codigo
+	mp = WebRTCMultiplayerPeer.new()
+	mp.create_server()
+	multiplayer.multiplayer_peer = mp
+	activo = true
+	_abrir_ws()
+	estado.emit("Abriendo sala %s…" % codigo)
+
+
+func unirse(cod: String) -> void:
+	cerrar()
+	es_host = false
+	codigo = cod.strip_edges().to_upper()
+	mi_id = randi_range(2, 1 << 30)
+	mi_pj = PREFIJO + "c" + str(mi_id)
+	mp = WebRTCMultiplayerPeer.new()
+	mp.create_client(mi_id)
+	multiplayer.multiplayer_peer = mp
+	activo = true
+	_abrir_ws()
+	estado.emit("Buscando la sala %s…" % codigo)
+
+
+func cerrar() -> void:
+	if _ws_abierto or ws.get_ready_state() != WebSocketPeer.STATE_CLOSED:
+		ws.close()
+	_ws_abierto = false
+	for id in conexiones.keys():
+		conexiones[id]["rtc"].close()
+	conexiones.clear()
+	if mp:
+		mp.close()
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	activo = false
+	es_host = false
+
+
+func ids_conectados() -> Array:
+	return Array(multiplayer.get_peers())
+
+
+func _abrir_ws() -> void:
+	ws = WebSocketPeer.new()
+	var token := str(randi())
+	var url := "%s?key=peerjs&id=%s&token=%s&version=1.5.4" % [servidor, mi_pj, token]
+	var err := ws.connect_to_url(url)
+	if err != OK:
+		estado.emit("No se pudo conectar al servidor de salas (%d)" % err)
+
+
+func _process(dt: float) -> void:
+	if not activo:
+		return
+	ws.poll()
+	var st := ws.get_ready_state()
+	if st == WebSocketPeer.STATE_OPEN:
+		_ws_abierto = true
+		while ws.get_available_packet_count() > 0:
+			var txt := ws.get_packet().get_string_from_utf8()
+			var d = JSON.parse_string(txt)
+			if d is Dictionary:
+				_senal(d)
+		_latido -= dt
+		if _latido <= 0.0:
+			_latido = 5.0
+			_enviar_ws({"type": "HEARTBEAT"})
+		if not es_host and _join_t > 0.0:
+			_join_t -= dt
+			if _join_t <= 0.0 and not conexiones.has(1):
+				estado.emit("La sala %s no contesta" % codigo)
+	elif st == WebSocketPeer.STATE_CLOSED and _ws_abierto:
+		_ws_abierto = false
+		if ids_conectados().is_empty():
+			estado.emit("Se cortó la conexión con el servidor de salas")
+
+
+func _enviar_ws(d: Dictionary) -> void:
+	if ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		ws.send_text(JSON.stringify(d))
+
+
+func _senal(d: Dictionary) -> void:
+	var tipo: String = d.get("type", "")
+	var src: String = str(d.get("src", ""))
+	var pl = d.get("payload", {})
+	match tipo:
+		"OPEN":
+			if es_host:
+				estado.emit("Sala abierta: %s" % codigo)
+			else:
+				_nueva_conexion(1, PREFIJO + codigo)
+				_enviar_ws({"type": "OFFER", "dst": PREFIJO + codigo, "payload": {"k": "join", "id": mi_id}})
+				_join_t = 12.0
+				estado.emit("Llamando a la sala %s…" % codigo)
+		"ID-TAKEN":
+			if es_host:
+				crear_sala()
+			else:
+				unirse(codigo)
+		"ERROR":
+			estado.emit("Error del servidor de salas: %s" % str(pl.get("msg", "")) if pl is Dictionary else "Error del servidor de salas")
+		"EXPIRE":
+			if not es_host:
+				estado.emit("No existe la sala %s" % codigo)
+		"OFFER", "ANSWER", "CANDIDATE":
+			if not pl is Dictionary:
+				return
+			var k: String = pl.get("k", "")
+			if k == "join" and es_host:
+				var id := int(pl.get("id", 0))
+				if id < 2:
+					return
+				if conexiones.size() >= 3:
+					_enviar_ws({"type": "ANSWER", "dst": src, "payload": {"k": "llena"}})
+					return
+				var rtc := _nueva_conexion(id, src)
+				rtc.create_offer()
+			elif k == "llena":
+				estado.emit("La sala está llena (máximo 4)")
+			elif k == "sdp":
+				var id2 := 1 if not es_host else int(pl.get("id", 0))
+				if conexiones.has(id2):
+					conexiones[id2]["rtc"].set_remote_description(str(pl["t"]), str(pl["sdp"]))
+			elif k == "ice":
+				var id3 := 1 if not es_host else int(pl.get("id", 0))
+				if conexiones.has(id3):
+					conexiones[id3]["rtc"].add_ice_candidate(str(pl["m"]), int(pl["i"]), str(pl["n"]))
+
+
+func _nueva_conexion(id: int, pj: String) -> WebRTCPeerConnection:
+	var rtc := WebRTCPeerConnection.new()
+	rtc.initialize(ICE)
+	rtc.session_description_created.connect(func(t: String, sdp: String):
+		rtc.set_local_description(t, sdp)
+		_enviar_ws({"type": "OFFER" if t == "offer" else "ANSWER", "dst": pj,
+			"payload": {"k": "sdp", "t": t, "sdp": sdp, "id": mi_id}}))
+	rtc.ice_candidate_created.connect(func(m: String, i: int, n: String):
+		_enviar_ws({"type": "CANDIDATE", "dst": pj, "payload": {"k": "ice", "m": m, "i": i, "n": n, "id": mi_id}}))
+	mp.add_peer(rtc, id)
+	conexiones[id] = {"rtc": rtc, "pj": pj}
+	return rtc
+
+
+# ------------------------------------------------------------------ mensajes de juego
+
+func enviar(d: Dictionary, a := 0) -> void:
+	if not activo:
+		return
+	if a == 0:
+		_msg.rpc(d)
+	elif a == mi_id:
+		mensaje.emit(mi_id, d)
+	else:
+		_msg.rpc_id(a, d)
+
+
+func enviar_snapshot(b: PackedByteArray) -> void:
+	if activo and es_host:
+		_snap.rpc(b)
+
+
+func enviar_coche(b: PackedByteArray) -> void:
+	if activo and not es_host:
+		_coche.rpc_id(1, b)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _msg(d: Dictionary) -> void:
+	mensaje.emit(multiplayer.get_remote_sender_id(), d)
+
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func _snap(b: PackedByteArray) -> void:
+	snapshot.emit(b)
+
+
+@rpc("any_peer", "call_remote", "unreliable_ordered")
+func _coche(b: PackedByteArray) -> void:
+	coche_remoto.emit(multiplayer.get_remote_sender_id(), b)

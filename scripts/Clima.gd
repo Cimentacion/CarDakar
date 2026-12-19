@@ -1,0 +1,349 @@
+class_name Clima
+extends Node3D
+## Tiempo de la carrera: cielo, niebla, viento con rachas, remolinos de arena y rayos.
+## También aplica sus efectos a los coches (los levanta por los aires).
+
+enum Tipo {DESPEJADO, VENDAVAL, ARENA, TORMENTA}
+const NOMBRES := ["Despejado", "Vendaval", "Tormenta de arena", "Tormenta eléctrica"]
+const CONSEJOS := ["Sol y calor. Ideal para correr.",
+	"Rachas fuertes: el viento te empuja de lado.",
+	"Visibilidad mínima y remolinos que te sacan volando. El lastre y el antivuelco ayudan.",
+	"Lluvia y rayos. La arena mojada se hunde menos, pero agarra peor."]
+
+var tipo := Tipo.DESPEJADO
+var terreno: Terreno
+var rng := RandomNumberGenerator.new()
+var entorno: Environment
+var sol: DirectionalLight3D
+var cielo: ProceduralSkyMaterial
+var t := 0.0
+var n_racha := FastNoiseLite.new()
+var dir_base := Vector2(1, 0)
+var fuerza_base := 1.0
+var amplitud_racha := 1.0
+var viento := Vector2.ZERO
+var fuerza := 0.0
+var mult_agarre := 1.0
+var remolinos: Array = []   # {"pos": Vector2, "vel": Vector2, "vida": float, "nodo": Node3D}
+var rayo_t := 6.0
+var destello := 0.0
+var trueno_pendiente: Array = []   # [segundos, intensidad]
+var trueno := 0.0                  # lo lee el audio
+var _energia_sol := 1.0
+var _rayo_nodo: MeshInstance3D
+var _rayo_vida := 0.0
+var _comprobar_t := 0.0
+var color_niebla := Color.WHITE
+var remoto := false          # en un cliente online el viento, remolinos y rayos los manda el anfitrión
+signal rayo(pos: Vector3)
+
+
+func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
+	tipo = tp
+	terreno = ter
+	rng.seed = semilla
+	n_racha.seed = semilla
+	n_racha.frequency = 0.35
+	var ang := atan2(terreno.lado.z, terreno.lado.x) + rng.randf_range(-0.8, 0.8)
+	if rng.randf() < 0.5:
+		ang += PI
+	dir_base = Vector2(cos(ang), sin(ang))
+
+	entorno = Environment.new()
+	cielo = ProceduralSkyMaterial.new()
+	var sky := Sky.new()
+	sky.sky_material = cielo
+	entorno.background_mode = Environment.BG_SKY
+	entorno.sky = sky
+	entorno.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	entorno.ambient_light_energy = 0.45
+	entorno.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	entorno.tonemap_exposure = 0.9
+	entorno.adjustment_enabled = true
+	entorno.adjustment_saturation = 1.15
+	entorno.adjustment_contrast = 1.08
+	entorno.fog_enabled = true
+	entorno.fog_sky_affect = 0.7
+	var we := WorldEnvironment.new()
+	we.environment = entorno
+	add_child(we)
+
+	sol = DirectionalLight3D.new()
+	sol.rotation = Vector3(deg_to_rad(-38), rng.randf() * TAU, 0)
+	sol.shadow_enabled = sombras
+	sol.directional_shadow_max_distance = 45.0
+	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	add_child(sol)
+
+	match tipo:
+		Tipo.DESPEJADO:
+			_cielo(Color(0.2, 0.4, 0.78), Color(0.78, 0.72, 0.64), Color(1.0, 0.9, 0.76), 1.0, Color(0.8, 0.74, 0.66), 0.0011)
+			fuerza_base = 1.5
+			amplitud_racha = 1.5
+		Tipo.VENDAVAL:
+			_cielo(Color(0.42, 0.5, 0.62), Color(0.8, 0.68, 0.52), Color(1.0, 0.88, 0.7), 0.9, Color(0.78, 0.66, 0.5), 0.004)
+			fuerza_base = 8.0
+			amplitud_racha = 9.0
+		Tipo.ARENA:
+			_cielo(Color(0.66, 0.42, 0.22), Color(0.82, 0.52, 0.26), Color(1.0, 0.7, 0.4), 0.6, Color(0.78, 0.5, 0.26), 0.02)
+			fuerza_base = 13.0
+			amplitud_racha = 14.0
+			entorno.ambient_light_energy = 0.6
+		Tipo.TORMENTA:
+			_cielo(Color(0.13, 0.14, 0.18), Color(0.34, 0.33, 0.34), Color(0.7, 0.75, 0.9), 0.35, Color(0.3, 0.3, 0.33), 0.0075)
+			fuerza_base = 6.0
+			amplitud_racha = 6.0
+			mult_agarre = 0.85
+			terreno.poner_mojado(0.8)
+			entorno.ambient_light_energy = 0.55
+	_energia_sol = sol.light_energy
+	color_niebla = entorno.fog_light_color
+
+	_rayo_nodo = MeshInstance3D.new()
+	var mr := StandardMaterial3D.new()
+	mr.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mr.albedo_color = Color(0.85, 0.9, 1.0)
+	mr.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_rayo_nodo.material_override = mr
+	_rayo_nodo.visible = false
+	_rayo_nodo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_rayo_nodo)
+
+
+func _cielo(arriba: Color, horizonte: Color, luz: Color, energia: float, niebla: Color, densidad: float) -> void:
+	cielo.sky_top_color = arriba
+	cielo.sky_horizon_color = horizonte
+	cielo.ground_horizon_color = horizonte
+	cielo.ground_bottom_color = horizonte * 0.7
+	cielo.sun_angle_max = 20.0
+	sol.light_color = luz
+	sol.light_energy = energia
+	entorno.fog_light_color = niebla
+	entorno.fog_density = densidad
+
+
+func nombre() -> String:
+	return NOMBRES[tipo]
+
+
+## Partículas privadas que siguen a cada cámara
+func particulas_camara() -> Array:
+	var lista: Array = []
+	match tipo:
+		Tipo.VENDAVAL:
+			lista.append(Efectos.arena_viento(90, Color(0.88, 0.72, 0.5, 0.25)))
+		Tipo.ARENA:
+			lista.append(Efectos.arena_viento(260, Color(0.85, 0.56, 0.3, 0.45)))
+		Tipo.TORMENTA:
+			lista.append(Efectos.lluvia(420))
+	return lista
+
+
+func _process(dt: float) -> void:
+	t += dt
+	if not remoto:
+		var r := n_racha.get_noise_1d(t) * 0.5 + 0.5
+		fuerza = fuerza_base + r * r * amplitud_racha
+		var giro := n_racha.get_noise_1d(t * 0.3 + 100.0) * 0.5
+		viento = dir_base.rotated(giro) * fuerza
+
+	# relámpagos
+	if destello > 0.0:
+		destello = maxf(0.0, destello - dt * 5.0)
+	sol.light_energy = _energia_sol + destello * 3.5
+	entorno.fog_light_color = color_niebla.lerp(Color(0.8, 0.85, 1.0), destello * 0.6)
+	if _rayo_vida > 0.0:
+		_rayo_vida -= dt
+		_rayo_nodo.visible = _rayo_vida > 0.0 and fmod(_rayo_vida, 0.08) > 0.03
+	trueno = maxf(0.0, trueno - dt * 0.6)
+	for i in range(trueno_pendiente.size() - 1, -1, -1):
+		trueno_pendiente[i][0] -= dt
+		if trueno_pendiente[i][0] <= 0.0:
+			trueno = maxf(trueno, trueno_pendiente[i][1])
+			trueno_pendiente.remove_at(i)
+
+	for rm in remolinos:
+		var n: Node3D = rm["nodo"]
+		var p: Vector2 = rm["pos"]
+		n.position = Vector3(p.x, terreno.altura(p.x, p.y), p.y)
+		n.rotate_y(dt * 2.5)
+
+
+## Efectos sobre los coches. lideres_avance = avance del jugador más adelantado (para colocar remolinos)
+func aplicar(coches: Array, dt: float, lideres_avance: float, corriendo: bool) -> void:
+	if not corriendo:
+		return
+	# rachas que levantan a los coches ligeros
+	_comprobar_t -= dt
+	if _comprobar_t <= 0.0:
+		_comprobar_t = 0.5
+		for c: CocheSim in coches:
+			if not c.en_suelo or c.volcado_t > 0.0:
+				continue
+			var umbral := 13.0 + 7.0 * float(c.st["lastre"]) + 4.0 * float(c.st["antivuelco"])
+			var exceso := fuerza - umbral
+			if exceso > 0.0 and rng.randf() < 0.12 * exceso / 4.0:
+				var d3 := Vector3(viento.x, 0, viento.y).normalized()
+				c.lanzar(Vector3(0, 3.0 + exceso * 0.45, 0) + d3 * exceso * 0.5,
+					Vector3(rng.randf_range(-1, 1), rng.randf_range(-2, 2), rng.randf_range(-1, 1)) * (0.6 + exceso * 0.1),
+					"¡RÁFAGA! ¡VUELAS!")
+
+	if tipo == Tipo.ARENA:
+		_remolinos(coches, dt, lideres_avance)
+	if tipo == Tipo.TORMENTA and not remoto:
+		rayo_t -= dt
+		if rayo_t <= 0.0:
+			rayo_t = rng.randf_range(3.5, 8.0)
+			_rayo(coches)
+
+
+func _remolinos(coches: Array, dt: float, lideres_avance: float) -> void:
+	while remolinos.size() < 5 and not remoto:
+		var av := lideres_avance + rng.randf_range(30.0, 170.0)
+		var la := rng.randf_range(-80.0, 80.0)
+		var p := terreno.punto(av, la)
+		remolinos.append({"pos": Vector2(p.x, p.z), "vel": Vector2.from_angle(rng.randf() * TAU) * 2.0,
+			"vida": rng.randf_range(18.0, 30.0), "nodo": _nodo_remolino()})
+	for i in range(remolinos.size() - 1, -1, -1):
+		var rm: Dictionary = remolinos[i]
+		rm["vida"] -= dt
+		var c2: Vector2 = terreno.a_carrera(rm["pos"].x, rm["pos"].y)
+		if remoto:
+			continue
+		if rm["vida"] <= 0.0 or c2.x < lideres_avance - 120.0:
+			rm["nodo"].queue_free()
+			remolinos.remove_at(i)
+			continue
+		rm["vel"] = (rm["vel"] as Vector2).rotated(rng.randf_range(-0.6, 0.6) * dt)
+		rm["pos"] += (rm["vel"] + viento * 0.15) * dt
+	for c: CocheSim in coches:
+		if c.volcado_t > 0.0:
+			continue
+		var p2 := Vector2(c.pos.x, c.pos.z)
+		for rm in remolinos:
+			var d: float = p2.distance_to(rm["pos"])
+			if d < 9.0:
+				var k := (1.0 - d / 9.0) / float(c.st["masa"])
+				var hacia: Vector2 = (rm["pos"] - p2).normalized()
+				var tang := Vector2(-hacia.y, hacia.x)
+				var imp := Vector3(tang.x * 9.0 + hacia.x * 3.0, 22.0, tang.y * 9.0 + hacia.y * 3.0) * k * dt
+				if c.en_suelo:
+					if k > 0.25:
+						c.lanzar(Vector3(0, 6.0 * k, 0) + imp * 10.0, Vector3(0, 6.0 * k, rng.randf_range(-2, 2)), "¡REMOLINO!")
+				else:
+					c.vel += imp
+					c.giro_aire.y += 5.0 * k * dt
+
+
+func _nodo_remolino() -> Node3D:
+	var n := Node3D.new()
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 7.0
+	cm.bottom_radius = 1.6
+	cm.height = 32.0
+	cm.radial_segments = 14
+	cm.rings = 4
+	cm.cap_top = false
+	cm.cap_bottom = false
+	mi.mesh = cm
+	mi.position.y = 16.0
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
+uniform vec4 color : source_color = vec4(0.82, 0.58, 0.32, 0.55);
+float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float n(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f*f*(3.0-2.0*f);
+	return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+void fragment(){
+	vec2 uv = UV * vec2(6.0, 3.0) + vec2(TIME * 1.7, -TIME * 0.6);
+	float a = n(uv) * 0.6 + n(uv * 2.3) * 0.4;
+	float borde = smoothstep(0.0, 0.15, UV.y) * smoothstep(1.0, 0.7, UV.y);
+	ALBEDO = color.rgb;
+	ALPHA = color.a * smoothstep(0.35, 0.8, a) * borde;
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(mi)
+	add_child(n)
+	return n
+
+
+func _rayo(coches: Array) -> void:
+	if coches.is_empty():
+		return
+	var objetivo: CocheSim = coches[rng.randi() % coches.size()]
+	var off := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, 16.0)
+	var x := objetivo.pos.x + off.x
+	var z := objetivo.pos.z + off.y
+	var y := terreno.altura(x, z)
+	rayo_en(Vector3(x, y, z), coches)
+	rayo.emit(Vector3(x, y, z))
+
+
+## Cae un rayo en "p": lo dibuja y lanza a los coches de la lista que estén cerca
+func rayo_en(p: Vector3, coches: Array) -> void:
+	var x := p.x
+	var z := p.z
+	_dibujar_rayo(p)
+	destello = 1.0
+	trueno_pendiente.append([rng.randf_range(0.2, 1.2), 1.0])
+	for c: CocheSim in coches:
+		var d := Vector2(c.pos.x - x, c.pos.z - z).length()
+		if d < 6.0 and c.volcado_t <= 0.0:
+			var dirx := Vector2(c.pos.x - x, c.pos.z - z).normalized()
+			c.lanzar(Vector3(dirx.x * 6.0, 9.0, dirx.y * 6.0),
+				Vector3(rng.randf_range(-3, 3), rng.randf_range(-3, 3), rng.randf_range(-3, 3)), "¡RAYO!")
+
+
+func _dibujar_rayo(suelo: Vector3) -> void:
+	var s := SurfaceTool.new()
+	s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var p := suelo + Vector3(rng.randf_range(-10, 10), 120.0, rng.randf_range(-10, 10))
+	var pasos := 12
+	for i in pasos:
+		var k := float(i + 1) / pasos
+		var sig := p.lerp(suelo, 1.0 / float(pasos - i))
+		if i < pasos - 1:
+			sig += Vector3(rng.randf_range(-4, 4), 0, rng.randf_range(-4, 4)) * (1.0 - k)
+		var w := 0.6 * (1.2 - k * 0.6)
+		for eje in [Vector3(w, 0, 0), Vector3(0, 0, w)]:
+			s.add_vertex(p - eje)
+			s.add_vertex(p + eje)
+			s.add_vertex(sig + eje)
+			s.add_vertex(p - eje)
+			s.add_vertex(sig + eje)
+			s.add_vertex(sig - eje)
+		p = sig
+	_rayo_nodo.mesh = s.commit()
+	_rayo_vida = 0.35
+	_rayo_nodo.visible = true
+
+
+# ------------------------------------------------------------------ red
+
+func estado_red() -> PackedFloat32Array:
+	var a := PackedFloat32Array([viento.x, viento.y, fuerza, float(remolinos.size())])
+	for rm in remolinos:
+		a.append(rm["pos"].x)
+		a.append(rm["pos"].y)
+	return a
+
+
+func aplicar_red(a: PackedFloat32Array, desde: int) -> int:
+	viento = Vector2(a[desde], a[desde + 1])
+	fuerza = a[desde + 2]
+	var n := int(a[desde + 3])
+	var i := desde + 4
+	while remolinos.size() < n:
+		remolinos.append({"pos": Vector2.ZERO, "vel": Vector2.ZERO, "vida": 99.0, "nodo": _nodo_remolino()})
+	while remolinos.size() > n:
+		remolinos.pop_back()["nodo"].queue_free()
+	for k in n:
+		remolinos[k]["pos"] = Vector2(a[i], a[i + 1])
+		i += 2
+	return i

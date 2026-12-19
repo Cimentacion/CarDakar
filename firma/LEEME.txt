@@ -1,0 +1,4 @@
+Clave con la que se firma el APK de Polvo y Chatarra.
+Alias: androiddebugkey   Contraseña del almacén y de la clave: android
+GUARDALA: si una versión nueva se firma con otra clave, Android no deja instalarla encima
+y habría que desinstalar (se perdería la partida guardada).

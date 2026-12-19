@@ -1,0 +1,158 @@
+class_name Efectos
+extends RefCounted
+## Partículas compartidas: humo de escape, polvo de ruedas, arena con viento y lluvia.
+
+static var _tex_suave: GradientTexture2D
+
+
+static func tex_suave() -> GradientTexture2D:
+	if _tex_suave == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.set_color(1, Color(1, 1, 1, 0))
+		_tex_suave = GradientTexture2D.new()
+		_tex_suave.gradient = g
+		_tex_suave.fill = GradientTexture2D.FILL_RADIAL
+		_tex_suave.fill_from = Vector2(0.5, 0.5)
+		_tex_suave.fill_to = Vector2(0.5, 0.0)
+		_tex_suave.width = 64
+		_tex_suave.height = 64
+	return _tex_suave
+
+
+static func _mat_billboard(tex: Texture2D) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = tex
+	m.disable_receive_shadows = true
+	return m
+
+
+static func _rampa(a: Color, b: Color) -> GradientTexture1D:
+	var g := Gradient.new()
+	g.set_color(0, a)
+	g.set_color(1, b)
+	var t := GradientTexture1D.new()
+	t.gradient = g
+	return t
+
+
+static func _curva(a: float, b: float) -> CurveTexture:
+	var c := Curve.new()
+	c.add_point(Vector2(0, a))
+	c.add_point(Vector2(1, b))
+	var t := CurveTexture.new()
+	t.curve = c
+	return t
+
+
+static func humo(cantidad := 48) -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.amount = cantidad
+	p.lifetime = 2.6
+	p.local_coords = false
+	p.visibility_aabb = AABB(Vector3(-40, -10, -40), Vector3(80, 40, 80))
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0, 1, 0)
+	pm.spread = 25.0
+	pm.initial_velocity_min = 0.8
+	pm.initial_velocity_max = 1.8
+	pm.gravity = Vector3(0, 0.7, 0)
+	pm.damping_min = 0.6
+	pm.damping_max = 1.2
+	pm.scale_min = 0.7
+	pm.scale_max = 1.3
+	pm.scale_curve = _curva(0.35, 3.2)
+	pm.color_ramp = _rampa(Color(0.16, 0.15, 0.15, 0.75), Color(0.45, 0.43, 0.42, 0.0))
+	p.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.9, 0.9)
+	q.material = _mat_billboard(tex_suave())
+	p.draw_pass_1 = q
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
+
+
+static func polvo() -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.amount = 40
+	p.lifetime = 1.6
+	p.local_coords = false
+	p.visibility_aabb = AABB(Vector3(-30, -10, -30), Vector3(60, 30, 60))
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(1.0, 0.1, 0.3)
+	pm.direction = Vector3(0, 1, -0.5)
+	pm.spread = 40.0
+	pm.initial_velocity_min = 1.0
+	pm.initial_velocity_max = 2.5
+	pm.gravity = Vector3(0, -1.0, 0)
+	pm.damping_min = 1.0
+	pm.damping_max = 2.0
+	pm.scale_curve = _curva(0.5, 2.6)
+	pm.color_ramp = _rampa(Color(0.85, 0.68, 0.45, 0.55), Color(0.85, 0.7, 0.5, 0.0))
+	p.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(1.2, 1.2)
+	q.material = _mat_billboard(tex_suave())
+	p.draw_pass_1 = q
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
+
+
+## Arena volando alrededor de una cámara (capa privada del jugador)
+static func arena_viento(cantidad: int, color: Color) -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.amount = cantidad
+	p.lifetime = 1.4
+	p.local_coords = false
+	p.visibility_aabb = AABB(Vector3(-60, -30, -60), Vector3(120, 60, 120))
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(22, 6, 22)
+	pm.direction = Vector3(1, 0, 0)
+	pm.spread = 8.0
+	pm.initial_velocity_min = 10.0
+	pm.initial_velocity_max = 18.0
+	pm.gravity = Vector3(0, -0.5, 0)
+	pm.scale_min = 0.6
+	pm.scale_max = 1.6
+	pm.color_ramp = _rampa(color, Color(color.r, color.g, color.b, 0.0))
+	p.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(1.6, 1.6)
+	q.material = _mat_billboard(tex_suave())
+	p.draw_pass_1 = q
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
+
+
+static func lluvia(cantidad: int) -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.amount = cantidad
+	p.lifetime = 0.9
+	p.local_coords = false
+	p.visibility_aabb = AABB(Vector3(-40, -30, -40), Vector3(80, 60, 80))
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(18, 2, 18)
+	pm.direction = Vector3(0, -1, 0)
+	pm.spread = 3.0
+	pm.initial_velocity_min = 22.0
+	pm.initial_velocity_max = 26.0
+	pm.gravity = Vector3(0, -9.8, 0)
+	p.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.03, 0.9)
+	var m := StandardMaterial3D.new()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	m.albedo_color = Color(0.75, 0.8, 0.9, 0.45)
+	q.material = m
+	p.draw_pass_1 = q
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
