@@ -12,10 +12,10 @@ signal snapshot(datos: PackedByteArray)
 signal coche_remoto(de: int, datos: PackedByteArray)
 
 const SERVIDOR := "wss://0.peerjs.com:443/peerjs"
-const PREFIJO := "polvoychatarra-v1-"
+const PREFIJO := "polvoychatarra-v2-"
 const LETRAS := "ABCDEFGHJKLMNPQRSTUVWXYZ"
 const ICE := {"iceServers": [
-	{"urls": ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"]},
+	{"urls": ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302", "stun:stun.cloudflare.com:3478"]},
 	{"urls": ["turn:openrelay.metered.ca:80", "turn:openrelay.metered.ca:443?transport=tcp"],
 		"username": "openrelayproject", "credential": "openrelayproject"},
 ]}
@@ -139,8 +139,17 @@ func _enviar_ws(d: Dictionary) -> void:
 		ws.send_text(JSON.stringify(d))
 
 
+## El servidor de PeerJS solo reenvía mensajes con su formato exacto (si no, corta la conexión),
+## así que nuestros mensajes de señalización van como texto dentro de un "candidato" válido.
+func _enviar_senal(dst: String, obj: Dictionary) -> void:
+	_enviar_ws({"type": "CANDIDATE", "dst": dst, "payload": {"type": "data", "connectionId": "dc_polvo",
+		"candidate": {"candidate": JSON.stringify(obj), "sdpMid": "0", "sdpMLineIndex": 0}}})
+
+
 func _senal(d: Dictionary) -> void:
 	var tipo: String = d.get("type", "")
+	if OS.get_environment("PYC_ONLINE") != "":   # TODO-TESTEO
+		print("[red %s] <- %s %s" % ["host" if es_host else "cli", tipo, str(d.get("payload", {})).left(80)])
 	var src: String = str(d.get("src", ""))
 	var pl = d.get("payload", {})
 	match tipo:
@@ -149,7 +158,7 @@ func _senal(d: Dictionary) -> void:
 				estado.emit("Sala abierta: %s" % codigo)
 			else:
 				_nueva_conexion(1, PREFIJO + codigo)
-				_enviar_ws({"type": "OFFER", "dst": PREFIJO + codigo, "payload": {"k": "join", "id": mi_id}})
+				_enviar_senal(PREFIJO + codigo, {"k": "join", "id": mi_id})
 				_join_t = 12.0
 				estado.emit("Llamando a la sala %s…" % codigo)
 		"ID-TAKEN":
@@ -165,13 +174,18 @@ func _senal(d: Dictionary) -> void:
 		"OFFER", "ANSWER", "CANDIDATE":
 			if not pl is Dictionary:
 				return
-			var k: String = pl.get("k", "")
+			var cand = pl.get("candidate", {})
+			if cand is Dictionary and cand.has("candidate"):
+				var dentro = JSON.parse_string(str(cand["candidate"]))
+				if dentro is Dictionary:
+					pl = dentro
+			var k: String = str(pl.get("k", ""))
 			if k == "join" and es_host:
 				var id := int(pl.get("id", 0))
 				if id < 2:
 					return
 				if conexiones.size() >= 3:
-					_enviar_ws({"type": "ANSWER", "dst": src, "payload": {"k": "llena"}})
+					_enviar_senal(src, {"k": "llena"})
 					return
 				var rtc := _nueva_conexion(id, src)
 				rtc.create_offer()
@@ -192,10 +206,9 @@ func _nueva_conexion(id: int, pj: String) -> WebRTCPeerConnection:
 	rtc.initialize(ICE)
 	rtc.session_description_created.connect(func(t: String, sdp: String):
 		rtc.set_local_description(t, sdp)
-		_enviar_ws({"type": "OFFER" if t == "offer" else "ANSWER", "dst": pj,
-			"payload": {"k": "sdp", "t": t, "sdp": sdp, "id": mi_id}}))
+		_enviar_senal(pj, {"k": "sdp", "t": t, "sdp": sdp, "id": mi_id}))
 	rtc.ice_candidate_created.connect(func(m: String, i: int, n: String):
-		_enviar_ws({"type": "CANDIDATE", "dst": pj, "payload": {"k": "ice", "m": m, "i": i, "n": n, "id": mi_id}}))
+		_enviar_senal(pj, {"k": "ice", "m": m, "i": i, "n": n, "id": mi_id}))
 	mp.add_peer(rtc, id)
 	conexiones[id] = {"rtc": rtc, "pj": pj}
 	return rtc
