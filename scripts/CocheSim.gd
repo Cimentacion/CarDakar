@@ -219,14 +219,14 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	# atascos en arena blanda
 	var empujando := motor_on and (gas > 0.1 or freno > 0.1)
 	if s > 0.5 and absf(vf) < 0.7 and empujando:
-		atasco = minf(1.6, atasco + dt * s * arena_k * 1.4)
+		atasco = minf(1.6, atasco + dt * s * arena_k * 1.4 * (1.0 - 0.25 * float(st.get("dif", 0.0))))
 	elif absf(vf) > 1.5:
 		atasco = maxf(0.0, atasco - dt)
 	if atasco >= 1.0:
 		vf = clampf(vf, -0.35, 0.35)
 		var sentido := 1.0 if gas > 0.5 else (-1.0 if freno > 0.5 else 0.0)
 		if sentido != 0.0 and sentido != ultimo_sentido:
-			meneo += 0.3
+			meneo += 0.3 + 0.12 * float(st.get("dif", 0.0))
 			ultimo_sentido = sentido
 		meneo = maxf(0.0, meneo - dt * 0.12)
 		if meneo >= 1.0:
@@ -339,11 +339,11 @@ func _aterrizar(t: Terreno, impacto: float) -> void:
 	if base.y.dot(n) < 0.35:
 		volcar()
 		return
-	var aguante := 3.0 + float(st["susp"]) * 1.6
+	var aguante := 3.0 + float(st["susp"]) * 1.6 + float(st.get("bajos", 0.0)) * 1.2
 	golpe = clampf(impacto / 9.0, 0.0, 1.0)
 	if impacto > aguante:
 		var dano := impacto - aguante
-		var k := clampf(1.0 - dano * 0.12, 0.3, 1.0)
+		var k := clampf(1.0 - dano * 0.12 / (1.0 + 0.5 * float(st.get("bajos", 0.0))), 0.3, 1.0)
 		vel.x *= k
 		vel.z *= k
 		avisar("¡CASTAÑAZO!", 1.0)

@@ -22,7 +22,7 @@ func _ready() -> void:
 
 func vacio() -> Dictionary:
 	return {"gas": 0.0, "freno": 0.0, "giro": 0.0, "aceptar": false, "atras": false,
-		"arriba": false, "abajo": false, "motor": false, "repostar": false}
+		"arriba": false, "abajo": false, "izq": false, "der": false, "motor": false, "repostar": false}
 
 
 func _process(_dt: float) -> void:
@@ -46,6 +46,8 @@ func _leer(dev: String) -> Dictionary:
 			e["atras"] = _k(KEY_Q)
 			e["arriba"] = _k(KEY_W)
 			e["abajo"] = _k(KEY_S)
+			e["izq"] = _k(KEY_A)
+			e["der"] = _k(KEY_D)
 			e["motor"] = _k(KEY_F)
 			e["repostar"] = _k(KEY_R)
 		"teclado2":
@@ -56,6 +58,8 @@ func _leer(dev: String) -> Dictionary:
 			e["atras"] = _k(KEY_BACKSPACE)
 			e["arriba"] = _k(KEY_UP)
 			e["abajo"] = _k(KEY_DOWN)
+			e["izq"] = _k(KEY_LEFT)
+			e["der"] = _k(KEY_RIGHT)
 			e["motor"] = _k(KEY_CTRL)
 			e["repostar"] = _k(KEY_SHIFT)
 		"tactil":
@@ -82,6 +86,8 @@ func _leer(dev: String) -> Dictionary:
 			e["atras"] = b
 			e["arriba"] = Input.is_joy_button_pressed(id, JOY_BUTTON_DPAD_UP) or ay < -0.6
 			e["abajo"] = Input.is_joy_button_pressed(id, JOY_BUTTON_DPAD_DOWN) or ay > 0.6
+			e["izq"] = izq or ax < -0.6
+			e["der"] = der or ax > 0.6
 			e["motor"] = Input.is_joy_button_pressed(id, JOY_BUTTON_Y)
 			e["repostar"] = Input.is_joy_button_pressed(id, JOY_BUTTON_LEFT_SHOULDER)
 	return e

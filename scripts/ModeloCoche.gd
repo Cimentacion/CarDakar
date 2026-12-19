@@ -118,6 +118,24 @@ static func _cuerpo(s: SurfaceTool, mej: Dictionary, col: Color, oxido: bool, n_
 	# lastre: sacos atrás
 	for i in la:
 		caja(s, Vector3(-0.45 + i * 0.45, bajo + 0.7, -1.6), Vector3(0.4, 0.3, 0.45), Color(0.6, 0.5, 0.33))
+	# piezas que se ven: alerón, protección de bajos y algunos motores
+	var al := int(mej.get("aleron", 0))
+	if al > 0:
+		caja(s, Vector3(0, techo + 0.55 + 0.1 * al, -1.75), Vector3(1.7, 0.06, 0.45 + 0.1 * al), oscuro)
+		caja(s, Vector3(0.7, techo + 0.3, -1.75), Vector3(0.06, 0.5 + 0.2 * al, 0.2), gris)
+		caja(s, Vector3(-0.7, techo + 0.3, -1.75), Vector3(0.06, 0.5 + 0.2 * al, 0.2), gris)
+	if int(mej.get("bajos", 0)) > 0:
+		caja(s, Vector3(0, bajo - 0.04, 0.9), Vector3(1.5, 0.06, 1.8), Color(0.55, 0.56, 0.58))
+	match str(mej.get("motor_tipo", "bici")):
+		"v8":
+			caja(s, Vector3(0, bajo + 0.75, 1.1), Vector3(0.6, 0.3, 0.6), Color(0.75, 0.75, 0.78))
+			caja(s, Vector3(0, bajo + 0.95, 1.1), Vector3(0.45, 0.12, 0.4), oscuro)
+		"dakar":
+			caja(s, Vector3(0, techo + 0.75, 0.3), Vector3(1.4, 0.12, 0.2), Color(0.95, 0.95, 0.85))
+		"rotativo":
+			caja(s, Vector3(0, bajo + 0.58, 1.3), Vector3(1.0, 0.04, 0.9), Color(0.9, 0.9, 0.9))
+		"tractor":
+			caja(s, Vector3(0.6, bajo + 0.9, 1.4), Vector3(0.14, 0.7, 0.14), oscuro)
 	# garrafas atadas en la baca y en los laterales
 	var huecos_g := [Vector3(-0.45, techo + 0.92, 0.2), Vector3(0.45, techo + 0.92, 0.2),
 		Vector3(-0.98, bajo + 0.75, -1.0), Vector3(0.98, bajo + 0.75, -1.0)]

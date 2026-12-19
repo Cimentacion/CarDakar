@@ -69,6 +69,8 @@ func _process(_dt: float) -> void:
 						"arriba": t["arriba"] = true
 						"abajo": t["abajo"] = true
 						"aceptar": t["aceptar"] = true
+						"tab_izq": t["izq"] = true
+						"tab_der": t["der"] = true
 						"motor": t["motor"] = true
 						"repostar": t["repostar"] = true
 	t["giro"] = clampf(t["giro"], -1.0, 1.0)

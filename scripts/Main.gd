@@ -155,7 +155,7 @@ func _crear_ui() -> void:
 	b_actualizar.visible = false
 	b_actualizar.add_theme_font_size_override("font_size", 20)
 	b_actualizar.add_theme_color_override("font_color", Color(0.5, 1, 0.5))
-	b_actualizar.pressed.connect(func(): OS.shell_open(_url_descarga))
+	b_actualizar.pressed.connect(_actualizar)
 	menu.add_child(b_actualizar)
 
 	# panel online del menú
@@ -326,6 +326,44 @@ func _comprobar_actualizacion(n := 0) -> void:
 	h.request(URLS_RELEASE[n], ["Accept: application/vnd.github+json"])
 
 
+var _descarga: HTTPRequest
+var _intentos_instalar := 0
+
+
+## Android: descarga el APK nuevo y abre el instalador (se instala encima, la partida se conserva).
+## Si algo falla, abre el enlace en el navegador.
+func _actualizar() -> void:
+	if not OS.has_feature("android") or _intentos_instalar >= 2:
+		OS.shell_open(_url_descarga)
+		return
+	var ruta := OS.get_user_data_dir().path_join("actualizacion.apk")
+	if _intentos_instalar == 1 and FileAccess.file_exists(ruta):
+		_intentos_instalar = 2
+		if OS.shell_open(ruta) != OK:
+			OS.shell_open(_url_descarga)
+		return
+	if _descarga:
+		return
+	_descarga = HTTPRequest.new()
+	add_child(_descarga)
+	_descarga.download_file = ruta
+	b_actualizar.disabled = true
+	_descarga.request_completed.connect(func(res: int, cod: int, _c, _b):
+		_descarga.queue_free()
+		_descarga = null
+		b_actualizar.disabled = false
+		if res == HTTPRequest.RESULT_SUCCESS and cod == 200:
+			_intentos_instalar = 1
+			b_actualizar.text = "Instalar actualización (toca si no se abre)"
+			if OS.shell_open(ruta) != OK:
+				_intentos_instalar = 2
+				OS.shell_open(_url_descarga)
+		else:
+			_intentos_instalar = 2
+			b_actualizar.text = "Falló la descarga: abrir en el navegador")
+	_descarga.request(_url_descarga)
+
+
 # ------------------------------------------------------------------ estados comunes
 
 func _ir_menu() -> void:
@@ -393,8 +431,8 @@ func _entrar_garaje() -> void:
 			v["garaje"].visible = true
 			v["garaje"].listo = false
 		v["hud"].mostrar_carrera(false)
-	var hay_tactil := unidos.has("tactil") or (modo != "local" and DisplayServer.is_touchscreen_available())
-	tactil.modo = "menu" if hay_tactil else "oculto"
+	# en el garaje se toca directamente en las pestañas y piezas
+	tactil.modo = "oculto"
 
 
 # ------------------------------------------------------------------ modo local
@@ -833,6 +871,8 @@ func _colocar_vistas() -> void:
 
 func _process(dt: float) -> void:
 	_maquetar()
+	if _descarga and _descarga.get_body_size() > 0:
+		b_actualizar.text = "Descargando… %d %%" % int(100.0 * _descarga.get_downloaded_bytes() / _descarga.get_body_size())
 	_colocar_vistas()
 	match estado:
 		Estado.MENU:
@@ -912,6 +952,17 @@ func _menu_entrada() -> void:
 		if Entrada.pulsado(dev, "atras") and unidos.has(dev):
 			unidos.erase(dev)
 			_texto_menu()
+
+
+func _input(ev: InputEvent) -> void:
+	# toques y clics en el garaje: se mandan a la vista donde caen
+	if estado == Estado.GARAJE and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+		for v in vistas:
+			var cont: SubViewportContainer = v["cont"]
+			var r := Rect2(cont.position, cont.size)
+			if v["garaje"] and r.has_point(ev.position) and r.size.x > 1.0:
+				var g: GarajeUI = v["garaje"]
+				g.pulsar((ev.position - cont.position) / r.size * g.size)
 
 
 func _unhandled_input(ev: InputEvent) -> void:
