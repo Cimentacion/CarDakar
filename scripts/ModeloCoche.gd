@@ -365,11 +365,13 @@ static func _cuerpo(s: SurfaceTool, cfg: Dictionary, detalle: bool) -> Dictionar
 					bloque(s, Vector3(lx, tt + 0.06, lz), Vector3(0.05, 0.12, 0.05), GRIS)
 			for lz in [0.55, 0.0, -0.6, -1.2, -1.8]:
 				bloque(s, Vector3(0, tt + 0.14, lz), Vector3(1.48, 0.035, 0.05), GRIS)
-			info["escapes"] = [Vector3(-0.6, y0 - 0.05, -2.08)]
+			# tubo de escape bajo el paragolpes trasero, a la izquierda
+			bloque(s, Vector3(-0.6, y0 - 0.06, -2.05), Vector3(0.1, 0.1, 0.32), Color(0.16, 0.15, 0.15))
+			bloque(s, Vector3(-0.6, y0 - 0.06, -2.22), Vector3(0.12, 0.12, 0.04), Color(0.05, 0.05, 0.05))
+			info["escapes"] = [Vector3(-0.6, y0 - 0.06, -2.26)]
 			info["largo"] = 4.1
 			info["ancho"] = an
 			info["ruedas"] = [Vector3(0.92, r, 1.35), Vector3(-0.92, r, 1.35), Vector3(0.92, r, -1.35), Vector3(-0.92, r, -1.35)]
-			info["escapes"] = [Vector3(-0.95, info["techo"] + 0.3, 0.5)]
 			info["largo"] = 4.0
 			info["ancho"] = 1.8
 		"buggy":
