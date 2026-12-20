@@ -119,7 +119,7 @@ func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 	entorno.adjustment_saturation = 1.08
 	entorno.adjustment_contrast = 1.1
 	entorno.fog_enabled = true
-	entorno.fog_sky_affect = 0.15
+	entorno.fog_sky_affect = 0.4
 	var we := WorldEnvironment.new()
 	we.environment = entorno
 	add_child(we)
@@ -133,12 +133,12 @@ func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 
 	match tipo:
 		Tipo.DESPEJADO:
-			_cielo(Color(0.08, 0.27, 0.7), Color(0.72, 0.84, 0.95), Color(1.0, 0.88, 0.72), 0.95, Color(0.86, 0.74, 0.62), 0.00055,
+			_cielo(Color(0.08, 0.27, 0.7), Color(0.72, 0.84, 0.95), Color(1.0, 0.88, 0.72), 0.95, Color(0.84, 0.8, 0.74), 0.0016,
 				Color(0.3, 0.55, 0.9), Color(0.96, 0.88, 0.74), 0.35)
 			fuerza_base = 1.5
 			amplitud_racha = 1.5
 		Tipo.VENDAVAL:
-			_cielo(Color(0.2, 0.38, 0.66), Color(0.82, 0.78, 0.7), Color(1.0, 0.9, 0.74), 0.95, Color(0.8, 0.72, 0.6), 0.0038,
+			_cielo(Color(0.2, 0.38, 0.66), Color(0.82, 0.78, 0.7), Color(1.0, 0.9, 0.74), 0.95, Color(0.8, 0.74, 0.64), 0.0042,
 				Color(0.45, 0.6, 0.8), Color(0.9, 0.76, 0.56), 0.6)
 			fuerza_base = 8.0
 			amplitud_racha = 9.0

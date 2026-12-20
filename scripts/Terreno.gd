@@ -214,10 +214,10 @@ void fragment() {
 	float rax = lum(texture(tex_arena, uva + vec2(e * 3.0, 0.0)).rgb);
 	float ray = lum(texture(tex_arena, uva + vec2(0.0, e * 3.0)).rgb);
 	float ra2 = lum(texture(tex_arena, ua / 31.0 + vec2(0.3, 0.6)).rgb);
-	float rip = clamp(mix(ra, ra2, 0.25) / 0.4, 0.55, 1.45);
-	float fuerza = (1.0 - ham) * (0.6 + 0.4 * n2) * smoothstep(0.2, 0.9, wnor.y);
+	float rip = clamp(mix(ra, ra2, 0.25) / 0.4, 0.7, 1.3);
+	float fuerza = (1.0 - ham) * (0.6 + 0.4 * n2) * smoothstep(0.6, 0.95, wnor.y);
 	// relieve de los rizos sacado del brillo de la foto (la cresta clara mira al sol)
-	vec2 grad = vec2(ra - rax, ra - ray) * 6.0;
+	vec2 grad = vec2(ra - rax, ra - ray) * 4.0;
 	vec2 gw = grad.x * vec2(0.82, -0.57) + grad.y * vec2(0.57, 0.82);
 	vec3 nw = normalize(wnor + (vec3(eje.x, 0.0, eje.y) * gw.x + vec3(perp.x, 0.0, perp.y) * gw.y) * fuerza);
 	nw = normalize(nw + vec3(n2 - 0.5, 0.0, n3 - 0.5) * 0.7 * roca);
@@ -227,12 +227,12 @@ void fragment() {
 	c *= mix(vec3(0.93, 0.9, 0.88), vec3(1.07, 1.04, 0.98), nm);
 	// zonas de arena naranja intensa (erg rojo) y otras más pálidas
 	float naranja = smoothstep(0.42, 0.66, texture(ruido, wpos.xz * 0.0023 + vec2(0.13, 0.77)).r) * (1.0 - ham);
-	c = mix(c, c * vec3(1.22, 0.8, 0.5), naranja * 0.9);
+	c = mix(c, c * vec3(1.15, 0.86, 0.6), naranja * 0.6);
 	float palido = smoothstep(0.6, 0.8, texture(ruido, wpos.xz * 0.0031 + vec2(0.61, 0.29)).r) * (1.0 - ham);
 	c = mix(c, c * vec3(1.06, 1.04, 1.0) + vec3(0.05), palido * 0.5);
 	c *= 0.88 + 0.16 * n + 0.06 * n2;
 	c = mix(c, c * vec3(1.08, 0.94, 0.82), smoothstep(0.92, 0.55, wnor.y) * (1.0 - ham) * 0.6);
-	c *= mix(1.0, rip, fuerza * 0.6);
+	c *= mix(1.0, rip, fuerza * 0.5);
 	// vetas que deja el viento
 	float veta = smoothstep(0.55, 0.75, texture(ruido, vec2(dot(wpos.xz, eje) * 0.02, dot(wpos.xz, vec2(-eje.y, eje.x)) * 0.35)).r);
 	c = mix(c, c * vec3(1.06, 1.03, 0.98), veta * 0.35 * (1.0 - ham));
@@ -253,8 +253,8 @@ void fragment() {
 	float banda = texture(ruido, vec2(wpos.y * 0.085 + n * 0.25, (wpos.x + wpos.z) * 0.0015)).r;
 	float banda2 = texture(ruido, vec2(wpos.y * 0.31, (wpos.x - wpos.z) * 0.004)).r;
 	if (roca > 0.01) {
-		float canon = UV2.x;
-		float monte = UV2.y;
+		float canon = max(UV2.x, 0.0);
+		float monte = max(-UV2.x, 0.0);
 		vec3 tp = triplanar(tex_pared, wpos, wnor, vec2(16.0, 13.0));
 		// estratos: capas horizontales según la altura, con la foto de la pared encima para el detalle
 		float hz = (wpos.x * 0.7 + wpos.z * 0.7) + n * 20.0;
@@ -280,6 +280,14 @@ void fragment() {
 	vec2 corre = wpos.xz * 0.08 - eje * TIME * 0.35;
 	float polvo = smoothstep(0.55, 0.85, texture(ruido, corre).r) * smoothstep(0.4, 0.8, texture(ruido, corre * 0.37 + vec2(0.3, 0.7)).r);
 	c = mix(c, vec3(0.95, 0.8, 0.58), polvo * 0.18);
+	// pista: rodadas pintadas en el suelo (siguen el relieve, nunca lo atraviesan)
+	float lat = UV2.y - 1000.0;
+	float xp = lat / 5.0;
+	float banda_p = smoothstep(1.0, 0.55, abs(xp));
+	float rodada = smoothstep(0.16, 0.0, abs(abs(xp) - 0.42));
+	float corte = texture(ruido, vec2(dot(wpos.xz, vec2(0.13, 0.07)), lat * 0.05)).r;
+	float pista = banda_p * (0.22 + 0.4 * rodada) * (0.75 + 0.5 * corte) * (1.0 - roca) * (1.0 - verde * 0.6);
+	c = mix(c, c * vec3(0.62, 0.52, 0.42), clamp(pista, 0.0, 1.0));
 	c = mix(c, c * vec3(0.55, 0.5, 0.48), mojado);
 	ALBEDO = c;
 	ROUGHNESS = mix(0.95, 0.45, mojado);
@@ -307,7 +315,6 @@ void light() {
 	material.set_shader_parameter("eje", eje_dunas)
 	for nom in ["arena", "tierra", "roca", "pared", "estratos"]:
 		material.set_shader_parameter("tex_" + nom, load("res://texturas/%s.png" % nom))
-	_construir_pista()
 	_construir_marcas()
 	_construir_fondo()
 	_construir_tramos()
@@ -376,6 +383,8 @@ func _trozo(k: Vector2i, lod: int) -> Node3D:
 	tipos.resize(n * n)
 	var pesos := PackedFloat32Array()
 	pesos.resize(n * n)
+	var lats := PackedFloat32Array()
+	lats.resize(n * n)
 	for jz in range(-1, n + 1):
 		for ix in range(-1, n + 1):
 			var x := x0 + ix * paso
@@ -389,6 +398,7 @@ func _trozo(k: Vector2i, lod: int) -> Node3D:
 				verdes[kk0] = tramos.b_verde * tramos.b_peso
 				tipos[kk0] = tramos.b_tipo
 				pesos[kk0] = tramos.b_peso
+				lats[kk0] = tramos.b_l
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var cols := PackedColorArray()
@@ -459,7 +469,8 @@ func _trozo(k: Vector2i, lod: int) -> Node3D:
 				c_verde = c_verde * (1.0 + j1 * 0.12 + vt * 0.1)
 				c = c.lerp(c_verde, verde)
 			uvs[kk] = Vector2(roca, verde)
-			uvs2[kk] = Vector2(pw if tp == Tramos.DESFILADERO else 0.0, pw if tp == Tramos.MONTANAS else 0.0)
+			# x: desfiladero (+) o montaña (-); y: lateral respecto a la ruta (+1000: así 0 = lejos, para el fondo)
+			uvs2[kk] = Vector2(pw if tp == Tramos.DESFILADERO else (-pw if tp == Tramos.MONTANAS else 0.0), clampf(lats[kk], -60.0, 60.0) + 1000.0)
 			c.a = zw.y
 			cols[kk] = c
 	var idx := PackedInt32Array()

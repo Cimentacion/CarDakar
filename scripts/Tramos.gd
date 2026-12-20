@@ -257,7 +257,7 @@ func altura(x: float, z: float, h: float) -> float:
 				hh += d[4] * 0.12 * pow(maxf(0.0, 1.0 - rr * 2.2), 1.5)
 				m = maxf(m, hh)
 			b_blanda = 0.92
-			return h * (1.0 + 0.6 * w) + m * w
+			return h + m * w
 		ACANTILADO:
 			var hw: float = tr["ancho"] * 0.5 + n_borde.get_noise_1d(l * 0.6) * 2.5
 			var d := a - (float(tr["ac"]) + l * float(tr["sesgo"]))
