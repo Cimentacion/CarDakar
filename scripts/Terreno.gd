@@ -345,7 +345,7 @@ void light() {
 	float luz = smoothstep(-0.05, 0.6, ndl) * 0.9;
 	vec3 borde = vec3(1.0, 0.45, 0.12) * exp(-pow((ndl - 0.08) * 6.0, 2.0)) * 0.55;
 	vec3 sombra = vec3(0.32, 0.36, 0.55) * (1.0 - luz) * 0.35;
-	DIFFUSE_LIGHT += (LIGHT_COLOR * ATTENUATION * (luz + borde) + sombra * LIGHT_COLOR) / PI;
+	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * (luz + borde + sombra) / PI;
 }
 """
 	material = ShaderMaterial.new()

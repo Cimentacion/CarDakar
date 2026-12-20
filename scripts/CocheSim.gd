@@ -54,6 +54,7 @@ var tramo_visto := -1
 var t_vivo := 0.0
 var dt_acum := 0.0
 var en_rebufo := false
+var luces_on := false
 var aviso_grieta := false
 
 # combustible
@@ -252,6 +253,8 @@ func _combustible(dt: float) -> void:
 			fuga = 0.0
 	if motor_on:
 		combustible -= (0.012 + float(st["consumo"]) * gas) * sqrt(masa_kg() / 1000.0) * dt
+		if luces_on:
+			combustible -= float(st.get("luz_gasto", 0.0)) * dt
 		if combustible <= 0.0:
 			combustible = 0.0
 			motor_on = false

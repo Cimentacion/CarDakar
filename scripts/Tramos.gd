@@ -72,16 +72,18 @@ func construir(r: Ruta, semilla: int) -> void:
 			orden[j] = tmp
 		if orden[0] == ultimo:
 			orden.push_back(orden.pop_front())
+		var cabe := false
 		for t: int in orden:
 			var L: float = LARGOS[t] * rng.randf_range(0.92, 1.12)
 			if a + L > largo - 120.0:
-				break
+				continue
+			cabe = true
 			var tr := {"tipo": t, "a0": a, "a1": a + L, "f": FUNDIDO[t]}
 			_extra(tr, rng)
 			lista.append(tr)
 			ultimo = t
 			a += L + rng.randf_range(130.0, 240.0)
-		if a >= largo - 300.0:
+		if a >= largo - 300.0 or not cabe:
 			break
 	tramo_i.resize(ruta.puntos.size())
 	tramo_i.fill(-1)

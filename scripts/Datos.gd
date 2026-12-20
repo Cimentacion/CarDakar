@@ -354,8 +354,8 @@ const NIVELES := [
 		"fx": {"choque": 1.3, "blindaje": 0.9},
 		"desc": "Empujas más fuerte y los golpes te hacen menos."},
 	{"id": "faros_rally", "sec": "CARROCERÍA", "nombre": "Faros de rally", "icono": "carroceria", "max": 1, "base": 110, "peso": 6, "ia": 0.3, "raro": false,
-		"fx": {"premio_x": 1.05},
-		"desc": "Pareces un profesional: los patrocinadores te dan un 5 % más."},
+		"fx": {"premio_x": 1.05, "luz": 2.2, "luz_ancha": 0.3},
+		"desc": "Cuatro focos en el techo: de noche ves lejos y los patrocinadores te dan un 5 % más."},
 	{"id": "pegatinas", "sec": "CARROCERÍA", "nombre": "Pegatinas de patrocinador", "icono": "pintura", "max": 1, "base": 120, "peso": 0, "ia": 0.3, "raro": false,
 		"fx": {"premio_x": 1.15},
 		"desc": "+15 % de premio. La aseguradora de tu cuñado paga bien."},
@@ -407,18 +407,32 @@ const NIVELES := [
 	{"id": "muelle_gigante", "sec": "LOCURAS", "nombre": "Muelle de dibujos animados", "icono": "muelle", "max": 1, "base": 300, "peso": 25, "ia": 0.06, "raro": true,
 		"fx": {"salto": 0.8, "susp": 2.0, "bajos": 2.0},
 		"desc": "Boing. Saltas muchísimo y aterrizas sin enterarte."},
+	# ---- LUCES (para la noche y las tormentas): "luz" = alcance de los faros (se queda el mejor que lleves)
+	{"id": "faros_serie", "sec": "CARROCERÍA", "nombre": "Faros nuevos", "icono": "carroceria", "max": 1, "base": 30, "peso": 2, "ia": 0.3,
+		"fx": {"luz": 1.0}, "desc": "Los de serie están fundidos. Con estos ves unos 30 m de noche."},
+	{"id": "luces_largas", "sec": "CARROCERÍA", "nombre": "Luces largas", "icono": "carroceria", "max": 1, "base": 130, "peso": 3, "ia": 0.25,
+		"fx": {"luz": 2.0}, "desc": "Ves el doble de lejos de noche (unos 60 m). Ideal para ir rápido a oscuras."},
+	{"id": "barra_led", "sec": "CARROCERÍA", "nombre": "Barra LED devoragasolina", "icono": "carroceria", "max": 1, "base": 380, "peso": 9, "ia": 0.15,
+		"fx": {"luz": 3.2, "luz_gasto": 0.15}, "desc": "Convierte la noche en día (más de 100 m)... y chupa gasolina mientras está encendida."},
+	{"id": "antinieblas", "sec": "CARROCERÍA", "nombre": "Antinieblas amarillos", "icono": "carroceria", "max": 1, "base": 90, "peso": 3, "ia": 0.2,
+		"fx": {"luz": 1.3, "luz_ancha": 1.0}, "desc": "Luz baja y muy abierta: ves bien las curvas, aunque no tan lejos."},
+	{"id": "faro_buscador", "sec": "CARROCERÍA", "nombre": "Faro buscador de tejado", "icono": "carroceria", "max": 1, "base": 260, "peso": 12, "ia": 0.06, "raro": true,
+		"fx": {"luz": 2.4, "luz_ancha": 0.6}, "desc": "Un foco de helicóptero en el techo: lejos y ancho."},
+	{"id": "luces_feria", "sec": "CARROCERÍA", "nombre": "Luces de feria", "icono": "carroceria", "max": 1, "base": 150, "peso": 6, "ia": 0.06, "raro": true,
+		"fx": {"luz": 1.0, "premio_x": 1.1}, "desc": "Bombillas de colores por todo el coche. Alumbran poco, pero el público lo flipa (+10 % de premio)."},
 ]
 
 
 ## Suma de los efectos de todas las piezas con "fx" (mejoras de una pieza y piezas de motor)
 const FX_SUMA := ["hp", "susp", "umbral", "dep_l", "carga", "planeo", "giro", "bajos", "salto", "rebufo", "salida",
-	"regen", "fiab", "solar", "aire_giro"]
+	"regen", "fiab", "solar", "aire_giro", "luz_gasto", "luz_ancha"]
 
 
 func locuras_fx(cfg: Dictionary) -> Dictionary:
 	var fx := {}
 	for k in FX_SUMA:
 		fx[k] = 0.0
+	fx["luz"] = 0.5          # los faros de serie, casi fundidos
 	for k in ["consumo", "humo", "calor", "cda_x", "arena_x", "duro_x", "viento_x", "choque", "dano", "top_x", "baile_x",
 			"desgaste_x", "atasco_x", "frio", "freno_x", "blindaje", "fuga_x", "repostar_x", "cambio_x", "premio_x", "vuelco_x"]:
 		fx[k] = 1.0
@@ -434,7 +448,9 @@ func locuras_fx(cfg: Dictionary) -> Dictionary:
 				listas.append(pz["fx"])
 	for e: Dictionary in listas:
 		for k in e.keys():
-			if k in FX_SUMA:
+			if k == "luz":
+				fx[k] = maxf(float(fx[k]), float(e[k]))
+			elif k in FX_SUMA:
 				fx[k] = float(fx.get(k, 0.0)) + float(e[k])
 			else:
 				fx[k] = float(fx.get(k, 1.0)) * float(e[k])
@@ -785,6 +801,7 @@ func stats(cfg: Dictionary) -> Dictionary:
 		"repostar_k": float(lx["repostar_x"]), "cambio_k": float(lx["cambio_x"]), "salto": float(lx["salto"]),
 		"premio_k": float(lx["premio_x"]), "rebufo": float(lx["rebufo"]), "salida": float(lx["salida"]), "regen": float(lx["regen"]),
 		"vuelco_k": float(lx["vuelco_x"]), "aire_giro": float(lx["aire_giro"]), "solar": float(lx["solar"]),
+		"luz": float(lx["luz"]), "luz_gasto": float(lx["luz_gasto"]), "luz_ancha": float(lx["luz_ancha"]),
 		"planeo": float(lx["planeo"]), "choque": float(lx["choque"]), "dano_k": float(lx["dano"]), "calor_k": float(lx["calor"]),
 		"masa": masa / 1000.0,
 		"deposito": CAPACIDAD[int(niv["deposito"])] + float(lx["dep_l"]),

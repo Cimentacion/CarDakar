@@ -3,12 +3,13 @@ extends Node3D
 ## Tiempo de la carrera: cielo, niebla, viento con rachas, remolinos de arena y rayos.
 ## También aplica sus efectos a los coches (los levanta por los aires).
 
-enum Tipo {DESPEJADO, VENDAVAL, ARENA, TORMENTA}
-const NOMBRES := ["Despejado", "Vendaval", "Tormenta de arena", "Tormenta eléctrica"]
+enum Tipo {DESPEJADO, VENDAVAL, ARENA, TORMENTA, NOCHE}
+const NOMBRES := ["Despejado", "Vendaval", "Tormenta de arena", "Tormenta eléctrica", "Noche"]
 const CONSEJOS := ["Sol y calor. Ideal para correr.",
 	"Rachas fuertes: el viento te empuja de lado.",
 	"Visibilidad mínima y remolinos que te sacan volando. El lastre y el antivuelco ayudan.",
-	"Lluvia y rayos. La arena mojada se hunde menos, pero agarra peor."]
+	"Lluvia y rayos. La arena mojada se hunde menos, pero agarra peor.",
+	"De noche no se ve nada sin faros. Compra luces en CARROCERÍA: las largas ven más lejos."]
 
 var tipo := Tipo.DESPEJADO
 var terreno: Terreno
@@ -156,6 +157,15 @@ func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 			mult_agarre = 0.85
 			terreno.poner_mojado(0.8)
 			entorno.ambient_light_energy = 0.55
+		Tipo.NOCHE:
+			# luna alta y fría, casi sin luz ambiente: sin faros se ve muy poco
+			_cielo(Color(0.005, 0.012, 0.04), Color(0.05, 0.07, 0.13), Color(0.5, 0.6, 0.95), 0.13, Color(0.02, 0.025, 0.045), 0.0045,
+				Color(0.02, 0.03, 0.07), Color(0.07, 0.08, 0.13), 0.25)
+			sol.rotation = Vector3(deg_to_rad(-55), sol.rotation.y, 0)
+			fuerza_base = 2.0
+			amplitud_racha = 2.0
+			entorno.ambient_light_energy = 0.04
+			entorno.tonemap_exposure = 0.95
 	_energia_sol = sol.light_energy
 	color_niebla = entorno.fog_light_color
 

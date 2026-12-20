@@ -549,13 +549,15 @@ func _elegir_clima(n: int) -> int:
 	if n == 0:
 		return Clima.Tipo.DESPEJADO
 	var r := randf()
-	if r < 0.4:
+	if r < 0.36:
 		return Clima.Tipo.DESPEJADO
-	if r < 0.65:
+	if r < 0.6:
 		return Clima.Tipo.VENDAVAL
-	if r < 0.85:
+	if r < 0.8:
 		return Clima.Tipo.ARENA
-	return Clima.Tipo.TORMENTA
+	if r < 0.9:
+		return Clima.Tipo.TORMENTA
+	return Clima.Tipo.NOCHE
 
 
 func _iniciar_carrera() -> void:
@@ -664,7 +666,7 @@ func _on_terminada() -> void:
 	if estado != Estado.CARRERA or carrera == null:
 		return
 	if _prueba != "" or _prueba_online != "":   # TODO-TESTEO
-		print("FIN modo=%s lider=%s %.0fm J1=%dº" % [modo, carrera.clasificacion[0].nombre, carrera.clasificacion[0].progreso, carrera.jugadores_coches[0].puesto])
+		printerr("FIN modo=%s lider=%s %.0fm J1=%dº" % [modo, carrera.clasificacion[0].nombre, carrera.clasificacion[0].progreso, carrera.jugadores_coches[0].puesto])
 	var txt := _tabla_resultados(num_carrera)
 	var puestos: Array = []
 	for c: CocheSim in carrera.jugadores_coches:
@@ -1055,6 +1057,8 @@ func _crear_vistas(indices: Array, n: int) -> void:
 		sv.world_3d = mundo
 		sv.audio_listener_enable_3d = false
 		sv.scaling_3d_scale = ((0.7 if movil else 1.0) if n <= 2 else (0.6 if movil else 0.8)) * (0.8 if Datos.graficos_bajos else 1.0)
+		# antialiasing: en las GPU de móvil el MSAA x2 es casi gratis y quita los dientes de sierra
+		sv.msaa_3d = Viewport.MSAA_2X if (movil or n > 2) else Viewport.MSAA_4X
 		cont.add_child(sv)
 		var cam := Camera3D.new()
 		cam.fov = 70.0

@@ -214,6 +214,26 @@ func _crear_multimesh() -> void:
 		add_child(mi)
 		g["mm"] = mm
 		n_ruedas += g["coches"].size() * (g["info"]["ruedas"] as Array).size()
+	# de lejos (a más de 90 m de las cámaras) cada rival se pinta con la carrocería sola, sin ruedas ni piezas
+	for c: CocheSim in ia:
+		var tc: String = str(c.cfg.get("carroceria", "utilitario"))
+		if not grupos_lejos.has(tc):
+			var mml := MultiMesh.new()
+			mml.transform_format = MultiMesh.TRANSFORM_3D
+			mml.use_custom_data = true
+			mml.use_colors = true
+			mml.mesh = ModeloCoche.malla_ia(tc)
+			var mil := MultiMeshInstance3D.new()
+			mil.multimesh = mml
+			mil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mil.layers = CAPA_RIVALES
+			add_child(mil)
+			grupos_lejos[tc] = {"mm": mml, "n": 0}
+		grupos_lejos[tc]["n"] = int(grupos_lejos[tc]["n"]) + 1
+	for tc in grupos_lejos.keys():
+		var gl: Dictionary = grupos_lejos[tc]
+		(gl["mm"] as MultiMesh).instance_count = int(gl["n"])
+		(gl["mm"] as MultiMesh).visible_instance_count = 0
 	mm_ruedas = MultiMesh.new()
 	mm_ruedas.transform_format = MultiMesh.TRANSFORM_3D
 	mm_ruedas.use_colors = true
@@ -244,6 +264,21 @@ func _crear_visual(c: CocheSim) -> void:
 	cfg_vis["garrafas"] = []   # las garrafas del techo van sueltas, con física
 	var nodo := ModeloCoche.construir(cfg_vis)
 	_poner_capas(nodo, 1 << (14 + c.jugador % 4))
+	# faros: solo de noche o con tormenta (el alcance depende de las luces que hayas comprado)
+	if clima and (clima.tipo == Clima.Tipo.NOCHE or clima.tipo == Clima.Tipo.TORMENTA):
+		var luz := float(c.st.get("luz", 0.5))
+		var ancha := float(c.st.get("luz_ancha", 0.0))
+		var foco := SpotLight3D.new()
+		foco.position = Vector3(0, 1.0 + float(nodo.get_meta("techo")) * 0.2, 2.1)
+		foco.rotation = Vector3(deg_to_rad(-7.0 + 2.0 * minf(luz, 3.0)), PI, 0)
+		foco.spot_range = 14.0 + 30.0 * luz
+		foco.spot_angle = 30.0 + 22.0 * ancha
+		foco.spot_attenuation = 0.8
+		foco.light_energy = 2.2 + 0.7 * luz
+		foco.light_color = Color(1.0, 0.92, 0.75) if not c.cfg.get("niv", {}).get("antinieblas", 0) else Color(1.0, 0.85, 0.45)
+		foco.shadow_enabled = false
+		nodo.add_child(foco)
+		c.luces_on = true
 	var chorro := Efectos.chorro_gasolina()
 	add_child(chorro)
 	add_child(nodo)
@@ -300,6 +335,8 @@ var _bidones_sueltos: Array = []
 var publico: Publico
 var banderas: Banderas
 var _tick := 0
+var grupos_lejos := {}
+var _focos_cam: Array = []
 var _perf := OS.get_environment("PYC_PERF") != ""   # TODO-TESTEO
 var _perf_acc := 0
 var _perf_paso := 0
@@ -356,6 +393,7 @@ func restante() -> float:
 
 
 func actualizar_terreno(focos: Array) -> void:
+	_focos_cam = focos
 	if terreno:
 		terreno.actualizar(focos, 2)
 
@@ -412,7 +450,7 @@ func _physics_process(dt: float) -> void:
 	var _t0 := Time.get_ticks_usec()
 	var v := clima.viento
 	var locales: Array = []
-	var calor: float = [1.05, 0.95, 1.2, 0.85][clamp(int(clima.tipo), 0, 3)]
+	var calor: float = [1.05, 0.95, 1.2, 0.85, 0.8][clamp(int(clima.tipo), 0, 4)]
 	# los rivales lejos de todas las cámaras se simulan menos veces (nadie los ve): 1 de cada 3 o de cada 6 pasos
 	_tick += 1
 	var focos_h: Array = []
@@ -673,6 +711,10 @@ func terminar_remoto() -> void:
 
 func _process(dt: float) -> void:
 	var k_rueda := 0
+	var cero := Transform3D(Basis().scaled(Vector3.ZERO), Vector3(0, -500, 0))
+	var usados := {}
+	for tc in grupos_lejos.keys():
+		usados[tc] = 0
 	for tipo in grupos_ia.keys():
 		var g: Dictionary = grupos_ia[tipo]
 		var mm: MultiMesh = g["mm"]
@@ -683,10 +725,31 @@ func _process(dt: float) -> void:
 		for i in g["coches"].size():
 			var c: CocheSim = g["coches"][i]
 			var tr := c.transformacion()
+			var lejos := not _focos_cam.is_empty()
+			for f: Vector3 in _focos_cam:
+				if c.pos.distance_squared_to(f) < 90.0 * 90.0:
+					lejos = false
+					break
+			if lejos:
+				mm.set_instance_transform(i, cero)
+				for p in info["ruedas"]:
+					mm_ruedas.set_instance_transform(k_rueda, cero)
+					k_rueda += 1
+				var tc: String = str(c.cfg.get("carroceria", "utilitario"))
+				var gl: Dictionary = grupos_lejos[tc]
+				var mml: MultiMesh = gl["mm"]
+				var j: int = usados[tc]
+				usados[tc] = j + 1
+				mml.set_instance_transform(j, tr)
+				mml.set_instance_custom_data(j, mm.get_instance_custom_data(i))
+				mml.set_instance_color(j, Color.WHITE)
+				continue
 			mm.set_instance_transform(i, tr)
 			for p in info["ruedas"]:
 				mm_ruedas.set_instance_transform(k_rueda, tr * Transform3D(b, p))
 				k_rueda += 1
+	for tc in grupos_lejos.keys():
+		(grupos_lejos[tc]["mm"] as MultiMesh).visible_instance_count = int(usados[tc])
 
 	for c: CocheSim in jugadores_coches:
 		var v: Dictionary = visuales[c.jugador]
