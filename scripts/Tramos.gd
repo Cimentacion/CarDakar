@@ -7,7 +7,7 @@ extends RefCounted
 enum { NINGUNO, MEGADUNAS, ACANTILADO, MONTANAS, DESFILADERO, RIO, CUEVA, CRATER, SALTOS, PANTANO, CORNISA, FABRICAS }
 const NOMBRES := ["", "DUNAS GIGANTES", "ACANTILADO", "MONTAÑAS", "DESFILADERO", "RÍO VERDE", "CUEVAS", "CRÁTER", "ZONA DE SALTOS", "PANTANO",
 	"CORNISA DEL PRECIPICIO", "FÁBRICAS ABANDONADAS"]
-const LARGOS := [0.0, 680.0, 430.0, 760.0, 660.0, 640.0, 640.0, 0.0, 580.0, 620.0, 720.0, 780.0]
+const LARGOS := [0.0, 680.0, 430.0, 760.0, 660.0, 640.0, 640.0, 0.0, 580.0, 620.0, 720.0, 1250.0]
 const FUNDIDO := [0.0, 120.0, 90.0, 170.0, 150.0, 130.0, 110.0, 160.0, 90.0, 120.0, 130.0, 90.0]
 var normal_barrera := Vector2.ZERO    # normal del último quitamiedos contra el que se ha chocado
 const NIVEL_AGUA := -3.6
@@ -163,36 +163,66 @@ func _extra(tr: Dictionary, rng: RandomNumberGenerator) -> void:
 				ar += lr + rng.randf_range(6.0, 16.0)
 			tr["rails"] = rails
 		FABRICAS:
-			# naves y almacenes a los lados de la calle; algunos almacenes cruzan la calle (se pasa por dentro)
+			# polígono industrial en cuadrícula: calle principal, dos paralelas a cada lado y transversales.
+			# Las manzanas se llenan de naves, almacenes altos y fábricas con chimeneas
+			var calles := [[-10.5, 10.5], [40.0, 52.0], [-52.0, -40.0], [86.0, 98.0], [-98.0, -86.0]]
+			tr["calles"] = calles
+			var cruces: Array = []
+			var ac0: float = float(tr["a0"]) + FUNDIDO[FABRICAS] + 20.0
+			while ac0 < float(tr["a1"]) - FUNDIDO[FABRICAS] - 40.0:
+				cruces.append([ac0, ac0 + 12.0])
+				ac0 += rng.randf_range(105.0, 150.0)
+			tr["cruces"] = cruces
+			var manzanas_l := [[13.5, 37.5], [55.0, 83.0], [101.0, 138.0]]
 			var naves: Array = []
-			var an: float = float(tr["a0"]) + 60.0
-			while an < float(tr["a1"]) - 60.0:
-				var largo := rng.randf_range(18.0, 36.0)
-				var cruza := rng.randf() < 0.18
+			var limites: Array = [float(tr["a0"]) + 50.0]
+			for cr in cruces:
+				limites.append(float(cr[0]) - 3.0)
+				limites.append(float(cr[1]) + 3.0)
+			limites.append(float(tr["a1"]) - 50.0)
+			var i := 0
+			while i + 1 < limites.size():
+				var ma0: float = limites[i]
+				var ma1: float = limites[i + 1]
+				i += 2
+				if ma1 - ma0 < 20.0:
+					continue
 				for lado in [-1.0, 1.0]:
-					var lc: float = 13.0
-					var filas := rng.randi_range(2, 3)
-					for _f in filas:
-						var anch := rng.randf_range(16.0, 30.0)
-						if rng.randf() < 0.85:
-							naves.append({"a": an + largo * 0.5, "l": lado * (lc + anch * 0.5), "la": largo, "an": anch,
-								"alto": rng.randf_range(7.0, 15.0), "cruza": false, "chimenea": rng.randf() < 0.18,
-								"tono": rng.randf(), "cumbrera_a": rng.randf() < 0.5})
-						lc += anch + rng.randf_range(6.0, 12.0)
-				if cruza:
-					naves.append({"a": an + largo * 0.5, "l": 0.0, "la": largo, "an": 26.0, "alto": 10.0, "cruza": true,
+					for mz in manzanas_l:
+						var an := ma0
+						while an < ma1 - 16.0:
+							var largo := minf(rng.randf_range(20.0, 46.0), ma1 - an - 2.0)
+							if largo < 14.0:
+								break
+							var lc0: float = mz[0]
+							var lc1: float = mz[1]
+							# a veces una nave ocupa toda la manzana a lo ancho, a veces dos
+							var trozos := [[lc0, lc1]] if rng.randf() < 0.55 else [[lc0, (lc0 + lc1) * 0.5 - 2.5], [(lc0 + lc1) * 0.5 + 2.5, lc1]]
+							for tz in trozos:
+								if rng.randf() < 0.9:
+									var anch: float = float(tz[1]) - float(tz[0])
+									var alto_n := rng.randf_range(9.0, 16.0)
+									var fabrica := rng.randf() < 0.3
+									if rng.randf() < 0.35:
+										alto_n = rng.randf_range(17.0, 26.0)     # almacén alto
+									naves.append({"a": an + largo * 0.5, "l": lado * (float(tz[0]) + anch * 0.5), "la": largo, "an": anch,
+										"alto": alto_n, "cruza": false, "chimenea": fabrica, "tono": rng.randf(), "cumbrera_a": false})
+							an += largo + rng.randf_range(4.0, 9.0)
+				# almacén que cruza la calle principal de vez en cuando
+				if rng.randf() < 0.35 and ma1 - ma0 > 50.0:
+					var ax := rng.randf_range(ma0 + 10.0, ma1 - 40.0)
+					naves.append({"a": ax + 14.0, "l": 0.0, "la": 28.0, "an": 26.0, "alto": 11.0, "cruza": true,
 						"chimenea": false, "tono": rng.randf(), "cumbrera_a": false})
-				an += largo + rng.randf_range(10.0, 18.0)
 			tr["naves"] = naves
 			var cubos := {}
-			for i in naves.size():
-				var nv: Dictionary = naves[i]
+			for k2 in naves.size():
+				var nv: Dictionary = naves[k2]
 				var k0 := int(floor((float(nv["a"]) - float(nv["la"]) * 0.5 - 4.0) / 20.0))
 				var k1 := int(floor((float(nv["a"]) + float(nv["la"]) * 0.5 + 4.0) / 20.0))
 				for k in range(k0, k1 + 1):
 					if not cubos.has(k):
 						cubos[k] = []
-					cubos[k].append(i)
+					cubos[k].append(k2)
 			tr["cubos"] = cubos
 		SALTOS:
 			tr["periodo"] = rng.randf_range(44.0, 56.0)
@@ -405,7 +435,7 @@ func altura(x: float, z: float, h: float) -> float:
 			var p1: float = float(tr["a1"]) - f       # boca de salida
 			var m := smoothstep(p0 - 34.0, p0 - 4.0, a) * (1.0 - smoothstep(p1 + 4.0, p1 + 34.0, a))
 			var al := absf(l)
-			var s := smoothstep(media + 2.0, media + 9.0, al)
+			var s := smoothstep(media + 5.0, media + 12.0, al)
 			var alto: float = tr["alto"] * (0.85 + 0.3 * absf(n_monte.get_noise_2d(x * 0.6, z * 0.6)))
 			alto += n_monte2.get_noise_2d(x * 1.5, z * 1.5) * 4.0
 			var extension := 1.0 - smoothstep(170.0, 250.0, al)
@@ -467,9 +497,6 @@ func altura(x: float, z: float, h: float) -> float:
 		FABRICAS:
 			# polígono industrial: suelo de hormigón llano; bajo cada nave el suelo sube (es lo que choca)
 			var hf := 0.25 + n_det.get_noise_2d(x * 0.4, z * 0.4) * 0.05
-			var nv := nave_en(tr, a, l)
-			if not nv.is_empty() and (not bool(nv["cruza"]) or absf(l) > 12.5):
-				hf += float(nv["alto"])
 			b_roca = 0.0
 			b_blanda = 0.02
 			return lerpf(h, hf, w)
@@ -492,14 +519,17 @@ func centro_cornisa(tr: Dictionary, a: float) -> float:
 
 
 ## Nave de fábrica que pisa el punto (a, l), o {} (con el margen de la pared)
-func nave_en(tr: Dictionary, a: float, l: float) -> Dictionary:
+func nave_en(tr: Dictionary, a: float, l: float, margen := 2.5) -> Dictionary:
 	var k := int(floor(a / 20.0))
 	var cubos: Dictionary = tr["cubos"]
 	if not cubos.has(k):
 		return {}
 	for i in cubos[k]:
 		var nv: Dictionary = tr["naves"][i]
-		if absf(a - float(nv["a"])) < float(nv["la"]) * 0.5 - 2.5 and absf(l - float(nv["l"])) < float(nv["an"]) * 0.5 - 2.5:
+		if absf(a - float(nv["a"])) < float(nv["la"]) * 0.5 - margen and absf(l - float(nv["l"])) < float(nv["an"]) * 0.5 - margen:
+			# los almacenes que cruzan la calle se pasan por dentro (solo chocan sus laterales)
+			if bool(nv["cruza"]) and absf(l) < 11.5:
+				return {}
 			return nv
 	return {}
 
@@ -507,6 +537,8 @@ func nave_en(tr: Dictionary, a: float, l: float) -> Dictionary:
 ## Quitamiedos de la cornisa: ¿el paso de (x0,z0) a (x1,z1) lo atraviesa? (deja la normal en normal_barrera)
 func choca_barrera(x0: float, z0: float, x1: float, z1: float) -> bool:
 	evaluar(x1, z1)
+	if b_tipo == FABRICAS and b_peso > 0.5:
+		return _choca_nave(x0, z0)
 	if b_tipo != CORNISA or b_peso < 0.5:
 		return false
 	var tr := b_tr
@@ -529,6 +561,30 @@ func choca_barrera(x0: float, z0: float, x1: float, z1: float) -> bool:
 		normal_barrera = -izq * lado
 		return true
 	return false
+
+
+## Pared de una nave: si el paso entra en una nave desde fuera, rebota contra la cara por la que entra
+func _choca_nave(x0: float, z0: float) -> bool:
+	var tr := b_tr
+	var a1 := b_a
+	var l1 := b_l
+	var nv := nave_en(tr, a1, l1, -0.6)
+	if nv.is_empty():
+		return false
+	evaluar(x0, z0)
+	var a0 := b_a
+	var l0 := b_l
+	if not nave_en(tr, a0, l0, -0.6).is_empty():
+		return false      # ya estaba dentro (salida o fallo): que salga
+	var da := absf(absf(a0 - float(nv["a"])) - float(nv["la"]) * 0.5)
+	var dl := absf(absf(l0 - float(nv["l"])) - float(nv["an"]) * 0.5)
+	var dir := ruta.direccion(a1)
+	var izq := Vector2(dir.y, -dir.x)
+	if dl < da:
+		normal_barrera = izq * signf(l0 - float(nv["l"]))
+	else:
+		normal_barrera = dir * signf(a0 - float(nv["a"]))
+	return true
 
 
 func rio_lateral(tr: Dictionary, a: float) -> float:

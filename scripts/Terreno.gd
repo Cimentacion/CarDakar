@@ -1207,8 +1207,8 @@ func _construir_cueva(tr: Dictionary) -> void:
 	var p0: float = float(tr["a0"]) + f
 	var p1: float = float(tr["a1"]) - f
 	var media: float = tr["ancho"] * 0.5
-	var W := media + 3.0
-	var H := 14.0
+	var W := media + 5.0
+	var H := 15.0
 	var suelo := 0.3
 	var nz := FastNoiseLite.new()
 	nz.seed = semilla + 77
@@ -1304,6 +1304,21 @@ func _construir_cueva(tr: Dictionary) -> void:
 	mt.vertex_color_use_as_albedo = true
 	mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_malla(sc, mt, false)
+	# fila de rocas y derrubios a lo largo de la junta suelo-pared, a los dos lados, de boca a boca
+	var sj := SurfaceTool.new()
+	sj.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for lado in [-1.0, 1.0]:
+		var aj := p0 - 6.0
+		while aj < p1 + 6.0:
+			var tam3 := r.randf_range(1.4, 3.2)
+			var qj := ruta.punto(aj, lado * (W - r.randf_range(0.6, 2.2)))
+			ModeloCoche.bloque(sj, Vector3(qj.x, suelo + tam3 * 0.15, qj.y), Vector3(tam3 * 1.3, tam3 * 0.7, tam3 * 1.5), tono * r.randf_range(0.6, 0.85), tam3 * 0.3, tam3 * 0.3, tam3 * 0.35)
+			if r.randf() < 0.5:
+				var qk := ruta.punto(aj + r.randf_range(-1.0, 1.0), lado * (W - r.randf_range(2.0, 3.5)))
+				var t4 := r.randf_range(0.5, 1.1)
+				ModeloCoche.bloque(sj, Vector3(qk.x, suelo + t4 * 0.25, qk.y), Vector3(t4, t4 * 0.6, t4 * 1.2), tono * 0.7, t4 * 0.25, t4 * 0.25, t4 * 0.25)
+			aj += r.randf_range(1.6, 2.8)
+	_malla(sj, _mat_tex("roca_cueva", 5.0, 0.6), false)
 	# rocas caídas a los lados de cada boca
 	var sr := SurfaceTool.new()
 	sr.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -1373,13 +1388,25 @@ func _construir_fabricas(tr: Dictionary) -> void:
 	var f: float = tr["f"]
 	var z0: float = float(tr["a0"]) + f * 0.6
 	var z1: float = float(tr["a1"]) - f * 0.6
-	# ---- suelo: calle, líneas, bordillos, aceras y explanadas de hormigón
+	# ---- suelo: calles, líneas, bordillos, aceras y explanadas de hormigón
 	var a := z0
+	var calles: Array = tr["calles"]
+	var cruces: Array = tr["cruces"]
 	while a < z1:
 		var b := minf(a + 6.0, z1)
-		for tramo in [[-10.5, 10.5, sa, suelo + 0.06, Color(0.55, 0.55, 0.56)], [10.8, 13.5, sh, suelo + 0.2, Color(0.82, 0.8, 0.77)],
+		var en_cruce := false
+		for cr in cruces:
+			if b > float(cr[0]) and a < float(cr[1]):
+				en_cruce = true
+		var piezas: Array = [[-10.5, 10.5, sa, suelo + 0.06, Color(0.55, 0.55, 0.56)], [10.8, 13.5, sh, suelo + 0.2, Color(0.82, 0.8, 0.77)],
 				[-13.5, -10.8, sh, suelo + 0.2, Color(0.82, 0.8, 0.77)], [13.5, 140.0, sh, suelo + 0.05, Color(0.7, 0.68, 0.64)],
-				[-140.0, -13.5, sh, suelo + 0.05, Color(0.7, 0.68, 0.64)]]:
+				[-140.0, -13.5, sh, suelo + 0.05, Color(0.7, 0.68, 0.64)]]
+		for cl in calles.slice(1):
+			piezas.append([cl[0], cl[1], sa, suelo + 0.08, Color(0.52, 0.52, 0.53)])
+		if en_cruce:
+			piezas.append([-138.0, -10.5, sa, suelo + 0.09, Color(0.5, 0.5, 0.51)])
+			piezas.append([10.5, 138.0, sa, suelo + 0.09, Color(0.5, 0.5, 0.51)])
+		for tramo in piezas:
 			var qa := ruta.punto(a, tramo[0])
 			var qb := ruta.punto(a, tramo[1])
 			var qc := ruta.punto(b, tramo[1])
@@ -1413,6 +1440,17 @@ func _construir_fabricas(tr: Dictionary) -> void:
 		var cruza: bool = nv["cruza"]
 		var calle := l0 if float(nv["l"]) > 0.0 else l1          # pared que da a la calle
 		var hacia_calle := -1.0 if float(nv["l"]) > 0.0 else 1.0
+		var mejor_d := INF
+		for cl in tr["calles"]:
+			for borde in [float(cl[0]), float(cl[1])]:
+				if absf(borde - l0) < mejor_d:
+					mejor_d = absf(borde - l0)
+					calle = l0
+					hacia_calle = -1.0
+				if absf(borde - l1) < mejor_d:
+					mejor_d = absf(borde - l1)
+					calle = l1
+					hacia_calle = 1.0
 		if cruza:
 			_caja_ruta(sh, a0, a1, l0, -11.0, suelo - 0.3, suelo + 1.2, Color(0.8, 0.78, 0.74))
 			_caja_ruta(sh, a0, a1, 11.0, l1, suelo - 0.3, suelo + 1.2, Color(0.8, 0.78, 0.74))
@@ -1537,13 +1575,13 @@ func _construir_fabricas(tr: Dictionary) -> void:
 		# ---- chimenea de ladrillo que humea
 		if bool(nv["chimenea"]) and not cruza:
 			var qc := ruta.punto(float(nv["a"]) + float(nv["la"]) * 0.3, float(nv["l"]) + (l1 - l0) * 0.25)
-			var hc := alto + r.randf_range(16.0, 28.0)
+			var hc := alto + r.randf_range(18.0, 34.0)
 			ModeloCoche._tubo(sl, Vector3(qc.x, suelo, qc.y), Vector3(qc.x, suelo + hc, qc.y), 1.7, 1.1, Color(0.55, 0.27, 0.18))
 			for k in 4:
 				var yk := suelo + hc * (0.3 + k * 0.2)
 				ModeloCoche._tubo(sl, Vector3(qc.x, yk, qc.y), Vector3(qc.x, yk + 0.45, qc.y), 1.65 - k * 0.12, 1.6 - k * 0.12, Color(0.32, 0.16, 0.1))
 			ModeloCoche._tubo(sl, Vector3(qc.x, suelo + hc, qc.y), Vector3(qc.x, suelo + hc + 0.6, qc.y), 1.3, 1.3, Color(0.2, 0.12, 0.08))
-			if humos < 3:
+			if humos < (5 if Datos.graficos_bajos else 10):
 				var hm := Efectos.humo(30)
 				hm.position = Vector3(qc.x, suelo + hc + 1.0, qc.y)
 				hm.emitting = true
