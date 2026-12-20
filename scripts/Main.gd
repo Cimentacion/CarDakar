@@ -916,6 +916,7 @@ func _host_empezar() -> void:
 
 
 func _on_preparar(d: Dictionary) -> void:
+	printerr("RED preparar recibido modo=%s jugadores=%d rivales=%d" % [modo, (d["orden"] as Array).size(), (d.get("rivales", []) as Array).size()])
 	estado = Estado.CARGANDO
 	lobby.visible = false
 	menu.visible = false

@@ -216,15 +216,65 @@ func _nueva_conexion(id: int, pj: String) -> WebRTCPeerConnection:
 
 # ------------------------------------------------------------------ mensajes de juego
 
+const TROZO := 48000            # bytes por paquete: muy por debajo del límite de WebRTC (~256 KB)
+var _sig_envio := 0
+var _trozos := {}               # "remitente:id" → {"n": total, "tam": tamaño sin comprimir, "partes": {i: bytes}}
+
+
+## Manda un mensaje de juego. Va comprimido y, si es grande (la lista de 100 rivales), troceado.
 func enviar(d: Dictionary, a := 0) -> void:
 	if not activo:
 		return
-	if a == 0:
-		_msg.rpc(d)
-	elif a == mi_id:
+	if a == mi_id:
 		mensaje.emit(mi_id, d)
+		return
+	var crudo := var_to_bytes(d)
+	var z := crudo.compress(FileAccess.COMPRESSION_DEFLATE)
+	if z.size() <= TROZO:
+		if a == 0:
+			_msgz.rpc(z, crudo.size())
+		else:
+			_msgz.rpc_id(a, z, crudo.size())
+		return
+	_sig_envio += 1
+	var n := ceili(float(z.size()) / TROZO)
+	for i in n:
+		var parte := z.slice(i * TROZO, mini((i + 1) * TROZO, z.size()))
+		if a == 0:
+			_trozo.rpc(_sig_envio, i, n, crudo.size(), parte)
+		else:
+			_trozo.rpc_id(a, _sig_envio, i, n, crudo.size(), parte)
+
+
+func _abrir(z: PackedByteArray, tam: int, de: int) -> void:
+	var crudo := z.decompress(tam, FileAccess.COMPRESSION_DEFLATE)
+	var d = bytes_to_var(crudo)
+	if typeof(d) == TYPE_DICTIONARY:
+		mensaje.emit(de, d)
 	else:
-		_msg.rpc_id(a, d)
+		push_warning("Mensaje de red roto de %d" % de)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _msgz(z: PackedByteArray, tam: int) -> void:
+	_abrir(z, tam, multiplayer.get_remote_sender_id())
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _trozo(id: int, i: int, n: int, tam: int, parte: PackedByteArray) -> void:
+	var de := multiplayer.get_remote_sender_id()
+	var k := "%d:%d" % [de, id]
+	if not _trozos.has(k):
+		_trozos[k] = {"n": n, "tam": tam, "partes": {}}
+	var e: Dictionary = _trozos[k]
+	e["partes"][i] = parte
+	if (e["partes"] as Dictionary).size() < n:
+		return
+	var z := PackedByteArray()
+	for j in n:
+		z.append_array(e["partes"][j])
+	_trozos.erase(k)
+	_abrir(z, tam, de)
 
 
 func enviar_snapshot(b: PackedByteArray) -> void:
@@ -235,11 +285,6 @@ func enviar_snapshot(b: PackedByteArray) -> void:
 func enviar_coche(b: PackedByteArray) -> void:
 	if activo and not es_host:
 		_coche.rpc_id(1, b)
-
-
-@rpc("any_peer", "call_remote", "reliable")
-func _msg(d: Dictionary) -> void:
-	mensaje.emit(multiplayer.get_remote_sender_id(), d)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
