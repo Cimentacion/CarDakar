@@ -304,6 +304,16 @@ func _crear_visual(c: CocheSim) -> void:
 	var humos: Array = []
 	var marcas: Array = []
 	var nitros: Array = []
+	var canon: Array = []
+	if nodo.has_meta("boca_canon"):
+		var mb := Marker3D.new()
+		mb.position = nodo.get_meta("boca_canon")
+		nodo.add_child(mb)
+		var chorro_c := Efectos.canonazo()
+		add_child(chorro_c)
+		var fog_c := Efectos.fogonazo()
+		add_child(fog_c)
+		canon = [chorro_c, fog_c, mb]
 	for m in nodo.get_meta("puntas"):
 		var h := Efectos.vapor(56) if energia == "vapor" else Efectos.humo(56)
 		if int(c.st.get("nitro_cargas", 0)) > 0:
@@ -345,7 +355,7 @@ func _crear_visual(c: CocheSim) -> void:
 	var bases_ruedas: Array = []
 	for piv in nodo.get_meta("ruedas"):
 		bases_ruedas.append((piv as Node3D).position)
-	var v := {"nodo": nodo, "humos": humos, "marcas": marcas, "nitros": nitros, "polvo": polvo, "giro_ruedas": 0.0, "marcador": marcador,
+	var v := {"nodo": nodo, "humos": humos, "marcas": marcas, "nitros": nitros, "canon": canon, "polvo": polvo, "giro_ruedas": 0.0, "marcador": marcador,
 		"chorro": chorro, "bases_ruedas": bases_ruedas, "bidones": [], "pos_prev": c.pos, "vel_prev": Vector3.ZERO, "golpe_prev": 0.0,
 		"techo": float(nodo.get_meta("techo"))}
 	while visuales.size() <= c.jugador:
@@ -967,6 +977,22 @@ func _process(dt: float) -> void:
 			cad.global_transform = Transform3D(Basis.looking_at((p1 - p0) / largo_c, Vector3.UP).scaled(Vector3(1, 1, largo_c)), (p0 + p1) * 0.5)
 		elif v.has("cadena"):
 			(v["cadena"] as MeshInstance3D).visible = false
+		var cn: Array = v.get("canon", [])
+		if not cn.is_empty():
+			var boca := (cn[2] as Marker3D).global_position
+			var chorro_p: GPUParticles3D = cn[0]
+			chorro_p.global_position = boca
+			chorro_p.emitting = c.motor_on and c.gas > 0.3 and c.volcado_t <= 0.0
+			# cañonazo en la salida (y cada vez que arranca desde parado)
+			var fog_p: GPUParticles3D = cn[1]
+			fog_p.global_position = boca
+			var parado: bool = Vector2(c.vel.x, c.vel.z).length() < 2.0
+			if c.gas > 0.5 and c.motor_on and v.get("canon_listo", true) and parado:
+				fog_p.restart()
+				fog_p.emitting = true
+				v["canon_listo"] = false
+			elif not parado:
+				v["canon_listo"] = true
 		for nz in v.get("nitros", []):
 			var pn: GPUParticles3D = nz[0]
 			pn.global_position = (nz[1] as Marker3D).global_position

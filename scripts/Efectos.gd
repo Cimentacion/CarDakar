@@ -300,7 +300,10 @@ static func tobera() -> GPUParticles3D:
 	p.process_material = pm
 	var q := QuadMesh.new()
 	q.size = Vector2(0.45, 0.45)
-	q.material = _mat_billboard(tex_suave())
+	var mt := _mat_billboard(tex_suave())
+	mt.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mt.render_priority = 10
+	q.material = mt
 	p.draw_pass_1 = q
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return p
@@ -318,4 +321,53 @@ static func nitro() -> GPUParticles3D:
 	p.amount = 24
 	p.local_coords = false
 	p.emitting = false
+	return p
+
+
+## Cañón propulsor: chorro de fuego largo hacia atrás (sale de la boca del cañón)
+static func canonazo() -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.amount = 60
+	p.lifetime = 0.45
+	p.local_coords = false
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0, 0.05, -1)
+	pm.spread = 8.0
+	pm.initial_velocity_min = 14.0
+	pm.initial_velocity_max = 20.0
+	pm.gravity = Vector3(0, 1.5, 0)
+	pm.scale_min = 1.6
+	pm.scale_max = 2.6
+	pm.scale_curve = _curva(0.6, 1.6)
+	pm.color_ramp = _rampa(Color(1.0, 0.5, 0.12, 0.8), Color(0.8, 0.15, 0.02, 0.0))
+	p.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(1.0, 1.0)
+	# fuego aditivo y pintado al final: brilla por encima del humo
+	var mf := _mat_billboard(tex_suave())
+	mf.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mf.no_depth_test = false
+	mf.render_priority = 10
+	q.material = mf
+	p.draw_pass_1 = q
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.emitting = false
+	return p
+
+
+## El cañonazo de salida: bola de fuego y humo de golpe
+static func fogonazo() -> GPUParticles3D:
+	var p := canonazo()
+	p.amount = 90
+	p.lifetime = 1.2
+	p.one_shot = true
+	p.explosiveness = 0.95
+	var pm: ParticleProcessMaterial = p.process_material.duplicate()
+	pm.spread = 35.0
+	pm.initial_velocity_min = 6.0
+	pm.initial_velocity_max = 16.0
+	pm.scale_min = 2.5
+	pm.scale_max = 4.5
+	pm.color_ramp = _rampa(Color(1.0, 0.85, 0.4, 1.0), Color(0.2, 0.18, 0.17, 0.0))
+	p.process_material = pm
 	return p

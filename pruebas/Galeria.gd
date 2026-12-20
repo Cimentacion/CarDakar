@@ -3,14 +3,8 @@ extends Node3D
 ## Uso: godot --path . res://pruebas/Galeria.tscn   (PYC_GALERIA=carpeta de salida)
 
 const EJEMPLOS := [
-	["Locomotora + ruedas de tren + carbón", "locomotora", "tren", ["pack_carbon"], "humo"],
-	["Tren bala eléctrico", "tren_bala", "tren", [], ""],
-	["Blindado 8x8", "ocho_ruedas", "dakar", [], "humo"],
-	["Orugas gigantes", "pickup", "oruga_gigante", [], ""],
-	["Aerodeslizador", "buggy", "colchon", [], ""],
-	["Alas de avión", "prototipo", "rally", ["alas_avion"], ""],
-	["Kit de avioneta", "utilitario", "serie", ["kit_avioneta"], ""],
-	["Pack Eléctrico + gancho", "todoterreno", "all_terrain", ["pack_electrico", "gancho"], ""],
+	["Cañón propulsor (prototipo)", "prototipo", "record", ["canon_propulsor"], "canon"],
+	["Cañón propulsor (barchetta)", "barchetta", "slicks", ["canon_propulsor"], "canon"],
 ]
 const COLS := [Color(0.85, 0.2, 0.15), Color(0.15, 0.45, 0.85), Color(0.95, 0.75, 0.15), Color(0.2, 0.65, 0.3),
 	Color(0.55, 0.3, 0.7), Color(0.9, 0.45, 0.1), Color(0.85, 0.85, 0.88), Color(0.2, 0.2, 0.22)]
@@ -79,6 +73,12 @@ func _hacer_fotos() -> void:
 			actual.add_child(p)
 			p.position = m.position
 			p.emitting = true
+		if fx == "canon" and actual.has_meta("boca_canon"):
+			var ch := Efectos.canonazo()
+			actual.add_child(ch)
+			ch.local_coords = true
+			ch.position = actual.get_meta("boca_canon")
+			ch.emitting = true
 		if fx == "carbon":
 			var pal := Efectos.paladas_carbon()
 			actual.add_child(pal)
@@ -93,6 +93,8 @@ func _hacer_fotos() -> void:
 		if ej[3].has("pack_carbon") or ej[3].has("remolque_gasolina") or ej[3].has("globo") or ej[3].has("bola_demolicion"):
 			lejos = 13.5
 		cam.position = Vector3(-lejos * 0.62, lejos * 0.38, lejos * 0.72) + Vector3(0, 0, -1.0 if lejos > 10 else 0.0)
+		if fx == "canon":
+			cam.position = Vector3(-7.5, 3.6, -9.5)
 		cam.look_at(Vector3(0, 1.3 if lejos < 10 else 2.0, -1.2 if lejos > 10 else 0.0))
 		for f in 50:
 			await get_tree().process_frame

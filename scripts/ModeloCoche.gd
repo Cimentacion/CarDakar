@@ -234,6 +234,23 @@ static func _tri(s: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color,
 		s.add_vertex(p)
 
 
+## Tubo de 12 lados entre a y b (radios ra y rb), con tapas
+static func _tubo(s: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: float, col: Color) -> void:
+	var eje := (b - a).normalized()
+	var u := eje.cross(Vector3.UP if absf(eje.y) < 0.9 else Vector3.RIGHT).normalized()
+	var v := eje.cross(u)
+	var n := 12
+	for i in n:
+		var a0 := TAU * i / n
+		var a1 := TAU * (i + 1) / n
+		var d0 := u * cos(a0) + v * sin(a0)
+		var d1 := u * cos(a1) + v * sin(a1)
+		var sombra := 0.8 + 0.25 * maxf(0.0, (d0 + d1).normalized().dot(Vector3.UP))
+		_quad(s, a + d0 * ra, a + d1 * ra, b + d1 * rb, b + d0 * rb, col * Color(sombra, sombra, sombra, 1.0), (a + b) * 0.5)
+		_tri(s, a, a + d1 * ra, a + d0 * ra, col * 0.8, a - eje)
+		_tri(s, b, b + d0 * rb, b + d1 * rb, col * 0.9, b + eje)
+
+
 static func _quad(s: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, centro: Vector3) -> void:
 	var fuera := (a + b + c + d) * 0.25 - centro
 	_tri(s, a, b, c, col, fuera)
@@ -890,6 +907,8 @@ static func construir(cfg: Dictionary, col_jugador := Color(-1, 0, 0)) -> Node3D
 		raiz.add_child(m)
 		puntas.append(m)
 	raiz.set_meta("puntas", puntas)
+	if info.has("boca_canon"):
+		raiz.set_meta("boca_canon", info["boca_canon"])
 	raiz.set_meta("techo", info["techo"])
 	return raiz
 
@@ -914,7 +933,7 @@ static func _firma_locuras(niv: Dictionary) -> String:
 	return f
 
 
-const LOCURAS_VISIBLES := ["gancho", "alas_avion", "kit_avioneta", "pack_electrico", "monster", "chimenea", "turbo_gigante", "cohete_feria", "helice", "butano", "pala", "alas", "sofa", "nitro_lejia", "cuernos",
+const LOCURAS_VISIBLES := ["canon_propulsor", "gancho", "alas_avion", "kit_avioneta", "pack_electrico", "monster", "chimenea", "turbo_gigante", "cohete_feria", "helice", "butano", "pala", "alas", "sofa", "nitro_lejia", "cuernos",
 	"vela", "altavoces", "jacuzzi", "reaccion", "pinchos", "trampolin", "cabra", "lavadora", "muelle_gigante", "defensa", "faros_rally", "blindado",
 	"pack_carbon", "pack_vapor", "remolque_gasolina", "remolcador", "bola_demolicion", "ventilador", "ancla", "globo", "antena", "gatito",
 	"organo", "rodillo", "dinosaurio", "confeti", "rueda_gigante", "nevera", "escoba", "radar_rally"]
@@ -1123,6 +1142,22 @@ static func _locuras4(s: SurfaceTool, cfg: Dictionary, info: Dictionary) -> void
 		bloque(s, Vector3(0, techo - 0.15, zc), Vector3(2.2, 0.08, 0.7), alu, 0.25, 0.0, 0.0)
 		bloque(s, Vector3(0, techo + 0.4, zc), Vector3(0.08, 1.1, 0.8), alu, 0.45, 0.0, 0.0)
 		bloque(s, Vector3(0, techo + 0.4, zc - 0.25), Vector3(0.1, 0.9, 0.2), Color(0.7, 0.15, 0.1))
+	if int(niv.get("canon_propulsor", 0)) > 0:
+		# cañón de bronce montado detrás, apuntando hacia atrás, sobre una cureña
+		var yc := base + 0.75
+		var zc0 := -largo * 0.5 + 0.9
+		var largo_c := 2.6
+		_tubo(s, Vector3(0, yc, zc0), Vector3(0, yc, zc0 - largo_c), 0.42, 0.34, Color(0.55, 0.4, 0.18))
+		_tubo(s, Vector3(0, yc, zc0 + 0.15), Vector3(0, yc, zc0 - 0.25), 0.5, 0.5, Color(0.35, 0.25, 0.12))      # culata
+		_tubo(s, Vector3(0, yc, zc0 - largo_c + 0.25), Vector3(0, yc, zc0 - largo_c - 0.05), 0.46, 0.46, Color(0.62, 0.47, 0.22))   # boca
+		for k in 3:
+			_tubo(s, Vector3(0, yc, zc0 - 0.6 - k * 0.6), Vector3(0, yc, zc0 - 0.72 - k * 0.6), 0.44, 0.44, Color(0.3, 0.22, 0.1))
+		_tubo(s, Vector3(0, yc, zc0 - largo_c - 0.04), Vector3(0, yc, zc0 - largo_c - 0.06), 0.3, 0.3, Color(0.03, 0.03, 0.03))   # ánima negra
+		bloque(s, Vector3(0, base + 0.35, zc0 - 0.4), Vector3(1.1, 0.35, 1.2), Color(0.32, 0.2, 0.1))         # cureña
+		for lado in [-1.0, 1.0]:
+			bloque(s, Vector3(lado * 0.5, yc, zc0 - 0.35), Vector3(0.12, 0.25, 0.25), Color(0.2, 0.2, 0.2))
+		info["boca_canon"] = Vector3(0, yc, zc0 - largo_c - 0.1)
+		(info["escapes"] as Array).append(Vector3(0, yc, zc0 - largo_c - 0.1))
 	if int(niv.get("gancho", 0)) > 0:
 		# cabrestante con la cadena recogida en el parachoques delantero
 		var zg := largo * 0.5 + 0.1

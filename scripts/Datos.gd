@@ -516,6 +516,10 @@ const NIVELES := [
 	{"id": "kit_avioneta", "sec": "AERO", "nombre": "Kit de avioneta (hélice y cola)", "icono": "aleron", "max": 1, "base": 9500, "peso": 210, "ia": 0.02, "raro": true,
 		"muy_raro": true, "prob": 0.012, "fx": {"planeo": 1.2, "aire_giro": 2.0, "vuelo": 5.0, "hp": 0.1, "cda_x": 1.15},
 		"desc": "Hélice delante, alas y cola. En un salto, con el gas pisado, VUELAS hasta 5 segundos por salto."},
+	# cañón propulsor: hiper raro (0,8 %). Para el coche de velocidad punta
+	{"id": "canon_propulsor", "sec": "LOCURAS", "nombre": "Cañón propulsor", "icono": "cohete", "max": 1, "base": 16000, "peso": 380, "ia": 0.0, "raro": true,
+		"muy_raro": true, "prob": 0.008, "fx": {"hp": 0.9, "top_x": 1.2, "consumo": 2.4, "humo": 3.0, "calor": 1.3, "salida": 1.2},
+		"desc": "Un cañón de barco atornillado detrás que escupe fuego como un cohete: +90 % de potencia, +20 % de punta y un cañonazo en cada salida. Bebe como un camión."},
 	# gancho: rarísimo (1 %). Botón GANCHO: engancha al de delante y vas a rebufo pegado a él
 	{"id": "gancho", "sec": "LOCURAS", "nombre": "Gancho con cadena", "icono": "tecnico", "max": 1, "base": 4500, "peso": 60, "ia": 0.0, "raro": true,
 		"muy_raro": true, "prob": 0.01, "fx": {"gancho": 1.0},
