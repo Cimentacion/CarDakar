@@ -1,9 +1,10 @@
 class_name Publico
 extends Node3D
-## Público del rally a los lados de la ruta: gente haciendo fotos con flash y pancartas raras
-## con los nombres de los pilotos (humanos y bots). Si un coche los pilla salen volando con sangre.
-## Las posiciones salen de la semilla de la carrera, así que en el online todos ven la misma gente.
+## Pancartas raras a los lados de la ruta con los motes de los pilotos (humanos y bots).
+## (La gente que hacía fotos está desactivada con CON_GENTE; si se vuelve a activar, se puede atropellar.)
+## Las posiciones salen de la semilla de la carrera, así que en el online todos ven lo mismo.
 
+const CON_GENTE := false     # la gente se ha quitado (quedan las pancartas)
 const CELDA := 8.0
 const RADIO := 1.5
 const LEJOS := 230.0
@@ -54,7 +55,7 @@ func construir(ter: Terreno, lista_coches: Array, nombres: Array, semilla: int) 
 		var ga: float = g[0]
 		var gl: float = g[1]
 		var rumbo := ruta.rumbo(ga)
-		var n := rng.randi_range(3, 7)
+		var n := rng.randi_range(3, 7) if CON_GENTE else 0
 		for k in n:
 			var p := terreno.punto(ga + rng.randf_range(-6.0, 6.0), gl + signf(gl) * rng.randf_range(0.0, 4.0))
 			# miran hacia la pista
@@ -70,6 +71,8 @@ func construir(ter: Terreno, lista_coches: Array, nombres: Array, semilla: int) 
 			var nom: String = nombres[rng.randi() % nombres.size()]
 			var lema: String = LEMAS[rng.randi() % LEMAS.size()] % nom.to_upper()
 			_pancarta(terreno.punto(ga, gl + signf(gl) * 5.0), rumbo, lema, rng)
+	if personas.is_empty():
+		return
 	# MultiMesh de la gente
 	_mm = MultiMesh.new()
 	_mm.transform_format = MultiMesh.TRANSFORM_3D

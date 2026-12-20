@@ -569,38 +569,7 @@ func _construir_fondo() -> void:
 
 ## Banderas cada 100 m a los dos lados de la ruta
 func _construir_marcas() -> void:
-	var mat_rojo := StandardMaterial3D.new()
-	mat_rojo.albedo_color = Color(0.9, 0.12, 0.1)
-	var mat_blanco := StandardMaterial3D.new()
-	mat_blanco.albedo_color = Color(0.95, 0.95, 0.9)
-	var poste := CylinderMesh.new()
-	poste.top_radius = 0.06
-	poste.bottom_radius = 0.08
-	poste.height = 3.0
-	poste.radial_segments = 5
-	poste.material = mat_blanco
-	var bandera := BoxMesh.new()
-	bandera.size = Vector3(0.05, 0.7, 1.0)
-	bandera.material = mat_rojo
-	var largo := ruta.largo()
-	var n := int(largo / 100.0)
-	for parte in 2:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = poste if parte == 0 else bandera
-		mm.instance_count = n * 2
-		for i in n:
-			var av := (i + 1) * 100.0
-			for s in 2:
-				var la := 9.5 if s == 0 else -9.5
-				var p := punto(av, la)
-				var b := Basis(Vector3.UP, ruta.rumbo(av))
-				var off := Vector3(0, 1.5, 0) if parte == 0 else Vector3(0, 2.6, 0) + b * Vector3(0, 0, -0.5)
-				mm.set_instance_transform(i * 2 + s, Transform3D(b, p + off))
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm
-		add_child(mmi)
-	# (los carteles de distancia y los avisos de curva flotantes los sustituye el público: ver Publico.gd)
+	pass   # las banderas ahora tienen física y viento: ver Banderas.gd (las crea la carrera)
 
 
 func poner_mojado(v: float) -> void:

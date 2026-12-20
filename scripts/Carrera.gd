@@ -140,6 +140,9 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	publico = Publico.new()
 	add_child(publico)
 	publico.construir(terreno, coches, nombres, semilla)
+	banderas = Banderas.new()
+	add_child(banderas)
+	banderas.construir(terreno, coches, clima)
 	for i in 14:
 		var h := Efectos.humo(28)
 		h.emitting = false
@@ -164,6 +167,7 @@ func _crear_multimesh() -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
+		mm.use_colors = true          # sin esto, en Compatibility los colores del vértice llegan a negro (cristales, faros, rejilla…)
 		mm.mesh = malla
 		mm.instance_count = g["coches"].size()
 		for i in g["coches"].size():
@@ -171,6 +175,7 @@ func _crear_multimesh() -> void:
 			var i1 := maxi(0, Datos.PALETA.find(str(c.cfg["c1"])))
 			var i2 := maxi(0, Datos.PALETA.find(str(c.cfg["c2"])))
 			mm.set_instance_custom_data(i, Color(i1, i2, int(c.cfg["patron"]), 0))
+			mm.set_instance_color(i, Color.WHITE)
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -180,8 +185,11 @@ func _crear_multimesh() -> void:
 		n_ruedas += g["coches"].size() * (g["info"]["ruedas"] as Array).size()
 	mm_ruedas = MultiMesh.new()
 	mm_ruedas.transform_format = MultiMesh.TRANSFORM_3D
+	mm_ruedas.use_colors = true
 	mm_ruedas.mesh = ModeloCoche.malla_rueda()
 	mm_ruedas.instance_count = n_ruedas
+	for k in n_ruedas:
+		mm_ruedas.set_instance_color(k, Color.WHITE)
 	var b := MultiMeshInstance3D.new()
 	b.multimesh = mm_ruedas
 	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -259,6 +267,7 @@ func _crear_visual(c: CocheSim) -> void:
 ## enseñe solo tu coche
 var _bidones_sueltos: Array = []
 var publico: Publico
+var banderas: Banderas
 var _test_recto := OS.get_environment("PYC_ATROPELLO") != ""   # TODO-TESTEO
 const CAPA_RIVALES := 2
 const CAPAS_HUMANOS := 0xF << 14
