@@ -474,6 +474,75 @@ func barras(cfg: Dictionary) -> Array:
 	]
 
 
+## Telemetría del garaje: tiempos por marcha (simulados en suelo duro con el depósito lleno),
+## curva de par/potencia por vueltas, consumo y autonomía.
+func telemetria(cfg: Dictionary) -> Dictionary:
+	var st := stats(cfg)
+	var garr := 0.0
+	for g in cfg["garrafas"]:
+		garr += float(g)
+	var litros := float(st["deposito"]) + garr
+	var masa := float(st["masa_kg"]) + 0.75 * litros
+	var nm: int = st["marchas"]
+	var top_caja: float = st["top_caja"]
+	var p := float(st["hp"]) * 745.7 * 0.85
+	var f_trac := float(st["grip_duro"]) * masa * 9.8 * (0.55 + 0.03 * float(st["embrague"]))
+	var cda := float(st["cda"])
+	var acel := func(v: float) -> float:
+		return minf(p / maxf(v, 2.5), f_trac) / masa - (0.6 * cda * v * v + masa * 9.8 * 0.015) / masa
+	var marchas: Array = []
+	for i in nm:
+		var v0 := top_caja * i / nm
+		var v1 := top_caja * (i + 1) / nm
+		marchas.append({"desde": v0 * 3.6, "hasta": v1 * 3.6, "acel": maxf(0.0, acel.call(v0 + 0.01)), "t": -1.0})
+	var v := 0.0
+	var t := 0.0
+	var k := 0
+	var t100 := -1.0
+	var dt := 0.04
+	while t < 120.0 and k < nm:
+		var a: float = acel.call(v)
+		if a <= 0.01:
+			break
+		v = minf(v + a * dt, top_caja)
+		t += dt
+		if t100 < 0.0 and v >= 27.78:
+			t100 = t
+		while k < nm and v >= float(marchas[k]["hasta"]) / 3.6 - 0.01:
+			marchas[k]["t"] = t
+			k += 1
+	# curva de motor: forma típica, escalada a la potencia real
+	var tono := float(motor(cfg["motor"])["tono"])
+	var rpm_pico := 2000.0 + 4500.0 * tono
+	var xs: Array = []
+	var pn: Array = []
+	var maxp := 0.0
+	for i in 25:
+		var x := 0.12 + 1.03 * i / 24.0
+		var par_rel := 1.0 - 1.1 * (x - 0.62) * (x - 0.62)
+		xs.append(x)
+		pn.append(par_rel * x)
+		maxp = maxf(maxp, par_rel * x)
+	var hp := float(st["hp"])
+	var curva_cv := PackedFloat32Array()
+	var curva_nm := PackedFloat32Array()
+	var par_max := 0.0
+	for i in 25:
+		var cv: float = hp * float(pn[i]) / maxp
+		var w: float = float(xs[i]) * rpm_pico * TAU / 60.0
+		var nmv := cv * 745.7 / w
+		curva_cv.append(cv)
+		curva_nm.append(nmv)
+		par_max = maxf(par_max, nmv)
+	var k_masa := sqrt(masa / 1000.0)
+	var fondo := (0.012 + float(st["consumo"])) * k_masa
+	var medio := (0.012 + float(st["consumo"]) * 0.5) * k_masa
+	return {"marchas": marchas, "t100": t100, "top_kmh": float(st["top_kmh"]), "hp": hp, "par": par_max,
+		"rpm_max": rpm_pico * 1.15, "rpm_min": rpm_pico * 0.12, "curva_cv": curva_cv, "curva_nm": curva_nm,
+		"masa": masa, "litros": litros, "deposito": float(st["deposito"]), "fondo": fondo, "medio": medio,
+		"autonomia": litros / maxf(0.001, fondo), "riesgo": float(st["riesgo"]), "mezcla": float(st["mezcla"])}
+
+
 ## Monta un bloque de motor nuevo: las piezas que no caben vuelven al inventario
 func montar_motor(ranura: Dictionary, id: String) -> void:
 	var cfg: Dictionary = ranura["coche"]

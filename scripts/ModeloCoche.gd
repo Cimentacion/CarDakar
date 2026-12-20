@@ -280,23 +280,79 @@ static func _cuerpo(s: SurfaceTool, cfg: Dictionary, detalle: bool) -> Dictionar
 			info["largo"] = largo
 			info["ancho"] = ancho
 		"todoterreno":
+			# 4x4 clásico de caja: paneles planos, parabrisas casi vertical, aletas planas,
+			# rueda de repuesto en el portón, snorkel, baca y defensa de tubo
 			r = 0.5
 			var y0 := r + 0.25 + 0.06 * su
-			_pinta(s, Vector3(0, y0 + 0.35, 0), Vector3(1.8, 0.7, 4.0), 0.1, 0.05)
-			info["techo"] = _cabina(s, -0.45, 2.5, 1.72, y0 + 0.7, 0.85, 0.3, 0.05, q)
-			_puertas(s, -0.2, 2.2, 1.8, y0, 0.7, q)
+			var an := 1.76
+			# chasis de largueros
+			bloque(s, Vector3(0, y0 - 0.12, -0.05), Vector3(1.3, 0.2, 3.7), OSCURO)
+			# bañera inferior
+			_pinta(s, Vector3(0, y0 + 0.31, -0.05), Vector3(an, 0.62, 3.95), 0.0, 0.0)
+			# taloneras
+			for lx in [-1.0, 1.0]:
+				bloque(s, Vector3(lx * (an * 0.5 + 0.04), y0 + 0.02, -0.15), Vector3(0.1, 0.07, 2.0), OSCURO)
+			# aletas planas a los lados del capó
+			for lx in [-1.0, 1.0]:
+				_pinta(s, Vector3(lx * 0.69, y0 + 0.66, 1.38), Vector3(0.38, 0.1, 1.2))
+				bloque(s, Vector3(lx * 0.69, y0 + 0.715, 1.95), Vector3(0.36, 0.02, 0.06), OSCURO)
+			# pasos de rueda negros (cantoneras)
+			for wz in [1.35, -1.35]:
+				for lx in [-1.0, 1.0]:
+					bloque(s, Vector3(lx * 0.95, y0 + 0.1, wz), Vector3(0.2, 0.09, 1.12), OSCURO)
+					bloque(s, Vector3(lx * 0.95, y0 - 0.08, wz + 0.58), Vector3(0.2, 0.3, 0.07), OSCURO)
+					bloque(s, Vector3(lx * 0.95, y0 - 0.08, wz - 0.58), Vector3(0.2, 0.3, 0.07), OSCURO)
+			# cabina alta y cuadrada hasta atrás
+			info["techo"] = _cabina(s, -0.6, 2.75, an * 0.98, y0 + 0.62, 0.98, 0.12, 0.03, q)
+			bloque(s, Vector3(0, y0 + 0.66, 0.77), Vector3(an * 0.97, 0.05, 0.06), OSCURO)   # marco del parabrisas
+			_puertas(s, 0.2, 1.05, an, y0 + 0.05, 0.6, q)
+			_puertas(s, -0.92, 0.95, an, y0 + 0.05, 0.6, q)
+			# retrovisores
+			for lx in [-1.0, 1.0]:
+				bloque(s, Vector3(lx * 0.98, y0 + 0.86, 0.62), Vector3(0.08, 0.16, 0.12), OSCURO)
+			# capó plano
 			if capo_visible:
-				_pinta(s, Vector3(0, y0 + 0.72, 1.3), Vector3(1.7, 0.05, 1.4))
+				_pinta(s, Vector3(0, y0 + 0.64, 1.38), Vector3(1.0, 0.05, 1.22))
+				bloque(s, Vector3(0, y0 + 0.67, 1.2), Vector3(0.5, 0.02, 0.5), OSCURO)
 			else:
-				_motor_visto(s, 1.3, y0 + 0.4, cfg)
-			_morro(s, 2.0, 1.8, y0 + 0.4, q)
-			_cola(s, -2.0, 1.8, y0 + 0.45, q)
-			bloque(s, Vector3(0, y0 + 0.5, -2.12), Vector3(0.25, 0.8, 0.8), Color(0.08, 0.07, 0.07))   # rueda de repuesto
+				_motor_visto(s, 1.35, y0 + 0.3, cfg)
+			# frontal: rejilla de lamas y faros redondos
+			bloque(s, Vector3(0, y0 + 0.36, 2.0), Vector3(1.02, 0.36, 0.05), OSCURO)
+			for k in 4:
+				bloque(s, Vector3(0, y0 + 0.23 + k * 0.085, 2.025), Vector3(0.96, 0.025, 0.02), CROMO)
+			for lx in [-1.0, 1.0]:
+				bloque(s, Vector3(lx * 0.69, y0 + 0.4, 2.0), Vector3(0.3, 0.3, 0.05), OSCURO)
+				bloque(s, Vector3(lx * 0.69, y0 + 0.4, 2.02), Vector3(0.22, 0.22, 0.04), FARO)
+				bloque(s, Vector3(lx * 0.69, y0 + 0.2, 2.02), Vector3(0.14, 0.07, 0.03), Color(1.0, 0.55, 0.1))
+			# trasera: pilotos verticales y repuesto en el portón
+			for lx in [-1.0, 1.0]:
+				bloque(s, Vector3(lx * 0.74, y0 + 0.36, -2.03), Vector3(0.14, 0.32, 0.04), ROJO)
+			bloque(s, Vector3(0, y0 + 0.62, -2.16), Vector3(0.82, 0.58, 0.24), Color(0.08, 0.07, 0.07))
+			bloque(s, Vector3(0, y0 + 0.62, -2.16), Vector3(0.58, 0.82, 0.24), Color(0.08, 0.07, 0.07))
+			bloque(s, Vector3(0, y0 + 0.62, -2.29), Vector3(0.36, 0.36, 0.04), CROMO)
+			bloque(s, Vector3(0, y0 + 0.62, -2.04), Vector3(0.2, 0.2, 0.1), GRIS)
+			# snorkel en el pilar derecho
+			bloque(s, Vector3(0.96, y0 + 0.8, 0.74), Vector3(0.11, 1.1, 0.11), OSCURO)
+			bloque(s, Vector3(0.96, y0 + 0.26, 0.95), Vector3(0.11, 0.11, 0.5), OSCURO)
+			bloque(s, Vector3(0.96, y0 + 1.4, 0.8), Vector3(0.15, 0.14, 0.28), OSCURO)
+			# defensa de tubo
 			if not q.has("paragolpes"):
-				for xx in [-0.55, 0.55]:
-					bloque(s, Vector3(xx, y0 + 0.45, 2.15), Vector3(0.08, 0.6, 0.08), GRIS)
-				bloque(s, Vector3(0, y0 + 0.72, 2.15), Vector3(1.2, 0.08, 0.08), GRIS)
-			bloque(s, Vector3(0, info["techo"] + 0.08, -0.45), Vector3(1.5, 0.06, 2.2), GRIS)
+				bloque(s, Vector3(0, y0 + 0.05, 2.12), Vector3(1.86, 0.17, 0.18), Color(0.2, 0.2, 0.22))
+				for lx in [-0.42, 0.42]:
+					bloque(s, Vector3(lx, y0 + 0.4, 2.2), Vector3(0.07, 0.62, 0.07), GRIS)
+				bloque(s, Vector3(0, y0 + 0.72, 2.2), Vector3(0.92, 0.07, 0.07), GRIS)
+				bloque(s, Vector3(0, y0 + 0.05, -2.08), Vector3(1.8, 0.15, 0.15), Color(0.2, 0.2, 0.22))
+			# baca de largueros
+			var tt: float = info["techo"]
+			for lx in [-0.74, 0.74]:
+				bloque(s, Vector3(lx, tt + 0.14, -0.6), Vector3(0.05, 0.05, 2.5), GRIS)
+				for lz in [0.5, -0.6, -1.7]:
+					bloque(s, Vector3(lx, tt + 0.06, lz), Vector3(0.05, 0.12, 0.05), GRIS)
+			for lz in [0.55, 0.0, -0.6, -1.2, -1.8]:
+				bloque(s, Vector3(0, tt + 0.14, lz), Vector3(1.48, 0.035, 0.05), GRIS)
+			info["escapes"] = [Vector3(-0.6, y0 - 0.05, -2.08)]
+			info["largo"] = 4.1
+			info["ancho"] = an
 			info["ruedas"] = [Vector3(0.92, r, 1.35), Vector3(-0.92, r, 1.35), Vector3(0.92, r, -1.35), Vector3(-0.92, r, -1.35)]
 			info["escapes"] = [Vector3(-0.95, info["techo"] + 0.3, 0.5)]
 			info["largo"] = 4.0

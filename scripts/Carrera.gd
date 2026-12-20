@@ -158,6 +158,7 @@ func _crear_multimesh() -> void:
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.layers = CAPA_RIVALES
 		add_child(mi)
 		g["mm"] = mm
 		n_ruedas += g["coches"].size() * (g["info"]["ruedas"] as Array).size()
@@ -168,6 +169,7 @@ func _crear_multimesh() -> void:
 	var b := MultiMeshInstance3D.new()
 	b.multimesh = mm_ruedas
 	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	b.layers = CAPA_RIVALES
 	add_child(b)
 
 
@@ -182,6 +184,7 @@ func _crear_visual(c: CocheSim) -> void:
 		viejo["polvo"].queue_free()
 		viejo["marcador"].queue_free()
 	var nodo := ModeloCoche.construir(c.cfg)
+	_poner_capas(nodo, 1 << (14 + c.jugador % 4))
 	add_child(nodo)
 	var humos: Array = []
 	var marcas: Array = []
@@ -224,6 +227,19 @@ func _crear_visual(c: CocheSim) -> void:
 	while visuales.size() <= c.jugador:
 		visuales.append(null)
 	visuales[c.jugador] = v
+
+
+## Capas de render: los rivales van en la 2 y cada humano en la 15+i, para que la vitrina del garaje
+## enseñe solo tu coche
+const CAPA_RIVALES := 2
+const CAPAS_HUMANOS := 0xF << 14
+
+
+func _poner_capas(n: Node, capas: int) -> void:
+	if n is VisualInstance3D:
+		(n as VisualInstance3D).layers = capas
+	for ch in n.get_children():
+		_poner_capas(ch, capas)
 
 
 ## seguidos[i] = coche al que sigue la vista i. El triángulo de un coche no sale en su propia vista.

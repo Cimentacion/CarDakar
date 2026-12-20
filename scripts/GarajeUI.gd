@@ -1,15 +1,72 @@
 class_name GarajeUI
 extends Control
 ## Garaje de un jugador dentro de su vista.
-## Izquierda: botones de colores por sección. Centro: tarjetas con el dibujo de cada pieza.
-## Derecha: barras del coche (en verde/rojo lo que cambia la pieza elegida).
+## Izquierda: pestañas de colores con degradado. Centro: bahía del motor con sus slots (o tarjetas de piezas).
+## Derecha: vitrina con el coche + telemetría (par/potencia, aceleración por marcha, consumo, autonomía).
+## Fondo animado con polvo y grano en movimiento.
 ## Mando/teclado: izq/der cambia de sección, arriba/abajo elige, ACEPTAR compra o monta, ATRÁS vuelve/vende.
-## Dedo/ratón: toca una sección; toca una tarjeta para elegirla y otra vez para comprarla.
+## Dedo/ratón: toca una sección; toca una pieza para elegirla y otra vez (o COMPRAR) para comprarla.
 
 signal comprado(jugador: int)
 signal pide_chatarra(oferta_id: String)
 
-const MAX_TARJETAS := 18
+const SHADER_FONDO := """
+shader_type canvas_item;
+uniform vec4 hueco = vec4(0.0);
+uniform vec2 px = vec2(1600.0, 720.0);
+uniform float radio = 12.0;
+float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float ruido(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h1(i), h1(i + vec2(1.0, 0.0)), f.x), mix(h1(i + vec2(0.0, 1.0)), h1(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float fbm(vec2 p) {
+	float v = 0.0;
+	float a = 0.5;
+	for (int i = 0; i < 5; i++) {
+		v += a * ruido(p);
+		p = p * 2.03 + vec2(1.7, 9.2);
+		a *= 0.5;
+	}
+	return v;
+}
+void fragment() {
+	vec2 uv = UV;
+	vec2 p = uv * px;
+	float t = TIME;
+	vec2 q = p / 260.0;
+	float polvo = fbm(q * vec2(1.0, 1.6) + vec2(t * 0.07, t * 0.018));
+	float polvo2 = fbm(q * 2.3 - vec2(t * 0.13, -t * 0.035) + polvo * 1.5);
+	vec3 col = mix(vec3(0.05, 0.042, 0.034), vec3(0.12, 0.085, 0.055), clamp(uv.y * 0.5 + polvo * 0.7, 0.0, 1.0));
+	col += vec3(0.24, 0.13, 0.05) * pow(polvo2, 2.6);
+	float d = (p.x + p.y) * 0.5 - t * 16.0;
+	col += vec3(0.018, 0.013, 0.007) * step(0.5, fract(d / 46.0));
+	vec2 g = abs(fract(p / 32.0) - 0.5);
+	col += vec3(0.045, 0.036, 0.026) * smoothstep(0.465, 0.5, max(g.x, g.y));
+	float barrido = exp(-pow((uv.x - fract(t * 0.045) * 1.8 + 0.4) * 3.5, 2.0)) * 0.05;
+	col += vec3(1.2, 0.8, 0.4) * barrido;
+	col += (h1(floor(p * 0.5) + fract(t * 7.0) * vec2(91.0, 37.0)) - 0.5) * 0.05;
+	vec2 c = uv - 0.5;
+	col *= 1.0 - dot(c, c) * 0.9;
+	float a = 1.0;
+	if (hueco.z > 0.0) {
+		vec2 hs = hueco.zw * px * 0.5;
+		vec2 cen = hueco.xy * px + hs;
+		vec2 dd = abs(p - cen) - hs + vec2(radio);
+		float sd = length(max(dd, 0.0)) + min(max(dd.x, dd.y), 0.0) - radio;
+		a = smoothstep(-1.5, 1.5, sd);
+	}
+	COLOR = vec4(col, a);
+}
+"""
+
+const TEAL := Color(0.22, 0.88, 0.75)
+const AMARILLO := Color(1.0, 0.82, 0.4)
+const VERDE := Color(0.45, 1.0, 0.45)
+const ROJO := Color(1.0, 0.42, 0.32)
+const GRIS := Color(0.56, 0.64, 0.71)
 
 var jugador := 0
 var ranura_idx := 0
@@ -27,108 +84,42 @@ var _mensaje := ""
 var _mensaje_t := 0.0
 var _items: Array = []
 
-var cabecera: Label
-var b_secciones: Array = []        # [{"panel", "icono", "texto", "sec"}]
-var b_listo: Dictionary
-var tarjetas: Array = []           # [{"panel", "icono", "nombre", "linea", "precio"}]
-var desc: Label
-var panel_stats: Panel
-var l_stats_tit: Label
-var barras_txt: Array = []
-var barras_fondo: Array = []
-var barras_val: Array = []
-var barras_delta: Array = []
-var l_resumen: Label
-var l_scroll_arriba: Label
-var l_scroll_abajo: Label
+## Hueco transparente del fondo donde se ve el coche (Main apunta ahí la cámara)
+var vitrina := Rect2()
+
+var fondo: ColorRect
+var lienzo: Control
+var _font: Font
+var _t := 0.0
+var e := 1.0
+var _sb := StyleBoxFlat.new()
+var _tele_cache := {}
 var _r_secciones: Array = []
 var _r_tarjetas: Array = []
 var _r_listo := Rect2()
 var _r_arriba := Rect2()
 var _r_abajo := Rect2()
+var _r_comprar := Rect2()
 
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cabecera = _l(22, color)
-	cabecera.clip_text = true
-	for sec in Datos.SECCIONES:
-		b_secciones.append(_boton(sec, Datos.COLOR_SECCION[sec]))
-	b_listo = _boton("¡LISTO!", Color(0.15, 0.6, 0.2))
-	b_listo["icono"].tipo = "listo"
-	for i in MAX_TARJETAS:
-		var p := _panel(Color(0.1, 0.08, 0.07, 0.88), Color(1, 1, 1, 0.12))
-		var ic := Icono.new()
-		add_child(ic)
-		var n := _l(17)
-		n.clip_text = true
-		var li := _l(13, Color(0.82, 0.84, 0.9))
-		li.clip_text = true
-		var pr := _l(16, Color(0.6, 1, 0.5))
-		pr.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		tarjetas.append({"panel": p, "icono": ic, "nombre": n, "linea": li, "precio": pr})
-	desc = _l(14, Color(0.95, 0.88, 0.75))
-	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l_scroll_arriba = _l(20, Color(1, 0.85, 0.3))
-	l_scroll_arriba.text = "▲ más"
-	l_scroll_abajo = _l(20, Color(1, 0.85, 0.3))
-	l_scroll_abajo.text = "▼ más"
-	panel_stats = _panel(Color(0.06, 0.05, 0.04, 0.85), Color(1, 1, 1, 0.15))
-	l_stats_tit = _l(15, Color(0.85, 0.9, 1.0))
-	l_stats_tit.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	for i in 7:
-		barras_txt.append(_l(13, Color(0.9, 0.9, 0.9)))
-		barras_fondo.append(_rect(Color(1, 1, 1, 0.1)))
-		barras_val.append(_rect(Color(1, 0.62, 0.2)))
-		barras_delta.append(_rect(Color(0.4, 1, 0.4)))
-	l_resumen = _l(13, Color(0.85, 0.9, 1.0))
-	l_resumen.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-
-
-func _panel(fondo: Color, borde: Color) -> Panel:
-	var p := Panel.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = fondo
-	sb.border_color = borde
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(7)
-	p.add_theme_stylebox_override("panel", sb)
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(p)
-	return p
-
-
-func _boton(texto: String, c: Color) -> Dictionary:
-	var p := _panel(c.darkened(0.35), c.lightened(0.2))
-	var ic := Icono.new()
-	ic.color = Color(1, 1, 1, 0.95)
-	ic.tipo = {"CARROCERÍA": "carroceria", "MOTOR": "motor", "TRANSMISIÓN": "caja", "RUEDAS": "rueda",
-		"CHASIS": "muelle", "AERO": "aleron", "GASOLINA": "garrafa", "CHATARRERÍA": "tecnico",
-		"DESGUACE": "quitar", "ARMAS": "torreta"}.get(texto, "listo")
-	add_child(ic)
-	var l := _l(14)
-	l.text = texto
-	l.clip_text = true
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	return {"panel": p, "icono": ic, "texto": l, "sec": texto, "color": c}
-
-
-func _rect(c: Color) -> ColorRect:
-	var r := ColorRect.new()
-	r.color = c
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(r)
-	return r
-
-
-func _l(tam: int, col := Color.WHITE) -> Label:
-	var l := Label.new()
-	l.label_settings = Hud.ajustes(tam, col, 4)
-	l.set_meta("tam", tam)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(l)
-	return l
+	fondo = ColorRect.new()
+	fondo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fondo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh := Shader.new()
+	sh.code = SHADER_FONDO
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	fondo.material = mat
+	add_child(fondo)
+	lienzo = Control.new()
+	lienzo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	lienzo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(lienzo)
+	lienzo.draw.connect(_pintar)
+	_font = ThemeDB.fallback_font
 
 
 func _ranura() -> Dictionary:
@@ -389,11 +380,11 @@ func _items_motor(r: Dictionary, cfg: Dictionary) -> void:
 		var k := i
 		if pid == "":
 			_items.append(_item("slot", "Slot %d · vacío" % (i + 1), "Toca para meter una pieza", "", func(): slot_abierto = k; sel = 0,
-				{"col_icono": Color(0.7, 0.7, 0.7)}))
+				{"col_icono": Color(0.7, 0.7, 0.7), "slot": i}))
 		else:
 			var p := Datos.pieza(pid)
 			_items.append(_item(p["icono"], "Slot %d · %s" % [i + 1, p["nombre"]], _txt_pieza(p), "cambiar", func(): slot_abierto = k; sel = 0,
-				{"desc": p["desc"]}))
+				{"desc": p["desc"], "slot": i, "pieza": pid}))
 	var mezcla: float = pot["mezcla"]
 	var estado_mezcla := "equilibrada" if mezcla <= 1.3 and mezcla >= 0.75 else ("POBRE: sobra aire, falta gasolina (riesgo)" if mezcla > 1.3 else "RICA: sobra gasolina (gasta y humea)")
 	_items.append(_item("culata", "%s · %d CV" % [m["nombre"], int(round(float(pot["hp"])))], "Mezcla %.2f %s" % [mezcla, estado_mezcla], "",
@@ -479,39 +470,6 @@ func _items_slot(r: Dictionary, cfg: Dictionary) -> void:
 				"previa": _previa(func(pp): pp["slots"][k] = pid)}))
 
 
-# ------------------------------------------------------------------ entrada
-
-func _process(dt: float) -> void:
-	if not visible:
-		return
-	var secs := _secciones_visibles()
-	if not secs.has(seccion):
-		seccion = secs[0]
-	_construir_items()
-	var si := secs.find(seccion)
-	if Entrada.pulsado(dispositivo, "izq"):
-		_cambiar_seccion(secs[(si - 1 + secs.size()) % secs.size()])
-	if Entrada.pulsado(dispositivo, "der"):
-		_cambiar_seccion(secs[(si + 1) % secs.size()])
-	if Entrada.pulsado(dispositivo, "arriba"):
-		sel = (sel - 1 + _items.size()) % _items.size()
-	if Entrada.pulsado(dispositivo, "abajo"):
-		sel = (sel + 1) % _items.size()
-	if Entrada.pulsado(dispositivo, "atras"):
-		if slot_abierto >= 0:
-			slot_abierto = -1
-			sel = 0
-		elif listo:
-			listo = false
-		elif _items[sel].get("garrafa", false):
-			_vender_garrafa()
-	if Entrada.pulsado(dispositivo, "aceptar"):
-		_activar(sel)
-	if _mensaje_t > 0.0:
-		_mensaje_t -= dt
-	_dibujar(secs)
-
-
 func _cambiar_seccion(s: String) -> void:
 	seccion = s
 	sel = 0
@@ -542,225 +500,905 @@ func _vender_garrafa() -> void:
 	_hecho("Vendida (+%d €)" % dev)
 
 
+# ------------------------------------------------------------------ entrada
+
+func _process(dt: float) -> void:
+	if not visible:
+		return
+	_t += dt
+	var secs := _secciones_visibles()
+	if not secs.has(seccion):
+		seccion = secs[0]
+	_construir_items()
+	var si := secs.find(seccion)
+	if Entrada.pulsado(dispositivo, "izq"):
+		_cambiar_seccion(secs[(si - 1 + secs.size()) % secs.size()])
+	if Entrada.pulsado(dispositivo, "der"):
+		_cambiar_seccion(secs[(si + 1) % secs.size()])
+	if Entrada.pulsado(dispositivo, "arriba"):
+		sel = (sel - 1 + _items.size()) % _items.size()
+	if Entrada.pulsado(dispositivo, "abajo"):
+		sel = (sel + 1) % _items.size()
+	if Entrada.pulsado(dispositivo, "atras"):
+		if slot_abierto >= 0:
+			slot_abierto = -1
+			sel = 0
+		elif listo:
+			listo = false
+		elif _items[sel].get("garrafa", false):
+			_vender_garrafa()
+	if Entrada.pulsado(dispositivo, "aceptar"):
+		_activar(sel)
+	if _mensaje_t > 0.0:
+		_mensaje_t -= dt
+	var mat := fondo.material as ShaderMaterial
+	var s := size
+	if s.x > 1.0 and s.y > 1.0:
+		mat.set_shader_parameter("px", s)
+		mat.set_shader_parameter("radio", 12.0 * e)
+		if vitrina.size.x > 1.0:
+			mat.set_shader_parameter("hueco", Vector4(vitrina.position.x / s.x, vitrina.position.y / s.y, vitrina.size.x / s.x, vitrina.size.y / s.y))
+		else:
+			mat.set_shader_parameter("hueco", Vector4.ZERO)
+	lienzo.queue_redraw()
+
+
 ## Toque o clic en coordenadas de esta vista (lo manda Main)
 func pulsar(p: Vector2) -> void:
-	for e in _r_secciones:
-		if e[0].has_point(p):
-			_cambiar_seccion(e[1])
+	for q in _r_secciones:
+		if (q[0] as Rect2).has_point(p):
+			_cambiar_seccion(q[1])
 			return
 	if _r_listo.has_point(p):
 		listo = not listo
 		return
+	if _r_comprar.has_point(p):
+		_activar(sel)
+		return
 	if _r_arriba.has_point(p):
-		_scroll = maxi(0, _scroll - 2)
+		_scroll = maxi(0, _scroll - 1)
 		return
 	if _r_abajo.has_point(p):
-		_scroll += 2
+		_scroll += 1
 		return
-	for e in _r_tarjetas:
-		if e[0].has_point(p):
-			if sel == e[1]:
-				_activar(e[1])
+	for q in _r_tarjetas:
+		if (q[0] as Rect2).has_point(p):
+			if sel == int(q[1]):
+				_activar(sel)
 			else:
-				sel = e[1]
+				sel = int(q[1])
 			return
+
+
+# ------------------------------------------------------------------ utilidades de dibujo
+
+func _num(v: float, dec := 1) -> String:
+	return (("%." + str(dec) + "f") % v).replace(".", ",")
+
+
+func _miles(v: int) -> String:
+	var t := str(absi(v))
+	var r := ""
+	while t.length() > 3:
+		r = "." + t.substr(t.length() - 3) + r
+		t = t.substr(0, t.length() - 3)
+	return ("-" if v < 0 else "") + t + r
+
+
+func _fs(tam: float) -> int:
+	return maxi(7, int(round(tam * e)))
+
+
+func _cortar(t: String, fs: int, ancho: float) -> String:
+	if ancho <= 0.0 or _font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= ancho:
+		return t
+	var n := t.length()
+	while n > 1 and _font.get_string_size(t.substr(0, n) + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > ancho:
+		n -= 1
+	return t.substr(0, n) + "…"
+
+
+## Texto con su línea base en pos
+func _txt(t: String, pos: Vector2, tam: float, col: Color, ancho := -1.0, alin := HORIZONTAL_ALIGNMENT_LEFT, borde := true) -> void:
+	var fs := _fs(tam)
+	var tt := _cortar(t, fs, ancho)
+	if borde:
+		lienzo.draw_string_outline(_font, pos, tt, alin, ancho, fs, maxi(2, int(3.0 * e)), Color(0, 0, 0, 0.7))
+	lienzo.draw_string(_font, pos, tt, alin, ancho, fs, col)
+
+
+## Texto centrado en vertical dentro de r
+func _txt_en(r: Rect2, t: String, tam: float, col: Color, alin := HORIZONTAL_ALIGNMENT_LEFT, borde := true) -> void:
+	var fs := _fs(tam)
+	_txt(t, Vector2(r.position.x, r.position.y + r.size.y * 0.5 + fs * 0.36), tam, col, r.size.x, alin, borde)
+
+
+func _ancho(t: String, tam: float) -> float:
+	return _font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, _fs(tam)).x
+
+
+func _caja(r: Rect2, bg: Color, borde: Color, radio := 8.0, grosor := 1.5) -> void:
+	_sb.bg_color = bg
+	_sb.border_color = borde
+	_sb.set_border_width_all(int(maxf(1.0, grosor * e)) if borde.a > 0.0 else 0)
+	_sb.set_corner_radius_all(int(radio * e))
+	_sb.anti_aliasing = true
+	_sb.shadow_size = 0
+	lienzo.draw_style_box(_sb, r)
+
+
+func _sombra(r: Rect2, radio := 10.0) -> void:
+	_sb.bg_color = Color(0, 0, 0, 0)
+	_sb.border_color = Color(0, 0, 0, 0)
+	_sb.set_border_width_all(0)
+	_sb.set_corner_radius_all(int(radio * e))
+	_sb.shadow_color = Color(0, 0, 0, 0.45)
+	_sb.shadow_size = int(10.0 * e)
+	_sb.shadow_offset = Vector2(0, 3.0 * e)
+	lienzo.draw_style_box(_sb, r)
+	_sb.shadow_size = 0
+
+
+func _grad_v(r: Rect2, arriba: Color, abajo: Color) -> void:
+	lienzo.draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]),
+		PackedColorArray([arriba, arriba, abajo, abajo]))
+
+
+func _grad_h(r: Rect2, izq: Color, der: Color) -> void:
+	lienzo.draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]),
+		PackedColorArray([izq, der, der, izq]))
+
+
+func _icono(tipo: String, r: Rect2, col: Color) -> void:
+	Icono.pintar(lienzo, tipo, col, r)
+
+
+func _linea_disc(a: Vector2, b: Vector2, col: Color, ancho: float, paso: float, fase: float) -> void:
+	var l := a.distance_to(b)
+	if l < 1.0:
+		return
+	var dir := (b - a) / l
+	var x := fmod(fase, paso * 2.0) - paso * 2.0
+	while x < l:
+		var x0 := maxf(0.0, x)
+		var x1 := minf(l, x + paso)
+		if x1 > x0:
+			lienzo.draw_line(a + dir * x0, a + dir * x1, col, ancho)
+		x += paso * 2.0
+
+
+func _tele(cfg: Dictionary) -> Dictionary:
+	if cfg.is_empty():
+		return {}
+	var k := var_to_str(cfg).hash()
+	if _tele_cache.has(k):
+		return _tele_cache[k]
+	if _tele_cache.size() > 80:
+		_tele_cache.clear()
+	var t := Datos.telemetria(cfg)
+	_tele_cache[k] = t
+	return t
+
+
+func _color_pieza(pid: String) -> Color:
+	var p := Datos.pieza(pid)
+	if float(p.get("aire", 0.0)) > 0.0:
+		return Color(1.0, 0.55, 0.28)
+	if float(p.get("gas", 0.0)) > 0.0:
+		return Color(0.36, 0.68, 1.0)
+	if p.get("raro", false):
+		return Color(0.78, 0.48, 1.0)
+	return Color(0.7, 0.85, 0.6)
 
 
 # ------------------------------------------------------------------ dibujo
 
-func _dibujar(secs: Array) -> void:
+func _pintar() -> void:
+	if _items.is_empty():
+		return
+	var secs := _secciones_visibles()
 	var r := _ranura()
 	var cfg := _cfg()
 	var s := size
-	var e := clampf(minf(s.y / 600.0, s.x / 1000.0), 0.5, 1.6)
-	for ch in get_children():
-		if ch is Label:
-			ch.label_settings.font_size = int(float(ch.get_meta("tam")) * e)
-			ch.label_settings.outline_size = int(maxf(2.0, 4.0 * e))
+	e = clampf(minf(s.y / 600.0, s.x / 1000.0), 0.45, 1.8)
 	var m := 8.0 * e
-	var st := Datos.stats(cfg)
-	var masa := float(st["masa_kg"])
-	cabecera.text = "GARAJE J%d · %d € · %d kg · %d CV · %d km/h" % [jugador + 1, int(r["dinero"]), int(masa), int(round(float(st["hp"]))), int(round(float(st["top_kmh"])))]
-	if _mensaje_t > 0.0:
-		cabecera.text = _mensaje + "   ·   " + cabecera.text
-	cabecera.position = Vector2(m, m * 0.5)
-	cabecera.size = Vector2(s.x - 2 * m, 30 * e)
-	var y0 := 38.0 * e
-
-	# columna de secciones
-	var cw := 150.0 * e if s.x > 760.0 * e else 118.0 * e
-	var alto_listo := 52.0 * e
-	var bh := minf(46.0 * e, (s.y - y0 - alto_listo - 3 * m) / maxf(1.0, secs.size()))
-	_r_secciones.clear()
-	var yy := y0
-	for b in b_secciones:
-		var vis: bool = secs.has(b["sec"])
-		b["panel"].visible = vis
-		b["icono"].visible = vis
-		b["texto"].visible = vis
-		if not vis:
-			continue
-		var rr := Rect2(m, yy, cw, bh - 3 * e)
-		_r_secciones.append([rr, b["sec"]])
-		var activo: bool = b["sec"] == seccion
-		var sb: StyleBoxFlat = b["panel"].get_theme_stylebox("panel")
-		sb.bg_color = b["color"] if activo else b["color"].darkened(0.55)
-		sb.border_color = Color(1, 0.9, 0.4) if activo else b["color"].darkened(0.2)
-		b["panel"].position = rr.position
-		b["panel"].size = rr.size
-		var ics := rr.size.y - 6 * e
-		b["icono"].position = rr.position + Vector2(4 * e, 3 * e)
-		b["icono"].size = Vector2(ics, ics)
-		b["texto"].position = rr.position + Vector2(ics + 8 * e, 0)
-		b["texto"].size = Vector2(rr.size.x - ics - 10 * e, rr.size.y)
-		yy += bh
-	_r_listo = Rect2(m, s.y - alto_listo - m, cw, alto_listo)
-	var sbl: StyleBoxFlat = b_listo["panel"].get_theme_stylebox("panel")
-	sbl.bg_color = Color(0.2, 0.75, 0.25) if listo else Color(0.12, 0.4, 0.15)
-	b_listo["panel"].position = _r_listo.position
-	b_listo["panel"].size = _r_listo.size
-	b_listo["icono"].position = _r_listo.position + Vector2(4 * e, 4 * e)
-	b_listo["icono"].size = Vector2(alto_listo - 8 * e, alto_listo - 8 * e)
-	b_listo["texto"].text = "ESPERANDO" if listo else "¡LISTO!"
-	b_listo["texto"].position = _r_listo.position + Vector2(alto_listo, 0)
-	b_listo["texto"].size = Vector2(cw - alto_listo, alto_listo)
-
-	# panel de estadísticas a la derecha
-	var x_items := cw + 2 * m
-	var spw := 250.0 * e if s.x - x_items > 760.0 * e else 0.0
-	var ancho_items := s.x - x_items - spw - (m if spw > 0.0 else 0.0) - m
-	var cols := 2 if ancho_items > 560.0 * e else 1
-	var ch_h := 60.0 * e
-	var gap := 6.0 * e
-	var alto_desc := 40.0 * e
-	var filas_cab := int(floor((s.y - y0 - alto_desc - m) / (ch_h + gap)))
-	filas_cab = maxi(1, filas_cab)
-	var por_pagina := filas_cab * cols
-	var fila_sel := sel / cols
-	if fila_sel < _scroll:
-		_scroll = fila_sel
-	if fila_sel >= _scroll + filas_cab:
-		_scroll = fila_sel - filas_cab + 1
-	var filas_tot := int(ceil(float(_items.size()) / cols))
-	_scroll = clampi(_scroll, 0, maxi(0, filas_tot - filas_cab))
-	var cw_card := (ancho_items - gap * (cols - 1)) / cols
+	sel = clampi(sel, 0, _items.size() - 1)
+	var it_sel: Dictionary = _items[sel]
+	var previa: Dictionary = it_sel.get("previa", {})
+	var tele := _tele(cfg)
+	var tele_n := _tele(previa)
 	_r_tarjetas.clear()
-	for i in MAX_TARJETAS:
-		var t: Dictionary = tarjetas[i]
-		var idx := _scroll * cols + i
-		var vis := i < por_pagina and idx < _items.size()
-		for k in t.keys():
-			t[k].visible = vis
-		if not vis:
+
+	# ---- cabecera con cinta de peligro
+	var hh := 44.0 * e
+	_grad_v(Rect2(0, 0, s.x, hh), Color(0.17, 0.14, 0.1, 0.96), Color(0.09, 0.075, 0.055, 0.96))
+	var cinta := 7.0 * e
+	var paso := 26.0 * e
+	var fase := fmod(_t * 30.0 * e, paso)
+	lienzo.draw_rect(Rect2(0, hh, s.x, cinta), Color(0.06, 0.05, 0.03))
+	var xx := -paso * 2.0 + fase
+	while xx < s.x + paso:
+		lienzo.draw_colored_polygon(PackedVector2Array([Vector2(xx, hh + cinta), Vector2(xx + paso * 0.5, hh), Vector2(xx + paso, hh), Vector2(xx + paso * 0.5, hh + cinta)]), Color(0.95, 0.71, 0.2))
+		xx += paso
+	var tit := "GARAJE · J%d" % (jugador + 1)
+	_txt(tit, Vector2(m * 1.5, hh * 0.5 + _fs(22) * 0.36), 22, color.lightened(0.15))
+	var xd := m * 1.5 + _ancho(tit, 22) + 18.0 * e
+	var dinero := "%s €" % _miles(int(r["dinero"]))
+	_txt(dinero, Vector2(xd, hh * 0.5 + _fs(22) * 0.36), 22, Color(0.56, 0.9, 0.53))
+	xd += _ancho(dinero, 22) + 18.0 * e
+	if carrera:
+		_txt("Carrera %d · %s" % [numero, carrera.clima.nombre()], Vector2(xd, hh * 0.5 + _fs(15) * 0.36), 15, GRIS)
+	var resumen := "%s kg   %d CV   %d km/h   Riesgo %d %%" % [_miles(int(tele["masa"])), int(round(float(tele["hp"]))),
+		int(round(float(tele["top_kmh"]))), int(round(float(tele["riesgo"]) * 100.0))]
+	_txt(resumen, Vector2(s.x - m * 1.5 - _ancho(resumen, 17), hh * 0.5 + _fs(17) * 0.36), 17, Color(0.85, 0.8, 0.7))
+	var y0 := hh + cinta + m
+	var h_cuerpo := s.y - y0 - m
+
+	# ---- columnas
+	var cw := 178.0 * e
+	var resto := s.x - cw - 3.0 * m
+	var spw := clampf(resto * 0.4, 300.0 * e, 440.0 * e)
+	var cwid := resto - spw - m
+	if cwid < 330.0 * e:
+		spw = 0.0
+		cwid = resto
+	var cx := cw + 2.0 * m
+
+	_pintar_pestanas(secs, Rect2(m, y0, cw, h_cuerpo))
+	_pintar_centro(Rect2(cx, y0, cwid, h_cuerpo), cfg, previa)
+	if spw > 0.0:
+		_pintar_telemetria(Rect2(s.x - spw - m, y0, spw, h_cuerpo), cfg, it_sel, tele, tele_n)
+	else:
+		vitrina = Rect2()
+		_r_comprar = Rect2()
+
+	# ---- aviso
+	if _mensaje_t > 0.0:
+		var fs := 20.0
+		var w := _ancho(_mensaje, fs) + 40.0 * e
+		var rr := Rect2(s.x * 0.5 - w * 0.5, hh + cinta + 4.0 * e, w, 36.0 * e)
+		var a := clampf(_mensaje_t * 3.0, 0.0, 1.0)
+		_sombra(rr)
+		_caja(rr, Color(0.95, 0.71, 0.2, 0.95 * a), Color(1, 1, 1, 0.6 * a), 18.0)
+		_txt_en(rr, _mensaje, fs, Color(0.12, 0.08, 0.02, a), HORIZONTAL_ALIGNMENT_CENTER, false)
+
+
+func _pintar_pestanas(secs: Array, col: Rect2) -> void:
+	_r_secciones.clear()
+	var alto_listo := 56.0 * e
+	var hueco := 5.0 * e
+	var bh := minf(52.0 * e, (col.size.y - alto_listo - 2.0 * hueco) / maxf(1.0, secs.size()))
+	var y := col.position.y
+	for sec in secs:
+		var activo: bool = sec == seccion
+		var c: Color = Datos.COLOR_SECCION.get(sec, Color.GRAY)
+		var ext := 10.0 * e if activo else 0.0
+		var rr := Rect2(col.position.x, y, col.size.x + ext, bh - hueco)
+		_r_secciones.append([Rect2(rr.position, Vector2(col.size.x + 10.0 * e, rr.size.y)), sec])
+		var corte := rr.size.y * 0.35
+		var pts := PackedVector2Array([rr.position, Vector2(rr.end.x - corte, rr.position.y), Vector2(rr.end.x, rr.position.y + corte),
+			rr.end, Vector2(rr.position.x, rr.end.y)])
+		var c1 := c.lightened(0.28) if activo else c.darkened(0.35)
+		var c2 := c.darkened(0.35) if activo else c.darkened(0.78)
+		var c1b := c1.darkened(0.25)
+		var c2b := c2.darkened(0.25)
+		if not activo:
+			c1.a = 0.92
+			c2.a = 0.85
+			c1b.a = 0.92
+			c2b.a = 0.85
+		lienzo.draw_polygon(pts, PackedColorArray([c1, c2, c2, c2b, c1b]))
+		# brillo arriba
+		lienzo.draw_line(rr.position + Vector2(2.0 * e, 1.5 * e), Vector2(rr.end.x - corte, rr.position.y + 1.5 * e), Color(1, 1, 1, 0.35 if activo else 0.12), maxf(1.0, 1.5 * e))
+		if activo:
+			# destello que recorre la pestaña
+			var fx := rr.position.x + fmod(_t * 0.6, 1.6) * rr.size.x * 1.25 - rr.size.x * 0.25
+			var bw := 26.0 * e
+			if fx > rr.position.x and fx + bw < rr.end.x - corte:
+				lienzo.draw_colored_polygon(PackedVector2Array([Vector2(fx, rr.end.y), Vector2(fx + bw * 0.6, rr.position.y), Vector2(fx + bw, rr.position.y), Vector2(fx + bw * 0.4, rr.end.y)]), Color(1, 1, 1, 0.12))
+			var borde := pts.duplicate()
+			borde.append(pts[0])
+			lienzo.draw_polyline(borde, AMARILLO, maxf(1.5, 2.0 * e), true)
+		var ics := rr.size.y - 10.0 * e
+		_icono(_icono_seccion(sec), Rect2(rr.position + Vector2(6.0 * e, 5.0 * e), Vector2(ics, ics)), Color(1, 1, 1, 0.95 if activo else 0.7))
+		var texto: String = sec
+		if sec == "RUEDAS":
+			texto += " · %d %%" % int(round(float(_cfg()["desgaste"]) * 100.0))
+		elif sec == "CHATARRERÍA":
+			texto += " · %d" % Datos.chatarra.size()
+		_txt_en(Rect2(rr.position.x + ics + 12.0 * e, rr.position.y, rr.size.x - ics - 14.0 * e - corte * 0.5, rr.size.y), texto,
+			17 if activo else 15, Color.WHITE if activo else Color(0.85, 0.85, 0.85))
+		y += bh
+	# LISTO
+	_r_listo = Rect2(col.position.x, col.end.y - alto_listo, col.size.x, alto_listo)
+	var pulso := 0.5 + 0.5 * sin(_t * 4.0)
+	var cv := Color(0.25, 0.85, 0.3) if listo else Color(0.15, 0.55, 0.2).lerp(Color(0.2, 0.7, 0.25), pulso)
+	_sombra(_r_listo)
+	_caja(_r_listo, Color(0, 0, 0, 0), Color(0, 0, 0, 0), 10.0)
+	lienzo.draw_polygon(PackedVector2Array([_r_listo.position, Vector2(_r_listo.end.x, _r_listo.position.y), _r_listo.end, Vector2(_r_listo.position.x, _r_listo.end.y)]),
+		PackedColorArray([cv.lightened(0.25), cv.lightened(0.1), cv.darkened(0.35), cv.darkened(0.2)]))
+	lienzo.draw_rect(_r_listo, Color(0.7, 1, 0.7, 0.8), false, maxf(1.5, 2.0 * e))
+	_txt_en(_r_listo, "ESPERANDO…" if listo else "¡LISTO!", 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _icono_seccion(sec: String) -> String:
+	return str({"CARROCERÍA": "carroceria", "MOTOR": "motor", "TRANSMISIÓN": "caja", "RUEDAS": "rueda",
+		"CHASIS": "muelle", "AERO": "aleron", "GASOLINA": "garrafa", "CHATARRERÍA": "tecnico",
+		"DESGUACE": "quitar", "ARMAS": "torreta"}.get(sec, "listo"))
+
+
+func _panel(r: Rect2) -> void:
+	_sombra(r, 12.0)
+	_caja(r, Color(0.075, 0.063, 0.05, 0.82), Color(1, 1, 1, 0.08), 12.0)
+
+
+func _pintar_centro(c: Rect2, cfg: Dictionary, previa: Dictionary) -> void:
+	var bahia := seccion == "MOTOR" and slot_abierto < 0
+	var alto_barras := 44.0 * e
+	var r_barras := Rect2(c.position.x, c.end.y - alto_barras, c.size.x, alto_barras)
+	var zona: Rect2
+	if bahia:
+		var bh := c.size.y * 0.5
+		var rb := Rect2(c.position, Vector2(c.size.x, bh))
+		_pintar_bahia(rb, cfg, previa)
+		var rm := Rect2(c.position.x, rb.end.y + 6.0 * e, c.size.x, 44.0 * e)
+		_pintar_mezcla(rm, cfg, previa)
+		zona = Rect2(c.position.x, rm.end.y + 6.0 * e, c.size.x, r_barras.position.y - rm.end.y - 12.0 * e)
+	else:
+		var rt := Rect2(c.position, Vector2(c.size.x, 34.0 * e))
+		var col: Color = Datos.COLOR_SECCION.get(seccion, Color.GRAY)
+		_grad_h(rt, Color(col.r, col.g, col.b, 0.55), Color(col.r, col.g, col.b, 0.0))
+		var t := seccion
+		var sub := ""
+		if slot_abierto >= 0:
+			t = "MOTOR · SLOT %d" % (slot_abierto + 1)
+			sub = "Elige qué pieza va en este slot"
+		elif seccion == "CHATARRERÍA":
+			sub = "3 cosas raras por carrera · lo que compras queda desbloqueado"
+		elif seccion == "DESGUACE":
+			sub = "Quitar cosas aligera el coche (y gasta menos)"
+		elif seccion == "ARMAS":
+			sub = "Solo para ti. Los rivales no pueden comprarlas"
+		_txt_en(Rect2(rt.position.x + 10.0 * e, rt.position.y, rt.size.x, rt.size.y), t, 22, Color.WHITE)
+		if sub != "":
+			var xs := rt.position.x + 22.0 * e + _ancho(t, 22)
+			_txt_en(Rect2(xs, rt.position.y, rt.end.x - xs - 8.0 * e, rt.size.y), sub, 14, Color(0.85, 0.8, 0.72))
+		zona = Rect2(c.position.x, rt.end.y + 6.0 * e, c.size.x, r_barras.position.y - rt.end.y - 12.0 * e)
+	_pintar_tarjetas(zona, bahia)
+	_pintar_barras(r_barras, cfg, previa)
+
+
+func _pintar_bahia(rb: Rect2, cfg: Dictionary, previa: Dictionary) -> void:
+	_panel(rb)
+	var mo := Datos.motor(cfg["motor"])
+	_txt("BAHÍA DEL MOTOR", rb.position + Vector2(14.0 * e, 26.0 * e), 21, Color(1.0, 0.5, 0.36))
+	var xs := rb.position.x + 24.0 * e + _ancho("BAHÍA DEL MOTOR", 21)
+	_txt("%s · %d slots · %d kg" % [mo["nombre"], int(mo["slots"]), int(mo["peso"])], Vector2(xs, rb.position.y + 26.0 * e), 14, Color(0.82, 0.77, 0.68), rb.end.x - xs - 10.0 * e)
+	var slots: Array = cfg["slots"]
+	var n := slots.size()
+	var izq := int(ceil(n / 2.0))
+	var der := n - izq
+	var top := rb.position.y + 38.0 * e
+	var alto := rb.end.y - top - 10.0 * e
+	var tw := clampf(rb.size.x * 0.22, 90.0 * e, 150.0 * e)
+	var filas := maxi(izq, 1)
+	var th := minf(84.0 * e, (alto - (filas - 1) * 8.0 * e) / filas)
+	var motor_r := Rect2(rb.position.x + tw + 34.0 * e, top + 4.0 * e, rb.size.x - 2.0 * tw - 68.0 * e, alto - 8.0 * e)
+	# índices de las tarjetas de cada slot
+	var idx_slot := {}
+	for i in _items.size():
+		if _items[i].has("slot"):
+			idx_slot[int(_items[i]["slot"])] = i
+	var tiles: Array = []
+	for i in n:
+		var lado := 0 if i < izq else 1
+		var fila := i if lado == 0 else i - izq
+		var cuantas := izq if lado == 0 else der
+		var y := top + (alto - (cuantas * th + (cuantas - 1) * 8.0 * e)) * 0.5 + fila * (th + 8.0 * e)
+		var x := rb.position.x + 12.0 * e if lado == 0 else rb.end.x - tw - 12.0 * e
+		tiles.append([Rect2(x, y, tw, th), lado, i])
+	# tubos animados del slot al motor
+	for q in tiles:
+		var tr: Rect2 = q[0]
+		var pid: String = slots[int(q[2])]
+		if pid == "":
 			continue
-		var it: Dictionary = _items[idx]
-		var fila := i / cols
-		var col := i % cols
-		var rr := Rect2(x_items + col * (cw_card + gap), y0 + fila * (ch_h + gap), cw_card, ch_h)
-		_r_tarjetas.append([rr, idx])
-		var sb2: StyleBoxFlat = t["panel"].get_theme_stylebox("panel")
-		var c_sec: Color = Datos.COLOR_SECCION.get(seccion, Color.GRAY)
-		sb2.bg_color = c_sec.darkened(0.72) if idx != sel else c_sec.darkened(0.4)
-		sb2.bg_color.a = 0.9
-		sb2.border_color = Color(1, 0.88, 0.35) if idx == sel else c_sec.darkened(0.25)
-		sb2.set_border_width_all(int(3 * e) if idx == sel else int(maxf(1.0, 1.5 * e)))
-		t["panel"].position = rr.position
-		t["panel"].size = rr.size
-		var ics := ch_h - 10 * e
-		t["icono"].position = rr.position + Vector2(5 * e, 5 * e)
-		t["icono"].size = Vector2(ics, ics)
-		t["icono"].tipo = it["icono"]
-		t["icono"].color = it["col_icono"]
-		var tx := rr.position.x + ics + 12 * e
-		var tw := rr.size.x - ics - 18 * e
-		t["nombre"].text = it["nombre"]
-		t["nombre"].position = Vector2(tx, rr.position.y + 4 * e)
-		t["nombre"].size = Vector2(tw * 0.72, 24 * e)
-		t["nombre"].label_settings.font_color = Color.WHITE if it["puede"] else Color(0.6, 0.56, 0.52)
-		t["linea"].text = it["linea"]
-		t["linea"].position = Vector2(tx, rr.position.y + 30 * e)
-		t["linea"].size = Vector2(tw, 22 * e)
-		t["precio"].text = it["precio"]
-		t["precio"].position = Vector2(tx + tw * 0.55, rr.position.y + 4 * e)
-		t["precio"].size = Vector2(tw * 0.45, 24 * e)
-		var pr: String = it["precio"]
-		t["precio"].label_settings.font_color = Color(1, 0.4, 0.3) if pr.begins_with("VENDIDO") else (Color(0.5, 1, 0.5) if it["puede"] else Color(0.65, 0.55, 0.5))
+		var cc := _color_pieza(pid)
+		var a := Vector2(tr.end.x if int(q[1]) == 0 else tr.position.x, tr.get_center().y)
+		var b := Vector2(motor_r.position.x + motor_r.size.x * (0.22 if int(q[1]) == 0 else 0.78), motor_r.get_center().y + (tr.get_center().y - motor_r.get_center().y) * 0.4)
+		lienzo.draw_line(a, b, Color(cc.r, cc.g, cc.b, 0.25), 6.0 * e)
+		_linea_disc(a, b, cc, 2.5 * e, 7.0 * e, _t * 40.0 * e * (1.0 if int(q[1]) == 0 else -1.0) * -1.0)
+	_pintar_motor(motor_r, str(cfg["motor"]), bool(cfg["roto"]))
+	for q in tiles:
+		var tr: Rect2 = q[0]
+		var i: int = q[2]
+		var pid: String = slots[i]
+		var idx: int = idx_slot.get(i, -1)
+		var elegido := idx == sel
+		if idx >= 0:
+			_r_tarjetas.append([tr, idx])
+		if pid == "":
+			_caja(tr, Color(1, 1, 1, 0.03), Color(0, 0, 0, 0), 10.0)
+			var pts := [tr.position, Vector2(tr.end.x, tr.position.y), tr.end, Vector2(tr.position.x, tr.end.y), tr.position]
+			for k in 4:
+				_linea_disc(pts[k], pts[k + 1], AMARILLO if elegido else Color(0.6, 0.56, 0.5), maxf(1.0, 2.0 * e), 6.0 * e, 0.0)
+			_txt_en(tr, "+ SLOT %d" % (i + 1), 16, AMARILLO if elegido else Color(0.75, 0.7, 0.62), HORIZONTAL_ALIGNMENT_CENTER)
+		else:
+			var cc := _color_pieza(pid)
+			_sombra(tr)
+			_caja(tr, cc.darkened(0.72), AMARILLO if elegido else cc, 10.0, 3.0 if elegido else 2.0)
+			_grad_v(Rect2(tr.position + Vector2(3, 3) * e, Vector2(tr.size.x - 6.0 * e, tr.size.y * 0.45)), Color(1, 1, 1, 0.08), Color(1, 1, 1, 0.0))
+			var ics := minf(tr.size.y - 26.0 * e, tr.size.x * 0.5)
+			_icono(str(Datos.pieza(pid).get("icono", "motor")), Rect2(tr.get_center().x - ics * 0.5, tr.position.y + 4.0 * e, ics, ics), cc.lightened(0.45))
+			_txt(str(Datos.pieza(pid)["nombre"]).to_upper(), Vector2(tr.position.x + 4.0 * e, tr.end.y - 7.0 * e), 13, Color.WHITE, tr.size.x - 8.0 * e, HORIZONTAL_ALIGNMENT_CENTER)
+		if elegido:
+			var g := 0.5 + 0.5 * sin(_t * 6.0)
+			lienzo.draw_rect(tr.grow(3.0 * e), Color(1, 0.85, 0.35, 0.25 + 0.3 * g), false, maxf(1.0, 2.0 * e))
+
+
+func _cilindros(id: String) -> Array:
+	match id:
+		"mono50", "micro74":
+			return [1, "linea"]
+		"bici125":
+			return [2, "linea"]
+		"tres600":
+			return [3, "linea"]
+		"cuatro16", "diesel25":
+			return [4, "linea"]
+		"seis30":
+			return [6, "linea"]
+		"bloque7":
+			return [7, "linea"]
+		"v8":
+			return [8, "v"]
+		"v10":
+			return [10, "v"]
+		"v12lancha":
+			return [12, "v"]
+		"w16":
+			return [16, "v"]
+		"rotativo":
+			return [2, "rotor"]
+		"radial":
+			return [9, "estrella"]
+	return [4, "linea"]
+
+
+func _pintar_motor(r: Rect2, id: String, roto: bool) -> void:
+	var cil := _cilindros(id)
+	var n: int = cil[0]
+	var tipo: String = cil[1]
+	var vib := Vector2(sin(_t * 47.0), cos(_t * 39.0)) * 0.8 * e
+	var gris := Color(0.42, 0.44, 0.48)
+	var oscuro := Color(0.16, 0.17, 0.19)
+	var claro := Color(0.6, 0.63, 0.68)
+	if roto:
+		gris = Color(0.45, 0.32, 0.28)
+		claro = Color(0.6, 0.42, 0.36)
+	var cen := r.get_center() + vib
+	var u := minf(r.size.x / 300.0, r.size.y / 220.0) * 1.0
+	match tipo:
+		"estrella":
+			var rad := 74.0 * u
+			for k in n:
+				var a := TAU * k / n - PI * 0.5
+				var d := Vector2(cos(a), sin(a))
+				var p1 := cen + d * rad * 0.55
+				var p2 := cen + d * rad * 1.25
+				lienzo.draw_line(p1, p2, oscuro, 26.0 * u)
+				lienzo.draw_line(p1, p2, claro, 20.0 * u)
+				for f in 4:
+					var pf := p1.lerp(p2, 0.3 + f * 0.18)
+					lienzo.draw_line(pf - Vector2(-d.y, d.x) * 13.0 * u, pf + Vector2(-d.y, d.x) * 13.0 * u, gris, 2.0 * u)
+			lienzo.draw_circle(cen, rad * 0.62, oscuro)
+			lienzo.draw_circle(cen, rad * 0.55, gris)
+			lienzo.draw_circle(cen, rad * 0.2, oscuro)
+		"rotor":
+			var rr := Rect2(cen - Vector2(110, 70) * u, Vector2(220, 140) * u)
+			_caja(rr, gris, oscuro, 60.0 * u / e, 4.0 * u / e)
+			for j in 2:
+				var c2 := cen + Vector2((j - 0.5) * 100.0 * u, 0)
+				lienzo.draw_circle(c2, 46.0 * u, oscuro)
+				var pts := PackedVector2Array()
+				for k in 3:
+					var a := _t * 9.0 * (1.0 if j == 0 else -1.0) + TAU * k / 3.0
+					pts.append(c2 + Vector2(cos(a), sin(a)) * 38.0 * u)
+				lienzo.draw_colored_polygon(pts, claro)
+				lienzo.draw_circle(c2, 8.0 * u, oscuro)
+		_:
+			var filas := 2 if tipo == "v" else 1
+			var por_fila := int(ceil(float(n) / filas))
+			var bw := clampf(por_fila * 52.0 * u, 120.0 * u, 280.0 * u)
+			var bloque := Rect2(cen.x - bw * 0.5 - 10.0 * u, cen.y - 6.0 * u, bw + 20.0 * u, 92.0 * u)
+			for f in filas:
+				var off := Vector2(14.0 * u, -22.0 * u) * (filas - 1 - f)
+				var cwid := bw / por_fila
+				for k in por_fila:
+					var cr := Rect2(cen.x - bw * 0.5 + k * cwid + 4.0 * u + off.x, cen.y - 72.0 * u + off.y, cwid - 8.0 * u, 70.0 * u)
+					var tono := claro.darkened(0.25 * (filas - 1 - f))
+					_caja(cr, tono, oscuro, 6.0 * u / e, 3.0 * u / e)
+					lienzo.draw_circle(Vector2(cr.get_center().x, cr.position.y), minf(cwid * 0.22, 10.0 * u), oscuro)
+					# chispa de bujía según el orden de encendido
+					var fase := fmod(_t * 14.0 + (k + f * 0.5) * 2.4, float(por_fila))
+					if fase < 0.35 and not roto:
+						lienzo.draw_circle(Vector2(cr.get_center().x, cr.position.y), minf(cwid * 0.14, 6.0 * u), Color(1, 0.9, 0.5))
+			_caja(bloque, gris, oscuro, 10.0 * u / e, 4.0 * u / e)
+			lienzo.draw_rect(Rect2(bloque.position + Vector2(10, 10) * u, Vector2(bloque.size.x - 20.0 * u, 30.0 * u)), claro.darkened(0.1))
+			# polea con correa girando
+			var pc := Vector2(bloque.position.x - 4.0 * u, bloque.end.y - 26.0 * u)
+			lienzo.draw_circle(pc, 20.0 * u, oscuro)
+			lienzo.draw_circle(pc, 15.0 * u, gris.darkened(0.2))
+			for k in 3:
+				var a := _t * 12.0 + TAU * k / 3.0
+				lienzo.draw_line(pc, pc + Vector2(cos(a), sin(a)) * 14.0 * u, oscuro, 3.0 * u)
+			lienzo.draw_circle(Vector2(cen.x, bloque.end.y - 26.0 * u), 18.0 * u, oscuro)
+	if roto:
+		_txt("ROTO −30 %", Vector2(r.position.x, r.end.y - 4.0 * e), 18, ROJO, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _pintar_mezcla(rm: Rect2, cfg: Dictionary, previa: Dictionary) -> void:
+	_panel(rm)
+	var pot := Datos.potencia(cfg)
+	var mz: float = pot["mezcla"]
+	var est := "equilibrada" if mz >= 0.75 and mz <= 1.3 else ("POBRE · riesgo" if mz > 1.3 else "RICA · gasta y humea")
+	var colm := VERDE if mz >= 0.75 and mz <= 1.3 else (ROJO if mz > 1.3 else Color(0.5, 0.75, 1.0))
+	var x0 := rm.position.x + 12.0 * e
+	var w := rm.size.x - 24.0 * e
+	var yb := rm.position.y + 17.0 * e
+	_txt("GASOLINA %s" % _num(float(pot["gas"])), Vector2(x0, yb), 14, Color(0.45, 0.72, 1.0))
+	_txt("MEZCLA %s · %s" % [_num(mz, 2), est], Vector2(x0, yb), 14, colm, w, HORIZONTAL_ALIGNMENT_CENTER)
+	_txt("AIRE %s" % _num(float(pot["aire"])), Vector2(x0, yb), 14, Color(1, 0.6, 0.35), w, HORIZONTAL_ALIGNMENT_RIGHT)
+	var barra := Rect2(x0, rm.position.y + 25.0 * e, w, 9.0 * e)
+	var pos := func(v: float) -> float: return barra.position.x + barra.size.x * clampf((v - 0.4) / 1.4, 0.0, 1.0)
+	lienzo.draw_polygon(PackedVector2Array([barra.position, Vector2(barra.end.x, barra.position.y), barra.end, Vector2(barra.position.x, barra.end.y)]),
+		PackedColorArray([Color(0.25, 0.47, 0.8), Color(0.88, 0.4, 0.22), Color(0.88, 0.4, 0.22), Color(0.25, 0.47, 0.8)]))
+	lienzo.draw_rect(Rect2(pos.call(0.75), barra.position.y, pos.call(1.3) - pos.call(0.75), barra.size.y), Color(0.3, 0.75, 0.32))
+	if not previa.is_empty():
+		var mzn: float = Datos.potencia(previa)["mezcla"]
+		if absf(mzn - mz) > 0.005:
+			var xn: float = pos.call(mzn)
+			lienzo.draw_rect(Rect2(xn - 2.0 * e, barra.position.y - 5.0 * e, 4.0 * e, barra.size.y + 10.0 * e), AMARILLO)
+	var xm: float = pos.call(mz)
+	lienzo.draw_rect(Rect2(xm - 3.0 * e, barra.position.y - 5.0 * e, 6.0 * e, barra.size.y + 10.0 * e), Color.WHITE)
+
+
+func _pintar_tarjetas(zona: Rect2, bahia: bool) -> void:
+	var lista: Array = []
+	for i in _items.size():
+		if bahia and _items[i].has("slot"):
+			continue
+		lista.append(i)
 	_r_arriba = Rect2()
 	_r_abajo = Rect2()
-	l_scroll_arriba.visible = _scroll > 0
-	l_scroll_abajo.visible = _scroll + filas_cab < filas_tot
-	if l_scroll_arriba.visible:
-		_r_arriba = Rect2(x_items + ancho_items - 90 * e, y0 - 30 * e, 90 * e, 30 * e)
-		l_scroll_arriba.position = _r_arriba.position
-	if l_scroll_abajo.visible:
-		_r_abajo = Rect2(x_items + ancho_items - 90 * e, s.y - alto_desc - m - 4 * e, 90 * e, 30 * e)
-		l_scroll_abajo.position = _r_abajo.position
-	var it_sel: Dictionary = _items[sel]
-	desc.text = str(it_sel.get("desc", ""))
-	if DisplayServer.is_touchscreen_available():
-		desc.text += "  (toca otra vez para comprar)"
-	desc.position = Vector2(x_items, s.y - alto_desc - m + 4 * e)
-	desc.size = Vector2(ancho_items - 100 * e, alto_desc)
-
-	_dibujar_stats(cfg, it_sel.get("previa", {}), s, e, spw, m, y0)
-
-
-func _dibujar_stats(cfg: Dictionary, previa: Dictionary, s: Vector2, e: float, spw: float, m: float, y0: float) -> void:
-	var hay := spw > 0.0
-	for n in [panel_stats, l_stats_tit, l_resumen]:
-		n.visible = hay
-	for i in 7:
-		barras_txt[i].visible = hay
-		barras_fondo[i].visible = hay
-		barras_val[i].visible = hay
-		barras_delta[i].visible = hay
-	if not hay:
+	if lista.is_empty() or zona.size.y < 30.0 * e:
 		return
-	var x0 := s.x - spw - m
-	panel_stats.position = Vector2(x0, y0)
-	panel_stats.size = Vector2(spw, s.y - y0 - m)
-	var st := Datos.stats(cfg)
-	var titulo := "%s\n%s" % [Datos.carroceria(cfg["carroceria"])["nombre"], Datos.motor(cfg["motor"])["nombre"]]
-	if carrera:
-		titulo += "\nCarrera %d · %s" % [numero, carrera.clima.nombre()]
-	l_stats_tit.text = titulo
-	l_stats_tit.position = Vector2(x0 + 10 * e, y0 + 6 * e)
-	l_stats_tit.size = Vector2(spw - 20 * e, 60 * e)
-	var actual := Datos.barras(cfg)
-	var nuevo := Datos.barras(previa) if not previa.is_empty() else actual
-	var by := y0 + 72 * e
-	var lw := 92.0 * e
-	var bw := spw - lw - 24 * e
-	for i in 7:
-		var a: float = actual[i][1]
-		var b: float = nuevo[i][1]
-		barras_txt[i].text = actual[i][0]
-		barras_txt[i].position = Vector2(x0 + 10 * e, by - 3 * e)
-		barras_txt[i].size = Vector2(lw, 20 * e)
-		var bx := x0 + 12 * e + lw
-		barras_fondo[i].position = Vector2(bx, by + 2 * e)
-		barras_fondo[i].size = Vector2(bw, 11 * e)
-		barras_val[i].position = barras_fondo[i].position
-		barras_val[i].size = Vector2(bw * minf(a, b), 11 * e)
+	var cols := 2 if zona.size.x > 520.0 * e else 1
+	var gap := 6.0 * e
+	var ch := 58.0 * e
+	var filas := maxi(1, int(floor((zona.size.y + gap) / (ch + gap))))
+	var pos_sel := lista.find(sel)
+	if pos_sel >= 0:
+		var fila_sel := pos_sel / cols
+		if fila_sel < _scroll:
+			_scroll = fila_sel
+		if fila_sel >= _scroll + filas:
+			_scroll = fila_sel - filas + 1
+	var filas_tot := int(ceil(float(lista.size()) / cols))
+	_scroll = clampi(_scroll, 0, maxi(0, filas_tot - filas))
+	var flecha := 28.0 * e if filas_tot > filas else 0.0
+	var cw := (zona.size.x - flecha - gap * (cols - 1)) / cols
+	var c_sec: Color = Datos.COLOR_SECCION.get(seccion, Color.GRAY)
+	for f in filas:
+		for cc in cols:
+			var k := (_scroll + f) * cols + cc
+			if k >= lista.size():
+				break
+			var idx: int = lista[k]
+			var it: Dictionary = _items[idx]
+			var rr := Rect2(zona.position.x + cc * (cw + gap), zona.position.y + f * (ch + gap), cw, ch)
+			_r_tarjetas.append([rr, idx])
+			_tarjeta(rr, it, idx == sel, c_sec)
+	if flecha > 0.0:
+		var xa := zona.end.x - flecha + 4.0 * e
+		_r_arriba = Rect2(xa, zona.position.y, flecha - 4.0 * e, zona.size.y * 0.5 - 3.0 * e)
+		_r_abajo = Rect2(xa, zona.position.y + zona.size.y * 0.5 + 3.0 * e, flecha - 4.0 * e, zona.size.y * 0.5 - 3.0 * e)
+		_caja(_r_arriba, Color(1, 1, 1, 0.08 if _scroll > 0 else 0.03), Color(0, 0, 0, 0), 6.0)
+		_caja(_r_abajo, Color(1, 1, 1, 0.08 if _scroll + filas < filas_tot else 0.03), Color(0, 0, 0, 0), 6.0)
+		_txt_en(_r_arriba, "▲", 16, AMARILLO if _scroll > 0 else Color(1, 1, 1, 0.2), HORIZONTAL_ALIGNMENT_CENTER)
+		_txt_en(_r_abajo, "▼", 16, AMARILLO if _scroll + filas < filas_tot else Color(1, 1, 1, 0.2), HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _tarjeta(rr: Rect2, it: Dictionary, elegida: bool, c_sec: Color) -> void:
+	var puede: bool = it["puede"]
+	_sombra(rr, 9.0)
+	_caja(rr, Color(0.07, 0.06, 0.05, 0.92), AMARILLO if elegida else Color(1, 1, 1, 0.07), 9.0, 3.0 if elegida else 1.0)
+	var fondo_c := c_sec.darkened(0.35 if elegida else 0.62)
+	_grad_h(Rect2(rr.position + Vector2(2, 2) * e, Vector2(rr.size.x * 0.6, rr.size.y - 4.0 * e)), Color(fondo_c.r, fondo_c.g, fondo_c.b, 0.6), Color(fondo_c.r, fondo_c.g, fondo_c.b, 0.0))
+	lienzo.draw_rect(Rect2(rr.position + Vector2(2.0 * e, 6.0 * e), Vector2(5.0 * e, rr.size.y - 12.0 * e)), c_sec.lightened(0.2))
+	var ics := rr.size.y - 12.0 * e
+	var ir := Rect2(rr.position + Vector2(12.0 * e, 6.0 * e), Vector2(ics, ics))
+	_caja(ir, Color(0, 0, 0, 0.3), Color(0, 0, 0, 0), 7.0)
+	_icono(str(it["icono"]), ir.grow(-3.0 * e), it["col_icono"])
+	var tx := ir.end.x + 10.0 * e
+	var precio: String = it["precio"]
+	var wp := _ancho(precio, 16) + 6.0 * e
+	var tw := rr.end.x - tx - 8.0 * e
+	_txt(str(it["nombre"]), Vector2(tx, rr.position.y + 23.0 * e), 17, Color.WHITE if puede else Color(0.62, 0.58, 0.54), tw - wp - 6.0 * e)
+	_txt(str(it["linea"]), Vector2(tx, rr.position.y + 44.0 * e), 13, Color(0.78, 0.8, 0.85), tw)
+	var cp := ROJO if precio.begins_with("VENDIDO") else (VERDE if puede else Color(0.66, 0.56, 0.5))
+	if precio == "MONTADO" or precio == "MONTADA":
+		cp = TEAL
+	_txt(precio, Vector2(rr.end.x - 8.0 * e - wp, rr.position.y + 23.0 * e), 16, cp, wp, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+func _pintar_barras(rb: Rect2, cfg: Dictionary, previa: Dictionary) -> void:
+	_panel(rb)
+	var act := Datos.barras(cfg)
+	var nue := Datos.barras(previa) if not previa.is_empty() else act
+	var n := act.size()
+	var w := (rb.size.x - 16.0 * e) / n
+	for i in n:
+		var x := rb.position.x + 8.0 * e + i * w
+		var a: float = act[i][1]
+		var b: float = nue[i][1]
+		_txt(str(act[i][0]), Vector2(x + 2.0 * e, rb.position.y + 17.0 * e), 12, GRIS, w - 8.0 * e)
+		var br := Rect2(x + 2.0 * e, rb.position.y + 25.0 * e, w - 10.0 * e, 8.0 * e)
+		lienzo.draw_rect(br, Color(1, 1, 1, 0.08))
+		_grad_h(Rect2(br.position, Vector2(br.size.x * minf(a, b), br.size.y)), Color(0.95, 0.5, 0.15), Color(1.0, 0.75, 0.25))
 		if absf(b - a) > 0.002:
-			barras_delta[i].visible = true
-			barras_delta[i].color = Color(0.35, 1, 0.35) if b > a else Color(1, 0.3, 0.25)
-			barras_delta[i].position = Vector2(bx + bw * minf(a, b), by + 2 * e)
-			barras_delta[i].size = Vector2(bw * absf(b - a), 11 * e)
-		else:
-			barras_delta[i].visible = false
-		by += 23 * e
-	var t := "%d km/h · %d CV · %d kg\nDepósito %d L · gasta %.2f L/s a fondo\nRuedas: %s (%d %% gastadas, %d repuestos)" % [
-		int(round(float(st["top_kmh"]))), int(round(float(st["hp"]))), int(st["masa_kg"]), int(st["deposito"]),
-		float(st["consumo"]), Datos.ruedas(cfg["ruedas"])["nombre"], int(round(float(cfg["desgaste"]) * 100.0)), int(cfg["repuestos"])]
-	if not previa.is_empty():
-		var sp := Datos.stats(previa)
-		t += "\n\nCon esto: %d km/h · %d CV · %d kg" % [int(round(float(sp["top_kmh"]))), int(round(float(sp["hp"]))), int(sp["masa_kg"])]
+			lienzo.draw_rect(Rect2(br.position.x + br.size.x * minf(a, b), br.position.y, br.size.x * absf(b - a), br.size.y), VERDE if b > a else ROJO)
+
+
+func _pintar_telemetria(R: Rect2, cfg: Dictionary, it: Dictionary, t: Dictionary, tn: Dictionary) -> void:
+	var hay_n := not tn.is_empty()
+	# vitrina con el coche (hueco del fondo)
+	var vh := clampf(R.size.y * 0.24, 70.0 * e, 150.0 * e)
+	vitrina = Rect2(R.position, Vector2(R.size.x, vh))
+	_grad_v(Rect2(vitrina.position.x, vitrina.end.y - 30.0 * e, vitrina.size.x, 30.0 * e), Color(0, 0, 0, 0), Color(0, 0, 0, 0.55))
+	_caja(vitrina, Color(0, 0, 0, 0), Color(TEAL.r, TEAL.g, TEAL.b, 0.45), 12.0, 1.5)
+	var car := Datos.carroceria(cfg["carroceria"])
+	_txt("%s · %s" % [car["nombre"], Datos.motor(cfg["motor"])["nombre"]], Vector2(vitrina.position.x + 10.0 * e, vitrina.end.y - 9.0 * e), 14, Color.WHITE, vitrina.size.x - 20.0 * e)
 	if carrera and not mercado.is_empty():
-		t += "\n\nMERCADO DE RIVALES"
-		for i in mini(3, mercado.size()):
-			t += "\n" + str(mercado[i])
-	l_resumen.text = t
-	l_resumen.position = Vector2(x0 + 10 * e, by + 6 * e)
-	l_resumen.size = Vector2(spw - 20 * e, s.y - by - 16 * e - m)
-	l_resumen.clip_text = true
+		var linea := str(mercado[int(_t / 3.0) % mercado.size()])
+		_txt(linea, Vector2(vitrina.position.x + 10.0 * e, vitrina.position.y + 18.0 * e), 12, Color(1, 0.9, 0.6), vitrina.size.x - 20.0 * e)
+
+	var P := Rect2(R.position.x, vitrina.end.y + 6.0 * e, R.size.x, R.end.y - vitrina.end.y - 6.0 * e)
+	_sombra(P, 12.0)
+	_caja(P, Color(0.035, 0.05, 0.065, 0.88), Color(TEAL.r, TEAL.g, TEAL.b, 0.22), 12.0)
+	var x := P.position.x + 12.0 * e
+	var w := P.size.x - 24.0 * e
+	var y := P.position.y + 10.0 * e
+
+	# pieza elegida
+	var ics := 44.0 * e
+	var ir := Rect2(x, y, ics, ics)
+	_caja(ir, Color(1, 1, 1, 0.06), Color(0, 0, 0, 0), 8.0)
+	_icono(str(it["icono"]), ir.grow(-4.0 * e), it["col_icono"])
+	_txt(str(it["nombre"]), Vector2(ir.end.x + 10.0 * e, y + 18.0 * e), 18, Color.WHITE, w - ics - 10.0 * e)
+	var dsc := str(it.get("desc", ""))
+	if dsc == "":
+		dsc = str(it["linea"])
+	lienzo.draw_multiline_string(_font, Vector2(ir.end.x + 10.0 * e, y + 34.0 * e), dsc, HORIZONTAL_ALIGNMENT_LEFT, w - ics - 10.0 * e, _fs(12), 2, Color(0.72, 0.78, 0.84))
+	y += ics + 10.0 * e
+
+	# cuatro datos
+	var datos := [["PUNTA km/h", float(t["top_kmh"]), float(tn.get("top_kmh", 0.0)), true, 0],
+		["PAR Nm", float(t["par"]), float(tn.get("par", 0.0)), true, 0],
+		["POTENCIA CV", float(t["hp"]), float(tn.get("hp", 0.0)), true, 0],
+		["PESO kg", float(t["masa"]), float(tn.get("masa", 0.0)), false, 0]]
+	var dw := (w - 3.0 * 6.0 * e) / 4.0
+	var dh := 44.0 * e
+	for i in 4:
+		var d: Array = datos[i]
+		var dr := Rect2(x + i * (dw + 6.0 * e), y, dw, dh)
+		_caja(dr, Color(1, 1, 1, 0.045), Color(0, 0, 0, 0), 7.0)
+		_txt(str(d[0]), Vector2(dr.position.x + 7.0 * e, dr.position.y + 15.0 * e), 11, GRIS, dw - 10.0 * e)
+		var va := _miles(int(round(float(d[1]))))
+		_txt(va, Vector2(dr.position.x + 7.0 * e, dr.position.y + 36.0 * e), 19, Color.WHITE, dw - 10.0 * e)
+		if hay_n and absf(float(d[2]) - float(d[1])) >= 0.5:
+			var mejor: bool = (float(d[2]) > float(d[1])) == bool(d[3])
+			var dif := float(d[2]) - float(d[1])
+			var vn := ("+" if dif > 0.0 else "−") + _miles(int(round(absf(dif))))
+			var xv := dr.position.x + 10.0 * e + _ancho(va, 19)
+			var hueco := dr.end.x - xv - 4.0 * e
+			if _ancho(vn, 13) <= hueco:
+				_txt(vn, Vector2(xv, dr.position.y + 36.0 * e), 13, VERDE if mejor else ROJO, hueco)
+			else:
+				_txt(vn, Vector2(dr.position.x, dr.position.y + 15.0 * e), 11, VERDE if mejor else ROJO, dr.size.x - 6.0 * e, HORIZONTAL_ALIGNMENT_RIGHT)
+	y += dh + 10.0 * e
+
+	# reparto del alto restante
+	var alto_boton := 46.0 * e
+	var alto_cons := 56.0 * e
+	var libre := P.end.y - 10.0 * e - alto_boton - 8.0 * e - alto_cons - 8.0 * e - y
+	var alto_curva := libre * 0.4
+	var alto_marchas := libre - alto_curva - 8.0 * e
+	if alto_curva > 40.0 * e:
+		_pintar_curva(Rect2(x, y, w, alto_curva), t, tn)
+	y += alto_curva + 8.0 * e
+	_pintar_marchas(Rect2(x, y, w, alto_marchas), t, tn)
+	y += alto_marchas + 8.0 * e
+	_pintar_consumo(Rect2(x, y, w, alto_cons), t, tn)
+
+	# botón de comprar
+	_r_comprar = Rect2(x, P.end.y - 10.0 * e - alto_boton, w, alto_boton)
+	var precio: String = it["precio"]
+	var accion := "COMPRAR · " + precio
+	var activo: bool = it["puede"]
+	if precio == "MONTADO" or precio == "MONTADA":
+		accion = precio
+		activo = false
+	elif precio == "tuyo" or precio == "tuya" or precio == "montar":
+		accion = "MONTAR"
+	elif precio == "cambiar":
+		accion = "CAMBIAR PIEZA"
+	elif precio == "quitado":
+		accion = "VOLVER A PONER"
+	elif precio == "gratis":
+		accion = "HACERLO · gratis"
+	elif precio.begins_with("tienes"):
+		accion = "MONTAR (" + precio + ")"
+	elif precio.begins_with("VENDIDO"):
+		accion = precio
+		activo = false
+	elif precio == "MÁX":
+		accion = "AL MÁXIMO"
+		activo = false
+	elif precio == "":
+		accion = "ACEPTAR"
+	if it["icono"] == "listo":
+		accion = "ESPERANDO A LOS DEMÁS" if listo else "¡LISTO PARA CORRER!"
+		activo = true
+	var cb := TEAL if activo else Color(0.25, 0.3, 0.34)
+	_sombra(_r_comprar)
+	lienzo.draw_polygon(PackedVector2Array([_r_comprar.position, Vector2(_r_comprar.end.x, _r_comprar.position.y), _r_comprar.end, Vector2(_r_comprar.position.x, _r_comprar.end.y)]),
+		PackedColorArray([cb.lightened(0.2), cb.lightened(0.1), cb.darkened(0.25), cb.darkened(0.15)]))
+	if activo:
+		var fx := _r_comprar.position.x + fmod(_t * 0.5, 1.4) * _r_comprar.size.x
+		if fx + 30.0 * e < _r_comprar.end.x:
+			lienzo.draw_colored_polygon(PackedVector2Array([Vector2(fx, _r_comprar.end.y), Vector2(fx + 18.0 * e, _r_comprar.position.y), Vector2(fx + 30.0 * e, _r_comprar.position.y), Vector2(fx + 12.0 * e, _r_comprar.end.y)]), Color(1, 1, 1, 0.18))
+	_txt_en(_r_comprar, accion, 21, Color(0.02, 0.15, 0.13) if activo else Color(0.65, 0.7, 0.74), HORIZONTAL_ALIGNMENT_CENTER, false)
+
+
+func _pintar_curva(r: Rect2, t: Dictionary, tn: Dictionary) -> void:
+	_txt("PAR Y POTENCIA POR VUELTAS", Vector2(r.position.x, r.position.y + 11.0 * e), 11, GRIS)
+	var ley := "— par  ‒ ‒ potencia"
+	_txt(ley, Vector2(r.position.x, r.position.y + 11.0 * e), 11, TEAL, r.size.x, HORIZONTAL_ALIGNMENT_RIGHT)
+	if not tn.is_empty():
+		_txt("con la pieza", Vector2(r.position.x, r.position.y + 11.0 * e), 11, AMARILLO, r.size.x - _ancho(ley, 11) - 10.0 * e, HORIZONTAL_ALIGNMENT_RIGHT)
+	var g := Rect2(r.position.x + 30.0 * e, r.position.y + 18.0 * e, r.size.x - 34.0 * e, r.size.y - 34.0 * e)
+	if g.size.y < 10.0:
+		return
+	for k in 4:
+		var yy := g.position.y + g.size.y * k / 3.0
+		lienzo.draw_line(Vector2(g.position.x, yy), Vector2(g.end.x, yy), Color(1, 1, 1, 0.07), 1.0)
+	var rpm_max := maxf(float(t["rpm_max"]), float(tn.get("rpm_max", 0.0)))
+	var par_max := maxf(float(t["par"]), float(tn.get("par", 0.0))) * 1.12
+	var cv_max := maxf(float(t["hp"]), float(tn.get("hp", 0.0))) * 1.12
+	var curvas := [[t, TEAL]]
+	if not tn.is_empty():
+		curvas.append([tn, AMARILLO])
+	for q in curvas:
+		var d: Dictionary = q[0]
+		var col: Color = q[1]
+		var nm: PackedFloat32Array = d["curva_nm"]
+		var cv: PackedFloat32Array = d["curva_cv"]
+		var pts_nm := PackedVector2Array()
+		var pts_cv := PackedVector2Array()
+		for i in nm.size():
+			var rpm := float(d["rpm_min"]) + (float(d["rpm_max"]) - float(d["rpm_min"])) * i / (nm.size() - 1.0)
+			var px := g.position.x + g.size.x * rpm / rpm_max
+			pts_nm.append(Vector2(px, g.end.y - g.size.y * nm[i] / maxf(1.0, par_max)))
+			pts_cv.append(Vector2(px, g.end.y - g.size.y * cv[i] / maxf(1.0, cv_max)))
+		if col == TEAL:
+			var relleno := pts_nm.duplicate()
+			relleno.append(Vector2(pts_nm[pts_nm.size() - 1].x, g.end.y))
+			relleno.append(Vector2(pts_nm[0].x, g.end.y))
+			var cols_r := PackedColorArray()
+			for i in relleno.size():
+				var fy := clampf((g.end.y - relleno[i].y) / g.size.y, 0.0, 1.0)
+				cols_r.append(Color(TEAL.r, TEAL.g, TEAL.b, 0.22 * fy))
+			lienzo.draw_polygon(relleno, cols_r)
+		lienzo.draw_polyline(pts_nm, col, maxf(1.5, 2.5 * e), true)
+		for i in pts_cv.size() - 1:
+			if i % 2 == 0:
+				lienzo.draw_line(pts_cv[i], pts_cv[i + 1], col, maxf(1.0, 1.8 * e), true)
+	for k in 4:
+		var rpm := rpm_max * k / 3.0
+		_txt(str(int(round(rpm / 100.0)) * 100), Vector2(g.position.x + g.size.x * k / 3.0 - 14.0 * e, g.end.y + 13.0 * e), 10, GRIS, -1.0, HORIZONTAL_ALIGNMENT_LEFT, false)
+	_txt(str(int(par_max)), Vector2(r.position.x, g.position.y + 8.0 * e), 10, TEAL, -1.0, HORIZONTAL_ALIGNMENT_LEFT, false)
+	_txt("rpm", Vector2(g.end.x - 20.0 * e, g.end.y - 4.0 * e), 10, GRIS, -1.0, HORIZONTAL_ALIGNMENT_LEFT, false)
+
+
+func _pintar_marchas(r: Rect2, t: Dictionary, tn: Dictionary) -> void:
+	var mar: Array = t["marchas"]
+	var marn: Array = tn.get("marchas", [])
+	var n := mar.size()
+	var t100 := float(t["t100"])
+	var cab := "ACELERACIÓN POR MARCHA"
+	_txt(cab, Vector2(r.position.x, r.position.y + 11.0 * e), 11, GRIS)
+	var txt100 := "0-100: " + ("no llega" if t100 < 0.0 else _num(t100) + " s")
+	if not tn.is_empty() and float(tn["t100"]) > 0.0 and absf(float(tn["t100"]) - t100) > 0.05:
+		txt100 += " → " + _num(float(tn["t100"])) + " s"
+	_txt(txt100, Vector2(r.position.x, r.position.y + 11.0 * e), 11, Color(0.85, 0.9, 0.95), r.size.x, HORIZONTAL_ALIGNMENT_RIGHT)
+	var top := r.position.y + 18.0 * e
+	var alto := r.end.y - top
+	if alto < 12.0 * e:
+		return
+	var cols := 1
+	var fh := alto / (n + 1)
+	if fh < 12.0 * e and n > 1:
+		cols = 2
+		fh = alto / (int(ceil(n / 2.0)) + 1)
+	fh = minf(fh, 22.0 * e)
+	var fs := clampf(fh / e * 0.62, 8.0, 13.0)
+	var cw := (r.size.x - (cols - 1) * 10.0 * e) / cols
+	var acel_max := 0.01
+	for q in mar:
+		acel_max = maxf(acel_max, float(q["acel"]))
+	for q in marn:
+		acel_max = maxf(acel_max, float(q["acel"]))
+	var por_col := int(ceil(float(n) / cols))
+	for c in cols:
+		var x := r.position.x + c * (cw + 10.0 * e)
+		var yb := top + fh * 0.7
+		_txt("HASTA", Vector2(x + cw * 0.17, yb), fs * 0.85, GRIS, cw * 0.25, HORIZONTAL_ALIGNMENT_LEFT, false)
+		_txt("EMPUJE", Vector2(x + cw * 0.42, yb), fs * 0.85, GRIS, cw * 0.25, HORIZONTAL_ALIGNMENT_LEFT, false)
+		_txt("TIEMPO", Vector2(x + cw * 0.7, yb), fs * 0.85, GRIS, cw * 0.3, HORIZONTAL_ALIGNMENT_LEFT, false)
+	for i in n:
+		var c := i / por_col
+		var fila := i % por_col
+		var x := r.position.x + c * (cw + 10.0 * e)
+		var yy := top + fh * (fila + 1)
+		var yb := yy + fh * 0.72
+		var q: Dictionary = mar[i]
+		var ok := float(q["t"]) >= 0.0
+		var col := Color(0.92, 0.95, 1.0) if ok else Color(0.55, 0.6, 0.65)
+		_txt("%dª" % (i + 1), Vector2(x, yb), fs, col, cw * 0.17, HORIZONTAL_ALIGNMENT_LEFT, false)
+		_txt("%d km/h" % int(round(float(q["hasta"]))), Vector2(x + cw * 0.17, yb), fs, col, cw * 0.25, HORIZONTAL_ALIGNMENT_LEFT, false)
+		var bw := cw * 0.24
+		var br := Rect2(x + cw * 0.42, yy + fh * 0.3, bw, maxf(3.0, fh * 0.4))
+		lienzo.draw_rect(br, Color(1, 1, 1, 0.06))
+		var fa := float(q["acel"]) / acel_max
+		lienzo.draw_rect(Rect2(br.position, Vector2(bw * fa, br.size.y)), TEAL if ok else Color(0.3, 0.45, 0.45))
+		if i < marn.size():
+			var fb := float(marn[i]["acel"]) / acel_max
+			if absf(fb - fa) > 0.01:
+				lienzo.draw_rect(Rect2(br.position.x + bw * fb - 1.0 * e, br.position.y - 2.0 * e, 2.0 * e, br.size.y + 4.0 * e), AMARILLO)
+		var tt := (_num(float(q["t"])) + " s") if ok else "no llega"
+		_txt(tt, Vector2(x + cw * 0.7, yb), fs, col, cw * 0.3, HORIZONTAL_ALIGNMENT_LEFT, false)
+		if i < marn.size():
+			var tb := float(marn[i]["t"])
+			if (tb >= 0.0) != ok or (ok and absf(tb - float(q["t"])) > 0.05):
+				var xn := x + cw * 0.7 + _ancho(tt, fs) + 4.0 * e
+				var mejor := tb >= 0.0 and (not ok or tb < float(q["t"]))
+				_txt("→" + (_num(tb) if tb >= 0.0 else "no"), Vector2(xn, yb), fs, VERDE if mejor else ROJO, x + cw - xn, HORIZONTAL_ALIGNMENT_LEFT, false)
+
+
+func _pintar_consumo(r: Rect2, t: Dictionary, tn: Dictionary) -> void:
+	var hay := not tn.is_empty()
+	var f := float(t["fondo"])
+	var l1 := "Gasto a fondo %s L/s" % _num(f, 2)
+	_txt(l1, Vector2(r.position.x, r.position.y + 11.0 * e), 12, Color(0.85, 0.9, 0.95))
+	if hay and absf(float(tn["fondo"]) - f) > 0.004:
+		var peor := float(tn["fondo"]) > f
+		_txt("→ %s" % _num(float(tn["fondo"]), 2), Vector2(r.position.x + _ancho(l1, 12) + 6.0 * e, r.position.y + 11.0 * e), 12, ROJO if peor else VERDE)
+	_txt("medio gas %s L/s · %d L (%d kg)" % [_num(float(t["medio"]), 2), int(round(float(t["litros"]))), int(round(float(t["litros"]) * 0.75))],
+		Vector2(r.position.x, r.position.y + 11.0 * e), 12, GRIS, r.size.x, HORIZONTAL_ALIGNMENT_RIGHT)
+	var au := float(t["autonomia"])
+	var esc := 120.0
+	var br := Rect2(r.position.x, r.position.y + 22.0 * e, r.size.x, 12.0 * e)
+	lienzo.draw_rect(br, Color(1, 1, 1, 0.06))
+	var ca := TEAL if au >= 60.0 else Color(1.0, 0.55, 0.3)
+	_grad_h(Rect2(br.position, Vector2(br.size.x * clampf(au / esc, 0.0, 1.0), br.size.y)), ca.darkened(0.3), ca)
+	var x60 := br.position.x + br.size.x * 60.0 / esc
+	lienzo.draw_rect(Rect2(x60 - 1.0 * e, br.position.y - 3.0 * e, 2.0 * e, br.size.y + 6.0 * e), Color.WHITE)
+	if hay:
+		var xn := br.position.x + br.size.x * clampf(float(tn["autonomia"]) / esc, 0.0, 1.0)
+		lienzo.draw_rect(Rect2(xn - 1.5 * e, br.position.y - 3.0 * e, 3.0 * e, br.size.y + 6.0 * e), AMARILLO)
+	var ta := "Autonomía a fondo %s s" % _num(au, 0)
+	if hay and absf(float(tn["autonomia"]) - au) > 0.5:
+		ta += " → %s s" % _num(float(tn["autonomia"]), 0)
+	_txt(ta, Vector2(r.position.x, br.end.y + 15.0 * e), 12, Color(0.85, 0.9, 0.95))
+	_txt("carrera 60 s", Vector2(r.position.x, br.end.y + 15.0 * e), 12, GRIS, r.size.x, HORIZONTAL_ALIGNMENT_RIGHT)

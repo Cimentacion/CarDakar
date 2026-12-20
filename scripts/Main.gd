@@ -910,7 +910,7 @@ func _crear_vistas(indices: Array, n: int) -> void:
 		cam.fov = 70.0
 		cam.far = 650.0
 		cam.near = 0.15
-		cam.cull_mask = 0x3FF | (1 << (10 + i))
+		cam.cull_mask = 0x3FF | (1 << (10 + i)) | Carrera.CAPAS_HUMANOS
 		sv.add_child(cam)
 		cam.current = true
 		var hud := Hud.new()
@@ -1122,12 +1122,31 @@ func _camaras(dt: float) -> void:
 		if estado == Estado.GARAJE:
 			v["orbita"] += dt * 0.35
 			var o: float = v["orbita"]
-			var cp := p + Vector3(sin(o) * 5.8, 3.4, cos(o) * 5.8)
+			# encuadra el coche en la vitrina del garaje (hueco transparente del fondo)
+			var g: GarajeUI = v["garaje"]
+			var dist := 5.8
+			var hx := -2.2
+			var vy := 0.0
+			if g and g.vitrina.size.x > 1.0 and g.size.y > 1.0:
+				var vr: Rect2 = g.vitrina
+				var tanh := tan(deg_to_rad(cam.fov) * 0.5)
+				var frac_h := vr.size.y / g.size.y
+				var frac_w := vr.size.x / g.size.x * g.size.x / g.size.y
+				dist = clampf(maxf(6.0 / (2.0 * tanh * frac_h), 9.5 / (2.0 * tanh * maxf(0.05, frac_w))), 4.0, 80.0)
+				var half_h := dist * tanh
+				var half_w := half_h * g.size.x / g.size.y
+				hx = -(vr.get_center().x / g.size.x - 0.5) * 2.0 * half_w
+				vy = ((vr.get_center().y - vr.size.y * 0.08) / g.size.y - 0.5) * 2.0 * half_h
+			var cp := p + Vector3(sin(o) * dist * 0.8, dist * 0.62, cos(o) * dist * 0.8)
 			cam.global_position = cp
-			cam.look_at(p + Vector3(0, 1.0, 0))
-			cam.h_offset = -2.2
+			cam.look_at(p + Vector3(0, 0.8, 0))
+			cam.h_offset = hx
+			cam.v_offset = vy
+			cam.cull_mask = (0x3FF & ~Carrera.CAPA_RIVALES) | (1 << (10 + vistas.find(v))) | (1 << (14 + c.jugador % 4))
 		else:
 			cam.h_offset = 0.0
+			cam.v_offset = 0.0
+			cam.cull_mask = 0x3FF | (1 << (10 + vistas.find(v))) | Carrera.CAPAS_HUMANOS
 			var f := Vector3(sin(c.yaw), 0, cos(c.yaw))
 			var deseada := p - f * 8.5 + Vector3(0, 3.6, 0)
 			if v["nueva"]:
