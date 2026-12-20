@@ -50,6 +50,8 @@ var golpe := 0.0
 var patina := false
 var levantado := 0.0
 var vueltas_dadas := 0
+var tramo_visto := -1
+var aviso_grieta := false
 
 # combustible
 var combustible := 6.0
@@ -359,8 +361,9 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	var mu_suelo := m4.z * mult_agarre
 	en_arena = s
 	_ruedas(dt, m4.w)
-	var h_del := t.altura(pos.x + fwd.x, pos.z + fwd.z)
-	var h_lat := t.altura(pos.x + lat.x, pos.z + lat.z)
+	# bordes (puente, grieta, pared): no cuentan como pendiente bajo las ruedas
+	var h_del := h + clampf(t.altura(pos.x + fwd.x, pos.z + fwd.z) - h, -1.5, 1.5)
+	var h_lat := h + clampf(t.altura(pos.x + lat.x, pos.z + lat.z) - h, -1.2, 1.2)
 	var nrm := (Vector3(0, 1, 0) - fwd * (h_del - h) - lat * (h_lat - h)).normalized()
 	normal_suelo = normal_suelo.lerp(nrm, minf(1.0, dt * 8.0)).normalized()
 
@@ -382,6 +385,12 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	var g := gas if (motor_on and cambiando_t <= 0.0) else 0.0
 	var f_trac := grip * masa * G * (0.55 + 0.03 * float(st["embrague"]) + carga)
 	var f_mot := potencia_w() / maxf(v, 2.5)
+	# cuestas de arena blanda: sin caballos las ruedas escarban y no sube (dunas gigantes)
+	var cuesta := h_del - h
+	if cuesta > 0.2 and s > 0.3:
+		var pw := potencia_w() / masa
+		var req := 35.0 + 330.0 * (cuesta - 0.2)
+		f_trac *= lerpf(1.0, clampf(pow(pw / req, 1.5), 0.12, 1.0), clampf((s - 0.3) / 0.4, 0.0, 1.0))
 	var acc := 0.0
 	patina = false
 	if g > 0.05:
@@ -477,17 +486,28 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	var nx := pos.x + vel.x * dt
 	var nz := pos.z + vel.z * dt
 	var h2 := t.altura(nx, nz)
+	# pared (desfiladero, grieta, montaña): no se trepa, se rebota
+	var paso := Vector2(vel.x, vel.z).length() * dt
+	if h2 - h > maxf(0.45, paso * 1.3):
+		_chocar_pared(t, nx, nz)
+		nx = pos.x
+		nz = pos.z
+		h2 = h
 	var vy_suelo := (h2 - h) / dt
+	# velocidad vertical "de suspensión": la pendiente media bajo el coche, no el escalón de un fotograma
+	# (así un bordillo de 10 cm no te lanza por los aires; las rampas de verdad sí)
+	var ht := t.altura(nx - fwd.x * 1.3, nz - fwd.z * 1.3)
+	var vy_pend := clampf(vf * (h2 - ht) / 1.3, minf(vy_suelo, 0.0) - 1.0, maxf(vy_suelo, 0.0) + 1.0)
 	var vy_aire := vel.y - G * dt
 	pos.x = nx
 	pos.z = nz
-	if vy_aire > vy_suelo + 1.2 and v > 4.0:
+	if vy_aire > vy_suelo + 2.0 and v > 4.0:
 		en_suelo = false
 		vel.y = vy_aire
 		pos.y = h2 + 0.02
 		giro_aire = lat * (0.25 + 0.04 * v / 10.0)
 	else:
-		vel.y = vy_suelo
+		vel.y = vy_pend
 		pos.y = h2
 		# baches de la hamada
 		if m4.w > 0.6 and v > 15.0 and randf() < m4.w * dt * v / 40.0:
@@ -500,8 +520,8 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 		vuelco += signf(lat_acel) * (absf(lat_acel) - umbral) * dt * 0.9
 		if aviso_t <= 0.0:
 			avisar("¡A DOS RUEDAS!", 0.6)
-	elif absf(lado_pend) > 0.6 + 0.12 * float(st["antivuelco"]):
-		vuelco += signf(lado_pend) * dt * 0.7
+	elif absf(lado_pend) > 0.72 + 0.12 * float(st["antivuelco"]) and absf(lado_pend) < 1.15:
+		vuelco += signf(lado_pend) * dt * 0.5
 	else:
 		vuelco = move_toward(vuelco, 0.0, dt * 1.6)
 	if absf(vuelco) > 1.0:
@@ -534,6 +554,11 @@ func _paso_aire(dt: float, t: Terreno, viento: Vector2) -> void:
 		vel.x -= vel.x / v * arrastre * dt
 		vel.z -= vel.z / v * arrastre * dt
 	pos += vel * dt
+	if pos.y < t.altura(pos.x, pos.z) - 1.2:
+		# se mete de lado en una pared (no ha llegado al otro lado de la grieta)
+		pos.x -= vel.x * dt
+		pos.z -= vel.z * dt
+		_chocar_pared(t, pos.x + vel.x * dt, pos.z + vel.z * dt)
 	levantado = maxf(0.0, levantado - dt)
 	var gl := giro_aire.length()
 	if gl > 0.01:
@@ -579,6 +604,30 @@ func _aterrizar(t: Terreno, impacto: float) -> void:
 	_orientar()
 
 
+func _chocar_pared(t: Terreno, x: float, z: float) -> void:
+	var gx := t.altura(x + 1.0, z) - t.altura(x - 1.0, z)
+	var gz := t.altura(x, z + 1.0) - t.altura(x, z - 1.0)
+	var n := Vector2(-gx, -gz)
+	if n.length() < 0.001:
+		n = Vector2(-vel.x, -vel.z)
+	if n.length() < 0.001:
+		return
+	n = n.normalized()
+	var v := Vector2(vel.x, vel.z)
+	var vn := v.dot(n)
+	if vn < 0.0:
+		v -= n * vn * 1.35
+		var imp := -vn
+		if imp > 9.0:
+			golpe = maxf(golpe, clampf(imp / 20.0, 0.3, 1.0))
+			danar((imp - 9.0) * 0.08, Vector3(-n.x, 0.0, -n.y), 0.25)
+			if aviso_t <= 0.0:
+				avisar("¡PARED!", 0.7)
+		v *= 0.85
+	vel.x = v.x
+	vel.z = v.y
+
+
 func volcar() -> void:
 	if volcado_t > 0.0:
 		return
@@ -596,6 +645,9 @@ func _paso_volcado(dt: float, t: Terreno) -> void:
 	volcado_t -= dt
 	vel.x = move_toward(vel.x, 0.0, 6.0 * dt)
 	vel.z = move_toward(vel.z, 0.0, 6.0 * dt)
+	if t.altura(pos.x + vel.x * dt, pos.z + vel.z * dt) > pos.y + 1.0:
+		vel.x = 0.0
+		vel.z = 0.0
 	pos.x += vel.x * dt
 	pos.z += vel.z * dt
 	pos.y = t.altura(pos.x, pos.z)

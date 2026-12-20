@@ -1,0 +1,408 @@
+class_name Tramos
+extends RefCounted
+## Zonas especiales a lo largo de la ruta: dunas gigantes, acantilado con salto o puente de piedra,
+## montañas con varios caminos, desfiladero y río verde. Todo se calcula en coordenadas de carrera
+## (avance por la ruta, lateral), así las paredes y los caminos siguen las curvas de la ruta.
+
+enum { NINGUNO, MEGADUNAS, ACANTILADO, MONTANAS, DESFILADERO, RIO }
+const NOMBRES := ["", "DUNAS GIGANTES", "ACANTILADO", "MONTAÑAS", "DESFILADERO", "RÍO VERDE"]
+const LARGOS := [0.0, 680.0, 430.0, 760.0, 660.0, 640.0]
+const FUNDIDO := [0.0, 120.0, 90.0, 170.0, 150.0, 130.0]
+const NIVEL_AGUA := -3.6
+const CELDA := 100.0          # rejilla gorda para buscar el punto de ruta más cercano
+const ESQ := 16.0             # rejilla fina cacheada (avance, lateral) que se interpola
+
+var ruta: Ruta
+var lista: Array = []                   # [{tipo, a0, a1, f, ...}]
+var tramo_i := PackedInt32Array()       # tramo de cada muestra de ruta (-1 = desierto normal)
+var _celdas := {}
+var _esq := {}
+
+var n_monte := FastNoiseLite.new()
+var n_monte2 := FastNoiseLite.new()
+var n_det := FastNoiseLite.new()
+var n_borde := FastNoiseLite.new()
+
+# resultado de la última evaluación (se reutiliza si se pregunta por el mismo punto)
+var b_x := INF
+var b_z := INF
+var b_tipo := NINGUNO
+var b_ti := -1
+var b_peso := 0.0
+var b_a := 0.0
+var b_l := 0.0
+var b_tr: Dictionary = {}
+# lo rellena altura()
+var b_roca := 0.0       # 0..1 cuánto es roca (paredes, montañas)
+var b_verde := 0.0      # 0..1 hierba del río
+var b_blanda := -1.0    # blandura forzada (-1 = la normal)
+var b_rio := 999.0      # distancia al cauce
+
+
+func construir(r: Ruta, semilla: int) -> void:
+	ruta = r
+	var cfg := [[n_monte, 0.0065], [n_monte2, 0.019], [n_det, 0.09], [n_borde, 0.03]]
+	for i in cfg.size():
+		var n: FastNoiseLite = cfg[i][0]
+		n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		n.fractal_type = FastNoiseLite.FRACTAL_NONE
+		n.seed = semilla * 7 + 300 + i * 17
+		n.frequency = cfg[i][1]
+	# rejilla gorda: cada punto de ruta en su celda
+	for i in ruta.puntos.size():
+		var p := ruta.puntos[i]
+		var k := Vector2i(int(floor(p.x / CELDA)), int(floor(p.y / CELDA)))
+		if not _celdas.has(k):
+			_celdas[k] = PackedInt32Array()
+		var arr: PackedInt32Array = _celdas[k]
+		arr.append(i)
+		_celdas[k] = arr
+	# plan: salida limpia y luego las cinco zonas en orden aleatorio, separadas por desierto normal
+	var rng := RandomNumberGenerator.new()
+	rng.seed = semilla * 31 + 5
+	var largo := ruta.largo()
+	var a := 340.0 + rng.randf_range(0.0, 60.0)
+	var ultimo := -1
+	while a < largo - 300.0:
+		var orden := [MEGADUNAS, ACANTILADO, MONTANAS, DESFILADERO, RIO]
+		for i in range(orden.size() - 1, 0, -1):
+			var j := rng.randi_range(0, i)
+			var tmp = orden[i]
+			orden[i] = orden[j]
+			orden[j] = tmp
+		if orden[0] == ultimo:
+			orden.push_back(orden.pop_front())
+		for t: int in orden:
+			var L: float = LARGOS[t] * rng.randf_range(0.92, 1.12)
+			if a + L > largo - 120.0:
+				break
+			var tr := {"tipo": t, "a0": a, "a1": a + L, "f": FUNDIDO[t]}
+			_extra(tr, rng)
+			lista.append(tr)
+			ultimo = t
+			a += L + rng.randf_range(130.0, 240.0)
+		if a >= largo - 300.0:
+			break
+	tramo_i.resize(ruta.puntos.size())
+	tramo_i.fill(-1)
+	for ti in lista.size():
+		var tr: Dictionary = lista[ti]
+		for i in range(ruta.indice(tr["a0"]), ruta.indice(tr["a1"]) + 1):
+			tramo_i[i] = ti
+
+
+func _extra(tr: Dictionary, rng: RandomNumberGenerator) -> void:
+	var L: float = tr["a1"] - tr["a0"]
+	match int(tr["tipo"]):
+		MEGADUNAS:
+			# dunas estrella enormes: unas en mitad de la ruta (súbela o rodéala), otras a un lado
+			var domos: Array = []
+			var a: float = tr["a0"] + 120.0
+			var lados := [0.0, 40.0, -40.0, 0.0, 58.0, -58.0]
+			var k := rng.randi() % lados.size()
+			while a < tr["a1"] - 110.0:
+				var lc: float = lados[k % lados.size()] + rng.randf_range(-8.0, 8.0)
+				k += 1 + rng.randi() % 2
+				var rl := minf(rng.randf_range(85.0, 110.0), (138.0 - absf(lc)) / 1.2 - 6.0)
+				rl = maxf(rl, 60.0)
+				var ra := rng.randf_range(100.0, 130.0)
+				var alto := rng.randf_range(26.0, 44.0) * clampf(rl / 95.0, 0.7, 1.0)
+				domos.append(PackedFloat32Array([a, lc, ra, rl, alto, rng.randf() * TAU]))
+				a += ra * rng.randf_range(1.15, 1.45)
+			tr["domos"] = domos
+		ACANTILADO:
+			tr["ac"] = tr["a0"] + L * 0.56
+			tr["ancho"] = rng.randf_range(30.0, 36.0)
+			tr["prof"] = rng.randf_range(24.0, 30.0)
+			tr["caida"] = 3.0
+			tr["sesgo"] = rng.randf_range(-0.22, 0.22)
+			tr["lado"] = 1.0 if rng.randf() < 0.5 else -1.0      # lado del puente; por el otro la grieta se acaba
+			tr["lp"] = tr["lado"] * rng.randf_range(34.0, 42.0)
+		MONTANAS:
+			tr["alto"] = rng.randf_range(22.0, 38.0)           # puerto que sube el camino
+			tr["monte"] = rng.randf_range(80.0, 130.0)
+			tr["amp1"] = rng.randf_range(55.0, 80.0) * (1.0 if rng.randf() < 0.5 else -1.0)
+			tr["ciclos1"] = rng.randf_range(0.8, 1.2)
+			tr["f1"] = rng.randf() * TAU
+			tr["amp2"] = rng.randf_range(70.0, 100.0)
+			tr["f2"] = rng.randf() * TAU
+		DESFILADERO:
+			tr["alto"] = rng.randf_range(85.0, 115.0)
+			tr["ancho"] = rng.randf_range(19.0, 25.0)
+		RIO:
+			tr["amp"] = rng.randf_range(48.0, 66.0)
+			tr["ciclos"] = rng.randf_range(1.0, 1.5)
+			tr["fase"] = rng.randf() * TAU
+			tr["cauce"] = rng.randf_range(13.0, 17.0)
+
+
+# ------------------------------------------------------------------ coordenadas de carrera
+
+## (avance, lateral) de un punto cualquiera, interpolando una rejilla de 16 m que se va cacheando
+func rc(x: float, z: float) -> Vector2:
+	var fx := x / ESQ
+	var fz := z / ESQ
+	var ix := int(floor(fx))
+	var iz := int(floor(fz))
+	var tx := fx - ix
+	var tz := fz - iz
+	var a := _esquina(ix, iz)
+	var b := _esquina(ix + 1, iz)
+	var c := _esquina(ix, iz + 1)
+	var d := _esquina(ix + 1, iz + 1)
+	return a.lerp(b, tx).lerp(c.lerp(d, tx), tz)
+
+
+func _esquina(ix: int, iz: int) -> Vector2:
+	var k := Vector2i(ix, iz)
+	var v = _esq.get(k)
+	if v != null:
+		return v
+	var r := _proyectar(ix * ESQ, iz * ESQ)
+	_esq[k] = r
+	return r
+
+
+func _proyectar(x: float, z: float) -> Vector2:
+	var q := Vector2(x, z)
+	var cx := int(floor(x / CELDA))
+	var cz := int(floor(z / CELDA))
+	var mejor := -1
+	var dmin := INF
+	for r in 70:
+		if mejor >= 0 and (r - 1) * CELDA > sqrt(dmin):
+			break
+		for ox in range(-r, r + 1):
+			for oz in range(-r, r + 1):
+				if maxi(absi(ox), absi(oz)) != r:
+					continue
+				var arr = _celdas.get(Vector2i(cx + ox, cz + oz))
+				if arr == null:
+					continue
+				for i in arr:
+					var d2 := q.distance_squared_to(ruta.puntos[i])
+					if d2 < dmin:
+						dmin = d2
+						mejor = i
+	if mejor < 0:
+		return Vector2(0.0, 999.0)
+	var t := ruta.dirs[mejor]
+	var rel := q - ruta.puntos[mejor]
+	return Vector2(mejor * Ruta.PASO + rel.dot(t), rel.dot(Vector2(t.y, -t.x)))
+
+
+## Qué tramo toca en (x, z) y con cuánto peso (fundido en las entradas y salidas)
+func evaluar(x: float, z: float) -> void:
+	if x == b_x and z == b_z:
+		return
+	b_x = x
+	b_z = z
+	var p := rc(x, z)
+	b_a = p.x
+	b_l = p.y
+	var ti := tramo_i[clampi(int(p.x / Ruta.PASO), 0, tramo_i.size() - 1)]
+	b_ti = ti
+	if ti < 0:
+		b_tipo = NINGUNO
+		b_peso = 0.0
+		return
+	b_tr = lista[ti]
+	b_tipo = b_tr["tipo"]
+	var a0: float = b_tr["a0"]
+	var a1: float = b_tr["a1"]
+	var f: float = b_tr["f"]
+	b_peso = smoothstep(a0, a0 + f, p.x) * (1.0 - smoothstep(a1 - f, a1, p.x))
+
+
+func tramo_en(av: float) -> Dictionary:
+	var ti := tramo_i[clampi(int(av / Ruta.PASO), 0, tramo_i.size() - 1)]
+	return {} if ti < 0 else lista[ti]
+
+
+# ------------------------------------------------------------------ alturas
+
+## Altura del tramo en (x, z) partiendo de la del desierto normal. Llamar después de evaluar().
+func altura(x: float, z: float, h: float) -> float:
+	b_roca = 0.0
+	b_verde = 0.0
+	b_blanda = -1.0
+	b_rio = 999.0
+	if b_peso <= 0.0:
+		return h
+	var w := b_peso
+	var a := b_a
+	var l := b_l
+	var tr := b_tr
+	match b_tipo:
+		MEGADUNAS:
+			var m := 0.0
+			for d: PackedFloat32Array in tr["domos"]:
+				var da := a - d[0]
+				var dl := l - d[1]
+				# barlovento largo y suave detrás, cara de avalancha corta y empinada delante
+				var ra := d[2] * (1.2 if da < 0.0 else 0.8)
+				var u := da / ra
+				var v := dl / d[3]
+				var r2 := u * u + v * v
+				if r2 >= 1.9:
+					continue
+				var ang := atan2(v, u)
+				var brazos := 1.0 + 0.2 * cos(3.0 * ang + d[5]) + 0.08 * n_borde.get_noise_2d(x, z)
+				var rr := sqrt(r2) / brazos
+				if rr >= 1.0:
+					continue
+				var s := 1.0 - rr * rr
+				var hh := d[4] * s * s
+				# cresta afilada arriba
+				hh += d[4] * 0.12 * pow(maxf(0.0, 1.0 - rr * 2.2), 1.5)
+				m = maxf(m, hh)
+			b_blanda = 0.92
+			return h * (1.0 + 0.6 * w) + m * w
+		ACANTILADO:
+			var hw: float = tr["ancho"] * 0.5 + n_borde.get_noise_1d(l * 0.6) * 2.5
+			var d := a - (float(tr["ac"]) + l * float(tr["sesgo"]))
+			var meseta := n_det.get_noise_2d(x, z) * 0.25 - float(tr["caida"]) * smoothstep(-hw, hw, d)
+			# la grieta: honda en el centro, por un lado el fondo sube y acaba saliendo a la meseta
+			var salida := -float(tr["lado"])
+			var prof: float = tr["prof"] * (1.0 - smoothstep(35.0, 125.0, l * salida))
+			var hueco := 1.0 - smoothstep(hw - 3.5, hw, absf(d))
+			var fondo := hueco * prof
+			# duna-rampa en la ruta justo antes del borde
+			var rampa := 0.0
+			var dr := d + hw
+			if dr > -28.0 and dr < 0.5:
+				var t := clampf((dr + 28.0) / 28.0, 0.0, 1.0)
+				rampa = 3.8 * pow(t, 1.7) * (1.0 - smoothstep(6.0, 11.0, absf(l)))
+			var hc := meseta - fondo + rampa
+			b_roca = hueco * clampf(prof / 6.0, 0.0, 1.0)
+			b_blanda = 0.55 if rampa > 0.3 else (0.45 if hueco > 0.9 else 0.06)
+			return lerpf(h, hc, w)
+		MONTANAS:
+			var k := clampf((a - float(tr["a0"])) / (float(tr["a1"]) - float(tr["a0"])), 0.0, 1.0)
+			var subida := float(tr["alto"]) * sin(PI * k)
+			var l1 := float(tr["amp1"]) * sin(TAU * k * float(tr["ciclos1"]) + float(tr["f1"]))
+			var l2 := -signf(float(tr["amp1"])) * float(tr["amp2"]) * (0.55 + 0.45 * sin(TAU * k * 0.7 + float(tr["f2"])))
+			var dp := minf(absf(l), minf(absf(l - l1), absf(l - l2)))
+			var mascara := smoothstep(9.0, 60.0, dp)
+			var r1 := 1.0 - absf(n_monte.get_noise_2d(x, z))
+			var r2 := 1.0 - absf(n_monte2.get_noise_2d(x, z))
+			var monte := (r1 * r1 * 0.72 + r2 * r2 * 0.28) * float(tr["monte"]) * pow(mascara, 1.3)
+			var hm := subida + monte + n_det.get_noise_2d(x, z) * 0.3
+			b_roca = smoothstep(0.06, 0.32, mascara)
+			b_blanda = lerpf(0.04, 0.2, mascara)
+			return lerpf(h, hm, w)
+		DESFILADERO:
+			var media: float = tr["ancho"] + 6.0 * n_monte.get_noise_1d(a * 0.9) + 3.0 * n_monte2.get_noise_2d(x, z)
+			var dl := absf(l) - media
+			var s := clampf(dl / 17.0, 0.0, 1.0)
+			# paredes con repisas (estratos)
+			var t5 := s * 5.0
+			var terr: float = (floorf(t5) + smoothstep(0.5, 1.0, t5 - floorf(t5))) / 5.0
+			if s >= 1.0:
+				terr = 1.0
+			var alto: float = tr["alto"] * (0.85 + 0.2 * n_monte.get_noise_2d(x * 0.7, z * 0.7))
+			var suelo := n_det.get_noise_2d(x, z) * 0.2 + n_monte2.get_noise_2d(x * 0.3, z * 0.3) * 0.8
+			var hc := suelo + terr * alto + maxf(0.0, dl - 17.0) * 0.08 * (1.0 + n_monte2.get_noise_2d(x, z))
+			b_roca = smoothstep(0.0, 0.15, s)
+			b_blanda = 0.12
+			return lerpf(h, hc, w)
+		RIO:
+			var k := (a - float(tr["a0"])) / (float(tr["a1"]) - float(tr["a0"]))
+			var lr := rio_lateral(tr, a)
+			var dr := absf(l - lr)
+			b_rio = dr
+			var cauce: float = tr["cauce"] * 0.5 + n_borde.get_noise_2d(x, z) * 1.5
+			var valle := -2.9 + n_monte2.get_noise_2d(x, z) * 0.4 + n_det.get_noise_2d(x, z) * 0.1
+			var hv := lerpf(valle, maxf(h, valle), smoothstep(35.0, 150.0, dr))
+			hv -= 2.3 * (1.0 - smoothstep(cauce - 2.5, cauce + 3.0, dr))
+			b_verde = (1.0 - smoothstep(cauce + 2.0, 75.0 + 25.0 * n_monte.get_noise_2d(x, z), dr)) * smoothstep(cauce - 1.0, cauce + 2.5, dr)
+			b_blanda = 0.1 + 0.4 * (1.0 - b_verde)
+			k = k
+			return lerpf(h, hv, w)
+	return h
+
+
+func rio_lateral(tr: Dictionary, a: float) -> float:
+	var k := (a - float(tr["a0"])) / (float(tr["a1"]) - float(tr["a0"]))
+	return float(tr["amp"]) * sin(TAU * k * float(tr["ciclos"]) + float(tr["fase"]))
+
+
+## Pesos de suelo (erg, hamada, fesh, chott) dentro de los tramos
+func zonas(zw: Vector4) -> Vector4:
+	if b_peso <= 0.0:
+		return zw
+	var obj := Vector4(0, 1, 0, 0)
+	if b_tipo == MEGADUNAS:
+		obj = Vector4(1, 0, 0, 0)
+	return zw.lerp(obj, b_peso)
+
+
+## Altura del puente de piedra (para la física), o -INF si (x, z) no está encima
+func puente(x: float, z: float) -> float:
+	evaluar(x, z)
+	if b_tipo != ACANTILADO or b_peso < 0.5:
+		return -INF
+	var tr := b_tr
+	var lp: float = tr["lp"]
+	if absf(b_l - lp) > 5.2:
+		return -INF
+	var hw: float = tr["ancho"] * 0.5 + 6.0
+	var d := b_a - (float(tr["ac"]) + lp * float(tr["sesgo"]))
+	if absf(d) > hw:
+		return -INF
+	# en los extremos la cubierta se mete bajo la meseta: se pasa de una a otra sin escalón
+	return cubierta(tr, d) - 0.4 * smoothstep(hw - 5.0, hw, absf(d))
+
+
+## Altura de la cubierta del puente a "d" metros del centro de la grieta
+func cubierta(tr: Dictionary, d: float) -> float:
+	var hw: float = tr["ancho"] * 0.5 + 6.0
+	var t := clampf(d / hw, -1.0, 1.0)
+	return -float(tr["caida"]) * (t * 0.5 + 0.5) + 1.3 * (1.0 - t * t) + 0.12
+
+
+# ------------------------------------------------------------------ ayudas para la carrera
+
+## Carril que busca la IA: los flojos cruzan el puente o rodean las dunas gigantes
+var carril_preciso := false   # la IA va al carril exacto (puente, rampa)
+
+
+func carril_ia(av: float, carril: float, pw: float, vmax: float) -> float:
+	carril_preciso = false
+	var tr := tramo_en(av)
+	if tr.is_empty():
+		return carril
+	match int(tr["tipo"]):
+		ACANTILADO:
+			var d := av - float(tr["ac"])
+			var flojo := pw < 75.0 or vmax < 19.0
+			if d > -190.0 and d < 25.0:
+				carril_preciso = d > -90.0
+				if flojo:
+					return float(tr["lp"])
+				if d > -110.0:
+					return 0.0
+			elif d >= 25.0 and d < 160.0 and flojo:
+				# al salir del puente vuelve poco a poco a la ruta (de golpe vuelca)
+				return lerpf(float(tr["lp"]), carril, smoothstep(25.0, 160.0, d))
+		MEGADUNAS:
+			if pw < 100.0:
+				for dd: PackedFloat32Array in tr["domos"]:
+					if absf(av - dd[0]) < dd[2]:
+						var lc := dd[1]
+						var margen := dd[3] * 1.25 + 12.0
+						if absf(carril - lc) < margen:
+							var izq := lc + margen
+							var der := lc - margen
+							return izq if absf(izq) < absf(der) else der
+		RIO, DESFILADERO, MONTANAS:
+			return clampf(carril, -8.0, 8.0)
+	return carril
+
+
+## Sin banderas en la grieta
+func hueco(av: float, la: float) -> bool:
+	var tr := tramo_en(av)
+	if tr.is_empty() or int(tr["tipo"]) != ACANTILADO:
+		return false
+	return absf(av - (float(tr["ac"]) + la * float(tr["sesgo"]))) < float(tr["ancho"]) * 0.5 + 30.0

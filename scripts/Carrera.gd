@@ -122,6 +122,24 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 		c._orientar()
 		coches.append(c)
 
+	var pt := OS.get_environment("PYC_TRAMO")   # TODO-TESTEO: "tipo[:metros antes][:lateral]" pone al jugador antes de ese tramo
+	if pt != "":
+		var partes := pt.split(":")
+		for tr: Dictionary in terreno.tramos.lista:
+			if int(tr["tipo"]) == int(partes[0]):
+				var av: float = float(tr.get("ac", tr["a0"])) - (float(partes[1]) if partes.size() > 1 else 60.0)
+				if partes.size() > 1 and not tr.has("ac"):
+					av = float(tr["a0"]) + float(partes[1])
+				var la := (float(tr["lp"]) if partes[2] == "p" else float(partes[2])) if partes.size() > 2 else 0.0
+				for c: CocheSim in jugadores_coches:
+					c.pos = terreno.punto(av, la)
+					c.yaw = terreno.ruta.rumbo(av)
+					c.ia_yaw = c.yaw
+					c.avance = av
+					c.ruta_idx = terreno.ruta.indice(av)
+					c.normal_suelo = terreno.normal(c.pos.x, c.pos.z)
+					c._orientar()
+				break
 	_crear_multimesh()
 	for c: CocheSim in jugadores_coches:
 		_crear_visual(c)
@@ -266,6 +284,7 @@ func _crear_visual(c: CocheSim) -> void:
 var _bidones_sueltos: Array = []
 var publico: Publico
 var banderas: Banderas
+var _log_tramo := OS.get_environment("PYC_TRAMO") != ""   # TODO-TESTEO
 var _test_recto := OS.get_environment("PYC_ATROPELLO") != ""   # TODO-TESTEO
 const CAPA_RIVALES := 2
 const CAPAS_HUMANOS := 0xF << 14
@@ -412,6 +431,18 @@ func _ruta(c: CocheSim) -> void:
 	c.lateral = r.y
 	c.ruta_idx = int(r.z)
 	c.progreso = c.avance - c.avance_salida
+	if c.es_jugador and _log_tramo and Engine.get_physics_frames() % 15 == 0:   # TODO-TESTEO
+		print("JUG av=%.0f lat=%.1f y=%.1f suelo=%s v=%.1f s=%.2f vuelco=%.2f latac=%.1f giro=%.2f fr=%.1f %s" % [c.avance, c.lateral, c.pos.y, c.en_suelo, c.vf, c.en_arena, c.vuelco, c.lat_acel, c.giro, c.freno, "VOLCADO" if c.volcado_t > 0.0 else ""])
+	if c.es_jugador:
+		var tr := terreno.tramos.tramo_en(c.avance + 60.0)
+		var ti := terreno.tramos.lista.find(tr) if not tr.is_empty() else -1
+		if ti >= 0 and ti != c.tramo_visto:
+			c.tramo_visto = ti
+			c.avisar(Tramos.NOMBRES[int(tr["tipo"])], 1.6)
+		if not tr.is_empty() and int(tr["tipo"]) == Tramos.ACANTILADO and not c.aviso_grieta:
+			if c.avance > float(tr["ac"]) - 170.0:
+				c.aviso_grieta = true
+				c.avisar("¡PRECIPICIO!  salta por la duna o cruza el puente", 2.2)
 	if not c.remoto and absf(c.lateral) > Terreno.BORDE:
 		var t := terreno.ruta.direccion(c.avance)
 		var izq := Vector3(t.y, 0, -t.x)
@@ -486,14 +517,19 @@ func _ia_decidir(c: CocheSim, dt: float) -> void:
 	if c.ia_t <= 0.0:
 		c.ia_t = rng.randf_range(0.2, 0.35)
 		var mirar := 10.0 + absf(c.vf) * 1.6
-		var objetivo := terreno.ruta.punto(c.avance + mirar, clampf(c.ia_carril, -60.0, 60.0))
+		var pw := float(c.st["hp"]) * 634.0 / float(c.st["masa_kg"])
+		var carril := terreno.tramos.carril_ia(c.avance + mirar, clampf(c.ia_carril, -60.0, 60.0), pw, float(c.st["top"]))
+		var objetivo := terreno.ruta.punto(c.avance + mirar, clampf(carril, -140.0, 140.0))
 		var base := atan2(objetivo.x - c.pos.x, objetivo.y - c.pos.z)
 		var mejor := base
 		var coste_min := INF
 		var mirar2 := 7.0 + absf(c.vf) * 1.2
 		var h0 := terreno.altura(c.pos.x, c.pos.z)
 		var debil := clampf(60.0 / maxf(1.0, float(c.st["hp"]) / float(c.st["masa_kg"]) * 1000.0), 0.05, 3.0)
-		for off in [-0.5, -0.25, 0.0, 0.25, 0.5]:
+		var desvios := [-0.5, -0.25, 0.0, 0.25, 0.5]
+		if terreno.tramos.carril_preciso:
+			desvios = [0.0]
+		for off in desvios:
 			var a: float = base + off
 			var px := c.pos.x + sin(a) * mirar2
 			var pz := c.pos.z + cos(a) * mirar2
@@ -502,7 +538,7 @@ func _ia_decidir(c: CocheSim, dt: float) -> void:
 			if coste < coste_min:
 				coste_min = coste
 				mejor = a
-		c.ia_yaw = mejor + rng.randf_range(-1.0, 1.0) * c.ia_nervio
+		c.ia_yaw = mejor + rng.randf_range(-1.0, 1.0) * c.ia_nervio * (0.0 if terreno.tramos.carril_preciso else 1.0)
 		if c.atascado():
 			c.ia_sentido = -c.ia_sentido
 	# gasolina

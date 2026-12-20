@@ -1240,7 +1240,10 @@ func _capturar(dt: float) -> void:
 			for v in vistas:
 				v["hud"].visible = false
 			tactil.visible = false
-		if _captura_n in [3, 8, 15, 25, 40, 55]:
+		var momentos := [3, 8, 15, 25, 40, 55]
+		if OS.get_environment("PYC_MOMENTOS") != "":   # TODO-TESTEO: segundos de las capturas, separados por comas
+			momentos = Array(OS.get_environment("PYC_MOMENTOS").split(",")).map(func(s): return int(s))
+		if _captura_n in momentos:
 			var img := get_viewport().get_texture().get_image()
 			img.save_png("%s/cap_%s_%02d.png" % [_captura, modo, _captura_n])
 			var c: CocheSim = carrera.jugadores_coches[mi_indice if modo != "local" else 0]

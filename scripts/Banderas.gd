@@ -27,6 +27,8 @@ func construir(terreno: Terreno, lista_coches: Array, cl: Clima) -> void:
 	for i in n:
 		var av := (i + 1) * 100.0
 		for la in [9.5, -9.5]:
+			if terreno.tramos.hueco(av, la):
+				continue
 			var p := terreno.punto(av, la)
 			_pos.append(p)
 			_ang.append(Vector2.ZERO)

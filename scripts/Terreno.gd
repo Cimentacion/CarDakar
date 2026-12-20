@@ -12,6 +12,8 @@ const BORDE := 150.0          # a partir de aquí te empuja de vuelta a la pista
 const ANCHO_PISTA := 5.0
 
 var ruta := Ruta.new()
+var tramos := Tramos.new()
+var agua: MeshInstance3D
 var origen := Vector3.ZERO
 var dir := Vector3(0, 0, 1)       # dirección de salida (para el clima y la parrilla)
 var lado := Vector3(1, 0, 0)
@@ -44,6 +46,7 @@ func configurar(sem: int, angulo: float) -> void:
 	dir = Vector3(sin(angulo), 0, cos(angulo))
 	lado = Vector3(cos(angulo), 0, -sin(angulo))
 	ruta.construir(sem, angulo)
+	tramos.construir(ruta, sem)
 	var ae := rng.randf() * TAU
 	eje_dunas = Vector2(cos(ae), sin(ae))
 	var cfg := [[n_zona, 0.0011], [n_zona2, 0.0015], [n_warp, 0.004], [n_campo, 0.0035], [n_fase, 0.006],
@@ -68,17 +71,18 @@ func zonas(x: float, z: float) -> Vector4:
 	var chott := smoothstep(0.42, 0.58, -n2) * (1.0 - ham)
 	var fesh := smoothstep(0.3, 0.48, n2) * (1.0 - ham)
 	var erg := maxf(0.0, 1.0 - ham - chott - fesh)
-	return Vector4(erg, ham, fesh, chott)
+	tramos.evaluar(x, z)
+	return tramos.zonas(Vector4(erg, ham, fesh, chott))
 
 
 func _altura_con(x: float, z: float, zw: Vector4) -> float:
 	var d0 := sqrt(x * x + z * z)
 	var fuerza := smoothstep(60.0, 700.0, d0)
 	var p := Vector2(x, z)
-	var u := p.dot(eje_dunas) + n_warp.get_noise_2d(x, z) * 38.0
+	var u := p.dot(eje_dunas) + n_warp.get_noise_2d(x, z) * 52.0
 	var v := p.x * -eje_dunas.y + p.y * eje_dunas.x
 	var campo := n_campo.get_noise_2d(x * 0.8, z * 0.8) * 0.5 + 0.5
-	var lam := 75.0 + 55.0 * campo
+	var lam := 88.0 + 72.0 * campo
 	var ph := fposmod(u / lam + n_fase.get_noise_1d(v) * 0.8, 1.0)
 	var perfil: float
 	if ph < 0.74:
@@ -87,7 +91,7 @@ func _altura_con(x: float, z: float, zw: Vector4) -> float:
 	else:
 		var b := (ph - 0.74) / 0.26
 		perfil = 1.0 - b * b * (3.0 - 2.0 * b)
-	var dunas := perfil * (2.5 + 17.0 * pow(campo, 1.4)) * zw.x * fuerza
+	var dunas := perfil * (3.0 + 24.0 * pow(campo, 1.35)) * (0.8 + 0.4 * n_fase.get_noise_2d(x * 0.7, z * 0.7)) * zw.x * fuerza
 	# dunas pequeñas cruzadas encima de las grandes (como en el erg de verdad)
 	var e2 := eje_dunas.rotated(0.6)
 	var u2 := p.dot(e2) + n_warp.get_noise_2d(x * 2.3, z * 2.3) * 9.0
@@ -101,11 +105,13 @@ func _altura_con(x: float, z: float, zw: Vector4) -> float:
 	h += n_rizo.get_noise_2d(x, z) * 0.2 * (zw.x + zw.z)
 	h = lerpf(h, -1.2 + n_rizo.get_noise_2d(x, z) * 0.04, zw.w)
 	h *= smoothstep(30.0, 110.0, d0)
-	return h
+	tramos.evaluar(x, z)
+	return tramos.altura(x, z, h)
 
 
 func altura(x: float, z: float) -> float:
-	return _altura_con(x, z, zonas(x, z))
+	var h := _altura_con(x, z, zonas(x, z))
+	return maxf(h, tramos.puente(x, z))
 
 
 ## Vector4(altura, blandura 0..1, agarre del suelo, rugosidad)
@@ -117,6 +123,21 @@ func muestra(x: float, z: float) -> Vector4:
 	s *= 1.0 - mojado * 0.55
 	var mu := 1.0 - 0.35 * zw.w - 0.1 * mojado
 	var rug := zw.y * 1.0 + 0.15
+	if tramos.b_blanda >= 0.0:
+		var w := tramos.b_peso
+		s = lerpf(s, tramos.b_blanda * (1.0 - mojado * 0.4), w)
+		if tramos.b_tipo == Tramos.MONTANAS or tramos.b_tipo == Tramos.DESFILADERO:
+			rug = lerpf(rug, 0.65, w)
+		if tramos.b_tipo == Tramos.RIO and h < Tramos.NIVEL_AGUA:
+			s = 0.8
+			mu = 0.75
+			rug = 0.2
+	var hp := tramos.puente(x, z)
+	if hp > h:
+		h = hp
+		s = 0.02
+		rug = 0.35
+		mu = 1.0
 	return Vector4(h, s, mu, rug)
 
 
@@ -151,24 +172,55 @@ render_mode diffuse_lambert, specular_disabled;
 uniform sampler2D ruido : repeat_enable, filter_linear_mipmap;
 uniform float mojado = 0.0;
 uniform vec2 eje = vec2(1.0, 0.0);
+uniform sampler2D tex_arena : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D tex_tierra : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D tex_roca : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D tex_pared : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D tex_estratos : source_color, repeat_enable, filter_linear_mipmap;
 varying vec3 wpos;
 varying vec3 wnor;
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnor = NORMAL;
 }
+float lum(vec3 c) { return dot(c, vec3(0.33, 0.34, 0.33)); }
+// proyección en tres planos (paredes verticales sin estirar la textura)
+vec3 triplanar(sampler2D t, vec3 p, vec3 nrm, vec2 escala) {
+	vec3 w = pow(abs(nrm), vec3(4.0));
+	w /= (w.x + w.y + w.z);
+	vec3 cx = texture(t, vec2(p.z, -p.y) / escala).rgb;
+	vec3 cz = texture(t, vec2(p.x, -p.y) / escala).rgb;
+	vec3 cy = texture(t, p.xz / escala.x).rgb;
+	return cx * w.x + cz * w.z + cy * w.y;
+}
 void fragment() {
 	float n = texture(ruido, wpos.xz * 0.045).r;
 	float n2 = texture(ruido, wpos.xz * 0.29 + vec2(0.37, 0.11)).r;
 	float n3 = texture(ruido, wpos.xz * 1.7).r;
 	float nm = texture(ruido, wpos.xz * 0.006 + vec2(0.5, 0.2)).r;
-	float ham = COLOR.a;
+	float roca = UV.x;
+	float verde = UV.y;
+	float ham0 = COLOR.a;
+	float ham = max(ham0, max(roca, verde));
+	float grava = ham0 * (1.0 - roca) * (1.0 - verde);
 	// rizos de arena perpendiculares al viento, retorcidos con ruido; se iluminan (tocan la normal)
-	float u = dot(wpos.xz, eje) + (n - 0.5) * 7.0 + (n2 - 0.5) * 1.5;
-	float fase = u * 2.6;
-	float rip = sin(fase) * 0.5 + 0.5;
-	float fuerza = (1.0 - ham) * (0.55 + 0.45 * n2) * smoothstep(0.2, 0.9, wnor.y);
-	vec3 nw = normalize(wnor + vec3(eje.x, 0.0, eje.y) * cos(fase) * 0.38 * fuerza);
+	// rizos de arena de la foto, girados para quedar de cara al viento y algo retorcidos con ruido
+	vec2 perp = vec2(-eje.y, eje.x);
+	vec2 ua = vec2(dot(wpos.xz, eje), dot(wpos.xz, perp)) + vec2(n - 0.5, nm - 0.5) * 2.5;
+	ua = mat2(vec2(0.82, 0.57), vec2(-0.57, 0.82)) * ua;
+	vec2 uva = ua / 6.5;
+	float e = 1.0 / 512.0;
+	float ra = lum(texture(tex_arena, uva).rgb);
+	float rax = lum(texture(tex_arena, uva + vec2(e * 3.0, 0.0)).rgb);
+	float ray = lum(texture(tex_arena, uva + vec2(0.0, e * 3.0)).rgb);
+	float ra2 = lum(texture(tex_arena, ua / 31.0 + vec2(0.3, 0.6)).rgb);
+	float rip = clamp(mix(ra, ra2, 0.25) / 0.4, 0.55, 1.45);
+	float fuerza = (1.0 - ham) * (0.6 + 0.4 * n2) * smoothstep(0.2, 0.9, wnor.y);
+	// relieve de los rizos sacado del brillo de la foto (la cresta clara mira al sol)
+	vec2 grad = vec2(ra - rax, ra - ray) * 6.0;
+	vec2 gw = grad.x * vec2(0.82, -0.57) + grad.y * vec2(0.57, 0.82);
+	vec3 nw = normalize(wnor + (vec3(eje.x, 0.0, eje.y) * gw.x + vec3(perp.x, 0.0, perp.y) * gw.y) * fuerza);
+	nw = normalize(nw + vec3(n2 - 0.5, 0.0, n3 - 0.5) * 0.7 * roca);
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 	// color: grandes manchas ocre/claro, crestas más claras, caras al viento más rojizas
 	vec3 c = COLOR.rgb;
@@ -180,7 +232,7 @@ void fragment() {
 	c = mix(c, c * vec3(1.06, 1.04, 1.0) + vec3(0.05), palido * 0.5);
 	c *= 0.88 + 0.16 * n + 0.06 * n2;
 	c = mix(c, c * vec3(1.08, 0.94, 0.82), smoothstep(0.92, 0.55, wnor.y) * (1.0 - ham) * 0.6);
-	c *= mix(1.0, 0.95 + 0.07 * rip, fuerza);
+	c *= mix(1.0, rip, fuerza * 0.6);
 	// vetas que deja el viento
 	float veta = smoothstep(0.55, 0.75, texture(ruido, vec2(dot(wpos.xz, eje) * 0.02, dot(wpos.xz, vec2(-eje.y, eje.x)) * 0.35)).r);
 	c = mix(c, c * vec3(1.06, 1.03, 0.98), veta * 0.35 * (1.0 - ham));
@@ -188,12 +240,39 @@ void fragment() {
 	c += vec3(0.08, 0.07, 0.05) * smoothstep(0.86, 0.9, n3) * (1.0 - ham);
 	// llanura de grava: piedras sueltas y escasas, lenguas de arena que trae el viento y manchas de grava más oscura
 	float ng = texture(ruido, wpos.xz * 0.55 + vec2(0.71, 0.33)).r;
-	float piedra = smoothstep(0.8, 0.84, ng) * ham;
+	float piedra = smoothstep(0.8, 0.84, ng) * grava;
 	c = mix(c, vec3(0.42, 0.33, 0.26), piedra * 0.7);
-	c = mix(c, c * vec3(0.9, 0.86, 0.82), smoothstep(0.45, 0.8, n) * ham * 0.35);
+	c = mix(c, c * vec3(0.9, 0.86, 0.82), smoothstep(0.45, 0.8, n) * grava * 0.35);
 	float lengua = smoothstep(0.5, 0.7, texture(ruido, vec2(dot(wpos.xz, eje) * 0.012, dot(wpos.xz, vec2(-eje.y, eje.x)) * 0.05)).r);
-	c = mix(c, vec3(0.8, 0.58, 0.34), lengua * ham * 0.6);
-	c += (n3 - 0.5) * 0.05 * ham;
+	c = mix(c, vec3(0.8, 0.58, 0.34), lengua * grava * 0.6);
+	c += (n3 - 0.5) * 0.05 * grava;
+	float suelo_duro = ham0 * (1.0 - roca) * (1.0 - verde);
+	vec3 tt = mix(texture(tex_tierra, wpos.xz / 6.0).rgb, texture(tex_tierra, wpos.xz / 23.0 + 0.37).rgb, 0.35);
+	c *= mix(vec3(1.0), clamp(tt / vec3(0.7, 0.51, 0.36), 0.45, 1.6), suelo_duro * 0.85);
+	// roca: estratos horizontales, repisas con polvo de arena encima y grietas
+	float banda = texture(ruido, vec2(wpos.y * 0.085 + n * 0.25, (wpos.x + wpos.z) * 0.0015)).r;
+	float banda2 = texture(ruido, vec2(wpos.y * 0.31, (wpos.x - wpos.z) * 0.004)).r;
+	if (roca > 0.01) {
+		float canon = UV2.x;
+		float monte = UV2.y;
+		vec3 tp = triplanar(tex_pared, wpos, wnor, vec2(16.0, 13.0));
+		// estratos: capas horizontales según la altura, con la foto de la pared encima para el detalle
+		float hz = (wpos.x * 0.7 + wpos.z * 0.7) + n * 20.0;
+		vec3 te = texture(tex_estratos, vec2(hz / 60.0, -(wpos.y + (n2 - 0.5) * 2.0) / 34.0)).rgb;
+		te *= clamp(lum(tp) / 0.5, 0.6, 1.4);
+		vec3 tr = triplanar(tex_roca, wpos, wnor, vec2(20.0, 20.0));
+		vec3 tf = mix(tp, te * 0.95, canon * 0.75);
+		tf = mix(tf, mix(tr * 1.45, tp, smoothstep(0.75, 0.4, wnor.y) * 0.5), monte);
+		// el color de la zona tiñe un poco la foto, y los estratos grandes rompen la repetición
+		vec3 cr = mix(tf, lum(tf) * COLOR.rgb * 2.0, 0.35) * (0.86 + 0.28 * banda) * (0.94 + 0.12 * banda2);
+		cr = mix(cr, vec3(0.8, 0.6, 0.4) * (0.8 + 0.4 * n3), smoothstep(0.78, 0.92, wnor.y) * 0.45);
+		c = mix(c, cr, roca);
+	}
+	// hierba del río: matas más oscuras y claros
+	float mata = texture(ruido, wpos.xz * 0.6 + vec2(0.4, 0.8)).r;
+	vec3 cg = COLOR.rgb * (0.72 + 0.5 * mata) * (0.92 + 0.12 * n3);
+	cg = mix(cg, cg * vec3(1.15, 1.08, 0.7), smoothstep(0.6, 0.8, n) * 0.5);
+	c = mix(c, cg, verde);
 	// capa de arena por encima: grano fino irregular y polvo que corre a ras de suelo con el viento
 	float g1 = texture(ruido, wpos.xz * 3.7 + vec2(0.2, 0.9)).r;
 	float g2 = texture(ruido, wpos.xz * 9.3 + vec2(0.6, 0.1)).r;
@@ -226,9 +305,12 @@ void light() {
 	material.set_shader_parameter("ruido", nt)
 	material.set_shader_parameter("mojado", mojado)
 	material.set_shader_parameter("eje", eje_dunas)
+	for nom in ["arena", "tierra", "roca", "pared", "estratos"]:
+		material.set_shader_parameter("tex_" + nom, load("res://texturas/%s.png" % nom))
 	_construir_pista()
 	_construir_marcas()
 	_construir_fondo()
+	_construir_tramos()
 	actualizar([Vector3.ZERO], 100000)
 
 
@@ -267,7 +349,12 @@ func actualizar(focos: Array, presupuesto := 3) -> void:
 		var k2: Vector2i = pendientes[i][1]
 		if trozos.has(k2):
 			trozos[k2]["nodo"].queue_free()
+		var t0 := Time.get_ticks_usec()
 		trozos[k2] = {"nodo": _trozo(k2, pendientes[i][2]), "lod": pendientes[i][2]}
+		if OS.get_environment("PYC_TRAMO") != "":   # TODO-TESTEO
+			var dt_us := Time.get_ticks_usec() - t0
+			if dt_us > 40000:
+				print("TROZO lento %d ms tipo=%d lod=%d" % [dt_us / 1000, tramos.b_tipo, pendientes[i][2]])
 
 
 func _trozo(k: Vector2i, lod: int) -> Node3D:
@@ -281,6 +368,14 @@ func _trozo(k: Vector2i, lod: int) -> Node3D:
 	hs.resize(w * w)
 	var zs: Array = []
 	zs.resize(n * n)
+	var rocas := PackedFloat32Array()
+	rocas.resize(n * n)
+	var verdes := PackedFloat32Array()
+	verdes.resize(n * n)
+	var tipos := PackedInt32Array()
+	tipos.resize(n * n)
+	var pesos := PackedFloat32Array()
+	pesos.resize(n * n)
 	for jz in range(-1, n + 1):
 		for ix in range(-1, n + 1):
 			var x := x0 + ix * paso
@@ -288,10 +383,19 @@ func _trozo(k: Vector2i, lod: int) -> Node3D:
 			var zw := zonas(x, z)
 			hs[(jz + 1) * w + (ix + 1)] = _altura_con(x, z, zw)
 			if ix >= 0 and jz >= 0 and ix < n and jz < n:
-				zs[jz * n + ix] = zw
+				var kk0 := jz * n + ix
+				zs[kk0] = zw
+				rocas[kk0] = tramos.b_roca * tramos.b_peso
+				verdes[kk0] = tramos.b_verde * tramos.b_peso
+				tipos[kk0] = tramos.b_tipo
+				pesos[kk0] = tramos.b_peso
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var cols := PackedColorArray()
+	var uvs := PackedVector2Array()
+	uvs.resize(n * n)
+	var uvs2 := PackedVector2Array()
+	uvs2.resize(n * n)
 	verts.resize(n * n)
 	norms.resize(n * n)
 	cols.resize(n * n)
@@ -331,6 +435,31 @@ func _trozo(k: Vector2i, lod: int) -> Node3D:
 			var j2 := float((hv >> 8) & 255) / 255.0 - 0.5
 			c = Color(c.r * (1.0 + j1 * 0.09), c.g * (1.0 + (j1 + j2) * 0.045), c.b * (1.0 + j2 * 0.08))
 			c = c.darkened(clampf(-(h - (hl + hr + hb + hf) * 0.25) * 0.6, 0.0, 0.18))
+			# tramos: roca de las paredes y montañas, hierba del río, arena mojada del cauce
+			var tp := tipos[kk]
+			var pw := pesos[kk]
+			var roca := rocas[kk]
+			if tp != Tramos.NINGUNO and tp != Tramos.MEGADUNAS:
+				roca = maxf(roca, smoothstep(0.8, 0.55, nn.y) * pw)
+			var verde := verdes[kk]
+			if roca > 0.0:
+				var c_roca := Color(0.56, 0.45, 0.36)
+				if tp == Tramos.MONTANAS:
+					c_roca = Color(0.5, 0.4, 0.33).lerp(Color(0.46, 0.44, 0.43), clampf((h - 25.0) / 70.0, 0.0, 1.0))
+				elif tp == Tramos.DESFILADERO:
+					c_roca = Color(0.7, 0.36, 0.2)
+				elif tp == Tramos.ACANTILADO:
+					c_roca = Color(0.64, 0.42, 0.27)
+				c_roca = c_roca * (1.0 + vt * 0.15 + j1 * 0.08)
+				c = c.lerp(c_roca, roca)
+			if tp == Tramos.RIO and pw > 0.0:
+				var humedo := (1.0 - smoothstep(Tramos.NIVEL_AGUA - 0.3, Tramos.NIVEL_AGUA + 1.2, h)) * pw
+				c = c.lerp(Color(0.42, 0.34, 0.24), humedo * 0.8)
+				var c_verde := Color(0.36, 0.5, 0.19).lerp(Color(0.52, 0.56, 0.22), clampf(vm + 0.5, 0.0, 1.0))
+				c_verde = c_verde * (1.0 + j1 * 0.12 + vt * 0.1)
+				c = c.lerp(c_verde, verde)
+			uvs[kk] = Vector2(roca, verde)
+			uvs2[kk] = Vector2(pw if tp == Tramos.DESFILADERO else 0.0, pw if tp == Tramos.MONTANAS else 0.0)
 			c.a = zw.y
 			cols[kk] = c
 	var idx := PackedInt32Array()
@@ -346,6 +475,8 @@ func _trozo(k: Vector2i, lod: int) -> Node3D:
 	arr[Mesh.ARRAY_VERTEX] = verts
 	arr[Mesh.ARRAY_NORMAL] = norms
 	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_TEX_UV2] = uvs2
 	arr[Mesh.ARRAY_INDEX] = idx
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
@@ -385,8 +516,22 @@ func _props(raiz: Node3D, k: Vector2i, x0: float, z0: float) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(Vector3i(k.x, k.y, semilla))
 	var cz := zonas(x0 + 32.0, z0 + 32.0)
+	var bt := tramos.b_tipo
+	var bw := tramos.b_peso
 	var n_rocas := int(cz.y * 12.0 + cz.x * 2.0)
 	var n_matas := int(cz.x * 5.0 + cz.z * 2.0)
+	var rocoso := bt == Tramos.MONTANAS or bt == Tramos.DESFILADERO or bt == Tramos.ACANTILADO
+	if rocoso:
+		n_rocas = int(lerpf(n_rocas, 18.0, bw))
+		n_matas = int(n_matas * (1.0 - bw * 0.6))
+	elif bt == Tramos.MEGADUNAS:
+		n_rocas = int(n_rocas * (1.0 - bw))
+		n_matas = int(n_matas * (1.0 - bw * 0.7))
+	elif bt == Tramos.RIO:
+		n_rocas = int(n_rocas * (1.0 - bw * 0.7))
+		n_matas = int(n_matas * (1.0 - bw))
+	if bw > 0.2 and bt == Tramos.RIO:
+		_props_rio(raiz, r, x0, z0, bw)
 	for tipo in 2:
 		var cuantos := n_rocas if tipo == 0 else n_matas
 		if cuantos <= 0:
@@ -399,8 +544,10 @@ func _props(raiz: Node3D, k: Vector2i, x0: float, z0: float) -> void:
 			var x := x0 + r.randf() * TAM_TROZO
 			var z := z0 + r.randf() * TAM_TROZO
 			var e := r.randf_range(0.3, 1.4) if tipo == 0 else r.randf_range(0.5, 1.1)
-			if tipo == 0 and r.randf() < 0.06:
-				e = r.randf_range(2.5, 5.0)
+			if tipo == 0 and r.randf() < (0.06 + (0.14 * bw if rocoso else 0.0)):
+				e = r.randf_range(2.5, 6.0 if rocoso else 5.0)
+			if rocoso and normal(x, z).y < 0.8:
+				e = 0.01
 			var b := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(e, e * r.randf_range(0.5, 0.9), e * r.randf_range(0.7, 1.2)))
 			mm2.set_instance_transform(i, Transform3D(b, Vector3(x, altura(x, z) - e * 0.12, z)))
 		var mmi := MultiMeshInstance3D.new()
@@ -411,6 +558,9 @@ func _props(raiz: Node3D, k: Vector2i, x0: float, z0: float) -> void:
 	if _mallas_extra.is_empty():
 		_mallas_extra = [_malla_cactus(), _malla_huesos(), _malla_neumatico(), _malla_chatarra()]
 	var cuantos_x := [int(cz.y * 4.0 + cz.z * 3.0 + cz.x * 1.2 + r.randf() * 1.5), int(r.randf() * 2.2), 1 if r.randf() < 0.25 else 0, 1 if r.randf() < 0.07 else 0]
+	if bt != Tramos.NINGUNO:
+		cuantos_x[0] = int(cuantos_x[0] * (1.0 - bw * (0.5 if rocoso else 0.9)))
+		cuantos_x[3] = 0 if bw > 0.3 else cuantos_x[3]
 	for tipo in 4:
 		if cuantos_x[tipo] <= 0:
 			continue
@@ -422,7 +572,7 @@ func _props(raiz: Node3D, k: Vector2i, x0: float, z0: float) -> void:
 			var x := x0 + r.randf() * TAM_TROZO
 			var z := z0 + r.randf() * TAM_TROZO
 			var q := ruta.proyectar(x, z)
-			if absf(q.y) < 14.0:
+			if absf(q.y) < 14.0 or (rocoso and normal(x, z).y < 0.85) or altura(x, z) < Tramos.NIVEL_AGUA + 0.3:
 				continue
 			var e := r.randf_range(0.7, 1.4)
 			var b := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * e)
@@ -504,18 +654,30 @@ func _construir_pista() -> void:
 	var verts := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var idx := PackedInt32Array()
-	var n := ruta.puntos.size()
+	var paso := 2.5
+	var n := int(ruta.largo() / paso)
 	for i in n:
-		var p := ruta.puntos[i]
-		var t := ruta.dirs[i]
-		var izq := Vector2(t.y, -t.x)
-		for s in [-1.0, 1.0]:
-			var q: Vector2 = p + izq * ANCHO_PISTA * s
-			verts.append(Vector3(q.x, altura(q.x, q.y) + 0.06, q.y))
-			uvs.append(Vector2((s + 1.0) * 0.5, i * Ruta.PASO / 10.0))
+		var av := i * paso
+		for s in [-1.0, 0.0, 1.0]:
+			var q := ruta.punto(av, ANCHO_PISTA * s)
+			verts.append(Vector3(q.x, altura(q.x, q.y) + 0.07, q.y))
+			uvs.append(Vector2((s + 1.0) * 0.5, av / 10.0))
 		if i > 0:
-			var a := (i - 1) * 2
-			idx.append_array([a, a + 2, a + 1, a + 1, a + 2, a + 3])
+			var a := (i - 1) * 3
+			var b := i * 3
+			# se salta los tramos donde la cinta plana cortaría el terreno (dunas gigantes, grieta)
+			var ok := true
+			for j in 3:
+				if absf(verts[a + j].y - verts[b + j].y) > 2.0:
+					ok = false
+			if ok:
+				for j in 2:
+					var mid := (verts[a + j] + verts[b + j + 1]) * 0.5
+					if absf(altura(mid.x, mid.z) + 0.07 - mid.y) > 0.3:
+						ok = false
+			if ok:
+				for j in 2:
+					idx.append_array([a + j, b + j, a + j + 1, a + j + 1, b + j, b + j + 1])
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = verts
@@ -600,3 +762,264 @@ func poner_mojado(v: float) -> void:
 	mojado = v
 	if material:
 		material.set_shader_parameter("mojado", v)
+
+
+# ------------------------------------------------------------------ tramos: agua, puente y vegetación
+
+func _construir_tramos() -> void:
+	for tr: Dictionary in tramos.lista:
+		match int(tr["tipo"]):
+			Tramos.RIO:
+				_construir_rio(tr)
+			Tramos.ACANTILADO:
+				_construir_puente(tr)
+
+
+func _construir_rio(tr: Dictionary) -> void:
+	var verts := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var a0: float = tr["a0"]
+	var a1: float = tr["a1"]
+	var hw: float = tr["cauce"] * 0.5 + 6.0
+	var a := a0
+	var i := 0
+	while a <= a1:
+		var lr := tramos.rio_lateral(tr, a)
+		for s in [-1.0, 1.0]:
+			var q := ruta.punto(a, lr + s * hw)
+			verts.append(Vector3(q.x, Tramos.NIVEL_AGUA, q.y))
+			uvs.append(Vector2(s * hw, a))
+		if i > 0:
+			var b := (i - 1) * 2
+			idx.append_array([b, b + 2, b + 1, b + 1, b + 2, b + 3])
+		i += 1
+		a += 4.0
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode blend_mix, cull_disabled, depth_draw_always, specular_schlick_ggx;
+uniform sampler2D ruido : repeat_enable, filter_linear_mipmap;
+varying vec3 wpos;
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	vec2 corre = vec2(0.0, -TIME * 0.6);
+	float n1 = texture(ruido, vec2(UV.x * 0.08, UV.y * 0.03) + corre * 0.05).r;
+	float n2 = texture(ruido, wpos.xz * 0.21 + vec2(TIME * 0.03, -TIME * 0.05)).r;
+	float n3 = texture(ruido, wpos.xz * 0.5 - vec2(TIME * 0.04, TIME * 0.02)).r;
+	float orilla = smoothstep(4.0, 0.0, abs(abs(UV.x) - 9.0));
+	vec3 hondo = vec3(0.07, 0.3, 0.27);
+	vec3 claro = vec3(0.24, 0.52, 0.38);
+	vec3 c = mix(hondo, claro, n1 * 0.6 + orilla * 0.4);
+	c += vec3(0.55, 0.6, 0.5) * smoothstep(0.7, 0.78, n2 * 0.6 + n3 * 0.5) * 0.35;
+	ALBEDO = c;
+	ROUGHNESS = 0.12;
+	SPECULAR = 0.6;
+	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3((n2 - 0.5) * 0.35, 1.0, (n3 - 0.5) * 0.35)), 0.0)).xyz);
+	ALPHA = 0.86 - orilla * 0.25;
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	mat.set_shader_parameter("ruido", material.get_shader_parameter("ruido"))
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+## Puente natural de piedra sobre la grieta, con pretiles rotos
+func _construir_puente(tr: Dictionary) -> void:
+	var s := SurfaceTool.new()
+	s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lp: float = tr["lp"]
+	var hw: float = tr["ancho"] * 0.5 + 6.0
+	var a_c: float = float(tr["ac"]) + lp * float(tr["sesgo"])
+	var n := 20
+	var anch := 5.5
+	var r := RandomNumberGenerator.new()
+	r.seed = semilla + 99
+	var prev: Array = []
+	for i in n + 1:
+		var d := lerpf(-hw - 1.0, hw + 1.0, float(i) / n)
+		var tt := clampf(d / hw, -1.0, 1.0)
+		var y := tramos.cubierta(tr, d)
+		var abajo := y - 1.9 - 18.0 * pow(absf(tt), 2.4)
+		var izq := ruta.punto(a_c + d, lp + anch)
+		var der := ruta.punto(a_c + d, lp - anch)
+		var izq2 := ruta.punto(a_c + d, lp + anch + 0.7)
+		var der2 := ruta.punto(a_c + d, lp - anch - 0.7)
+		var cur := [Vector3(izq.x, y, izq.y), Vector3(der.x, y, der.y),
+			Vector3(izq2.x, abajo, izq2.y), Vector3(der2.x, abajo, der2.y)]
+		if not prev.is_empty():
+			var col := Color(0.6, 0.43, 0.31) * (0.9 + r.randf() * 0.2)
+			var cen: Vector3 = (prev[0] + prev[1] + cur[0] + cur[1]) * 0.25 + Vector3(0, -1.5, 0)
+			ModeloCoche._quad(s, prev[0], prev[1], cur[1], cur[0], col * 1.05, cen)                       # cubierta
+			ModeloCoche._quad(s, prev[2], prev[3], cur[3], cur[2], col * 0.55, cen + Vector3(0, 8, 0))     # panza
+			ModeloCoche._quad(s, prev[0], prev[2], cur[2], cur[0], col * 0.85, cen)                       # lado izq
+			ModeloCoche._quad(s, prev[1], prev[3], cur[3], cur[1], col * 0.8, cen)                        # lado der
+			# pretil de piedras sueltas
+			if i % 3 != 0:
+				for lado in [1.0, -1.0]:
+					var p0 := ruta.punto(a_c + d - 1.0, lp + lado * (anch - 0.35))
+					var y0 := tramos.cubierta(tr, d - 1.0)
+					ModeloCoche.bloque(s, Vector3(p0.x, y0 + 0.3, p0.y), Vector3(0.7, 0.6 + r.randf() * 0.4, 0.8), Color(0.55, 0.4, 0.3) * (0.85 + r.randf() * 0.3))
+		prev = cur
+	# agujas de roca en los dos bordes de la grieta (se ve de lejos dónde está) y dos más altas
+	# a los lados de la duna-rampa, como una puerta
+	var hw0: float = tr["ancho"] * 0.5
+	var la := -140.0
+	while la <= 140.0:
+		var cerca_rampa := absf(la) < 13.0
+		if not cerca_rampa and absf(la - lp) > 8.0:
+			for lado in [-1.0, 1.0]:
+				if r.randf() < 0.75:
+					_aguja(s, r, tr, la + r.randf_range(-4.0, 4.0), lado * (hw0 + r.randf_range(2.0, 9.0)), r.randf_range(3.0, 10.0))
+		la += r.randf_range(9.0, 20.0)
+	for lado in [-1.0, 1.0]:
+		_aguja(s, r, tr, lado * 12.5, -hw0 - 6.0, 13.0)
+		# pilares de piedra a la entrada y salida del puente
+		for extremo in [-1.0, 1.0]:
+			_aguja(s, r, tr, lp + lado * 6.8, extremo * (hw0 + 7.5), 6.5)
+	var m := s.commit()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 1.0
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_texture = load("res://texturas/pared.png")
+	mat.uv1_triplanar = true
+	mat.uv1_world_triplanar = true
+	mat.uv1_scale = Vector3.ONE / 9.0
+	mat.albedo_color = Color(1.45, 1.45, 1.45)
+	m.surface_set_material(0, mat)
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	add_child(mi)
+
+
+func _props_rio(raiz: Node3D, r: RandomNumberGenerator, x0: float, z0: float, bw: float) -> void:
+	if _malla_palmera == null:
+		_malla_palmera = _hacer_palmera()
+		_malla_arbusto = _hacer_arbusto()
+	for tipo in 2:
+		var tr_l: Array = []
+		var intentos := int((10.0 if tipo == 0 else 26.0) * bw)
+		for i in intentos:
+			var x := x0 + r.randf() * TAM_TROZO
+			var z := z0 + r.randf() * TAM_TROZO
+			var h := altura(x, z)
+			var dr := tramos.b_rio
+			if h < Tramos.NIVEL_AGUA + 0.35 or absf(tramos.b_l) < 9.0:
+				continue
+			if tipo == 0 and (dr > 55.0 or r.randf() > 1.0 - dr / 70.0):
+				continue
+			if tipo == 1 and tramos.b_verde < 0.25:
+				continue
+			var e := r.randf_range(0.8, 1.25) if tipo == 0 else r.randf_range(0.6, 1.6)
+			var b := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(e, e * (r.randf_range(0.85, 1.2) if tipo == 0 else r.randf_range(0.6, 1.0)), e))
+			tr_l.append(Transform3D(b, Vector3(x, h - 0.1, z)))
+		if tr_l.is_empty():
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = _malla_palmera if tipo == 0 else _malla_arbusto
+		mm.instance_count = tr_l.size()
+		for i in tr_l.size():
+			mm.set_instance_transform(i, tr_l[i])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if tipo == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_end = 420.0
+		raiz.add_child(mmi)
+
+
+var _malla_palmera: Mesh
+var _malla_arbusto: Mesh
+
+
+static func _mat_doble() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 0.9
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+
+static func _hacer_palmera() -> ArrayMesh:
+	var s := SurfaceTool.new()
+	s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tronco := Color(0.45, 0.33, 0.22)
+	var x := 0.0
+	var y := 0.0
+	for i in 8:
+		var w := 0.42 - i * 0.025
+		ModeloCoche.bloque(s, Vector3(x, y + 0.45, 0), Vector3(w, 0.92, w), tronco * (0.85 + 0.15 * (i % 2)))
+		y += 0.9
+		x += 0.05 + i * 0.035
+	var copa := Vector3(x, y, 0)
+	var verde := Color(0.24, 0.45, 0.16)
+	for k in 9:
+		var ang := TAU * k / 9.0 + 0.3 * (k % 2)
+		var dirv := Vector3(cos(ang), 0, sin(ang))
+		var lado := Vector3(-dirv.z, 0, dirv.x)
+		var largo := 2.6 + 0.5 * (k % 3)
+		var prev_c := copa
+		var prev_w := 0.1
+		for j in 4:
+			var t := float(j + 1) / 4.0
+			var c := copa + dirv * largo * t + Vector3(0, 0.6 * t - 1.9 * t * t, 0)
+			var wj := 0.55 * sin(t * PI) + 0.05
+			var col := verde.lerp(Color(0.42, 0.55, 0.2), t * 0.6)
+			ModeloCoche._quad(s, prev_c - lado * prev_w, prev_c + lado * prev_w, c + lado * wj, c - lado * wj, col, prev_c + Vector3(0, -1, 0))
+			prev_c = c
+			prev_w = wj
+	# cocos
+	for k in 3:
+		ModeloCoche.bloque(s, copa + Vector3(cos(k * 2.1) * 0.25, -0.3, sin(k * 2.1) * 0.25), Vector3(0.22, 0.22, 0.22), Color(0.35, 0.25, 0.12))
+	var m := s.commit()
+	m.surface_set_material(0, _mat_doble())
+	return m
+
+
+static func _hacer_arbusto() -> ArrayMesh:
+	var s := SurfaceTool.new()
+	s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cols := [Color(0.28, 0.42, 0.15), Color(0.36, 0.48, 0.18), Color(0.22, 0.36, 0.13)]
+	ModeloCoche.bloque(s, Vector3(0, 0.35, 0), Vector3(1.1, 0.7, 1.0), cols[0], 0.2, 0.2, 0.2)
+	ModeloCoche.bloque(s, Vector3(0.45, 0.28, 0.2), Vector3(0.8, 0.55, 0.7), cols[1], 0.15, 0.15, 0.15)
+	ModeloCoche.bloque(s, Vector3(-0.35, 0.25, -0.3), Vector3(0.7, 0.5, 0.8), cols[2], 0.15, 0.15, 0.15)
+	# juncos
+	for k in 5:
+		var a := k * 1.3
+		ModeloCoche.bloque(s, Vector3(cos(a) * 0.7, 0.7, sin(a) * 0.7), Vector3(0.06, 1.4, 0.06), Color(0.45, 0.5, 0.22))
+	var m := s.commit()
+	m.surface_set_material(0, _mat_doble())
+	return m
+
+
+func _aguja(s: SurfaceTool, r: RandomNumberGenerator, tr: Dictionary, la: float, d: float, alto: float) -> void:
+	var q := ruta.punto(float(tr["ac"]) + la * float(tr["sesgo"]) + d, la)
+	var y := altura(q.x, q.y) - 0.5
+	var base := Color(0.62, 0.4, 0.26) * r.randf_range(0.85, 1.1)
+	var w := r.randf_range(2.2, 3.6) * (0.7 + alto / 20.0)
+	var tramos_n := 3 + int(alto / 4.0)
+	var x := q.x
+	var z := q.y
+	for i in tramos_n:
+		var h := alto / tramos_n
+		var col := base * (0.85 + 0.25 * (i % 2)) * (1.0 + 0.04 * i)
+		ModeloCoche.bloque(s, Vector3(x, y + h * 0.5, z), Vector3(w, h, w * r.randf_range(0.8, 1.2)), col, w * 0.08, w * 0.08, w * 0.1)
+		y += h * 0.97
+		w *= r.randf_range(0.72, 0.88)
+		x += r.randf_range(-0.25, 0.25)
+		z += r.randf_range(-0.25, 0.25)
