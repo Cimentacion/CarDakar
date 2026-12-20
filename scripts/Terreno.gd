@@ -174,7 +174,7 @@ void fragment() {
 	vec3 c = COLOR.rgb;
 	c *= mix(vec3(0.93, 0.9, 0.88), vec3(1.07, 1.04, 0.98), nm);
 	// zonas de arena naranja intensa (erg rojo) y otras más pálidas
-	float naranja = smoothstep(0.42, 0.66, texture(ruido, wpos.xz * 0.0023 + vec2(0.13, 0.77)).r) * (1.0 - ham * 0.7);
+	float naranja = smoothstep(0.42, 0.66, texture(ruido, wpos.xz * 0.0023 + vec2(0.13, 0.77)).r) * (1.0 - ham);
 	c = mix(c, c * vec3(1.22, 0.8, 0.5), naranja * 0.9);
 	float palido = smoothstep(0.6, 0.8, texture(ruido, wpos.xz * 0.0031 + vec2(0.61, 0.29)).r) * (1.0 - ham);
 	c = mix(c, c * vec3(1.06, 1.04, 1.0) + vec3(0.05), palido * 0.5);
@@ -186,9 +186,14 @@ void fragment() {
 	c = mix(c, c * vec3(1.06, 1.03, 0.98), veta * 0.35 * (1.0 - ham));
 	// granos que brillan y piedrecitas en la hamada
 	c += vec3(0.08, 0.07, 0.05) * smoothstep(0.86, 0.9, n3) * (1.0 - ham);
-	float piedra = smoothstep(0.66, 0.73, n3) * ham;
-	c = mix(c, vec3(0.2, 0.16, 0.13), piedra * 0.85);
-	c = mix(c, c * vec3(0.92, 0.86, 0.8), smoothstep(0.4, 0.75, n2) * ham * 0.5);
+	// llanura de grava: piedras sueltas y escasas, lenguas de arena que trae el viento y manchas de grava más oscura
+	float ng = texture(ruido, wpos.xz * 0.55 + vec2(0.71, 0.33)).r;
+	float piedra = smoothstep(0.8, 0.84, ng) * ham;
+	c = mix(c, vec3(0.42, 0.33, 0.26), piedra * 0.7);
+	c = mix(c, c * vec3(0.9, 0.86, 0.82), smoothstep(0.45, 0.8, n) * ham * 0.35);
+	float lengua = smoothstep(0.5, 0.7, texture(ruido, vec2(dot(wpos.xz, eje) * 0.012, dot(wpos.xz, vec2(-eje.y, eje.x)) * 0.05)).r);
+	c = mix(c, vec3(0.8, 0.58, 0.34), lengua * ham * 0.6);
+	c += (n3 - 0.5) * 0.05 * ham;
 	c = mix(c, c * vec3(0.55, 0.5, 0.48), mojado);
 	ALBEDO = c;
 	ROUGHNESS = mix(0.95, 0.45, mojado);
@@ -285,7 +290,7 @@ func _trozo(k: Vector2i, lod: int) -> Node3D:
 	cols.resize(n * n)
 	var c_erg := Color(0.76, 0.53, 0.3)
 	var c_cara := Color(0.62, 0.41, 0.21)
-	var c_ham := Color(0.44, 0.35, 0.27)
+	var c_ham := Color(0.66, 0.52, 0.38)   # llanura de grava (reg): beige tostado, no marrón
 	var c_fesh := Color(0.90, 0.81, 0.64)
 	var c_chott := Color(0.88, 0.86, 0.80)
 	for jz in n:
@@ -345,7 +350,7 @@ func _props(raiz: Node3D, k: Vector2i, x0: float, z0: float) -> void:
 		roca.radial_segments = 7
 		roca.rings = 3
 		var mr := StandardMaterial3D.new()
-		mr.albedo_color = Color(0.36, 0.27, 0.21)
+		mr.albedo_color = Color(0.52, 0.42, 0.33)
 		mr.roughness = 1.0
 		roca.material = mr
 		_malla_roca = roca
@@ -361,7 +366,7 @@ func _props(raiz: Node3D, k: Vector2i, x0: float, z0: float) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(Vector3i(k.x, k.y, semilla))
 	var cz := zonas(x0 + 32.0, z0 + 32.0)
-	var n_rocas := int(cz.y * 26.0 + cz.x * 2.0)
+	var n_rocas := int(cz.y * 12.0 + cz.x * 2.0)
 	var n_matas := int(cz.x * 5.0 + cz.z * 2.0)
 	for tipo in 2:
 		var cuantos := n_rocas if tipo == 0 else n_matas
