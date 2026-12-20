@@ -481,6 +481,7 @@ func _iniciar_carrera() -> void:
 	for c: CocheSim in carrera.jugadores_coches:
 		if not c.remoto and c.arma != "":
 			tactil.con_arma = true
+			tactil.coche_arma = c
 
 
 func _entrar_garaje() -> void:
@@ -570,9 +571,9 @@ func _on_terminada() -> void:
 	if modo == "local":
 		for i in carrera.jugadores_coches.size():
 			var r: Dictionary = Datos.ranuras[Datos.jugadores[i]["ranura"]]
-			r["dinero"] = int(r["dinero"]) + Datos.premio(puestos[i])
+			r["dinero"] = int(r["dinero"]) + int(Datos.premio(puestos[i]) * float(carrera.jugadores_coches[i].st.get("premio_k", 1.0)))
 	else:
-		Datos.ranuras[0]["dinero"] = int(Datos.ranuras[0]["dinero"]) + Datos.premio(puestos[mi_indice])
+		Datos.ranuras[0]["dinero"] = int(Datos.ranuras[0]["dinero"]) + int(Datos.premio(puestos[mi_indice]) * float(carrera.jugadores_coches[mi_indice].st.get("premio_k", 1.0)))
 		Red.enviar({"t": "fin", "puestos": puestos, "texto": txt, "mercado": Datos.mercado, "num": num_carrera})
 	Datos.guardar()
 	_mostrar_resultados(txt, puestos, Datos.mercado)
@@ -599,7 +600,7 @@ func _mostrar_resultados(txt: String, puestos: Array, mercado: Array) -> void:
 		tj += "J%d  ·  %dº  ·  %d m%s\n" % [i + 1, p, int(c.progreso), "   (tú)" if mio and modo != "local" else ""]
 		if mio:
 			var ranura: int = Datos.jugadores[i]["ranura"] if modo == "local" else 0
-			tj += "   +%d €   (total %d €)\n" % [Datos.premio(p), int(Datos.ranuras[ranura]["dinero"])]
+			tj += "   +%d €   (total %d €)\n" % [int(Datos.premio(p) * float(c.st.get("premio_k", 1.0))), int(Datos.ranuras[ranura]["dinero"])]
 		if c.vueltas_dadas > 0:
 			tj += "   volcó %d %s\n" % [c.vueltas_dadas, "vez" if c.vueltas_dadas == 1 else "veces"]
 	if modo == "cliente":
@@ -774,7 +775,7 @@ func _on_red_mensaje(de: int, d: Dictionary) -> void:
 				var puestos: Array = d["puestos"]
 				for i in puestos.size():
 					carrera.jugadores_coches[i].puesto = puestos[i]
-				Datos.ranuras[0]["dinero"] = int(Datos.ranuras[0]["dinero"]) + Datos.premio(puestos[mi_indice])
+				Datos.ranuras[0]["dinero"] = int(Datos.ranuras[0]["dinero"]) + int(Datos.premio(puestos[mi_indice]) * float(carrera.jugadores_coches[mi_indice].st.get("premio_k", 1.0)) if carrera else Datos.premio(puestos[mi_indice]))
 				Datos.guardar()
 				_mostrar_resultados(d["texto"], puestos, d["mercado"])
 

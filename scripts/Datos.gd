@@ -128,6 +128,30 @@ const PIEZAS := [
 	{"id": "cohete", "nombre": "Tobera de cohete", "icono": "cohete", "aire": 0.0, "gas": 0.0, "pct": 0.0,
 		"add": 150.0, "peso": 25, "precio": 3000, "fiab": -0.12, "consumo": 1.4, "raro": true,
 		"desc": "+150 CV directos. No preguntes de dónde ha salido."},
+	{"id": "carb_doble", "nombre": "Carburador doble", "icono": "carburador", "aire": 0.0, "gas": 0.6, "pct": 4.0,
+		"peso": 4, "precio": 70, "desc": "Mucha más gasolina al motor."},
+	{"id": "filtro_esponja", "nombre": "Filtro de estropajo", "icono": "filtro", "aire": 0.2, "gas": 0.0, "pct": 1.0,
+		"peso": 0, "precio": 5, "fiab": 0.05, "desc": "Un estropajo de fregar. Algo de aire y más fiable que no llevar nada."},
+	{"id": "colector", "nombre": "Colector 4 en 1", "icono": "escape", "aire": 0.25, "gas": 0.0, "pct": 6.0,
+		"peso": 3, "precio": 130, "desc": "El motor saca los gases mejor."},
+	{"id": "radiador_camion", "nombre": "Radiador de camión", "icono": "radiador", "aire": 0.0, "gas": 0.0, "pct": 0.0,
+		"peso": 14, "precio": 90, "fx": {"frio": 1.5}, "desc": "No da potencia, pero el motor casi no se calienta."},
+	{"id": "turbo_moto", "nombre": "Turbo de moto", "icono": "turbo", "aire": 0.5, "gas": 0.0, "pct": 7.0,
+		"peso": 3, "precio": 150, "fiab": -0.05, "desc": "Pequeño y nervioso."},
+	{"id": "biturbo", "nombre": "Biturbo secuencial", "icono": "turbo", "aire": 1.6, "gas": 0.0, "pct": 22.0,
+		"peso": 14, "precio": 1400, "raro": true, "desc": "Dos turbos que soplan uno tras otro. +22 % con buena mezcla."},
+	{"id": "encendido", "nombre": "Encendido de competición", "icono": "bujia", "aire": 0.0, "gas": 0.0, "pct": 8.0,
+		"peso": 1, "precio": 600, "raro": true, "fiab": 0.05, "desc": "Chispa perfecta: +8 % y más fiable."},
+	{"id": "culata_alu", "nombre": "Culata de aluminio", "icono": "culata", "aire": 0.0, "gas": 0.0, "pct": 4.0,
+		"peso": -10, "precio": 260, "desc": "Más ligera y algo más de compresión."},
+	{"id": "ciguenal", "nombre": "Cigüeñal aligerado", "icono": "levas", "aire": 0.0, "gas": 0.0, "pct": 6.0,
+		"peso": -4, "precio": 220, "fiab": -0.08, "desc": "Sube de vueltas como loco. Se rompe más."},
+	{"id": "nitro_doble", "nombre": "Nitro doble", "icono": "nitro", "aire": 0.0, "gas": 0.4, "pct": 25.0,
+		"peso": 12, "precio": 1600, "raro": true, "consumo": 1.4, "desc": "Dos botellas de óxido nitroso. +25 % y bebe mucho."},
+	{"id": "metanol", "nombre": "Inyección de metanol", "icono": "inyector", "aire": 0.0, "gas": 0.5, "pct": 10.0,
+		"peso": 6, "precio": 480, "consumo": 1.3, "fx": {"frio": 1.3}, "desc": "Más potencia y enfría la admisión."},
+	{"id": "silenciador", "nombre": "Silenciador de abuela", "icono": "escape", "aire": 0.0, "gas": 0.0, "pct": -3.0,
+		"peso": 5, "precio": 20, "consumo": 0.95, "humo": 0.4, "desc": "Apenas echa humo y gasta un poco menos. Anda un poco menos."},
 ]
 
 ## Piezas por niveles, por sección. peso = kg por nivel.
@@ -161,56 +185,259 @@ const NIVELES := [
 	{"id": "deposito", "sec": "GASOLINA", "nombre": "Depósito", "icono": "deposito", "max": 10, "base": 35, "peso": 3,
 		"desc": "Más litros dentro del coche. La gasolina pesa."},
 	# ---- LOCURAS: mejoras absurdas (una de cada, se ven en el coche). "fx" son sus efectos.
-	{"id": "monster", "sec": "LOCURAS", "nombre": "Suspensión de monster truck", "icono": "rueda", "max": 1, "base": 520, "peso": 260, "ia": 0.12,
+	{"id": "monster", "sec": "LOCURAS", "nombre": "Suspensión de monster truck", "icono": "rueda", "max": 1, "base": 520, "peso": 260, "ia": 0.12, "raro": true,
 		"fx": {"susp": 6.0, "arena_x": 1.3, "umbral": -2.2, "cda_x": 1.3},
 		"desc": "Ruedas gigantes y el coche medio metro más alto. Pasas por encima de las dunas... y vuelcas más."},
-	{"id": "chimenea", "sec": "LOCURAS", "nombre": "Chimeneas de tractor", "icono": "escape", "max": 1, "base": 70, "peso": 25, "ia": 0.15,
+	{"id": "chimenea", "sec": "LOCURAS", "nombre": "Chimeneas de tractor", "icono": "escape", "max": 1, "base": 70, "peso": 25, "ia": 0.15, "raro": true,
 		"fx": {"hp": 0.12, "consumo": 1.35, "humo": 5.0},
 		"desc": "Dos tubos al cielo que echan humo negro como una central térmica. +12 % de potencia, +35 % de gasolina."},
-	{"id": "turbo_camion", "sec": "LOCURAS", "nombre": "Turbo de camión", "icono": "turbo", "max": 1, "base": 300, "peso": 70, "ia": 0.12,
+	{"id": "turbo_gigante", "sec": "LOCURAS", "nombre": "Turbo de camión", "icono": "turbo", "max": 1, "base": 300, "peso": 70, "ia": 0.12, "raro": true,
 		"fx": {"hp": 0.45, "consumo": 1.7, "humo": 2.5, "calor": 1.4},
 		"desc": "Un caracol del tamaño de una lavadora asomando del capó. +45 % de potencia, bebe como un cosaco y se calienta."},
-	{"id": "cohete", "sec": "LOCURAS", "nombre": "Cohete de feria", "icono": "cohete", "max": 1, "base": 800, "peso": 90, "ia": 0.08,
+	{"id": "cohete_feria", "sec": "LOCURAS", "nombre": "Cohete de feria", "icono": "cohete", "max": 1, "base": 800, "peso": 90, "ia": 0.08, "raro": true,
 		"fx": {"hp": 0.7, "consumo": 2.2, "humo": 3.0, "calor": 1.25},
 		"desc": "Un cohete atado a la baca. +70 % de potencia y el doble de gasolina. Nadie sabe de dónde lo sacó Paco."},
-	{"id": "helice", "sec": "LOCURAS", "nombre": "Hélice de avioneta", "icono": "aleron", "max": 1, "base": 380, "peso": 80, "ia": 0.08,
+	{"id": "helice", "sec": "LOCURAS", "nombre": "Hélice de avioneta", "icono": "aleron", "max": 1, "base": 380, "peso": 80, "ia": 0.08, "raro": true,
 		"fx": {"hp": 0.25, "consumo": 1.3, "cda_x": 1.15, "planeo": 0.15},
 		"desc": "Empuja desde atrás: +25 % de potencia y en el aire caes un poco más despacio."},
-	{"id": "butano", "sec": "LOCURAS", "nombre": "Bombona gigante en el techo", "icono": "deposito", "max": 1, "base": 140, "peso": 55, "ia": 0.15,
+	{"id": "butano", "sec": "LOCURAS", "nombre": "Bombona gigante en el techo", "icono": "deposito", "max": 1, "base": 140, "peso": 55, "ia": 0.15, "raro": true,
 		"fx": {"dep_l": 60.0, "cda_x": 1.1, "umbral": -0.6},
 		"desc": "60 litros más de gasolina en una bombona naranja enorme. El coche se tambalea."},
-	{"id": "pala", "sec": "LOCURAS", "nombre": "Pala quitanieves", "icono": "bajos", "max": 1, "base": 200, "peso": 150, "ia": 0.12,
+	{"id": "pala", "sec": "LOCURAS", "nombre": "Pala quitanieves", "icono": "bajos", "max": 1, "base": 200, "peso": 150, "ia": 0.12, "raro": true,
 		"fx": {"choque": 2.5, "cda_x": 1.25},
 		"desc": "En el desierto no hay nieve, pero hay rivales. Los apartas de un empujón (y frena con el aire)."},
-	{"id": "alas", "sec": "LOCURAS", "nombre": "Alas de avioneta", "icono": "aleron", "max": 1, "base": 480, "peso": 60, "ia": 0.08,
+	{"id": "alas", "sec": "LOCURAS", "nombre": "Alas de avioneta", "icono": "aleron", "max": 1, "base": 480, "peso": 60, "ia": 0.08, "raro": true,
 		"fx": {"carga": 0.45, "cda_x": 1.4, "planeo": 0.45, "viento_x": 1.6},
 		"desc": "Agarre a mucha velocidad, saltos larguísimos planeando... y el viento te zarandea."},
-	{"id": "sofa", "sec": "LOCURAS", "nombre": "Sofá en la baca", "icono": "carroceria", "max": 1, "base": 45, "peso": 45, "ia": 0.2,
+	{"id": "sofa", "sec": "LOCURAS", "nombre": "Sofá en la baca", "icono": "carroceria", "max": 1, "base": 45, "peso": 45, "ia": 0.2, "raro": true,
 		"fx": {"cda_x": 1.12, "viento_x": 0.75, "susp": 0.5},
 		"desc": "Un sofá de tres plazas bien atado. Pesa, frena con el aire... y el viento te mueve menos. Muy cómodo."},
-	{"id": "nitro_lejia", "sec": "LOCURAS", "nombre": "Nitro de garrafa de lejía", "icono": "nitro", "max": 1, "base": 160, "peso": 10, "ia": 0.12,
+	{"id": "nitro_lejia", "sec": "LOCURAS", "nombre": "Nitro de garrafa de lejía", "icono": "nitro", "max": 1, "base": 160, "peso": 10, "ia": 0.12, "raro": true,
 		"fx": {"hp": 0.3, "consumo": 1.5, "humo": 1.5, "calor": 1.8},
 		"desc": "No preguntes qué lleva. +30 % de potencia, el motor se pone al rojo."},
-	{"id": "cuernos", "sec": "LOCURAS", "nombre": "Cuernos de toro en el morro", "icono": "torreta", "max": 1, "base": 95, "peso": 20, "ia": 0.15,
+	{"id": "cuernos", "sec": "LOCURAS", "nombre": "Cuernos de toro en el morro", "icono": "torreta", "max": 1, "base": 95, "peso": 20, "ia": 0.15, "raro": true,
 		"fx": {"choque": 1.6, "dano": 2.0},
 		"desc": "Embistes más fuerte y al que le das se le pinchan las ruedas con más facilidad."},
+	{"id": "grupo_corto", "sec": "TRANSMISIÓN", "nombre": "Grupo corto", "icono": "caja", "max": 1, "base": 120, "peso": 4, "ia": 0.3, "raro": false,
+		"fx": {"hp": 0.15, "top_x": 0.88},
+		"desc": "Acelera como un demonio, pero se queda corto de punta."},
+	{"id": "grupo_largo", "sec": "TRANSMISIÓN", "nombre": "Grupo largo", "icono": "caja", "max": 1, "base": 140, "peso": 4, "ia": 0.3, "raro": false,
+		"fx": {"hp": -0.08, "top_x": 1.12},
+		"desc": "Le cuesta arrancar, pero llega más lejos de velocidad."},
+	{"id": "secuencial", "sec": "TRANSMISIÓN", "nombre": "Cambio secuencial de rally", "icono": "caja", "max": 1, "base": 260, "peso": 6, "ia": 0.3, "raro": false,
+		"fx": {"hp": 0.05, "fiab": 0.05},
+		"desc": "Cambios de golpe, sin perder empuje. Algo más fiable."},
+	{"id": "dif_soldado", "sec": "TRANSMISIÓN", "nombre": "Diferencial soldado", "icono": "diferencial", "max": 1, "base": 90, "peso": 2, "ia": 0.3, "raro": false,
+		"fx": {"atasco_x": 0.6, "giro": -0.4, "desgaste_x": 1.3},
+		"desc": "Las dos ruedas giran a la vez: no te atascas, pero gira fatal y gasta goma."},
+	{"id": "embrague_ceramico", "sec": "TRANSMISIÓN", "nombre": "Embrague cerámico", "icono": "embrague", "max": 1, "base": 200, "peso": 2, "ia": 0.3, "raro": false,
+		"fx": {"salida": 0.4},
+		"desc": "Los primeros 4 segundos de carrera, +40 % de potencia. Salidas de cohete."},
+	{"id": "reductora", "sec": "TRANSMISIÓN", "nombre": "Reductora de tractor", "icono": "caja", "max": 1, "base": 330, "peso": 30, "ia": 0.06, "raro": true,
+		"fx": {"atasco_x": 0.4, "arena_x": 1.15, "top_x": 0.75},
+		"desc": "Subes por donde sea a paso de burro."},
+	{"id": "volante_ligero", "sec": "TRANSMISIÓN", "nombre": "Volante motor aligerado", "icono": "embrague", "max": 1, "base": 110, "peso": -6, "ia": 0.3, "raro": false,
+		"fx": {"hp": 0.06, "calor": 1.1},
+		"desc": "Sube de vueltas más rápido. Se calienta un poco más."},
+	{"id": "cadena_bici", "sec": "TRANSMISIÓN", "nombre": "Transmisión de cadena de bici", "icono": "caja", "max": 1, "base": 25, "peso": -15, "ia": 0.06, "raro": true,
+		"fx": {"hp": -0.1, "consumo": 0.8, "fiab": -0.1},
+		"desc": "Ligera y barata. Pierde potencia y salta la cadena (más riesgo de romper)."},
+	{"id": "cardan", "sec": "TRANSMISIÓN", "nombre": "Cardán reforzado", "icono": "caja", "max": 1, "base": 150, "peso": 12, "ia": 0.3, "raro": false,
+		"fx": {"blindaje": 0.85, "choque": 1.1},
+		"desc": "Los golpes te rompen menos cosas."},
+	{"id": "inflado", "sec": "RUEDAS", "nombre": "Compresor de inflado", "icono": "rueda", "max": 1, "base": 160, "peso": 8, "ia": 0.3, "raro": false,
+		"fx": {"arena_x": 1.12},
+		"desc": "Desinflas para la arena y vuelves a inflar: más agarre en blando."},
+	{"id": "antipinchazos", "sec": "RUEDAS", "nombre": "Líquido antipinchazos", "icono": "rueda", "max": 1, "base": 70, "peso": 3, "ia": 0.3, "raro": false,
+		"fx": {"blindaje": 0.6},
+		"desc": "Las ruedas aguantan mucho más los golpes y los clavos."},
+	{"id": "beadlock", "sec": "RUEDAS", "nombre": "Llantas beadlock", "icono": "llanta", "max": 1, "base": 240, "peso": 10, "ia": 0.3, "raro": false,
+		"fx": {"blindaje": 0.8, "arena_x": 1.05},
+		"desc": "La goma no se sale aunque vayas desinflado."},
+	{"id": "cadenas", "sec": "RUEDAS", "nombre": "Cadenas de nieve", "icono": "rueda", "max": 1, "base": 120, "peso": 18, "ia": 0.06, "raro": true,
+		"fx": {"arena_x": 1.2, "duro_x": 0.9, "top_x": 0.85},
+		"desc": "En el desierto. Muerden la arena y te frenan en lo duro."},
+	{"id": "autorreparables", "sec": "RUEDAS", "nombre": "Ruedas que se reparan solas", "icono": "rueda", "max": 1, "base": 900, "peso": 6, "ia": 0.06, "raro": true,
+		"fx": {"regen": 0.03},
+		"desc": "Tecnología militar robada: los pinchazos se cierran solos poco a poco."},
+	{"id": "gato_boxes", "sec": "RUEDAS", "nombre": "Gato neumático de boxes", "icono": "reparar", "max": 1, "base": 280, "peso": 10, "ia": 0.3, "raro": false,
+		"fx": {"cambio_x": 0.4},
+		"desc": "Cambias una rueda en menos de la mitad de tiempo (sigue haciendo falta el gato)."},
+	{"id": "muelles_salto", "sec": "CHASIS", "nombre": "Muelles de saltador", "icono": "muelle", "max": 1, "base": 220, "peso": 8, "ia": 0.3, "raro": false,
+		"fx": {"salto": 0.35, "susp": 1.0},
+		"desc": "Sales despedido de las rampas un 35 % más alto."},
+	{"id": "amort_aceite", "sec": "CHASIS", "nombre": "Amortiguadores de aceite", "icono": "muelle", "max": 1, "base": 180, "peso": 10, "ia": 0.3, "raro": false,
+		"fx": {"bajos": 1.5, "baile_x": 0.7},
+		"desc": "Aterrizas sin perder tanto y el coche baila menos."},
+	{"id": "chasis_tubular", "sec": "CHASIS", "nombre": "Chasis tubular", "icono": "jaula", "max": 1, "base": 1100, "peso": -120, "ia": 0.06, "raro": true,
+		"fx": {"umbral": -0.5, "blindaje": 1.2},
+		"desc": "120 kg menos. Más frágil y algo más volcable."},
+	{"id": "bajos_trineo", "sec": "CHASIS", "nombre": "Bajos de trineo", "icono": "bajos", "max": 1, "base": 150, "peso": 20, "ia": 0.3, "raro": false,
+		"fx": {"atasco_x": 0.7, "bajos": 1.0},
+		"desc": "Te deslizas por la arena blanda en vez de hundirte."},
+	{"id": "barra_torreta", "sec": "CHASIS", "nombre": "Barra de torretas", "icono": "jaula", "max": 1, "base": 130, "peso": 14, "ia": 0.3, "raro": false,
+		"fx": {"umbral": 1.2},
+		"desc": "Cuesta más volcar en las curvas."},
+	{"id": "airbag_techo", "sec": "CHASIS", "nombre": "Airbag de techo", "icono": "jaula", "max": 1, "base": 420, "peso": 9, "ia": 0.06, "raro": true,
+		"fx": {"vuelco_x": 0.4},
+		"desc": "Si vuelcas, el airbag te da la vuelta en un momento."},
+	{"id": "contrapeso", "sec": "CHASIS", "nombre": "Contrapeso de grúa", "icono": "lastre", "max": 1, "base": 90, "peso": 180, "ia": 0.3, "raro": false,
+		"fx": {"umbral": 2.0},
+		"desc": "180 kg de hierro bien bajo: casi imposible volcar."},
+	{"id": "lowrider", "sec": "CHASIS", "nombre": "Suspensión hidráulica de lowrider", "icono": "muelle", "max": 1, "base": 650, "peso": 40, "ia": 0.06, "raro": true,
+		"fx": {"susp": 3.0, "salto": 0.5, "umbral": -1.0, "baile_x": 1.3},
+		"desc": "El coche bota solo. Saltas mucho y vas como un flan."},
+	{"id": "dir_asistida", "sec": "CHASIS", "nombre": "Dirección asistida", "icono": "volante", "max": 1, "base": 160, "peso": 6, "ia": 0.3, "raro": false,
+		"fx": {"giro": 0.8},
+		"desc": "Gira mucho más rápido."},
+	{"id": "volante_carreras", "sec": "CHASIS", "nombre": "Volante de carreras", "icono": "volante", "max": 1, "base": 130, "peso": -1, "ia": 0.3, "raro": false,
+		"fx": {"giro": 0.5, "baile_x": 0.6},
+		"desc": "Más preciso y el coche no se va solo."},
+	{"id": "frenos_disco", "sec": "CHASIS", "nombre": "Frenos de disco ventilados", "icono": "embrague", "max": 1, "base": 170, "peso": 6, "ia": 0.3, "raro": false,
+		"fx": {"freno_x": 1.5},
+		"desc": "Frena un 50 % más."},
+	{"id": "paracaidas", "sec": "CHASIS", "nombre": "Paracaídas de frenado", "icono": "aleron", "max": 1, "base": 380, "peso": 12, "ia": 0.06, "raro": true,
+		"fx": {"freno_x": 2.2, "cda_x": 1.05},
+		"desc": "Como los dragsters: frenas el doble."},
+	{"id": "splitter", "sec": "AERO", "nombre": "Labio delantero", "icono": "difusor", "max": 1, "base": 110, "peso": 4, "ia": 0.3, "raro": false,
+		"fx": {"carga": 0.12, "cda_x": 1.02},
+		"desc": "Pega el morro al suelo a mucha velocidad."},
+	{"id": "toma_techo", "sec": "AERO", "nombre": "Toma de aire en el techo", "icono": "carenado", "max": 1, "base": 140, "peso": 5, "ia": 0.3, "raro": false,
+		"fx": {"frio": 1.3, "hp": 0.04},
+		"desc": "El motor respira mejor y se enfría antes."},
+	{"id": "faldones", "sec": "AERO", "nombre": "Faldones laterales", "icono": "carenado", "max": 1, "base": 160, "peso": 6, "ia": 0.3, "raro": false,
+		"fx": {"carga": 0.15},
+		"desc": "Agarre a velocidad sin frenar con el aire."},
+	{"id": "cola_larga", "sec": "AERO", "nombre": "Cola larga de récord", "icono": "carenado", "max": 1, "base": 950, "peso": 15, "ia": 0.06, "raro": true,
+		"fx": {"cda_x": 0.82, "umbral": -0.4},
+		"desc": "Corta el aire como una bala (−18 %). En las curvas se va."},
+	{"id": "deflector", "sec": "AERO", "nombre": "Deflector de arena", "icono": "aleron", "max": 1, "base": 90, "peso": 4, "ia": 0.3, "raro": false,
+		"fx": {"viento_x": 0.8, "cda_x": 1.03},
+		"desc": "El viento te mueve menos."},
+	{"id": "drs", "sec": "AERO", "nombre": "Alerón móvil (DRS)", "icono": "aleron", "max": 1, "base": 700, "peso": 8, "ia": 0.06, "raro": true,
+		"fx": {"rebufo": 0.4, "carga": 0.2},
+		"desc": "Detrás de otro coche abres el alerón: mucho menos aire."},
+	{"id": "morro_rebufo", "sec": "AERO", "nombre": "Morro de rebufo", "icono": "difusor", "max": 1, "base": 240, "peso": 5, "ia": 0.3, "raro": false,
+		"fx": {"rebufo": 0.5},
+		"desc": "Pegado detrás de un rival, gastas la mitad de aire."},
+	{"id": "cometa", "sec": "AERO", "nombre": "Cometa remolcada", "icono": "aleron", "max": 1, "base": 300, "peso": 6, "ia": 0.06, "raro": true,
+		"fx": {"planeo": 0.3, "aire_giro": 1.0},
+		"desc": "En el aire planeas y puedes girar el coche."},
+	{"id": "dep_blindado", "sec": "GASOLINA", "nombre": "Depósito blindado", "icono": "deposito", "max": 1, "base": 260, "peso": 25, "ia": 0.3, "raro": false,
+		"fx": {"fuga_x": 0.3},
+		"desc": "Casi imposible que te lo agujereen."},
+	{"id": "bomba_trasvase", "sec": "GASOLINA", "nombre": "Bomba de trasvase rápida", "icono": "garrafa", "max": 1, "base": 190, "peso": 5, "ia": 0.3, "raro": false,
+		"fx": {"repostar_x": 2.5},
+		"desc": "Vacías las garrafas dos veces y media más rápido."},
+	{"id": "embudo", "sec": "GASOLINA", "nombre": "Embudo gigante", "icono": "garrafa", "max": 1, "base": 30, "peso": 1, "ia": 0.3, "raro": false,
+		"fx": {"repostar_x": 1.6},
+		"desc": "Un embudo de los de verdad. Repostas un 60 % más rápido."},
+	{"id": "panel_solar", "sec": "GASOLINA", "nombre": "Panel solar", "icono": "deposito", "max": 1, "base": 800, "peso": 20, "ia": 0.06, "raro": true,
+		"fx": {"solar": 0.04},
+		"desc": "Va metiendo gasolina... del sol. No preguntes cómo."},
+	{"id": "dep_auxiliar", "sec": "GASOLINA", "nombre": "Depósito auxiliar", "icono": "deposito", "max": 1, "base": 220, "peso": 15, "ia": 0.3, "raro": false,
+		"fx": {"dep_l": 25.0},
+		"desc": "25 litros más."},
+	{"id": "aditivo", "sec": "GASOLINA", "nombre": "Aditivo ahorrador", "icono": "garrafa", "max": 1, "base": 80, "peso": 0, "ia": 0.3, "raro": false,
+		"fx": {"consumo": 0.85, "hp": -0.05},
+		"desc": "Gasta un 15 % menos y anda un poco menos."},
+	{"id": "gasolina_avion", "sec": "GASOLINA", "nombre": "Gasolina de avión", "icono": "garrafa", "max": 1, "base": 450, "peso": 0, "ia": 0.06, "raro": true,
+		"fx": {"hp": 0.15, "consumo": 1.15, "calor": 1.2},
+		"desc": "+15 % de potencia. Huele a aeropuerto."},
+	{"id": "corte_inyeccion", "sec": "GASOLINA", "nombre": "Corte de inyección", "icono": "deposito", "max": 1, "base": 120, "peso": 1, "ia": 0.3, "raro": false,
+		"fx": {"consumo": 0.9},
+		"desc": "Sin gas no gasta nada: −10 % de consumo."},
+	{"id": "dinamo", "sec": "GASOLINA", "nombre": "Dinamo de rueda", "icono": "deposito", "max": 1, "base": 350, "peso": 12, "ia": 0.06, "raro": true,
+		"fx": {"solar": 0.02, "hp": -0.03},
+		"desc": "Genera un poco de gasolina mientras ruedas. Física de bar."},
+	{"id": "defensa", "sec": "CARROCERÍA", "nombre": "Defensa de tubo", "icono": "carroceria", "max": 1, "base": 140, "peso": 22, "ia": 0.3, "raro": false,
+		"fx": {"choque": 1.3, "blindaje": 0.9},
+		"desc": "Empujas más fuerte y los golpes te hacen menos."},
+	{"id": "faros_rally", "sec": "CARROCERÍA", "nombre": "Faros de rally", "icono": "carroceria", "max": 1, "base": 110, "peso": 6, "ia": 0.3, "raro": false,
+		"fx": {"premio_x": 1.05},
+		"desc": "Pareces un profesional: los patrocinadores te dan un 5 % más."},
+	{"id": "pegatinas", "sec": "CARROCERÍA", "nombre": "Pegatinas de patrocinador", "icono": "pintura", "max": 1, "base": 120, "peso": 0, "ia": 0.3, "raro": false,
+		"fx": {"premio_x": 1.15},
+		"desc": "+15 % de premio. La aseguradora de tu cuñado paga bien."},
+	{"id": "chapa_aluminio", "sec": "CARROCERÍA", "nombre": "Chapa de aluminio", "icono": "carroceria", "max": 1, "base": 1200, "peso": -90, "ia": 0.06, "raro": true,
+		"fx": {"blindaje": 1.25},
+		"desc": "90 kg menos. Se abolla con mirarla."},
+	{"id": "blindado", "sec": "CARROCERÍA", "nombre": "Chapa de blindado", "icono": "carroceria", "max": 1, "base": 600, "peso": 160, "ia": 0.3, "raro": false,
+		"fx": {"blindaje": 0.5, "choque": 1.4},
+		"desc": "Planchas de acero: los golpes casi no te hacen nada."},
+	{"id": "retrovisores", "sec": "CARROCERÍA", "nombre": "Retrovisores de carreras", "icono": "carroceria", "max": 1, "base": 60, "peso": -2, "ia": 0.3, "raro": false,
+		"fx": {"cda_x": 0.97},
+		"desc": "Pequeñitos: −3 % de aire."},
+	{"id": "lona", "sec": "CARROCERÍA", "nombre": "Lona en vez de techo", "icono": "carroceria", "max": 1, "base": 40, "peso": -30, "ia": 0.3, "raro": false,
+		"fx": {"umbral": -0.3},
+		"desc": "30 kg menos. Si vuelcas, mejor no pensarlo."},
+	{"id": "guardabarros", "sec": "CARROCERÍA", "nombre": "Guardabarros anchos", "icono": "carroceria", "max": 1, "base": 80, "peso": 6, "ia": 0.3, "raro": false,
+		"fx": {"desgaste_x": 0.85, "cda_x": 1.02},
+		"desc": "Las ruedas se gastan menos."},
+	{"id": "pintura_reflectante", "sec": "CARROCERÍA", "nombre": "Pintura reflectante", "icono": "pintura", "max": 1, "base": 150, "peso": 1, "ia": 0.3, "raro": false,
+		"fx": {"frio": 1.2},
+		"desc": "Rebota el sol: el motor se calienta menos."},
+	{"id": "calavera", "sec": "CARROCERÍA", "nombre": "Calavera en el capó", "icono": "carroceria", "max": 1, "base": 333, "peso": 4, "ia": 0.06, "raro": true,
+		"fx": {"dano": 1.3, "premio_x": 1.1},
+		"desc": "Das miedo: haces más daño al chocar y el público paga más."},
+	{"id": "lavadora", "sec": "LOCURAS", "nombre": "Tambor de lavadora de turbo", "icono": "turbo", "max": 1, "base": 180, "peso": 45, "ia": 0.06, "raro": true,
+		"fx": {"hp": 0.2, "baile_x": 1.5},
+		"desc": "Centrifuga el aire. +20 % de potencia y el coche tiembla entero."},
+	{"id": "vela", "sec": "LOCURAS", "nombre": "Vela de barco", "icono": "aleron", "max": 1, "base": 260, "peso": 35, "ia": 0.06, "raro": true,
+		"fx": {"viento_x": 2.5, "top_x": 1.05, "planeo": 0.2},
+		"desc": "Con viento a favor eres un velero. Con viento en contra, un drama."},
+	{"id": "altavoces", "sec": "LOCURAS", "nombre": "Altavoces de feria", "icono": "carroceria", "max": 1, "base": 210, "peso": 30, "ia": 0.06, "raro": true,
+		"fx": {"premio_x": 1.2},
+		"desc": "Paquito el chocolatero a todo volumen. El público te da propinas: +20 %."},
+	{"id": "cabra", "sec": "LOCURAS", "nombre": "Cabra de copiloto", "icono": "carroceria", "max": 1, "base": 66, "peso": 40, "ia": 0.06, "raro": true,
+		"fx": {"baile_x": 0.5, "giro": 0.3},
+		"desc": "Conoce el desierto mejor que tú. El coche va más recto."},
+	{"id": "jacuzzi", "sec": "LOCURAS", "nombre": "Jacuzzi en la caja", "icono": "deposito", "max": 1, "base": 500, "peso": 300, "ia": 0.06, "raro": true,
+		"fx": {"umbral": 1.5, "premio_x": 1.1},
+		"desc": "300 kg de agua caliente bien abajo. No vuelcas y das envidia."},
+	{"id": "reaccion", "sec": "LOCURAS", "nombre": "Motor a reacción de caza", "icono": "cohete", "max": 1, "base": 2500, "peso": 220, "ia": 0.06, "raro": true,
+		"fx": {"hp": 1.2, "consumo": 3.0, "calor": 1.6, "humo": 2.0},
+		"desc": "+120 % de potencia. Bebe gasolina como si no hubiera mañana."},
+	{"id": "trampolin", "sec": "LOCURAS", "nombre": "Trampolín delantero", "icono": "bajos", "max": 1, "base": 150, "peso": 30, "ia": 0.06, "raro": true,
+		"fx": {"salto": 1.0},
+		"desc": "En cada rampa sales volando el doble de alto."},
+	{"id": "pinchos", "sec": "LOCURAS", "nombre": "Pinchos de cuadriga", "icono": "torreta", "max": 1, "base": 240, "peso": 15, "ia": 0.06, "raro": true,
+		"fx": {"dano": 2.5, "choque": 1.2},
+		"desc": "Como en Ben-Hur: al que rozas le revientan las ruedas."},
+	{"id": "muelle_gigante", "sec": "LOCURAS", "nombre": "Muelle de dibujos animados", "icono": "muelle", "max": 1, "base": 300, "peso": 25, "ia": 0.06, "raro": true,
+		"fx": {"salto": 0.8, "susp": 2.0, "bajos": 2.0},
+		"desc": "Boing. Saltas muchísimo y aterrizas sin enterarte."},
 ]
 
 
-## Suma de los efectos de las locuras montadas
+## Suma de los efectos de todas las piezas con "fx" (mejoras de una pieza y piezas de motor)
+const FX_SUMA := ["hp", "susp", "umbral", "dep_l", "carga", "planeo", "giro", "bajos", "salto", "rebufo", "salida",
+	"regen", "fiab", "solar", "aire_giro"]
+
+
 func locuras_fx(cfg: Dictionary) -> Dictionary:
-	var fx := {"hp": 0.0, "consumo": 1.0, "humo": 1.0, "calor": 1.0, "cda_x": 1.0, "arena_x": 1.0, "susp": 0.0,
-		"umbral": 0.0, "dep_l": 0.0, "carga": 0.0, "planeo": 0.0, "viento_x": 1.0, "choque": 1.0, "dano": 1.0}
+	var fx := {}
+	for k in FX_SUMA:
+		fx[k] = 0.0
+	for k in ["consumo", "humo", "calor", "cda_x", "arena_x", "duro_x", "viento_x", "choque", "dano", "top_x", "baile_x",
+			"desgaste_x", "atasco_x", "frio", "freno_x", "blindaje", "fuga_x", "repostar_x", "cambio_x", "premio_x", "vuelco_x"]:
+		fx[k] = 1.0
+	var listas: Array = []
 	var niv: Dictionary = cfg.get("niv", {})
 	for n in NIVELES:
-		if n["sec"] != "LOCURAS" or int(niv.get(n["id"], 0)) <= 0:
-			continue
-		var e: Dictionary = n["fx"]
+		if n.has("fx") and int(niv.get(n["id"], 0)) > 0:
+			listas.append(n["fx"])
+	for s in cfg.get("slots", []):
+		if s != "":
+			var pz := pieza(s)
+			if pz.has("fx"):
+				listas.append(pz["fx"])
+	for e: Dictionary in listas:
 		for k in e.keys():
-			if k in ["hp", "susp", "umbral", "dep_l", "carga", "planeo"]:
-				fx[k] = float(fx[k]) + float(e[k])
+			if k in FX_SUMA:
+				fx[k] = float(fx.get(k, 0.0)) + float(e[k])
 			else:
-				fx[k] = float(fx[k]) * float(e[k])
+				fx[k] = float(fx.get(k, 1.0)) * float(e[k])
 	return fx
 
 const RUEDAS := [
@@ -236,6 +463,18 @@ const RUEDAS := [
 		"peso": 20, "precio": 700, "raro": true, "desc": "Duran muchísimo. Pesan."},
 	{"id": "macizas", "nombre": "Macizas de carretilla", "duro": 0.7, "arena": 0.6, "desgaste": 0.05, "vel": 70.0,
 		"peso": 14, "precio": 60, "raro": true, "desc": "No se gastan nunca. No corren nada."},
+	{"id": "clavos_nieve", "nombre": "Clavos de hielo", "duro": 1.1, "arena": 1.0, "desgaste": 1.6, "vel": 150.0,
+		"peso": 12, "precio": 260, "desc": "Clavos metálicos: agarran en duro y se gastan rápido."},
+	{"id": "slicks", "nombre": "Slicks de Fórmula 1", "duro": 1.5, "arena": 0.5, "desgaste": 1.4, "vel": 420.0,
+		"peso": 9, "precio": 2600, "raro": true, "desc": "Lisas como un plato: en pista dura son una barbaridad. En arena, patinaje artístico."},
+	{"id": "estrechas", "nombre": "Estrechas de 2CV", "duro": 0.85, "arena": 1.1, "desgaste": 1.0, "vel": 130.0,
+		"peso": 6, "precio": 60, "desc": "Finas como galletas: cortan la arena y pesan poco."},
+	{"id": "recauchutadas", "nombre": "Recauchutadas", "duro": 0.9, "arena": 0.85, "desgaste": 2.0, "vel": 140.0,
+		"peso": 10, "precio": 40, "desc": "Baratas de verdad. Se deshacen enseguida."},
+	{"id": "all_terrain", "nombre": "All terrain", "duro": 1.05, "arena": 1.15, "desgaste": 0.9, "vel": 200.0,
+		"peso": 13, "precio": 380, "desc": "Buenas en todo y duran."},
+	{"id": "balon_playa", "nombre": "Balones de playa", "duro": 0.5, "arena": 1.9, "desgaste": 2.5, "vel": 90.0,
+		"peso": 3, "precio": 120, "raro": true, "desc": "Flotan en la arena como nadie. En duro botan como pelotas."},
 ]
 
 ## Piezas que se pueden quitar con el "técnico sin licencia" (kg que se ahorran)
@@ -253,14 +492,22 @@ const QUITABLES := [
 ]
 
 const ARMAS := [
-	{"id": "clavos", "nombre": "Torreta de clavos", "icono": "torreta", "municion": 40, "peso": 25, "precio": 1500,
-		"desc": "Mantén ARMA: dispara al de delante. Al que le da pierde velocidad."},
-	{"id": "perfora", "nombre": "Torreta perforadepósitos", "icono": "torreta", "municion": 30, "peso": 25,
-		"precio": 1800, "desc": "Mantén ARMA: cada impacto le quita gasolina."},
-	{"id": "minas", "nombre": "Minas", "icono": "mina", "municion": 6, "peso": 15, "precio": 1200,
-		"desc": "ARMA suelta una mina detrás. El que la pisa sale volando."},
-	{"id": "bombas", "nombre": "Bombas", "icono": "bomba_arma", "municion": 4, "peso": 20, "precio": 2000,
-		"desc": "ARMA lanza una bomba hacia delante que estalla al caer."},
+	{"id": "clavos", "nombre": "Torreta de clavos", "icono": "torreta", "municion": 20, "peso": 25, "precio": 1500,
+		"desc": "Mantén el botón ARMA: dispara al de delante. Al que le da pierde velocidad."},
+	{"id": "perfora", "nombre": "Torreta perforadepósitos", "icono": "torreta", "municion": 20, "peso": 25,
+		"precio": 1800, "desc": "Mantén el botón ARMA: cada impacto le quita gasolina."},
+	{"id": "minas", "nombre": "Minas", "icono": "mina", "municion": 5, "peso": 15, "precio": 1200,
+		"desc": "El botón ARMA suelta una mina detrás. El que la pisa sale volando."},
+	{"id": "bombas", "nombre": "Bombas", "icono": "bomba_arma", "municion": 5, "peso": 20, "precio": 2000,
+		"desc": "El botón ARMA lanza una bomba hacia delante que estalla al caer."},
+	{"id": "escopeta", "nombre": "Escopeta de sal", "icono": "torreta", "municion": 20, "peso": 18, "precio": 1300,
+		"desc": "Mantén el botón: dispara al de delante. Al que le da se le va el coche de lado."},
+	{"id": "arpon", "nombre": "Arpón ballenero", "icono": "torreta", "municion": 20, "peso": 30, "precio": 1900,
+		"desc": "Mantén el botón: engancha al de delante y le frena en seco."},
+	{"id": "aceite", "nombre": "Mancha de aceite", "icono": "mina", "municion": 5, "peso": 15, "precio": 1100,
+		"desc": "Suelta aceite detrás: el que pasa por encima trompea."},
+	{"id": "cohetes", "nombre": "Lanzacohetes", "icono": "bomba_arma", "municion": 4, "peso": 25, "precio": 2400,
+		"desc": "Un cohete recto hacia delante que estalla al chocar."},
 ]
 
 const SECCIONES := ["CARROCERÍA", "MOTOR", "TRANSMISIÓN", "RUEDAS", "CHASIS", "AERO", "GASOLINA", "LOCURAS", "CHATARRERÍA",
@@ -298,7 +545,7 @@ const ESTILOS := {
 	"chapuzas": {"nombre": "chapuzas", "carros": ["furgo", "funebre"], "ruedas": ["mixtas", "rally"],
 		"gustos": {"caja": 1.4, "motor": 0.7, "piezas": 2.4, "truco": 1.6, "aleron": 0.8, "difusor": 0.6, "embrague": 0.6,
 			"suspension": 0.5, "deposito": 0.8, "carroceria": 0.3,
-			"chimenea": 1.4, "sofa": 1.4, "cuernos": 1.1, "nitro_lejia": 1.1, "turbo_camion": 0.9, "pala": 0.7, "butano": 0.8}},
+			"chimenea": 1.4, "sofa": 1.4, "cuernos": 1.1, "nitro_lejia": 1.1, "turbo_gigante": 0.9, "pala": 0.7, "butano": 0.8}},
 	"aerodinamico": {"nombre": "aerodinámico", "carros": ["barchetta", "prototipo"], "ruedas": ["rally", "record"],
 		"gustos": {"caja": 2.0, "motor": 1.3, "piezas": 1.0, "aleron": 2.4, "carenado": 2.4, "difusor": 2.2, "llantas": 1.5,
 			"suspension": 0.5, "lastre": 0.0, "deposito": 0.6, "truco": 0.3, "carroceria": 0.7}},
@@ -483,7 +730,8 @@ func potencia(cfg: Dictionary) -> Dictionary:
 	else:
 		hp *= 1.0 + float(cfg["truco"])
 	var lx := locuras_fx(cfg)
-	hp *= 1.0 + float(lx["hp"])
+	hp *= maxf(0.2, 1.0 + float(lx["hp"]))
+	riesgo -= float(lx["fiab"])
 	consumo *= float(lx["consumo"])
 	humo *= float(lx["humo"])
 	if str(cfg["motor"]) == "tanque":
@@ -511,7 +759,7 @@ func stats(cfg: Dictionary) -> Dictionary:
 	cda *= pow(0.93, float(niv["carenado"])) * (1.0 + 0.04 * al) * float(lx["cda_x"])
 	var masa := peso_seco(cfg)
 	var hp: float = pot["hp"]
-	var top_caja: float = VEL_CAJA[int(niv["caja"])] / 3.6
+	var top_caja: float = VEL_CAJA[int(niv["caja"])] / 3.6 * float(lx["top_x"])
 	var top_pot := velocidad_tope(hp, cda, masa + 40.0)
 	var su := float(niv["suspension"]) + float(lx["susp"])
 	var di := float(niv["direccion"])
@@ -519,22 +767,26 @@ func stats(cfg: Dictionary) -> Dictionary:
 		"carroceria": cfg["carroceria"], "masa_kg": masa, "hp": hp, "cda": cda,
 		"top_caja": top_caja, "top": minf(top_caja, top_pot), "top_kmh": minf(top_caja, top_pot) * 3.6,
 		"marchas": int(niv["caja"]) + 1,
-		"grip_duro": float(r["duro"]), "grip_arena": float(r["arena"]) * float(lx["arena_x"]),
-		"arena": float(car["arena"]) * (1.0 - 0.12 * float(niv["diferencial"])),
+		"grip_duro": float(r["duro"]) * float(lx["duro_x"]), "grip_arena": float(r["arena"]) * float(lx["arena_x"]),
+		"arena": float(car["arena"]) * (1.0 - 0.12 * float(niv["diferencial"])) * float(lx["atasco_x"]),
 		"dif": float(niv["diferencial"]), "embrague": float(niv["embrague"]),
-		"susp": su, "bajos": maxf(-2.0, bajos),
-		"giro_resp": 2.2 + 0.45 * su + 0.8 * di,
-		"baile": 0.45 * maxf(0.0, 1.0 - su / 9.0 - di / 5.0),
+		"susp": su, "bajos": maxf(-2.0, bajos + float(lx["bajos"])),
+		"giro_resp": maxf(1.0, 2.2 + 0.45 * su + 0.8 * di + float(lx["giro"])),
+		"baile": 0.45 * maxf(0.0, 1.0 - su / 9.0 - di / 5.0) * float(lx["baile_x"]),
 		"umbral_vuelco": maxf(2.5, 4.6 + 2.0 * float(niv["antivuelco"]) + 0.4 * su + estab + float(lx["umbral"])),
 		"carga": 0.08 * al + 0.1 * float(niv["difusor"]) + float(lx["carga"]),
 		"viento_k": float(car["viento"]) * 1000.0 / masa * float(lx["viento_x"]),
+		"frio": float(lx["frio"]), "freno": float(lx["freno_x"]), "blindaje": float(lx["blindaje"]), "fuga_k": float(lx["fuga_x"]),
+		"repostar_k": float(lx["repostar_x"]), "cambio_k": float(lx["cambio_x"]), "salto": float(lx["salto"]),
+		"premio_k": float(lx["premio_x"]), "rebufo": float(lx["rebufo"]), "salida": float(lx["salida"]), "regen": float(lx["regen"]),
+		"vuelco_k": float(lx["vuelco_x"]), "aire_giro": float(lx["aire_giro"]), "solar": float(lx["solar"]),
 		"planeo": float(lx["planeo"]), "choque": float(lx["choque"]), "dano_k": float(lx["dano"]), "calor_k": float(lx["calor"]),
 		"masa": masa / 1000.0,
 		"deposito": CAPACIDAD[int(niv["deposito"])] + float(lx["dep_l"]),
 		"consumo": (0.09 + 0.0035 * pow(hp, 0.82)) * float(pot["consumo_k"]),
 		"humo": (0.5 + 1.0 / (1.0 + hp / 40.0)) * float(pot["humo_k"]),
 		"tono": float(motor(cfg["motor"])["tono"]),
-		"desgaste_k": float(r["desgaste"]), "vel_rueda": float(r["vel"]) / 3.6, "peso_rueda": float(r["peso"]),
+		"desgaste_k": float(r["desgaste"]) * float(lx["desgaste_x"]), "vel_rueda": float(r["vel"]) / 3.6, "peso_rueda": float(r["peso"]),
 		"riesgo": pot["riesgo"], "mezcla": pot["mezcla"],
 		"antivuelco": float(niv["antivuelco"]), "lastre": float(niv["lastre"]),
 	}
@@ -840,10 +1092,13 @@ func generar_chatarra() -> void:
 	for r in RUEDAS:
 		if r.get("raro", false):
 			pool.append({"tipo": "ruedas", "ref": r["id"], "nombre": r["nombre"], "precio": int(r["precio"])})
+	for nv in NIVELES:
+		if nv.get("raro", false):
+			pool.append({"tipo": "nivel", "ref": nv["id"], "nombre": nv["nombre"], "precio": int(nv["base"])})
 	pool.append({"tipo": "tecnico", "ref": "tecnico", "nombre": "Técnico sin licencia", "precio": 350})
 	pool.shuffle()
 	chatarra.clear()
-	for i in 3:
+	for i in 4:
 		var o: Dictionary = pool[i].duplicate()
 		o["precio"] = int(round(float(o["precio"]) * rng.randf_range(0.55, 1.1) / 5.0) * 5.0)
 		o["id"] = "%d_%d" % [Time.get_ticks_msec(), i]
@@ -851,7 +1106,7 @@ func generar_chatarra() -> void:
 		chatarra.append(o)
 	if rng.randf() < PROB_ARMA:
 		var a: Dictionary = ARMAS[rng.randi() % ARMAS.size()]
-		chatarra[rng.randi() % 3] = {"tipo": "arma", "ref": a["id"], "nombre": a["nombre"], "precio": int(a["precio"]),
+		chatarra[rng.randi() % 4] = {"tipo": "arma", "ref": a["id"], "nombre": a["nombre"], "precio": int(a["precio"]),
 			"id": "%d_a" % Time.get_ticks_msec(), "vendido": ""}
 
 
@@ -876,6 +1131,9 @@ func entregar_chatarra(ranura: Dictionary, o: Dictionary) -> String:
 			ranura["coche"]["ruedas"] = ref
 			ranura["coche"]["desgaste"] = 0.0
 			return "Ruedas montadas"
+		"nivel":
+			ranura["coche"]["niv"][ref] = 1
+			return "Montada y desbloqueada en %s" % nivel_def(ref)["sec"]
 		"tecnico":
 			ranura["tecnico"] = true
 			return "Nuevo menú: DESGUACE"

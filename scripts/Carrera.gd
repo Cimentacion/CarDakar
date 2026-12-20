@@ -456,6 +456,12 @@ func _ordenar() -> void:
 	clasificacion.sort_custom(func(a, b): return a.progreso > b.progreso)
 	for i in clasificacion.size():
 		clasificacion[i].puesto = i + 1
+		# rebufo: justo detrás de otro coche (lo aprovecha quien lleva piezas de rebufo)
+		var c: CocheSim = clasificacion[i]
+		c.en_rebufo = false
+		if i > 0:
+			var de: CocheSim = clasificacion[i - 1]
+			c.en_rebufo = de.progreso - c.progreso < 14.0 and absf(de.lateral - c.lateral) < 3.5
 
 
 func _choques() -> void:

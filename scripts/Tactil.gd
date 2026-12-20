@@ -12,6 +12,7 @@ var lienzo: Control
 var _toque_nuevo := false
 var botones := {}
 var con_arma := false
+var coche_arma = null      # el coche del que se enseña la munición en el botón
 
 
 func _ready() -> void:
@@ -48,7 +49,8 @@ func _calcular_botones() -> void:
 		botones["motor"] = Rect2(w * 0.66, h * 0.40, w * 0.14, h * 0.2)
 		botones["repostar"] = Rect2(w * 0.01, h * 0.33, w * 0.27, h * 0.2)
 		if con_arma:
-			botones["arma"] = Rect2(w * 0.81, h * 0.25, w * 0.18, h * 0.18)
+			# abajo en el centro, entre la dirección y los pedales
+			botones["arma"] = Rect2(w * 0.38, h * 0.78, w * 0.24, h * 0.19)
 	elif modo == "menu":
 		botones["arriba"] = Rect2(w * 0.86, h * 0.22, w * 0.13, h * 0.2)
 		botones["abajo"] = Rect2(w * 0.86, h * 0.44, w * 0.13, h * 0.2)
@@ -99,6 +101,9 @@ func _dibujar() -> void:
 		lienzo.draw_rect(r, Color(1, 1, 1, 0.28 if activo else 0.12))
 		lienzo.draw_rect(r, Color(1, 1, 1, 0.45), false, 2.0)
 		var txt: String = etiquetas[nombre]
+		if nombre == "arma" and coche_arma != null:
+			txt = "ARMA ×%d" % int(coche_arma.municion) if int(coche_arma.municion) > 0 else "SIN BALAS"
+			lienzo.draw_rect(r, Color(0.9, 0.15, 0.1, 0.25 if int(coche_arma.municion) > 0 else 0.08))
 		var tam := int(r.size.y * 0.22)
 		var ts := fuente.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, tam)
 		lienzo.draw_string(fuente, r.get_center() + Vector2(-ts.x * 0.5, tam * 0.35), txt,

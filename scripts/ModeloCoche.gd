@@ -680,7 +680,8 @@ static func _firma_locuras(niv: Dictionary) -> String:
 	return f
 
 
-const LOCURAS_VISIBLES := ["monster", "chimenea", "turbo_camion", "cohete", "helice", "butano", "pala", "alas", "sofa", "nitro_lejia", "cuernos"]
+const LOCURAS_VISIBLES := ["monster", "chimenea", "turbo_gigante", "cohete_feria", "helice", "butano", "pala", "alas", "sofa", "nitro_lejia", "cuernos",
+	"vela", "altavoces", "jacuzzi", "reaccion", "pinchos", "trampolin", "cabra", "lavadora", "muelle_gigante", "defensa", "faros_rally", "blindado"]
 
 
 ## Malla de un rival con sus mejoras a la vista (alerón, carenado, jaula, lastre, garrafas, repuestos, toma del turbo, escape)
@@ -734,12 +735,12 @@ static func _locuras(s: SurfaceTool, cfg: Dictionary, info: Dictionary) -> void:
 		for xx in [-ancho * 0.36, ancho * 0.36]:
 			bloque(s, Vector3(xx, techo + 0.45, -largo * 0.18), Vector3(0.16, 1.7, 0.16), CROMO)
 			bloque(s, Vector3(xx, techo + 1.32, -largo * 0.18), Vector3(0.24, 0.08, 0.24), negro)
-	if int(niv.get("turbo_camion", 0)) > 0:
+	if int(niv.get("turbo_gigante", 0)) > 0:
 		var zt := largo * 0.32
 		bloque(s, Vector3(0.25, techo * 0.62 + 0.35, zt), Vector3(0.75, 0.75, 0.6), Color(0.62, 0.62, 0.64), 0.12, 0.12, 0.12)
 		bloque(s, Vector3(0.25, techo * 0.62 + 0.35, zt + 0.33), Vector3(0.45, 0.45, 0.1), negro)
 		bloque(s, Vector3(-0.25, techo * 0.62 + 0.3, zt), Vector3(0.35, 0.22, 0.22), CROMO)
-	if int(niv.get("cohete", 0)) > 0:
+	if int(niv.get("cohete_feria", 0)) > 0:
 		var yc := techo + 0.55
 		bloque(s, Vector3(0, yc, -0.3), Vector3(0.5, 0.5, 2.6), Color(0.92, 0.9, 0.86), 0.15, 0.0, 0.15)
 		bloque(s, Vector3(0, yc, 1.15), Vector3(0.3, 0.3, 0.35), Color(0.85, 0.12, 0.1))
@@ -785,3 +786,71 @@ static func _locuras(s: SurfaceTool, cfg: Dictionary, info: Dictionary) -> void:
 			bloque(s, Vector3(lado * 0.45, techo * 0.55, zc), Vector3(0.55, 0.12, 0.12), Color(0.92, 0.88, 0.75))
 			bloque(s, Vector3(lado * 0.78, techo * 0.55 + 0.2, zc + 0.08), Vector3(0.1, 0.45, 0.1), Color(0.92, 0.88, 0.75))
 		bloque(s, Vector3(0, techo * 0.55, zc), Vector3(0.4, 0.25, 0.2), oxido)
+	_locuras2(s, cfg, info)
+
+
+static func _locuras2(s: SurfaceTool, cfg: Dictionary, info: Dictionary) -> void:
+	var niv: Dictionary = cfg.get("niv", {})
+	var techo: float = info["techo"]
+	var largo: float = info["largo"]
+	var ancho: float = info["ancho"]
+	var base: float = float(info.get("sube", 0.0)) + float(info.get("radio_base", 0.4)) + 0.1
+	var negro := Color(0.07, 0.07, 0.07)
+	var blanco := Color(0.92, 0.9, 0.85)
+	if int(niv.get("vela", 0)) > 0:
+		bloque(s, Vector3(0, techo + 1.6, 0.2), Vector3(0.1, 3.2, 0.1), Color(0.45, 0.3, 0.18))
+		for k in 5:
+			var yy := techo + 0.5 + k * 0.55
+			var w := 1.9 - k * 0.32
+			bloque(s, Vector3(0.0, yy, 0.2 - w * 0.5 - 0.05), Vector3(0.04, 0.55, w), blanco if k % 2 == 0 else Color(0.85, 0.15, 0.1))
+	if int(niv.get("altavoces", 0)) > 0:
+		for xx in [-0.45, 0.45]:
+			bloque(s, Vector3(xx, techo + 0.4, -0.3), Vector3(0.7, 0.75, 0.6), negro)
+			bloque(s, Vector3(xx, techo + 0.4, 0.01), Vector3(0.48, 0.48, 0.04), Color(0.3, 0.3, 0.32))
+	if int(niv.get("jacuzzi", 0)) > 0:
+		bloque(s, Vector3(0, techo * 0.55 + 0.25, -largo * 0.32), Vector3(ancho * 0.9, 0.55, 1.2), blanco)
+		bloque(s, Vector3(0, techo * 0.55 + 0.53, -largo * 0.32), Vector3(ancho * 0.78, 0.04, 1.05), Color(0.25, 0.65, 0.85))
+	if int(niv.get("reaccion", 0)) > 0:
+		var yr := techo + 0.1
+		bloque(s, Vector3(0, yr, -largo * 0.3), Vector3(0.8, 0.8, 2.6), Color(0.5, 0.52, 0.55), 0.15, 0.0, 0.15)
+		bloque(s, Vector3(0, yr, -largo * 0.3 + 1.35), Vector3(0.6, 0.6, 0.1), negro)
+		bloque(s, Vector3(0, yr, -largo * 0.3 - 1.35), Vector3(0.62, 0.62, 0.15), Color(0.95, 0.45, 0.1))
+		info["escapes"] = (info["escapes"] as Array) + [Vector3(0, yr, -largo * 0.3 - 1.45)]
+	if int(niv.get("pinchos", 0)) > 0:
+		for p in info["ruedas"]:
+			var lado := signf(p.x)
+			bloque(s, Vector3(p.x + lado * (float(info["ancho_rueda"]) * 0.5 + 0.25), p.y, p.z), Vector3(0.5, 0.1, 0.1), CROMO)
+			bloque(s, Vector3(p.x + lado * (float(info["ancho_rueda"]) * 0.5 + 0.55), p.y, p.z), Vector3(0.12, 0.06, 0.06), Color(0.95, 0.95, 0.95))
+	if int(niv.get("trampolin", 0)) > 0:
+		bloque(s, Vector3(0, base + 0.15, largo * 0.5 + 0.55), Vector3(ancho * 0.85, 0.08, 0.9), Color(0.2, 0.45, 0.85), 0.0, 0.0, 0.0)
+		bloque(s, Vector3(0, base - 0.05, largo * 0.5 + 0.2), Vector3(0.3, 0.3, 0.3), Color(0.85, 0.55, 0.1))
+	if int(niv.get("cabra", 0)) > 0:
+		var cb := Color(0.95, 0.93, 0.88)
+		bloque(s, Vector3(0.3, techo + 0.45, -0.3), Vector3(0.4, 0.4, 0.8), cb)
+		bloque(s, Vector3(0.3, techo + 0.72, 0.15), Vector3(0.25, 0.28, 0.35), cb)
+		for xx in [0.2, 0.4]:
+			bloque(s, Vector3(xx, techo + 0.95, 0.1), Vector3(0.05, 0.22, 0.05), Color(0.4, 0.35, 0.3))
+			for zz in [-0.6, 0.0]:
+				bloque(s, Vector3(xx, techo + 0.15, zz), Vector3(0.07, 0.3, 0.07), cb.darkened(0.2))
+	if int(niv.get("lavadora", 0)) > 0:
+		bloque(s, Vector3(-0.3, techo + 0.4, -0.5), Vector3(0.75, 0.8, 0.75), blanco)
+		bloque(s, Vector3(-0.3, techo + 0.4, -0.12), Vector3(0.45, 0.45, 0.04), Color(0.35, 0.55, 0.75))
+	if int(niv.get("muelle_gigante", 0)) > 0:
+		for k in 5:
+			bloque(s, Vector3(0, base - 0.05 - k * 0.06, 0), Vector3(1.0 - (k % 2) * 0.15, 0.05, 1.0 - (k % 2) * 0.15), CROMO)
+	if int(niv.get("defensa", 0)) > 0:
+		var zd := largo * 0.5 + 0.2
+		bloque(s, Vector3(0, base + 0.15, zd), Vector3(ancho * 0.95, 0.12, 0.12), GRIS)
+		bloque(s, Vector3(0, base + 0.55, zd), Vector3(ancho * 0.6, 0.1, 0.1), GRIS)
+		for xx in [-0.35, 0.35]:
+			bloque(s, Vector3(xx * ancho, base + 0.35, zd), Vector3(0.1, 0.5, 0.1), GRIS)
+	if int(niv.get("faros_rally", 0)) > 0:
+		bloque(s, Vector3(0, techo + 0.12, 0.45), Vector3(ancho * 0.8, 0.06, 0.08), negro)
+		for k in 4:
+			var xx := (-1.5 + k) * ancho * 0.2
+			bloque(s, Vector3(xx, techo + 0.25, 0.5), Vector3(0.22, 0.22, 0.12), Color(1.0, 0.95, 0.7))
+	if int(niv.get("blindado", 0)) > 0:
+		var gris_b := Color(0.3, 0.32, 0.3)
+		for lado in [-1.0, 1.0]:
+			bloque(s, Vector3(lado * (ancho * 0.5 + 0.04), base + 0.45, 0), Vector3(0.06, 0.6, largo * 0.75), gris_b)
+		bloque(s, Vector3(0, base + 0.5, largo * 0.5 + 0.05), Vector3(ancho * 0.9, 0.5, 0.06), gris_b)

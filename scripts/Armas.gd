@@ -23,7 +23,7 @@ func intentar(c: CocheSim, dt: float) -> Dictionary:
 	var fwd := c.adelante()
 	var techo := c.pos + Vector3(0, 1.9, 0)
 	match c.arma:
-		"clavos", "perfora":
+		"clavos", "perfora", "escopeta", "arpon":
 			var obj: CocheSim = _objetivo(c)
 			if obj == null:
 				if c.aviso_t <= 0.0:
@@ -38,6 +38,14 @@ func intentar(c: CocheSim, dt: float) -> Dictionary:
 			c.municion -= 1
 			var p := c.pos - fwd * 3.2
 			return {"tipo": "mina", "pos": p, "vel": Vector3.ZERO, "dueno": c.id}
+		"aceite":
+			_cd[c.id] = 0.8
+			c.municion -= 1
+			return {"tipo": "aceite", "pos": c.pos - fwd * 3.5, "vel": Vector3.ZERO, "dueno": c.id}
+		"cohetes":
+			_cd[c.id] = 1.0
+			c.municion -= 1
+			return {"tipo": "cohete", "pos": techo + fwd * 1.5, "vel": fwd * (maxf(c.vf, 0.0) + 55.0), "dueno": c.id}
 		"bombas":
 			_cd[c.id] = 1.2
 			c.municion -= 1
@@ -100,7 +108,7 @@ func _physics_process(dt: float) -> void:
 		var o: Dictionary = objetos[oid]
 		o["t"] += dt
 		match o["tipo"]:
-			"clavos", "perfora":
+			"clavos", "perfora", "escopeta", "arpon":
 				o["pos"] += o["vel"] * dt
 				o["nodo"].global_position = o["pos"]
 				o["nodo"].look_at(o["pos"] + o["vel"], Vector3.UP)
@@ -122,6 +130,25 @@ func _physics_process(dt: float) -> void:
 					var c2 := _coche_cerca(o["pos"], 2.6, -1)
 					if c2 != null:
 						_explotar(oid, o["pos"], 3.0, "mina")
+			"aceite":
+				o["pos"].y = t.altura(o["pos"].x, o["pos"].z) + 0.04
+				o["nodo"].global_position = o["pos"]
+				if o["t"] > 0.8 and autoridad:
+					var c3 := _coche_cerca(o["pos"], 3.0, -1)
+					if c3 != null:
+						_aplicar(c3, "aceite", Vector3.ZERO)
+				if o["t"] > 25.0:
+					o["nodo"].queue_free()
+					objetos.erase(oid)
+			"cohete":
+				o["pos"] += o["vel"] * dt
+				o["nodo"].global_position = o["pos"]
+				o["nodo"].look_at(o["pos"] + o["vel"], Vector3.UP)
+				var suelo := t.altura(o["pos"].x, o["pos"].z)
+				if o["pos"].y < suelo + 1.0:
+					o["pos"].y = suelo + 1.0
+				if autoridad and (_coche_cerca(o["pos"], 2.6, o["dueno"]) != null or o["t"] > 3.0):
+					_explotar(oid, o["pos"], 7.0, "bomba")
 			"bomba":
 				o["vel"].y -= 9.8 * dt
 				o["pos"] += o["vel"] * dt
@@ -164,12 +191,26 @@ func _visual(tipo: String) -> Node3D:
 	var mi := MeshInstance3D.new()
 	var mat := StandardMaterial3D.new()
 	match tipo:
-		"clavos", "perfora":
+		"clavos", "perfora", "escopeta", "arpon":
 			var b := BoxMesh.new()
-			b.size = Vector3(0.08, 0.08, 0.7)
+			b.size = Vector3(0.08, 0.08, 0.7) if tipo != "arpon" else Vector3(0.1, 0.1, 1.6)
 			mi.mesh = b
 			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			mat.albedo_color = Color(1, 0.85, 0.3) if tipo == "clavos" else Color(0.4, 1, 0.5)
+			mat.albedo_color = {"clavos": Color(1, 0.85, 0.3), "perfora": Color(0.4, 1, 0.5), "escopeta": Color(1, 1, 1), "arpon": Color(0.7, 0.7, 0.75)}[tipo]
+		"aceite":
+			var cm2 := CylinderMesh.new()
+			cm2.top_radius = 2.6
+			cm2.bottom_radius = 2.6
+			cm2.height = 0.03
+			mi.mesh = cm2
+			mat.albedo_color = Color(0.04, 0.03, 0.03)
+			mat.roughness = 0.05
+			mat.metallic_specular = 1.0
+		"cohete":
+			var b2 := BoxMesh.new()
+			b2.size = Vector3(0.25, 0.25, 1.1)
+			mi.mesh = b2
+			mat.albedo_color = Color(0.85, 0.15, 0.1)
 		"mina":
 			var luz := MeshInstance3D.new()
 			var sm := SphereMesh.new()

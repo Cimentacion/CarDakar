@@ -229,6 +229,9 @@ func _construir_items() -> void:
 				func():
 					cfg["patron"] = (int(cfg["patron"]) + 1) % Datos.PATRONES.size()
 					_hecho(Datos.PATRONES[int(cfg["patron"])])))
+			for n in Datos.niveles_de("CARROCERÍA"):
+				if Datos.desbloqueado(r, n) or int(cfg["niv"][n["id"]]) > 0:
+					_items.append(_item_nivel(n, cfg, dinero))
 		"MOTOR":
 			if slot_abierto >= 0:
 				_items_slot(r, cfg)
@@ -236,7 +239,11 @@ func _construir_items() -> void:
 				_items_motor(r, cfg)
 		"TRANSMISIÓN", "CHASIS", "AERO", "LOCURAS":
 			for n in Datos.niveles_de(seccion):
-				_items.append(_item_nivel(n, cfg, dinero))
+				if Datos.desbloqueado(r, n) or int(cfg["niv"][n["id"]]) > 0:
+					_items.append(_item_nivel(n, cfg, dinero))
+			if seccion == "LOCURAS" and _items.is_empty():
+				_items.append(_item("listo", "Aún no tienes ninguna locura", "Salen en la CHATARRERÍA: cómprala allí y aparece aquí", "",
+					func(): pass, {"puede": false, "desc": "Cada carrera llegan 4 cosas raras a la chatarrería."}))
 		"RUEDAS":
 			var rd := Datos.ruedas(cfg["ruedas"])
 			var gast := int(round(float(cfg["desgaste"]) * 100.0))
@@ -270,10 +277,12 @@ func _construir_items() -> void:
 							_hecho("Juego montado"),
 					{"puede": dinero >= int(t["precio"]), "desc": t["desc"], "previa": _previa(func(p): p["ruedas"] = tid)}))
 			for n in Datos.niveles_de("RUEDAS"):
-				_items.append(_item_nivel(n, cfg, dinero))
+				if Datos.desbloqueado(r, n) or int(cfg["niv"][n["id"]]) > 0:
+					_items.append(_item_nivel(n, cfg, dinero))
 		"GASOLINA":
 			for n in Datos.niveles_de("GASOLINA"):
-				_items.append(_item_nivel(n, cfg, dinero))
+				if Datos.desbloqueado(r, n) or int(cfg["niv"][n["id"]]) > 0:
+					_items.append(_item_nivel(n, cfg, dinero))
 			var garr: Array = cfg["garrafas"]
 			for g in Datos.GARRAFAS:
 				var gl: float = g["litros"]
@@ -290,9 +299,11 @@ func _construir_items() -> void:
 		"CHATARRERÍA":
 			for o in Datos.chatarra:
 				var tipo_txt: String = {"motor": "Motor raro", "pieza": "Pieza rara de motor", "carroceria": "Carrocería rara",
-					"ruedas": "Ruedas raras", "tecnico": "Desbloquea el DESGUACE", "arma": "¡¡ARMA!! (menú secreto)"}.get(o["tipo"], "")
+					"ruedas": "Ruedas raras", "tecnico": "Desbloquea el DESGUACE", "arma": "¡¡ARMA!! (menú secreto)",
+					"nivel": "Pieza rara · %s" % str(Datos.nivel_def(str(o["ref"])).get("sec", ""))}.get(o["tipo"], "")
 				var ic: String = {"motor": "motor", "pieza": _icono_pieza(o["ref"]), "carroceria": "carroceria", "ruedas": "rueda",
-					"tecnico": "tecnico", "arma": str(Datos.arma(o["ref"]).get("icono", "torreta"))}.get(o["tipo"], "tecnico")
+					"tecnico": "tecnico", "arma": str(Datos.arma(o["ref"]).get("icono", "torreta")),
+					"nivel": str(Datos.nivel_def(str(o["ref"])).get("icono", "tecnico"))}.get(o["tipo"], "tecnico")
 				var vendido: String = o["vendido"]
 				var oid: String = o["id"]
 				_items.append(_item(ic, o["nombre"], tipo_txt + " · de segunda mano", ("VENDIDO a " + vendido) if vendido != "" else "%d €" % o["precio"],
@@ -304,7 +315,7 @@ func _construir_items() -> void:
 						else:
 							pide_chatarra.emit(oid),
 					{"puede": vendido == "" and dinero >= int(o["precio"]), "col_icono": Color(1, 0.4, 0.3) if o["tipo"] == "arma" else Color(0.85, 0.7, 0.5),
-						"desc": "Cada carrera llegan 3 cosas raras. Lo que compras aquí queda desbloqueado en la tienda."}))
+						"desc": "Cada carrera llegan 4 cosas raras (motores, piezas, ruedas, locuras...). Lo que compras aquí queda desbloqueado en la tienda."}))
 		"DESGUACE":
 			var q: Array = cfg["quitado"]
 			for p in Datos.QUITABLES:
@@ -352,7 +363,7 @@ func _item_nivel(n: Dictionary, cfg: Dictionary, dinero: int) -> Dictionary:
 	elif id == "deposito":
 		extra_txt = " · %d L → %d L" % [int(Datos.CAPACIDAD[niv]), int(Datos.CAPACIDAD[mini(niv + 1, mx)])]
 	var c := Datos.coste_nivel(id, niv)
-	if n["sec"] == "LOCURAS":
+	if n.has("fx") and mx == 1:
 		# una de cada; si ya la llevas, tocar la desmonta (te devuelven la mitad)
 		var vuelta := c / 2
 		return _item(n["icono"], n["nombre"], "%+d kg%s" % [n["peso"], " · MONTADA" if niv > 0 else ""],
@@ -1077,7 +1088,7 @@ func _pintar_centro(c: Rect2, cfg: Dictionary, previa: Dictionary) -> void:
 		if slot_abierto >= 0:
 			tit = "SLOT %d · ELIGE PIEZA" % (slot_abierto + 1)
 		elif seccion == "CHATARRERÍA":
-			tit = "CHATARRERÍA · 3 RAREZAS POR CARRERA"
+			tit = "CHATARRERÍA · 4 RAREZAS POR CARRERA"
 		elif seccion == "DESGUACE":
 			tit = "DESGUACE · QUITAR ALIGERA"
 		elif seccion == "ARMAS":
