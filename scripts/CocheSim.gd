@@ -78,6 +78,7 @@ var lento_t := 0.0
 # fuga del depósito (L/s) y temperatura del motor (0,45 al salir · >1 se calienta · 1,18 sostenido lo funde)
 var ruedas_dano: Array = [0.0, 0.0, 0.0, 0.0]
 var fuga := 0.0
+var fuga_t := 0.0             # la fuga dura unos segundos y se tapona sola
 var temp := 0.45
 var calor_ext := 1.0
 var _caliente_t := 0.0
@@ -105,6 +106,7 @@ func configurar(c: Dictionary) -> void:
 	desgaste = float(c.get("desgaste", 0.0))
 	ruedas_dano = [0.0, 0.0, 0.0, 0.0]
 	fuga = 0.0
+	fuga_t = 0.0
 	temp = 0.45
 	_caliente_t = 0.0
 	pinchado = desgaste >= 1.0
@@ -163,7 +165,8 @@ func danar(fuerza: float, dir := Vector3.ZERO, deposito_k := 1.0) -> void:
 		ruedas_dano[i] = minf(1.0, float(ruedas_dano[i]) + fuerza * randf_range(0.25, 0.6))
 	if randf() < clampf(fuerza * 0.16 * deposito_k, 0.0, 0.6):
 		var antes := fuga
-		fuga = minf(0.8, fuga + randf_range(0.08, 0.25) * (0.6 + fuerza * 0.5))
+		fuga = minf(0.8, fuga + randf_range(0.12, 0.35) * (0.6 + fuerza * 0.5))
+		fuga_t = maxf(fuga_t, randf_range(5.0, 9.0))
 		if antes <= 0.0:
 			avisar("¡FUGA EN EL DEPÓSITO!", 2.0)
 
@@ -234,8 +237,11 @@ func _combustible(dt: float) -> void:
 			avisar("¡Brrrum!", 0.7)
 		else:
 			avisar("¡Sin gasolina! Mantén GARRAFA", 1.5)
-	if fuga > 0.0 and combustible > 0.0:
+	if fuga > 0.0 and not remoto:
 		combustible = maxf(0.0, combustible - fuga * dt)
+		fuga_t -= dt
+		if fuga_t <= 0.0:
+			fuga = 0.0
 	if motor_on:
 		combustible -= (0.012 + float(st["consumo"]) * gas) * sqrt(masa_kg() / 1000.0) * dt
 		if combustible <= 0.0:
@@ -630,7 +636,8 @@ func recibir(efecto: String, extra := Vector3.ZERO) -> void:
 			avisar("¡CLAVOS!", 1.0)
 		"perfora":
 			combustible = maxf(0.0, combustible - 1.5)
-			fuga = minf(0.8, fuga + 0.3)
+			fuga = minf(0.8, fuga + 0.4)
+			fuga_t = maxf(fuga_t, 7.0)
 			avisar("¡TE HAN AGUJEREADO EL DEPÓSITO!", 1.2)
 		"mina":
 			lanzar(Vector3(0, 9.0, 0) + extra, Vector3(randf_range(-3, 3), randf_range(-2, 2), randf_range(-3, 3)), "¡MINA!")

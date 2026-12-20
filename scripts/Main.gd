@@ -447,6 +447,7 @@ func _iniciar_carrera() -> void:
 		for c: CocheSim in carrera.jugadores_coches:
 			c.ruedas_dano = [0.2, 1.0, 0.5, 0.8]
 			c.fuga = 0.3
+			c.fuga_t = 30.0
 			c.temp = 0.97
 			c.garrafas = [20.0, 10.0, 5.0]
 	var hay_tactil := unidos.has("tactil") or modo != "local"
