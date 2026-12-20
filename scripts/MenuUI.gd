@@ -173,10 +173,19 @@ func _draw() -> void:
 
 	# barra de abajo: gráficos, progreso, nueva partida
 	var yb := S.y - 56.0 * e
-	var gr := "GRÁFICOS: BAJOS · 20 coches" if Datos.graficos_bajos else "GRÁFICOS: ALTOS · 100 coches"
+	var gr := "GRÁFICOS: ALTOS · 100 coches"
+	var c_g := Color(0.3, 0.3, 0.32)
+	if Datos.compatible:
+		gr = "GRÁFICOS: COMPATIBLE"
+		c_g = Color(0.2, 0.45, 0.6)
+	elif Datos.graficos_bajos:
+		gr = "GRÁFICOS: BAJOS · 20 coches"
+		c_g = Color(0.55, 0.42, 0.15)
 	var r_g := Rect2(m, yb, 330.0 * e, 42.0 * e)
-	_boton("graficos", r_g, Color(0.3, 0.3, 0.32) if not Datos.graficos_bajos else Color(0.55, 0.42, 0.15), Color(0.16, 0.16, 0.18), gr, "", 15)
-	_txt("Carrera %d · progreso guardado" % carrera_num, Vector2(r_g.end.x + 18.0 * e, yb + 27.0 * e), 13, Color(1, 1, 1, 0.55), -1, fuente)
+	_boton("graficos", r_g, c_g, Color(0.16, 0.16, 0.18), gr, "", 15)
+	_txt("Carrera %d · progreso guardado" % carrera_num, Vector2(r_g.end.x + 18.0 * e, yb + 20.0 * e), 13, Color(1, 1, 1, 0.55), -1, fuente)
+	_txt("Gráfica: " + Datos.nombre_gpu() + ("  · si lo ves todo gris, pon COMPATIBLE" if not Datos.compatible else ""),
+		Vector2(r_g.end.x + 18.0 * e, yb + 38.0 * e), 11, Color(1, 1, 1, 0.4), -1, fuente)
 	var r_n := Rect2(S.x - m - 270.0 * e, yb, 270.0 * e, 42.0 * e)
 	if _confirmar_nueva > 0.0:
 		_boton("nueva", r_n, Color(0.8, 0.18, 0.12), Color(0.5, 0.08, 0.05), "¿BORRAR TODO? TOCA OTRA VEZ", "", 13)

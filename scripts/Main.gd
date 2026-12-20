@@ -217,7 +217,14 @@ func _crear_ui() -> void:
 		_invitar_al_abrir = true
 		_online_crear())
 	menu_ui.cambiar_graficos.connect(func():
-		Datos.graficos_bajos = not Datos.graficos_bajos
+		# ALTOS → BAJOS → COMPATIBLE (para móviles que lo ven todo gris) → ALTOS
+		if Datos.compatible:
+			Datos.compatible = false
+			Datos.graficos_bajos = false
+		elif Datos.graficos_bajos:
+			Datos.compatible = true
+		else:
+			Datos.graficos_bajos = true
 		Datos.guardar_ajustes())
 	menu_ui.nueva_partida.connect(func():
 		Datos.nueva_partida()

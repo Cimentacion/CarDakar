@@ -17,6 +17,7 @@ var rng := RandomNumberGenerator.new()
 var entorno: Environment
 var sol: DirectionalLight3D
 var cielo: ShaderMaterial
+var cielo_simple: ProceduralSkyMaterial
 var t := 0.0
 var n_racha := FastNoiseLite.new()
 var dir_base := Vector2(1, 0)
@@ -104,12 +105,16 @@ func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 	dir_base = Vector2(cos(ang), sin(ang))
 
 	entorno = Environment.new()
-	cielo = ShaderMaterial.new()
-	var sh_cielo := Shader.new()
-	sh_cielo.code = SHADER_CIELO
-	cielo.shader = Datos.cache_shader(sh_cielo)
 	var sky := Sky.new()
-	sky.sky_material = cielo
+	if Datos.compatible:
+		cielo_simple = ProceduralSkyMaterial.new()
+		sky.sky_material = cielo_simple
+	else:
+		cielo = ShaderMaterial.new()
+		var sh_cielo := Shader.new()
+		sh_cielo.code = SHADER_CIELO
+		cielo.shader = Datos.cache_shader(sh_cielo)
+		sky.sky_material = cielo
 	entorno.background_mode = Environment.BG_SKY
 	entorno.sky = sky
 	entorno.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
@@ -182,13 +187,19 @@ func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 
 func _cielo(arriba: Color, horizonte: Color, luz: Color, energia: float, niebla: Color, densidad: float,
 		medio: Color, bruma: Color, nubes: float) -> void:
-	cielo.set_shader_parameter("cenit", arriba)
-	cielo.set_shader_parameter("medio", medio)
-	cielo.set_shader_parameter("horizonte", horizonte)
-	cielo.set_shader_parameter("bruma", bruma)
-	cielo.set_shader_parameter("nubes", nubes)
-	cielo.set_shader_parameter("col_nubes", horizonte.lerp(Color.WHITE, 0.6) if nubes < 0.8 else horizonte.darkened(0.15))
-	cielo.set_shader_parameter("suelo", niebla.darkened(0.25))
+	if cielo_simple:
+		cielo_simple.sky_top_color = arriba
+		cielo_simple.sky_horizon_color = horizonte
+		cielo_simple.ground_horizon_color = horizonte
+		cielo_simple.ground_bottom_color = niebla.darkened(0.25)
+	else:
+		cielo.set_shader_parameter("cenit", arriba)
+		cielo.set_shader_parameter("medio", medio)
+		cielo.set_shader_parameter("horizonte", horizonte)
+		cielo.set_shader_parameter("bruma", bruma)
+		cielo.set_shader_parameter("nubes", nubes)
+		cielo.set_shader_parameter("col_nubes", horizonte.lerp(Color.WHITE, 0.6) if nubes < 0.8 else horizonte.darkened(0.15))
+		cielo.set_shader_parameter("suelo", niebla.darkened(0.25))
 	sol.light_color = luz
 	sol.light_energy = energia
 	entorno.fog_light_color = niebla

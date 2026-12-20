@@ -156,9 +156,21 @@ render_mode diffuse_lambert, specular_disabled;
 varying vec3 tinte;
 const vec3 CAM[9] = vec3[9](vec3(0.85, 0.15, 0.12), vec3(0.15, 0.35, 0.80), vec3(0.95, 0.80, 0.15), vec3(0.20, 0.60, 0.25), vec3(0.95, 0.95, 0.92), vec3(0.10, 0.10, 0.12), vec3(0.90, 0.45, 0.10), vec3(0.55, 0.25, 0.60), vec3(0.30, 0.75, 0.80));
 const vec3 PIEL[4] = vec3[4](vec3(0.96, 0.80, 0.66), vec3(0.82, 0.60, 0.42), vec3(0.58, 0.38, 0.24), vec3(0.38, 0.24, 0.15));
+// índices fijos: indexar arrays con una variable falla en algunas gráficas de móvil
+vec3 cam(float f) {
+	int i = int(f + 0.5);
+	if (i <= 0) return CAM[0]; if (i == 1) return CAM[1]; if (i == 2) return CAM[2]; if (i == 3) return CAM[3];
+	if (i == 4) return CAM[4]; if (i == 5) return CAM[5]; if (i == 6) return CAM[6]; if (i == 7) return CAM[7];
+	return CAM[8];
+}
+vec3 piel_de(float f) {
+	int i = int(f + 0.5);
+	if (i <= 0) return PIEL[0]; if (i == 1) return PIEL[1]; if (i == 2) return PIEL[2];
+	return PIEL[3];
+}
 void vertex() {
-	vec3 piel = PIEL[clamp(int(INSTANCE_CUSTOM.g + 0.5), 0, 3)];
-	vec3 camisa = CAM[clamp(int(INSTANCE_CUSTOM.r + 0.5), 0, 8)];
+	vec3 piel = piel_de(INSTANCE_CUSTOM.g);
+	vec3 camisa = cam(INSTANCE_CUSTOM.r);
 	vec3 c = COLOR.rgb;
 	float m = max(c.r, max(c.g, c.b));
 	if (c.g < 0.15 * m && c.r > 0.5 * m && c.b > 0.5 * m) {

@@ -1086,18 +1086,46 @@ func cache_shader(sh: Shader) -> Shader:
 # ------------------------------------------------------------------ ajustes (no van en la partida)
 
 var graficos_bajos := false
+## Modo compatible: terreno, cielo y demás con materiales normales de Godot, para móviles cuya
+## gráfica no compila los shaders propios (se veía todo gris)
+var compatible := false
 const RUTA_AJUSTES := "user://ajustes.cfg"
+
+
+## Nombre de la gráfica del móvil/PC
+func nombre_gpu() -> String:
+	return RenderingServer.get_video_adapter_name()
+
+
+## Gráficas que dan problemas con los shaders del juego: se pone el modo compatible solo
+func gpu_problematica() -> bool:
+	var g := nombre_gpu().to_lower()
+	for k in ["powervr", "img ", "ge8", "mali-4", "mali-t", "adreno (tm) 3", "adreno (tm) 4"]:
+		if g.contains(k):
+			return true
+	return false
 
 
 func cargar_ajustes() -> void:
 	var cf := ConfigFile.new()
 	if cf.load(RUTA_AJUSTES) == OK:
 		graficos_bajos = bool(cf.get_value("graficos", "bajos", false))
+		if cf.has_section_key("graficos", "compatible"):
+			compatible = bool(cf.get_value("graficos", "compatible", false))
+		else:
+			compatible = gpu_problematica()
+	else:
+		compatible = gpu_problematica()
+	if compatible:
+		graficos_bajos = true
+	if OS.get_environment("PYC_COMPATIBLE") != "":   # TODO-TESTEO
+		compatible = true
 
 
 func guardar_ajustes() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("graficos", "bajos", graficos_bajos)
+	cf.set_value("graficos", "compatible", compatible)
 	cf.save(RUTA_AJUSTES)
 
 

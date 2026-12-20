@@ -21,7 +21,8 @@ var dir := Vector3(0, 0, 1)       # dirección de salida (para el clima y la par
 var lado := Vector3(1, 0, 0)
 var eje_dunas := Vector2(1, 0)
 var mojado := 0.0
-var material: ShaderMaterial
+var material: Material
+var _ruido_tex: Texture2D
 var rng := RandomNumberGenerator.new()
 var semilla := 0
 var _mallas_extra: Array = []
@@ -348,8 +349,6 @@ void light() {
 	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * (luz + borde + sombra) / PI;
 }
 """
-	material = ShaderMaterial.new()
-	material.shader = Datos.cache_shader(sh)
 	var nt := NoiseTexture2D.new()
 	nt.width = 256
 	nt.height = 256
@@ -357,13 +356,25 @@ void light() {
 	var fn := FastNoiseLite.new()
 	fn.frequency = 0.02
 	nt.noise = fn
-	material.set_shader_parameter("ruido", nt)
-	material.set_shader_parameter("mojado", mojado)
-	material.set_shader_parameter("eje", eje_dunas)
-	# en el móvil siempre el camino ligero del shader (roca en un plano, sin relieve de rizos ni grano)
-	material.set_shader_parameter("baja", calidad_baja or OS.has_feature("mobile"))
-	for nom in ["arena", "tierra", "roca", "pared", "estratos"]:
-		material.set_shader_parameter("tex_" + nom, load("res://texturas/%s.png" % nom))
+	_ruido_tex = nt
+	if Datos.compatible:
+		# solo los colores por vértice (arena, roca, hierba ya calculados): lo más seguro para gráficas viejas
+		var sm := StandardMaterial3D.new()
+		sm.vertex_color_use_as_albedo = true
+		sm.roughness = 1.0
+		sm.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+		material = sm
+	else:
+		var shm := ShaderMaterial.new()
+		shm.shader = Datos.cache_shader(sh)
+		shm.set_shader_parameter("ruido", nt)
+		shm.set_shader_parameter("mojado", mojado)
+		shm.set_shader_parameter("eje", eje_dunas)
+		# en el móvil siempre el camino ligero del shader (roca en un plano, sin relieve de rizos ni grano)
+		shm.set_shader_parameter("baja", calidad_baja or OS.has_feature("mobile"))
+		for nom in ["arena", "tierra", "roca", "pared", "estratos"]:
+			shm.set_shader_parameter("tex_" + nom, load("res://texturas/%s.png" % nom))
+		material = shm
 	_construir_marcas()
 	_construir_fondo()
 	_construir_tramos()
@@ -766,9 +777,19 @@ void fragment() {
 	ALPHA = borde * (0.32 + 0.35 * rodada);
 }
 """
-	var mat := ShaderMaterial.new()
-	mat.shader = Datos.cache_shader(sh)
-	mat.render_priority = -1
+	var mat: Material
+	if Datos.compatible:
+		var sm := StandardMaterial3D.new()
+		sm.albedo_color = Color(0.42, 0.29, 0.17, 0.35)
+		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		sm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		sm.render_priority = -1
+		mat = sm
+	else:
+		var shm := ShaderMaterial.new()
+		shm.shader = Datos.cache_shader(sh)
+		shm.render_priority = -1
+		mat = shm
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	mi.material_override = mat
@@ -828,8 +849,8 @@ func _construir_marcas() -> void:
 
 func poner_mojado(v: float) -> void:
 	mojado = v
-	if material:
-		material.set_shader_parameter("mojado", v)
+	if material is ShaderMaterial:
+		(material as ShaderMaterial).set_shader_parameter("mojado", v)
 
 
 # ------------------------------------------------------------------ tramos: agua, puente y vegetación
@@ -896,9 +917,18 @@ void fragment() {
 	ALPHA = 0.86 - orilla * 0.25;
 }
 """
-	var mat := ShaderMaterial.new()
-	mat.shader = Datos.cache_shader(sh)
-	mat.set_shader_parameter("ruido", material.get_shader_parameter("ruido"))
+	var mat: Material
+	if Datos.compatible:
+		var sm := StandardMaterial3D.new()
+		sm.albedo_color = Color(0.2, 0.42, 0.3, 0.82)
+		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		sm.roughness = 0.15
+		mat = sm
+	else:
+		var shm := ShaderMaterial.new()
+		shm.shader = Datos.cache_shader(sh)
+		shm.set_shader_parameter("ruido", _ruido_tex)
+		mat = shm
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	mi.material_override = mat

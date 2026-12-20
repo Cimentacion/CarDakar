@@ -36,11 +36,19 @@ varying vec3 p1;
 varying vec3 p2;
 varying float pat;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// color de la paleta con índices fijos: indexar un array uniforme con una variable rompe el shader en algunas gráficas
+vec3 pal(float f) {
+	int i = int(f + 0.5);
+	if (i < 4) { if (i == 0) return paleta[0]; if (i == 1) return paleta[1]; if (i == 2) return paleta[2]; return paleta[3]; }
+	if (i < 8) { if (i == 4) return paleta[4]; if (i == 5) return paleta[5]; if (i == 6) return paleta[6]; return paleta[7]; }
+	if (i < 12) { if (i == 8) return paleta[8]; if (i == 9) return paleta[9]; if (i == 10) return paleta[10]; return paleta[11]; }
+	if (i == 12) return paleta[12]; if (i == 13) return paleta[13]; if (i == 14) return paleta[14]; return paleta[15];
+}
 void vertex() {
 	lp = VERTEX;
 	if (usar_custom) {
-		p1 = paleta[int(INSTANCE_CUSTOM.r + 0.5)];
-		p2 = paleta[int(INSTANCE_CUSTOM.g + 0.5)];
+		p1 = pal(INSTANCE_CUSTOM.r);
+		p2 = pal(INSTANCE_CUSTOM.g);
 		pat = INSTANCE_CUSTOM.b;
 	} else {
 		p1 = c1;
