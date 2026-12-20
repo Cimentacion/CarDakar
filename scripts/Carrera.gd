@@ -21,7 +21,7 @@ var jugadores_coches: Array = []
 var dispositivos: Array = []
 var visuales: Array = []
 var ia: Array = []
-var grupos_ia := {}                 # carrocería -> {"mm": MultiMesh, "coches": [CocheSim], "info": {}}
+var grupos_ia := {}                 # firma visual -> {"mm": MultiMesh, "coches": [CocheSim], "info": {}}
 var mm_ruedas: MultiMesh
 var humo_pool: Array = []
 var estado := "espera"
@@ -125,6 +125,21 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	_crear_multimesh()
 	for c: CocheSim in jugadores_coches:
 		_crear_visual(c)
+	# el público con sus pancartas (con los motes de los pilotos; los humanos salen más)
+	var nombres: Array = []
+	for c: CocheSim in coches:
+		var nom := c.nombre
+		var i1 := nom.find("«")
+		var i2 := nom.find("»")
+		if i1 >= 0 and i2 > i1:
+			nom = nom.substr(i1 + 1, i2 - i1 - 1)
+		nombres.append(nom)
+		if c.jugador >= 0:
+			for _k in 6:
+				nombres.append(nom)
+	publico = Publico.new()
+	add_child(publico)
+	publico.construir(terreno, coches, nombres, semilla)
 	for i in 14:
 		var h := Efectos.humo(28)
 		h.emitting = false
@@ -135,15 +150,16 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 
 
 func _crear_multimesh() -> void:
+	# los rivales que se ven igual (misma carrocería y mismas mejoras a la vista) comparten MultiMesh
 	for c: CocheSim in ia:
-		var tipo: String = c.cfg["carroceria"]
+		var tipo := ModeloCoche.firma_ia(c.cfg)
 		if not grupos_ia.has(tipo):
-			grupos_ia[tipo] = {"coches": []}
+			grupos_ia[tipo] = {"coches": [], "cfg": c.cfg}
 		grupos_ia[tipo]["coches"].append(c)
 	var n_ruedas := 0
 	for tipo in grupos_ia.keys():
 		var g: Dictionary = grupos_ia[tipo]
-		var malla := ModeloCoche.malla_ia(tipo)
+		var malla := ModeloCoche.malla_ia_cfg(g["cfg"])
 		g["info"] = malla.get_meta("info")
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -242,6 +258,8 @@ func _crear_visual(c: CocheSim) -> void:
 ## Capas de render: los rivales van en la 2 y cada humano en la 15+i, para que la vitrina del garaje
 ## enseñe solo tu coche
 var _bidones_sueltos: Array = []
+var publico: Publico
+var _test_recto := OS.get_environment("PYC_ATROPELLO") != ""   # TODO-TESTEO
 const CAPA_RIVALES := 2
 const CAPAS_HUMANOS := 0xF << 14
 
@@ -319,6 +337,10 @@ func _physics_process(dt: float) -> void:
 		elif dev == "bot":   # TODO-TESTEO
 			_ia_decidir(c, dt)
 			c.disparar = c.arma != ""
+			if _test_recto:
+				c.giro = 0.0
+				c.gas = 1.0
+				c.freno = 0.0
 		else:
 			c.gas = Entrada.valor(dev, "gas")
 			c.freno = Entrada.valor(dev, "freno")

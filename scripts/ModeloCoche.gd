@@ -608,6 +608,42 @@ static func construir(cfg: Dictionary, col_jugador := Color(-1, 0, 0)) -> Node3D
 	return raiz
 
 
+## Lo que se ve de las mejoras de un rival (para agrupar en MultiMesh los que se ven igual)
+static func firma_ia(cfg: Dictionary) -> String:
+	var niv: Dictionary = cfg.get("niv", {})
+	var turbos := 0
+	for p in cfg.get("slots", []):
+		if str(p).contains("turbo") or p == "compresor":
+			turbos += 1
+	return "%s|%s|a%d|c%d|j%d|l%d|g%d|r%d|t%d|e%d" % [cfg.get("carroceria", "utilitario"), cfg.get("ruedas", "serie"),
+		mini(int(niv.get("aleron", 0)), 6), mini(int(niv.get("carenado", 0)), 1), 1 if int(niv.get("antivuelco", 0)) >= 2 else 0,
+		mini(int(niv.get("lastre", 0)), 3), mini((cfg.get("garrafas", []) as Array).size(), 4), mini(int(cfg.get("repuestos", 0)), 2),
+		mini(turbos, 3), 1 if (cfg.get("slots", []) as Array).has("escape") else 0]
+
+
+## Malla de un rival con sus mejoras a la vista (alerón, carenado, jaula, lastre, garrafas, repuestos, toma del turbo, escape)
+static func malla_ia_cfg(cfg: Dictionary) -> ArrayMesh:
+	var f := firma_ia(cfg)
+	if not _mallas_ia.has(f):
+		var s := SurfaceTool.new()
+		s.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var c := Datos.coche_nuevo(str(cfg.get("carroceria", "utilitario")))
+		c["ruedas"] = cfg.get("ruedas", "serie")
+		for k in ["aleron", "carenado", "antivuelco", "lastre", "suspension"]:
+			c["niv"][k] = int(cfg.get("niv", {}).get(k, 0))
+		c["garrafas"] = (cfg.get("garrafas", []) as Array).duplicate()
+		c["repuestos"] = int(cfg.get("repuestos", 0))
+		c["slots"] = (cfg.get("slots", []) as Array).duplicate()
+		c["arma"] = ""
+		c["quitado"] = []
+		var info := _cuerpo(s, c, true)
+		var m := s.commit()
+		m.surface_set_material(0, material_ia())
+		m.set_meta("info", info)
+		_mallas_ia[f] = m
+	return _mallas_ia[f]
+
+
 ## Malla de carrocería para los rivales (MultiMesh, colores por instancia), una por tipo
 static func malla_ia(tipo: String) -> ArrayMesh:
 	if not _mallas_ia.has(tipo):

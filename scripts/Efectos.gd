@@ -103,6 +103,35 @@ static func chorro_gasolina() -> GPUParticles3D:
 	return p
 
 
+## Chorro de sangre de un atropello (de un solo disparo)
+static func sangre() -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.amount = 60
+	p.lifetime = 1.1
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.local_coords = false
+	p.emitting = false
+	p.visibility_aabb = AABB(Vector3(-15, -10, -15), Vector3(30, 20, 30))
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0, 1, 0)
+	pm.spread = 70.0
+	pm.initial_velocity_min = 3.0
+	pm.initial_velocity_max = 8.0
+	pm.gravity = Vector3(0, -12.0, 0)
+	pm.scale_min = 0.5
+	pm.scale_max = 1.4
+	pm.scale_curve = _curva(1.0, 0.6)
+	pm.color_ramp = _rampa(Color(0.75, 0.02, 0.02, 1.0), Color(0.35, 0.0, 0.0, 0.0))
+	p.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.22, 0.22)
+	q.material = _mat_billboard(tex_suave())
+	p.draw_pass_1 = q
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
+
+
 static func polvo() -> GPUParticles3D:
 	var p := GPUParticles3D.new()
 	p.amount = 40

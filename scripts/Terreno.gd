@@ -86,6 +86,13 @@ func _altura_con(x: float, z: float, zw: Vector4) -> float:
 		var b := (ph - 0.74) / 0.26
 		perfil = 1.0 - b * b * (3.0 - 2.0 * b)
 	var dunas := perfil * (2.5 + 17.0 * pow(campo, 1.4)) * zw.x * fuerza
+	# dunas pequeñas cruzadas encima de las grandes (como en el erg de verdad)
+	var e2 := eje_dunas.rotated(0.6)
+	var u2 := p.dot(e2) + n_warp.get_noise_2d(x * 2.3, z * 2.3) * 9.0
+	var ph2 := fposmod(u2 / 23.0, 1.0)
+	var perfil2 := ph2 / 0.7 if ph2 < 0.7 else 1.0 - (ph2 - 0.7) / 0.3
+	perfil2 = perfil2 * perfil2 * (3.0 - 2.0 * perfil2)
+	dunas += perfil2 * 1.4 * zw.x * fuerza * (0.35 + 0.65 * campo)
 	var ond := n_ondula.get_noise_2d(x, z)
 	var h := dunas + ond * (2.0 + 7.0 * zw.x * fuerza) + ond * 2.0 * zw.z
 	h += n_piedra.get_noise_2d(x, z) * 0.35 * zw.y
@@ -152,15 +159,29 @@ void fragment() {
 	float n = texture(ruido, wpos.xz * 0.045).r;
 	float n2 = texture(ruido, wpos.xz * 0.29 + vec2(0.37, 0.11)).r;
 	float n3 = texture(ruido, wpos.xz * 1.7).r;
+	float nm = texture(ruido, wpos.xz * 0.006 + vec2(0.5, 0.2)).r;
 	float ham = COLOR.a;
-	// rizos de arena perpendiculares al viento
-	float u = dot(wpos.xz, eje);
-	float rip = sin(u * 2.2 + n * 9.0) * 0.5 + 0.5;
-	vec3 c = COLOR.rgb * (0.86 + 0.2 * n + 0.07 * n2);
-	c *= mix(0.94 + 0.08 * rip, 1.0, ham);
-	// piedrecitas en la hamada
-	float piedra = smoothstep(0.68, 0.74, n3) * ham;
-	c = mix(c, vec3(0.2, 0.16, 0.13), piedra * 0.8);
+	// rizos de arena perpendiculares al viento, retorcidos con ruido; se iluminan (tocan la normal)
+	float u = dot(wpos.xz, eje) + (n - 0.5) * 7.0 + (n2 - 0.5) * 1.5;
+	float fase = u * 2.6;
+	float rip = sin(fase) * 0.5 + 0.5;
+	float fuerza = (1.0 - ham) * (0.55 + 0.45 * n2) * smoothstep(0.2, 0.9, wnor.y);
+	vec3 nw = normalize(wnor + vec3(eje.x, 0.0, eje.y) * cos(fase) * 0.38 * fuerza);
+	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
+	// color: grandes manchas ocre/claro, crestas más claras, caras al viento más rojizas
+	vec3 c = COLOR.rgb;
+	c *= mix(vec3(0.93, 0.9, 0.88), vec3(1.07, 1.04, 0.98), nm);
+	c *= 0.88 + 0.16 * n + 0.06 * n2;
+	c = mix(c, c * vec3(1.08, 0.94, 0.82), smoothstep(0.92, 0.55, wnor.y) * (1.0 - ham) * 0.6);
+	c *= mix(1.0, 0.95 + 0.07 * rip, fuerza);
+	// vetas que deja el viento
+	float veta = smoothstep(0.55, 0.75, texture(ruido, vec2(dot(wpos.xz, eje) * 0.02, dot(wpos.xz, vec2(-eje.y, eje.x)) * 0.35)).r);
+	c = mix(c, c * vec3(1.06, 1.03, 0.98), veta * 0.35 * (1.0 - ham));
+	// granos que brillan y piedrecitas en la hamada
+	c += vec3(0.08, 0.07, 0.05) * smoothstep(0.86, 0.9, n3) * (1.0 - ham);
+	float piedra = smoothstep(0.66, 0.73, n3) * ham;
+	c = mix(c, vec3(0.2, 0.16, 0.13), piedra * 0.85);
+	c = mix(c, c * vec3(0.92, 0.86, 0.8), smoothstep(0.4, 0.75, n2) * ham * 0.5);
 	c = mix(c, c * vec3(0.55, 0.5, 0.48), mojado);
 	ALBEDO = c;
 	ROUGHNESS = mix(0.95, 0.45, mojado);
@@ -243,7 +264,7 @@ func _trozo(k: Vector2i, lod: int) -> Node3D:
 	verts.resize(n * n)
 	norms.resize(n * n)
 	cols.resize(n * n)
-	var c_erg := Color(0.80, 0.57, 0.31)
+	var c_erg := Color(0.76, 0.53, 0.3)
 	var c_cara := Color(0.62, 0.41, 0.21)
 	var c_ham := Color(0.44, 0.35, 0.27)
 	var c_fesh := Color(0.90, 0.81, 0.64)
@@ -392,7 +413,7 @@ void fragment() {
 	add_child(mi)
 
 
-## Banderas cada 100 m, carteles de distancia cada 250 m y avisos de curva
+## Banderas cada 100 m a los dos lados de la ruta
 func _construir_marcas() -> void:
 	var mat_rojo := StandardMaterial3D.new()
 	mat_rojo.albedo_color = Color(0.9, 0.12, 0.1)
@@ -425,34 +446,7 @@ func _construir_marcas() -> void:
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
 		add_child(mmi)
-	var av2 := 250.0
-	while av2 < largo:
-		var et := Label3D.new()
-		et.text = "%d m" % int(av2) if av2 < 1000.0 else "%.2f km" % (av2 / 1000.0)
-		et.font_size = 200
-		et.outline_size = 40
-		et.pixel_size = 0.02
-		et.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-		et.modulate = Color(1, 0.95, 0.85)
-		et.position = punto(av2, 0) + Vector3(0, 6.5, 0)
-		add_child(et)
-		av2 += 250.0
-	for c in ruta.curvas:
-		for extra in [-70.0, 0.0]:
-			var av3: float = c["avance"] + extra
-			if av3 < 30.0:
-				continue
-			var lado_s: float = -9.5 if c["signo"] > 0 else 9.5
-			var aviso := Label3D.new()
-			aviso.text = "▶▶▶" if c["signo"] > 0 else "◀◀◀"
-			aviso.font_size = 260
-			aviso.outline_size = 50
-			aviso.outline_modulate = Color(0.05, 0.05, 0.05)
-			aviso.modulate = Color(1, 0.85, 0.1)
-			aviso.pixel_size = 0.02
-			aviso.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-			aviso.position = punto(av3, -lado_s) + Vector3(0, 3.2, 0)
-			add_child(aviso)
+	# (los carteles de distancia y los avisos de curva flotantes los sustituye el público: ver Publico.gd)
 
 
 func poner_mojado(v: float) -> void:

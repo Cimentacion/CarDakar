@@ -443,6 +443,14 @@ func _iniciar_carrera() -> void:
 			v["garaje"].visible = false
 		v["hud"].mostrar_carrera(true)
 	carrera.empezar()
+	if OS.get_environment("PYC_PUBLICO") != "" and carrera.publico and not carrera.publico.personas.is_empty():   # TODO-TESTEO: coche delante del público
+		var per: Dictionary = carrera.publico.personas[int(OS.get_environment("PYC_PUBLICO")) % carrera.publico.personas.size()]
+		var ac := carrera.terreno.a_carrera(per["pos"].x, per["pos"].z)
+		for c: CocheSim in carrera.jugadores_coches:
+			c.pos = carrera.terreno.punto(ac.x - 16.0, ac.y * 0.55)
+			var hacia: Vector3 = per["pos"] - c.pos
+			c.yaw = atan2(hacia.x, hacia.z) if OS.get_environment("PYC_ATROPELLO") != "" else carrera.terreno.ruta.rumbo(ac.x - 16.0) + signf(ac.y) * 0.5
+			c._orientar()
 	if OS.get_environment("PYC_DANO") != "":   # TODO-TESTEO: coche ya dañado para ver el panel
 		for c: CocheSim in carrera.jugadores_coches:
 			c.ruedas_dano = [0.2, 1.0, 0.5, 0.8]

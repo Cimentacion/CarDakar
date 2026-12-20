@@ -225,6 +225,27 @@ const APODOS := ["el Gripado", "Turbo", "la Biela", "Chatarra", "el Humos", "Pis
 # ------------------------------------------------------------------ estado
 
 var ranuras: Array = []      # 4 huecos de jugador (ver _ranura_nueva)
+## Estilo de cada rival: qué le gusta comprar y qué coche quiere. Así no todos van a lo mismo.
+const ESTILOS := {
+	"velocista": {"nombre": "velocista", "carros": ["buggy", "prototipo"], "ruedas": ["rally", "record"],
+		"gustos": {"caja": 2.6, "motor": 1.9, "piezas": 1.6, "embrague": 1.0, "aleron": 1.4, "carenado": 1.6, "difusor": 1.2, "llantas": 1.0,
+			"suspension": 0.3, "antivuelco": 0.2, "lastre": 0.0, "bajos": 0.2, "deposito": 0.5, "truco": 0.5, "carroceria": 0.9}},
+	"rallyman": {"nombre": "rallyman", "carros": ["todoterreno", "prototipo"], "ruedas": ["taco", "dakar"],
+		"gustos": {"caja": 1.6, "motor": 1.2, "piezas": 1.0, "suspension": 2.2, "diferencial": 2.0, "direccion": 1.6, "bajos": 1.5,
+			"antivuelco": 1.0, "deposito": 1.0, "aleron": 0.3, "carenado": 0.2, "truco": 0.2, "carroceria": 0.8}},
+	"tanque": {"nombre": "tanque", "carros": ["pickup", "camion"], "ruedas": ["balonas", "dakar"],
+		"gustos": {"caja": 1.2, "motor": 1.4, "piezas": 0.8, "lastre": 2.0, "antivuelco": 2.2, "bajos": 1.8, "deposito": 2.0,
+			"suspension": 1.2, "aleron": 0.1, "carenado": 0.1, "llantas": 0.2, "truco": 0.1, "carroceria": 0.8, "garrafas": 2.0}},
+	"chapuzas": {"nombre": "chapuzas", "carros": ["furgo", "funebre"], "ruedas": ["mixtas", "rally"],
+		"gustos": {"caja": 1.4, "motor": 0.7, "piezas": 2.4, "truco": 1.6, "aleron": 0.8, "difusor": 0.6, "embrague": 0.6,
+			"suspension": 0.5, "deposito": 0.8, "carroceria": 0.3}},
+	"aerodinamico": {"nombre": "aerodinámico", "carros": ["barchetta", "prototipo"], "ruedas": ["rally", "record"],
+		"gustos": {"caja": 2.0, "motor": 1.3, "piezas": 1.0, "aleron": 2.4, "carenado": 2.4, "difusor": 2.2, "llantas": 1.5,
+			"suspension": 0.5, "lastre": 0.0, "deposito": 0.6, "truco": 0.3, "carroceria": 0.7}},
+	"ahorrador": {"nombre": "ahorrador", "carros": ["todoterreno", "pickup"], "ruedas": ["mixtas", "dakar"], "ahorro": 1.4,
+		"gustos": {"caja": 1.8, "motor": 2.4, "piezas": 0.6, "deposito": 1.4, "suspension": 1.0, "antivuelco": 0.8, "truco": 0.0, "carroceria": 0.5}},
+}
+
 var rivales: Array = []      # 96 pilotos fijos
 var jugadores: Array = []    # activos en pantalla partida: {"ranura", "dispositivo"}
 var carrera_num := 0
@@ -617,17 +638,23 @@ func _crear_rivales(dinero_extra: Array = []) -> void:
 		c["c1"] = PALETA[rng.randi() % PALETA.size()]
 		c["c2"] = PALETA[rng.randi() % PALETA.size()]
 		c["patron"] = rng.randi() % PATRONES.size()
-		var gustos := {}
-		for n in NIVELES:
-			gustos[n["id"]] = rng.randf_range(0.2, 1.0)
-		gustos["caja"] += 1.0
-		gustos["motor"] = rng.randf_range(0.5, 1.8)
-		gustos["piezas"] = rng.randf_range(0.5, 1.8)
-		gustos["carroceria"] = rng.randf_range(0.1, 0.8)
-		gustos["truco"] = rng.randf_range(0.0, 0.5)
+		var estilo: String = ESTILOS.keys()[i % ESTILOS.size()]
+		var gustos := _gustos_de(estilo, rng)
 		rivales.append({"nombre": nombre, "dinero": DINERO_INICIAL + (int(dinero_extra[i]) if i < dinero_extra.size() else 0),
-			"coche": c, "gustos": gustos, "ahorro": rng.randf_range(0.0, 0.5), "nervio": rng.randf_range(0.02, 0.2),
+			"coche": c, "gustos": gustos, "estilo": estilo, "ahorro": rng.randf_range(0.0, 0.5) * float(ESTILOS[estilo].get("ahorro", 1.0)),
+			"nervio": rng.randf_range(0.02, 0.2),
 			"inventario": {}, "motores": ["mono50"], "carrocerias": [c["carroceria"]], "desbloqueos": []})
+
+
+## Gustos de compra de un estilo, con algo de azar para que dos del mismo estilo no sean clones
+func _gustos_de(estilo: String, rng: RandomNumberGenerator) -> Dictionary:
+	var base: Dictionary = ESTILOS[estilo]["gustos"]
+	var g := {}
+	for n in NIVELES:
+		g[n["id"]] = float(base.get(n["id"], 0.6)) * rng.randf_range(0.6, 1.4)
+	for k in ["motor", "piezas", "carroceria", "truco", "garrafas"]:
+		g[k] = float(base.get(k, 0.6 if k != "truco" else 0.2)) * rng.randf_range(0.7, 1.3)
+	return g
 
 
 func cargar() -> void:
@@ -667,9 +694,17 @@ func _cargar_v4(d: Dictionary) -> void:
 		for k in ri2.keys():
 			inv2[str(k)] = int(ri2[k])
 		rivales.append({"nombre": str(r["nombre"]), "dinero": int(r["dinero"]), "coche": normalizar(r.get("coche", {})),
-			"gustos": r.get("gustos", {}), "ahorro": float(r.get("ahorro", 0.2)), "nervio": float(r.get("nervio", 0.1)),
+			"gustos": r.get("gustos", {}), "estilo": str(r.get("estilo", "")), "ahorro": float(r.get("ahorro", 0.2)), "nervio": float(r.get("nervio", 0.1)),
 			"inventario": inv2, "motores": _strs(r.get("motores", ["mono50"])),
 			"carrocerias": _strs(r.get("carrocerias", ["utilitario"])), "desbloqueos": []})
+	# partidas de antes de los estilos: a cada rival le toca uno (siempre el mismo para el mismo nombre)
+	var rng_e := RandomNumberGenerator.new()
+	for i in rivales.size():
+		var rv: Dictionary = rivales[i]
+		if not ESTILOS.has(str(rv["estilo"])):
+			rv["estilo"] = ESTILOS.keys()[i % ESTILOS.size()]
+			rng_e.seed = hash(str(rv["nombre"]))
+			rv["gustos"] = _gustos_de(rv["estilo"], rng_e)
 	if chatarra.is_empty():
 		generar_chatarra()
 
@@ -833,9 +868,22 @@ func _comprar_rival(r: Dictionary, rng: RandomNumberGenerator) -> Array:
 					cfg["desgaste"] = 0.0
 					hechas.append("ruedas %s" % rd2["nombre"])
 				break
+	# ruedas del estilo (tacos para el rallyman, balonas para el tanque, récord para el velocista...)
+	var est: Dictionary = ESTILOS.get(str(r.get("estilo", "")), {})
+	var lista_r: Array = est.get("ruedas", [])
+	for rid in lista_r:
+		var rr := ruedas(rid)
+		if rid == cfg["ruedas"] or lista_r.find(cfg["ruedas"]) >= lista_r.find(rid):
+			continue
+		if float(rr["vel"]) / 3.6 >= float(st["top_caja"]) * 0.9 and int(r["dinero"]) > int(rr["precio"]) * 2:
+			if _pagar(r, int(rr["precio"])):
+				cfg["ruedas"] = rid
+				cfg["desgaste"] = 0.0
+				hechas.append("ruedas %s" % rr["nombre"])
+			break
 	if int(cfg["repuestos"]) < 1 and _pagar(r, int(ruedas(cfg["ruedas"])["precio"]) / 3):
 		cfg["repuestos"] = 1
-	var necesita: float = float(st["consumo"]) * 55.0 - float(st["deposito"])
+	var necesita: float = float(st["consumo"]) * 55.0 * (1.0 + 0.25 * float(g.get("garrafas", 0.6))) - float(st["deposito"])
 	var tiene := 0.0
 	for l in cfg["garrafas"]:
 		tiene += float(l)
@@ -892,15 +940,14 @@ func _comprar_rival(r: Dictionary, rng: RandomNumberGenerator) -> Array:
 				else:
 					op -= float(g.get("carroceria", 0.3))
 					if op < 0.0:
-						var ic := indice(CARROCERIAS, cfg["carroceria"])
-						for k2 in range(maxi(ic + 1, 3), CARROCERIAS.size()):
-							var nc: Dictionary = CARROCERIAS[k2]
-							if nc.get("raro", false):
-								continue
+						# va a por la carrocería de su estilo que aún no tiene
+						var carros: Array = est.get("carros", ["todoterreno"])
+						var sig := carros.find(cfg["carroceria"]) + 1
+						if sig < carros.size():
+							var nc := carroceria(carros[sig])
 							if _pagar(r, int(nc["precio"])):
-								cfg["carroceria"] = nc["id"]
+								cfg["carroceria"] = carros[sig]
 								hecho = "un %s" % nc["nombre"]
-							break
 					elif float(cfg["truco"]) < 0.3 and not cfg["roto"]:
 						if _pagar(r, coste_truco(float(cfg["truco"]))):
 							cfg["truco"] = float(cfg["truco"]) + 0.05

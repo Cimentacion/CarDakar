@@ -15,7 +15,7 @@ var terreno: Terreno
 var rng := RandomNumberGenerator.new()
 var entorno: Environment
 var sol: DirectionalLight3D
-var cielo: ProceduralSkyMaterial
+var cielo: ShaderMaterial
 var t := 0.0
 var n_racha := FastNoiseLite.new()
 var dir_base := Vector2(1, 0)
@@ -38,6 +38,59 @@ var remoto := false          # en un cliente online el viento, remolinos y rayos
 signal rayo(pos: Vector3)
 
 
+## Cielo estilo PS2: degradado cenit/medio/horizonte, franja de bruma cálida, sol con halo
+## y nubes de bandas que se mueven despacio
+const SHADER_CIELO := """
+shader_type sky;
+uniform vec3 cenit : source_color = vec3(0.08, 0.27, 0.7);
+uniform vec3 medio : source_color = vec3(0.3, 0.55, 0.9);
+uniform vec3 horizonte : source_color = vec3(0.72, 0.84, 0.95);
+uniform vec3 bruma : source_color = vec3(0.96, 0.88, 0.74);
+uniform vec3 col_nubes : source_color = vec3(0.95, 0.96, 1.0);
+uniform vec3 suelo : source_color = vec3(0.6, 0.55, 0.5);
+uniform float nubes = 0.35;
+float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float ruido(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h1(i), h1(i + vec2(1.0, 0.0)), f.x), mix(h1(i + vec2(0.0, 1.0)), h1(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float fbm(vec2 p) {
+	float v = 0.0;
+	float a = 0.5;
+	for (int i = 0; i < 5; i++) {
+		v += a * ruido(p);
+		p = p * 2.07 + vec2(3.1, 1.7);
+		a *= 0.5;
+	}
+	return v;
+}
+void sky() {
+	vec3 d = EYEDIR;
+	float y = d.y;
+	if (y < 0.0) {
+		COLOR = mix(horizonte, suelo, clamp(-y * 4.0, 0.0, 1.0));
+	} else {
+		vec3 c = mix(horizonte, medio, smoothstep(0.0, 0.22, y));
+		c = mix(c, cenit, smoothstep(0.18, 0.9, y));
+		c = mix(c, bruma, exp(-y * 16.0) * 0.55);
+		// nubes en un plano alto
+		vec2 p = d.xz / (y + 0.08) * 0.9 + vec2(TIME * 0.006, TIME * 0.002);
+		float n = fbm(p * 1.4);
+		n = mix(n, fbm(vec2(p.x * 0.6, p.y * 2.4)), 0.4);
+		float cl = smoothstep(0.62 - nubes * 0.3, 0.9 - nubes * 0.2, n) * smoothstep(0.0, 0.25, y);
+		vec3 sombra_nube = col_nubes * 0.78;
+		c = mix(c, mix(sombra_nube, col_nubes, smoothstep(0.6, 0.95, n)), cl * 0.85);
+		// sol
+		float s = max(dot(d, LIGHT0_DIRECTION), 0.0);
+		c += LIGHT0_COLOR * (pow(s, 900.0) * 3.0 + pow(s, 14.0) * 0.18 + pow(s, 3.0) * 0.05) * (1.0 - cl * 0.7);
+		COLOR = c;
+	}
+}
+"""
+
+
 func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 	tipo = tp
 	terreno = ter
@@ -50,20 +103,23 @@ func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 	dir_base = Vector2(cos(ang), sin(ang))
 
 	entorno = Environment.new()
-	cielo = ProceduralSkyMaterial.new()
+	cielo = ShaderMaterial.new()
+	var sh_cielo := Shader.new()
+	sh_cielo.code = SHADER_CIELO
+	cielo.shader = sh_cielo
 	var sky := Sky.new()
 	sky.sky_material = cielo
 	entorno.background_mode = Environment.BG_SKY
 	entorno.sky = sky
 	entorno.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	entorno.ambient_light_energy = 0.45
+	entorno.ambient_light_energy = 0.4
 	entorno.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	entorno.tonemap_exposure = 0.9
+	entorno.tonemap_exposure = 0.82
 	entorno.adjustment_enabled = true
-	entorno.adjustment_saturation = 1.15
-	entorno.adjustment_contrast = 1.08
+	entorno.adjustment_saturation = 1.08
+	entorno.adjustment_contrast = 1.1
 	entorno.fog_enabled = true
-	entorno.fog_sky_affect = 0.7
+	entorno.fog_sky_affect = 0.15
 	var we := WorldEnvironment.new()
 	we.environment = entorno
 	add_child(we)
@@ -77,20 +133,24 @@ func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 
 	match tipo:
 		Tipo.DESPEJADO:
-			_cielo(Color(0.2, 0.4, 0.78), Color(0.78, 0.72, 0.64), Color(1.0, 0.9, 0.76), 1.0, Color(0.8, 0.74, 0.66), 0.0011)
+			_cielo(Color(0.08, 0.27, 0.7), Color(0.72, 0.84, 0.95), Color(1.0, 0.92, 0.8), 0.9, Color(0.68, 0.78, 0.9), 0.0012,
+				Color(0.3, 0.55, 0.9), Color(0.96, 0.88, 0.74), 0.35)
 			fuerza_base = 1.5
 			amplitud_racha = 1.5
 		Tipo.VENDAVAL:
-			_cielo(Color(0.42, 0.5, 0.62), Color(0.8, 0.68, 0.52), Color(1.0, 0.88, 0.7), 0.9, Color(0.78, 0.66, 0.5), 0.004)
+			_cielo(Color(0.2, 0.38, 0.66), Color(0.82, 0.78, 0.7), Color(1.0, 0.9, 0.74), 0.95, Color(0.8, 0.72, 0.6), 0.0038,
+				Color(0.45, 0.6, 0.8), Color(0.9, 0.76, 0.56), 0.6)
 			fuerza_base = 8.0
 			amplitud_racha = 9.0
 		Tipo.ARENA:
-			_cielo(Color(0.66, 0.42, 0.22), Color(0.82, 0.52, 0.26), Color(1.0, 0.7, 0.4), 0.6, Color(0.78, 0.5, 0.26), 0.02)
+			_cielo(Color(0.5, 0.36, 0.24), Color(0.84, 0.56, 0.3), Color(1.0, 0.7, 0.4), 0.6, Color(0.78, 0.5, 0.26), 0.02,
+				Color(0.7, 0.48, 0.28), Color(0.86, 0.58, 0.3), 0.9)
 			fuerza_base = 13.0
 			amplitud_racha = 14.0
 			entorno.ambient_light_energy = 0.6
 		Tipo.TORMENTA:
-			_cielo(Color(0.13, 0.14, 0.18), Color(0.34, 0.33, 0.34), Color(0.7, 0.75, 0.9), 0.35, Color(0.3, 0.3, 0.33), 0.0075)
+			_cielo(Color(0.1, 0.12, 0.2), Color(0.34, 0.36, 0.42), Color(0.7, 0.75, 0.9), 0.35, Color(0.3, 0.32, 0.38), 0.0075,
+				Color(0.2, 0.22, 0.3), Color(0.4, 0.38, 0.4), 1.0)
 			fuerza_base = 6.0
 			amplitud_racha = 6.0
 			mult_agarre = 0.85
@@ -110,12 +170,15 @@ func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 	add_child(_rayo_nodo)
 
 
-func _cielo(arriba: Color, horizonte: Color, luz: Color, energia: float, niebla: Color, densidad: float) -> void:
-	cielo.sky_top_color = arriba
-	cielo.sky_horizon_color = horizonte
-	cielo.ground_horizon_color = horizonte
-	cielo.ground_bottom_color = horizonte * 0.7
-	cielo.sun_angle_max = 20.0
+func _cielo(arriba: Color, horizonte: Color, luz: Color, energia: float, niebla: Color, densidad: float,
+		medio: Color, bruma: Color, nubes: float) -> void:
+	cielo.set_shader_parameter("cenit", arriba)
+	cielo.set_shader_parameter("medio", medio)
+	cielo.set_shader_parameter("horizonte", horizonte)
+	cielo.set_shader_parameter("bruma", bruma)
+	cielo.set_shader_parameter("nubes", nubes)
+	cielo.set_shader_parameter("col_nubes", horizonte.lerp(Color.WHITE, 0.6) if nubes < 0.8 else horizonte.darkened(0.15))
+	cielo.set_shader_parameter("suelo", niebla.darkened(0.25))
 	sol.light_color = luz
 	sol.light_energy = energia
 	entorno.fog_light_color = niebla
