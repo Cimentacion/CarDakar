@@ -4,10 +4,12 @@ extends RefCounted
 ## montañas con varios caminos, desfiladero y río verde. Todo se calcula en coordenadas de carrera
 ## (avance por la ruta, lateral), así las paredes y los caminos siguen las curvas de la ruta.
 
-enum { NINGUNO, MEGADUNAS, ACANTILADO, MONTANAS, DESFILADERO, RIO, CUEVA, CRATER, SALTOS, PANTANO }
-const NOMBRES := ["", "DUNAS GIGANTES", "ACANTILADO", "MONTAÑAS", "DESFILADERO", "RÍO VERDE", "CUEVAS", "CRÁTER", "ZONA DE SALTOS", "PANTANO"]
-const LARGOS := [0.0, 680.0, 430.0, 760.0, 660.0, 640.0, 640.0, 0.0, 580.0, 620.0]
-const FUNDIDO := [0.0, 120.0, 90.0, 170.0, 150.0, 130.0, 110.0, 160.0, 90.0, 120.0]
+enum { NINGUNO, MEGADUNAS, ACANTILADO, MONTANAS, DESFILADERO, RIO, CUEVA, CRATER, SALTOS, PANTANO, CORNISA, FABRICAS }
+const NOMBRES := ["", "DUNAS GIGANTES", "ACANTILADO", "MONTAÑAS", "DESFILADERO", "RÍO VERDE", "CUEVAS", "CRÁTER", "ZONA DE SALTOS", "PANTANO",
+	"CORNISA DEL PRECIPICIO", "FÁBRICAS ABANDONADAS"]
+const LARGOS := [0.0, 680.0, 430.0, 760.0, 660.0, 640.0, 640.0, 0.0, 580.0, 620.0, 720.0, 780.0]
+const FUNDIDO := [0.0, 120.0, 90.0, 170.0, 150.0, 130.0, 110.0, 160.0, 90.0, 120.0, 130.0, 90.0]
+var normal_barrera := Vector2.ZERO    # normal del último quitamiedos contra el que se ha chocado
 const NIVEL_AGUA := -3.6
 const CELDA := 100.0          # rejilla gorda para buscar el punto de ruta más cercano
 const ESQ := 16.0             # rejilla fina cacheada (avance, lateral) que se interpola
@@ -142,10 +144,57 @@ func _extra(tr: Dictionary, rng: RandomNumberGenerator) -> void:
 			tr["alto"] = rng.randf_range(85.0, 115.0)
 			tr["ancho"] = rng.randf_range(19.0, 25.0)
 		CUEVA:
-			tr["ancho"] = rng.randf_range(17.0, 21.0)
-			tr["alto"] = rng.randf_range(26.0, 32.0)
-			tr["lado"] = 1.0 if rng.randf() < 0.5 else -1.0      # lado del arroyo
-			tr["cauce"] = 5.0
+			tr["ancho"] = rng.randf_range(28.0, 32.0)      # suelo llano del túnel
+			tr["alto"] = rng.randf_range(32.0, 40.0)       # altura de la montaña que lo tapa todo
+			tr["lado"] = 1.0 if rng.randf() < 0.5 else -1.0      # pared por la que corre el arroyo
+		CORNISA:
+			tr["lado"] = 1.0 if rng.randf() < 0.5 else -1.0     # lado del precipicio
+			tr["amp"] = rng.randf_range(18.0, 28.0)
+			tr["ciclos"] = rng.randf_range(2.0, 3.0)
+			tr["fase"] = rng.randf() * TAU
+			tr["ancho"] = rng.randf_range(15.0, 19.0)
+			tr["alto"] = rng.randf_range(55.0, 80.0)
+			tr["prof"] = rng.randf_range(60.0, 75.0)
+			var rails: Array = []
+			var ar: float = float(tr["a0"]) + FUNDIDO[CORNISA]
+			while ar < float(tr["a1"]) - FUNDIDO[CORNISA]:
+				var lr := rng.randf_range(22.0, 48.0)
+				if rng.randf() < 0.7:
+					rails.append([ar, ar + lr])
+				ar += lr + rng.randf_range(8.0, 30.0)
+			tr["rails"] = rails
+		FABRICAS:
+			# naves y almacenes a los lados de la calle; algunos almacenes cruzan la calle (se pasa por dentro)
+			var naves: Array = []
+			var an: float = float(tr["a0"]) + 60.0
+			while an < float(tr["a1"]) - 60.0:
+				var largo := rng.randf_range(18.0, 36.0)
+				var cruza := rng.randf() < 0.18
+				for lado in [-1.0, 1.0]:
+					var lc: float = 13.0
+					var filas := rng.randi_range(2, 3)
+					for _f in filas:
+						var anch := rng.randf_range(16.0, 30.0)
+						if rng.randf() < 0.85:
+							naves.append({"a": an + largo * 0.5, "l": lado * (lc + anch * 0.5), "la": largo, "an": anch,
+								"alto": rng.randf_range(7.0, 15.0), "cruza": false, "chimenea": rng.randf() < 0.18,
+								"tono": rng.randf(), "cumbrera_a": rng.randf() < 0.5})
+						lc += anch + rng.randf_range(6.0, 12.0)
+				if cruza:
+					naves.append({"a": an + largo * 0.5, "l": 0.0, "la": largo, "an": 26.0, "alto": 10.0, "cruza": true,
+						"chimenea": false, "tono": rng.randf(), "cumbrera_a": false})
+				an += largo + rng.randf_range(10.0, 18.0)
+			tr["naves"] = naves
+			var cubos := {}
+			for i in naves.size():
+				var nv: Dictionary = naves[i]
+				var k0 := int(floor((float(nv["a"]) - float(nv["la"]) * 0.5 - 4.0) / 20.0))
+				var k1 := int(floor((float(nv["a"]) + float(nv["la"]) * 0.5 + 4.0) / 20.0))
+				for k in range(k0, k1 + 1):
+					if not cubos.has(k):
+						cubos[k] = []
+					cubos[k].append(i)
+			tr["cubos"] = cubos
 		SALTOS:
 			tr["periodo"] = rng.randf_range(44.0, 56.0)
 			tr["rampa"] = rng.randf_range(3.2, 4.4)
@@ -350,20 +399,24 @@ func altura(x: float, z: float, h: float) -> float:
 			k = k
 			return lerpf(h, hv, w)
 		CUEVA:
-			# galería: suelo llano, paredes casi verticales y un arroyo pegado a un lado (el techo lo pone Terreno)
-			var media: float = tr["ancho"] * 0.5 + 2.5 * n_monte.get_noise_1d(a * 0.7)
-			var dl := absf(l) - media
-			var s := clampf(dl / 5.0, 0.0, 1.0)
-			var alto: float = tr["alto"] * (0.9 + 0.15 * n_monte.get_noise_2d(x * 0.5, z * 0.5))
-			var suelo := n_det.get_noise_2d(x, z) * 0.25 + n_monte2.get_noise_2d(x * 0.4, z * 0.4) * 0.5
-			var hc := suelo + s * s * (3.0 - 2.0 * s) * alto + maxf(0.0, dl - 5.0) * 0.05
-			var lr := float(tr["lado"]) * media * 0.62
-			var dr := absf(l - lr)
-			b_rio = dr
-			hc -= 4.6 * (1.0 - smoothstep(1.8, 3.4, dr)) * (1.0 - s)
-			b_roca = smoothstep(0.0, 0.4, s) * 0.9 + 0.1
-			b_blanda = 0.08
-			return lerpf(h, hc, w)
+			# una montaña de roca que corta la ruta de lado a lado; solo se pasa por el túnel (techo en Terreno)
+			var media: float = tr["ancho"] * 0.5
+			var f: float = tr["f"]
+			var p0: float = float(tr["a0"]) + f       # boca de entrada
+			var p1: float = float(tr["a1"]) - f       # boca de salida
+			var m := smoothstep(p0 - 34.0, p0 - 4.0, a) * (1.0 - smoothstep(p1 + 4.0, p1 + 34.0, a))
+			var al := absf(l)
+			var s := smoothstep(media, media + 6.0, al)
+			var alto: float = tr["alto"] * (0.85 + 0.3 * absf(n_monte.get_noise_2d(x * 0.6, z * 0.6)))
+			alto += n_monte2.get_noise_2d(x * 1.5, z * 1.5) * 4.0
+			var extension := 1.0 - smoothstep(170.0, 250.0, al)
+			var suelo := 0.3 + n_det.get_noise_2d(x * 0.5, z * 0.5) * 0.08
+			var base := lerpf(h, suelo, w * (1.0 - smoothstep(80.0, 260.0, al)))
+			var monte: float = s * maxf(0.0, alto) * m * extension
+			b_rio = 99.0
+			b_roca = clampf(s * m * 1.2, 0.0, 1.0) * 0.95 + 0.05
+			b_blanda = 0.05
+			return base + monte
 		CRATER:
 			# cráter de 1000 m: fondo hundido, pared interior larga (por donde va la ruta) y borde que sobresale
 			var c: Vector2 = tr["c"]
@@ -388,6 +441,34 @@ func altura(x: float, z: float, h: float) -> float:
 			b_roca = smoothstep(62.0, 72.0, absf(l)) * 0.9
 			b_blanda = 0.3 if rampa > 0.2 else 0.18
 			return lerpf(h, hs, w)
+		CORNISA:
+			# repisa estrecha y sinuosa: a un lado el foso mortal, al otro una montaña enorme
+			var c := centro_cornisa(tr, a)
+			var d := (l - c) * float(tr["lado"])     # >0 hacia el precipicio
+			var u := clampf((a - float(tr["a0"])) / (float(tr["a1"]) - float(tr["a0"])), 0.0, 1.0)
+			var hl := 10.0 * sin(u * PI) + n_det.get_noise_2d(x, z) * 0.15
+			var media: float = tr["ancho"] * 0.5
+			var hc3 := hl
+			if d > media:
+				hc3 = hl - float(tr["prof"]) * smoothstep(media, media + 6.0, d) + n_monte.get_noise_2d(x, z) * 3.0 * smoothstep(media + 6.0, media + 20.0, d)
+				b_roca = 0.95
+			elif d < -media:
+				var subida := smoothstep(-media, -media - 12.0, d)
+				hc3 = hl + float(tr["alto"]) * subida * (0.8 + 0.4 * absf(n_monte2.get_noise_2d(x * 0.8, z * 0.8))) + n_monte.get_noise_2d(x * 2.0, z * 2.0) * 6.0 * subida
+				b_roca = clampf(subida * 1.4, 0.0, 0.95)
+			else:
+				b_roca = 0.15
+			b_blanda = 0.05
+			return lerpf(h, hc3, w)
+		FABRICAS:
+			# polígono industrial: suelo de hormigón llano; bajo cada nave el suelo sube (es lo que choca)
+			var hf := 0.25 + n_det.get_noise_2d(x * 0.4, z * 0.4) * 0.05
+			var nv := nave_en(tr, a, l)
+			if not nv.is_empty() and not bool(nv["cruza"]):
+				hf += float(nv["alto"])
+			b_roca = 0.0
+			b_blanda = 0.02
+			return lerpf(h, hf, w)
 		PANTANO:
 			# llano encharcado: barro, charcos y matas (el agua es una lámina al nivel del agua)
 			var charco := n_monte.get_noise_2d(x * 1.8, z * 1.8) * 1.4 + n_borde.get_noise_2d(x * 4.0, z * 4.0) * 0.4
@@ -398,6 +479,52 @@ func altura(x: float, z: float, h: float) -> float:
 			b_rio = 0.0
 			return lerpf(h, hp, w)
 	return h
+
+
+## Centro de la repisa de la cornisa (serpentea y vuelve a la ruta en los extremos)
+func centro_cornisa(tr: Dictionary, a: float) -> float:
+	var u := clampf((a - float(tr["a0"])) / (float(tr["a1"]) - float(tr["a0"])), 0.0, 1.0)
+	return float(tr["amp"]) * sin(float(tr["fase"]) + u * float(tr["ciclos"]) * TAU) * sin(u * PI) - float(tr["amp"]) * sin(float(tr["fase"])) * 0.0
+
+
+## Nave de fábrica que pisa el punto (a, l), o {} (con el margen de la pared)
+func nave_en(tr: Dictionary, a: float, l: float) -> Dictionary:
+	var k := int(floor(a / 20.0))
+	var cubos: Dictionary = tr["cubos"]
+	if not cubos.has(k):
+		return {}
+	for i in cubos[k]:
+		var nv: Dictionary = tr["naves"][i]
+		if absf(a - float(nv["a"])) < float(nv["la"]) * 0.5 - 2.5 and absf(l - float(nv["l"])) < float(nv["an"]) * 0.5 - 2.5:
+			return nv
+	return {}
+
+
+## Quitamiedos de la cornisa: ¿el paso de (x0,z0) a (x1,z1) lo atraviesa? (deja la normal en normal_barrera)
+func choca_barrera(x0: float, z0: float, x1: float, z1: float) -> bool:
+	evaluar(x1, z1)
+	if b_tipo != CORNISA or b_peso < 0.5:
+		return false
+	var tr := b_tr
+	var a1 := b_a
+	var l1 := b_l
+	var rail := false
+	for rg in tr["rails"]:
+		if a1 >= float(rg[0]) and a1 <= float(rg[1]):
+			rail = true
+			break
+	if not rail:
+		return false
+	var lado: float = tr["lado"]
+	var lr := centro_cornisa(tr, a1) + lado * (float(tr["ancho"]) * 0.5 - 0.6)
+	evaluar(x0, z0)
+	var l0 := b_l
+	if (l1 - lr) * lado > 0.0 and (l0 - lr) * lado <= 0.05:
+		var dir := ruta.direccion(a1)
+		var izq := Vector2(dir.y, -dir.x)
+		normal_barrera = -izq * lado
+		return true
+	return false
 
 
 func rio_lateral(tr: Dictionary, a: float) -> float:
@@ -503,17 +630,24 @@ func carril_ia(av: float, carril: float, pw: float, vmax: float) -> float:
 			return clampf(carril, -8.0, 8.0)
 		CUEVA:
 			# por el lado seco de la galería, lejos del arroyo
-			return -float(tr["lado"]) * float(tr["ancho"]) * 0.18
+			return clampf(carril, -float(tr["ancho"]) * 0.25, float(tr["ancho"]) * 0.25) - float(tr["lado"]) * 3.0
 		CRATER, PANTANO:
 			return clampf(carril, -9.0, 9.0)
 		SALTOS:
 			return clampf(carril, -25.0, 25.0)
+		CORNISA:
+			# por el centro de la repisa, algo pegado a la montaña
+			return centro_cornisa(tr, av) - float(tr["lado"]) * 1.5 + clampf(carril, -2.0, 2.0)
+		FABRICAS:
+			return clampf(carril, -5.0, 5.0)
 	return carril
 
 
 ## Sin banderas en la grieta
 func hueco(av: float, la: float) -> bool:
 	var tr := tramo_en(av)
+	if not tr.is_empty() and int(tr["tipo"]) in [CUEVA, CORNISA, FABRICAS]:
+		return true
 	if tr.is_empty() or int(tr["tipo"]) != ACANTILADO:
 		return false
 	return absf(av - (float(tr["ac"]) + la * float(tr["sesgo"]))) < float(tr["ancho"]) * 0.5 + 30.0

@@ -304,6 +304,15 @@ func _crear_visual(c: CocheSim) -> void:
 	var humos: Array = []
 	var marcas: Array = []
 	var nitros: Array = []
+	var reactores: Array = []
+	for pr in nodo.get_meta("reactores", []):
+		var mr := Marker3D.new()
+		mr.position = pr
+		nodo.add_child(mr)
+		var fr := Efectos.canonazo()
+		fr.amount = 30
+		add_child(fr)
+		reactores.append([fr, mr])
 	var canon: Array = []
 	if nodo.has_meta("boca_canon"):
 		var mb := Marker3D.new()
@@ -355,7 +364,7 @@ func _crear_visual(c: CocheSim) -> void:
 	var bases_ruedas: Array = []
 	for piv in nodo.get_meta("ruedas"):
 		bases_ruedas.append((piv as Node3D).position)
-	var v := {"nodo": nodo, "humos": humos, "marcas": marcas, "nitros": nitros, "canon": canon, "polvo": polvo, "giro_ruedas": 0.0, "marcador": marcador,
+	var v := {"nodo": nodo, "humos": humos, "marcas": marcas, "nitros": nitros, "canon": canon, "reactores": reactores, "polvo": polvo, "giro_ruedas": 0.0, "marcador": marcador,
 		"chorro": chorro, "bases_ruedas": bases_ruedas, "bidones": [], "pos_prev": c.pos, "vel_prev": Vector3.ZERO, "golpe_prev": 0.0,
 		"techo": float(nodo.get_meta("techo"))}
 	while visuales.size() <= c.jugador:
@@ -595,6 +604,8 @@ func _ruta(c: CocheSim) -> void:
 			if c.avance > float(tr["ac"]) - 170.0:
 				c.aviso_grieta = true
 				c.avisar("¡PRECIPICIO!  salta por la duna o cruza el puente", 2.2)
+	if not c.remoto:
+		_caida_cornisa(c)
 	if not c.remoto and absf(c.lateral) > Terreno.BORDE:
 		var t := terreno.ruta.direccion(c.avance)
 		var izq := Vector3(t.y, 0, -t.x)
@@ -850,6 +861,33 @@ func _arrastrar_ganchos(dt: float) -> void:
 		c.yaw = lerp_angle(c.yaw, o.yaw, k)
 
 
+## Si te caes al foso de la cornisa: 2 s cayendo y te ponen otra vez en la repisa, 25 m más atrás
+func _caida_cornisa(c: CocheSim) -> void:
+	var tm := terreno.tramos
+	tm.evaluar(c.pos.x, c.pos.z)
+	if tm.b_tipo != Tramos.CORNISA or tm.b_peso < 0.5:
+		c.set_meta("cayendo", 0.0)
+		return
+	var tr := tm.b_tr
+	var d := (tm.b_l - tm.centro_cornisa(tr, tm.b_a)) * float(tr["lado"])
+	if d < float(tr["ancho"]) * 0.5 + 4.0 or c.pos.y > terreno.altura(c.pos.x, c.pos.z) + 50.0:
+		return
+	var t_caida: float = float(c.get_meta("cayendo", 0.0)) + get_physics_process_delta_time()
+	c.set_meta("cayendo", t_caida)
+	if t_caida == get_physics_process_delta_time() and c.es_jugador:
+		c.avisar("¡AL FOSO!", 2.0)
+	if t_caida > 2.0:
+		var a_vuelta: float = maxf(float(tr["a0"]), tm.b_a - 25.0)
+		var lc := tm.centro_cornisa(tr, a_vuelta) - float(tr["lado"]) * 1.5
+		var q := terreno.ruta.punto(a_vuelta, lc)
+		c.pos = Vector3(q.x, terreno.altura(q.x, q.y) + 0.6, q.y)
+		c.vel = Vector3.ZERO
+		var dir := terreno.ruta.direccion(a_vuelta)
+		c.yaw = atan2(dir.x, dir.y)
+		c.danar(1.0)
+		c.set_meta("cayendo", 0.0)
+
+
 func _luz_cueva(dt: float) -> void:
 	var dentro := 0.0
 	for c: CocheSim in jugadores_coches:
@@ -860,7 +898,7 @@ func _luz_cueva(dt: float) -> void:
 		if tm.b_tipo == Tramos.CUEVA:
 			var tr := tm.b_tr
 			var f: float = tr["f"]
-			if tm.b_a > float(tr["a0"]) + f * 0.75 and tm.b_a < float(tr["a1"]) - f * 0.75 and absf(tm.b_l) < float(tr["ancho"]) * 0.5 + 6.0:
+			if tm.b_a > float(tr["a0"]) + f - 6.0 and tm.b_a < float(tr["a1"]) - f + 6.0 and absf(tm.b_l) < float(tr["ancho"]) * 0.5 + 7.0:
 				dentro = 1.0
 		break
 	clima.interior = move_toward(clima.interior, dentro, dt * 1.5)
@@ -977,6 +1015,10 @@ func _process(dt: float) -> void:
 			cad.global_transform = Transform3D(Basis.looking_at((p1 - p0) / largo_c, Vector3.UP).scaled(Vector3(1, 1, largo_c)), (p0 + p1) * 0.5)
 		elif v.has("cadena"):
 			(v["cadena"] as MeshInstance3D).visible = false
+		for rx in v.get("reactores", []):
+			var pr2: GPUParticles3D = rx[0]
+			pr2.global_position = (rx[1] as Marker3D).global_position
+			pr2.emitting = c.volando
 		var cn: Array = v.get("canon", [])
 		if not cn.is_empty():
 			var boca := (cn[2] as Marker3D).global_position

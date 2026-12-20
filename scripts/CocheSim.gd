@@ -452,7 +452,7 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	var f_mot := potencia_w() / maxf(v, 2.5)
 	# cuestas de arena blanda: sin caballos las ruedas escarban y no sube (dunas gigantes)
 	var cuesta := h_del - h
-	if cuesta > 0.2 and s > 0.3:
+	if cuesta > 0.2 and s > 0.3 and not bool(st.get("trepa", false)):
 		var pw := potencia_w() / masa
 		var req := 35.0 + 330.0 * (cuesta - 0.2)
 		f_trac *= lerpf(1.0, clampf(pow(pw / req, 1.5), 0.12, 1.0), clampf((s - 0.3) / 0.4, 0.0, 1.0))
@@ -473,7 +473,8 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 			acc -= minf(f_mot, f_trac) * 0.5 * fr / masa
 	# pendiente
 	var pend := h_del - h
-	acc -= G * pend / sqrt(1.0 + pend * pend)
+	# orugas trepadoras: los tacos se clavan y la cuesta casi no frena
+	acc -= G * pend / sqrt(1.0 + pend * pend) * (0.35 if bool(st.get("trepa", false)) and pend > 0.0 else 1.0)
 	vf += acc * dt
 	# resistencias: aire, rodadura y arena blanda
 	var cda_ef := float(st["cda"]) * (1.0 - clampf(float(st.get("rebufo", 0.0)), 0.0, 0.7) if en_rebufo else 1.0)
@@ -558,7 +559,8 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	var h2 := t.altura(nx, nz)
 	# pared (desfiladero, grieta, montaña): no se trepa, se rebota
 	var paso := Vector2(vel.x, vel.z).length() * dt
-	if h2 - h > maxf(0.45, paso * 1.3):
+	var tope_pared := maxf(1.6, paso * 4.0) if bool(st.get("trepa", false)) else maxf(0.45, paso * 1.3)
+	if h2 - h > tope_pared or t.tramos.choca_barrera(pos.x, pos.z, nx, nz):
 		_chocar_pared(t, nx, nz)
 		nx = pos.x
 		nz = pos.z
@@ -621,9 +623,13 @@ func _paso_aire(dt: float, t: Terreno, viento: Vector2) -> void:
 	vel.y -= G * dt * (1.0 - (clampf(float(st.get("planeo", 0.0)), 0.0, 0.8) if vel.y < 0.0 else 0.0))
 	# kit de avioneta: con gas pisado vuela unos segundos por salto (sustentación + empuje de la hélice)
 	volando = false
-	if vuelo_t > 0.0 and gas > 0.1 and motor_on and volcado_t <= 0.0:
+	var libre := bool(st.get("vuelo_libre", false)) and combustible > 0.0
+	if (vuelo_t > 0.0 or libre) and gas > 0.1 and motor_on and volcado_t <= 0.0:
 		volando = true
 		vuelo_t -= dt
+		if libre:
+			# reactores: vuelo sin límite pero gastan 10 veces más
+			combustible = maxf(0.0, combustible - float(st["consumo"]) * gas * 9.0 * dt)
 		vel.y += G * dt * 1.12
 		vel.y = minf(vel.y, 3.5)
 		var fz := Vector3(base.z.x, 0.0, base.z.z).normalized()
@@ -701,6 +707,9 @@ func _chocar_pared(t: Terreno, x: float, z: float) -> void:
 	var gx := t.altura(x + 1.0, z) - t.altura(x - 1.0, z)
 	var gz := t.altura(x, z + 1.0) - t.altura(x, z - 1.0)
 	var n := Vector2(-gx, -gz)
+	if t.tramos.normal_barrera != Vector2.ZERO:
+		n = t.tramos.normal_barrera
+		t.tramos.normal_barrera = Vector2.ZERO
 	if n.length() < 0.001:
 		n = Vector2(-vel.x, -vel.z)
 	if n.length() < 0.001:

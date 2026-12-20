@@ -379,7 +379,7 @@ static func _cuerpo(s: SurfaceTool, cfg: Dictionary, detalle: bool) -> Dictionar
 		esc.append(e + Vector3(0, sube, 0))
 	info["escapes"] = esc
 	var rt: String = info.get("rueda_tipo", "normal")
-	if rt == "oruga" or rt == "oruga_g" or rt == "ninguna" or rt == "falda":
+	if rt == "oruga" or rt == "oruga_g" or rt == "oruga_t" or rt == "ninguna" or rt == "falda":
 		info["ruedas_visibles"] = false
 		var zs: Array = []
 		for p in ruedas:
@@ -389,6 +389,28 @@ static func _cuerpo(s: SurfaceTool, cfg: Dictionary, detalle: bool) -> Dictionar
 		for lado in [-1.0, 1.0]:
 			var xo: float = absf(ruedas[0].x) * lado
 			if rt == "falda":
+				continue
+			if rt == "oruga_t":
+				# oruga en cuña: rueda motriz enorme detrás, rueda pequeña delante, tacos de acero
+				var rg2 := r * 1.55
+				var rp2 := r * 0.6
+				var zt := z0 + rg2 * 0.5
+				var zd := z1 - rp2 * 0.3
+				ModeloCoche._tubo(s, Vector3(xo - lado * 0.3, rg2, zt), Vector3(xo + lado * 0.3, rg2, zt), rg2, rg2, Color(0.12, 0.12, 0.11))
+				ModeloCoche._tubo(s, Vector3(xo - lado * 0.3, rp2, zd), Vector3(xo + lado * 0.3, rp2, zd), rp2, rp2, Color(0.12, 0.12, 0.11))
+				ModeloCoche._tubo(s, Vector3(xo + lado * 0.31, rg2, zt), Vector3(xo + lado * 0.36, rg2, zt), rg2 * 0.55, rg2 * 0.55, Color(0.8, 0.55, 0.1))
+				ModeloCoche._tubo(s, Vector3(xo + lado * 0.31, rp2, zd), Vector3(xo + lado * 0.36, rp2, zd), rp2 * 0.55, rp2 * 0.55, Color(0.8, 0.55, 0.1))
+				# banda de arriba y de abajo uniendo las dos ruedas
+				for yy in [[rg2 * 2.0 - 0.06, rp2 * 2.0 - 0.06], [0.06, 0.06]]:
+					var pa := Vector3(xo, yy[0], zt)
+					var pb := Vector3(xo, yy[1], zd)
+					ModeloCoche._quad(s, pa + Vector3(-0.3, 0, 0), pa + Vector3(0.3, 0, 0), pb + Vector3(0.3, 0, 0), pb + Vector3(-0.3, 0, 0), Color(0.14, 0.14, 0.13), (pa + pb) * 0.5 + Vector3(0, -1 if yy[0] > 1.0 else 1, 0))
+				var kz := zt
+				while kz < zd:
+					var kk := (kz - zt) / maxf(0.01, zd - zt)
+					ModeloCoche.bloque(s, Vector3(xo, 0.05, kz), Vector3(0.64, 0.12, 0.14), Color(0.5, 0.5, 0.52))
+					ModeloCoche.bloque(s, Vector3(xo, lerpf(rg2 * 2.0, rp2 * 2.0, kk), kz), Vector3(0.64, 0.12, 0.14), Color(0.5, 0.5, 0.52))
+					kz += 0.38
 				continue
 			if rt == "oruga_g":
 				# oruga de excavadora minera: ancha, alta y con zapatas enormes
@@ -909,6 +931,8 @@ static func construir(cfg: Dictionary, col_jugador := Color(-1, 0, 0)) -> Node3D
 	raiz.set_meta("puntas", puntas)
 	if info.has("boca_canon"):
 		raiz.set_meta("boca_canon", info["boca_canon"])
+	if info.has("reactores"):
+		raiz.set_meta("reactores", info["reactores"])
 	raiz.set_meta("techo", info["techo"])
 	return raiz
 
@@ -933,7 +957,7 @@ static func _firma_locuras(niv: Dictionary) -> String:
 	return f
 
 
-const LOCURAS_VISIBLES := ["canon_propulsor", "gancho", "alas_avion", "kit_avioneta", "pack_electrico", "monster", "chimenea", "turbo_gigante", "cohete_feria", "helice", "butano", "pala", "alas", "sofa", "nitro_lejia", "cuernos",
+const LOCURAS_VISIBLES := ["alas_propulsor", "canon_propulsor", "gancho", "alas_avion", "kit_avioneta", "pack_electrico", "monster", "chimenea", "turbo_gigante", "cohete_feria", "helice", "butano", "pala", "alas", "sofa", "nitro_lejia", "cuernos",
 	"vela", "altavoces", "jacuzzi", "reaccion", "pinchos", "trampolin", "cabra", "lavadora", "muelle_gigante", "defensa", "faros_rally", "blindado",
 	"pack_carbon", "pack_vapor", "remolque_gasolina", "remolcador", "bola_demolicion", "ventilador", "ancla", "globo", "antena", "gatito",
 	"organo", "rodillo", "dinosaurio", "confeti", "rueda_gigante", "nevera", "escoba", "radar_rally"]
@@ -1122,7 +1146,8 @@ static func _locuras4(s: SurfaceTool, cfg: Dictionary, info: Dictionary) -> void
 	var base: float = float(info.get("sube", 0.0)) + float(info.get("radio_base", 0.4)) + 0.1
 	var alu := Color(0.78, 0.8, 0.82)
 	var avioneta := int(niv.get("kit_avioneta", 0)) > 0
-	if int(niv.get("alas_avion", 0)) > 0 or avioneta:
+	var reactores := int(niv.get("alas_propulsor", 0)) > 0
+	if int(niv.get("alas_avion", 0)) > 0 or avioneta or reactores:
 		# alas largas a media altura con alerones y luces de punta
 		var ya := base + (techo - base) * 0.45
 		for lado in [-1.0, 1.0]:
@@ -1130,6 +1155,16 @@ static func _locuras4(s: SurfaceTool, cfg: Dictionary, info: Dictionary) -> void
 			bloque(s, Vector3(xa, ya, 0.1), Vector3(3.2, 0.1, 1.3), alu, 0.35, 0.0, 0.0)
 			bloque(s, Vector3(xa + lado * 0.5, ya, -0.6), Vector3(1.6, 0.06, 0.25), Color(0.7, 0.15, 0.1))
 			bloque(s, Vector3(lado * (ancho * 0.5 + 3.2), ya, 0.2), Vector3(0.08, 0.12, 0.25), Color(0.1, 0.9, 0.2) if lado > 0 else Color(0.95, 0.1, 0.1))
+			if reactores:
+				# reactor colgado bajo cada ala
+				var xr: float = lado * (ancho * 0.5 + 1.3)
+				_tubo(s, Vector3(xr, ya - 0.45, 0.9), Vector3(xr, ya - 0.45, -1.0), 0.38, 0.3, Color(0.55, 0.57, 0.6))
+				_tubo(s, Vector3(xr, ya - 0.45, 0.92), Vector3(xr, ya - 0.45, 0.9), 0.3, 0.3, Color(0.08, 0.08, 0.1))
+				_tubo(s, Vector3(xr, ya - 0.45, -1.0), Vector3(xr, ya - 0.45, -1.15), 0.26, 0.22, Color(0.25, 0.25, 0.27))
+				bloque(s, Vector3(xr, ya - 0.2, 0.0), Vector3(0.12, 0.3, 0.9), Color(0.55, 0.57, 0.6))
+				if not info.has("reactores"):
+					info["reactores"] = []
+				(info["reactores"] as Array).append(Vector3(xr, ya - 0.45, -1.2))
 	if avioneta:
 		# hélice delante, cola con timón detrás
 		var zp := largo * 0.5 + 0.25

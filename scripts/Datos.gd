@@ -524,6 +524,9 @@ const NIVELES := [
 	{"id": "gancho", "sec": "LOCURAS", "nombre": "Gancho con cadena", "icono": "tecnico", "max": 1, "base": 4500, "peso": 60, "ia": 0.0, "raro": true,
 		"muy_raro": true, "prob": 0.01, "fx": {"gancho": 1.0},
 		"desc": "Botón GANCHO: dispara la cadena al coche que tengas delante (hasta 40 m) y te quedas enganchado detrás, a su velocidad, hasta 8 s. Otra pulsación te suelta."},
+	{"id": "alas_propulsor", "sec": "AERO", "nombre": "Alas con reactores", "icono": "aleron", "max": 1, "base": 12000, "peso": 260, "ia": 0.0, "raro": true,
+		"muy_raro": true, "prob": 0.02, "excluye": ["alas_avion", "kit_avioneta"], "fx": {"planeo": 1.6, "aire_giro": 2.2, "vuelo_libre": 1.0, "cda_x": 1.15},
+		"desc": "Alas con dos reactores: tras cualquier salto VUELAS sin límite mientras pises el gas y giras en el aire. En el aire gasta 10 veces más combustible."},
 	# eléctrico: baterías en vez de gasolina
 	{"id": "pack_electrico", "sec": "GASOLINA", "nombre": "Pack Eléctrico", "icono": "deposito", "max": 1, "base": 1500, "peso": 90, "ia": 0.05, "raro": true,
 		"excluye": ["pack_carbon", "pack_vapor"], "fx": {"electrico": 1.0},
@@ -534,7 +537,7 @@ const NIVELES := [
 ## Suma de los efectos de todas las piezas con "fx" (mejoras de una pieza y piezas de motor)
 const FX_SUMA := ["hp", "susp", "umbral", "dep_l", "carga", "planeo", "giro", "bajos", "salto", "rebufo", "salida",
 	"regen", "fiab", "solar", "aire_giro", "luz_gasto", "luz_ancha", "carbon", "vapor", "rampa",
-	"nitro", "nitro_cargas", "vuelo", "electrico", "gancho"]
+	"nitro", "nitro_cargas", "vuelo", "electrico", "gancho", "vuelo_libre"]
 
 
 func locuras_fx(cfg: Dictionary) -> Dictionary:
@@ -615,6 +618,11 @@ const RUEDAS := [
 		"desc": "Toberas de fuego por debajo y ni una rueda: nada que pinchar ni que pesar. Gasta un 25 % más."},
 	{"id": "oruga_gigante", "nombre": "Orugas gigantes", "duro": 1.6, "arena": 2.3, "desgaste": 0.3, "vel": 360.0, "visual": "oruga_g", "top_x": 0.6, "barro": 0.25,
 		"peso": 150, "precio": 2600, "raro": true, "desc": "Orugas de excavadora minera. Agarre absurdo en todo, pesan muchísimo y la punta baja un 40 %."},
+	{"id": "oruga_ligera", "nombre": "Orugas ligeras de goma", "duro": 1.25, "arena": 1.7, "desgaste": 0.5, "vel": 330.0, "visual": "oruga", "top_x": 0.9,
+		"barro": 0.4, "peso": 45, "precio": 1400, "raro": true, "desc": "Orugas de goma de máquina pequeña: buen agarre, poco peso y casi sin perder punta."},
+	{"id": "oruga_trepadora", "nombre": "Orugas trepadoras", "duro": 2.2, "arena": 2.8, "desgaste": 0.35, "vel": 300.0, "visual": "oruga_t", "top_x": 0.65,
+		"trepa": true, "barro": 0.2, "peso": 120, "precio": 3400, "raro": true,
+		"desc": "Rueda enorme detrás y pequeña delante, con tacos de acero: agarre brutal. Sube cuestas casi verticales y paredes que pararían a cualquiera."},
 	{"id": "tren", "nombre": "Ruedas de tren", "duro": 1.35, "arena": 0.35, "desgaste": 0.08, "vel": 600.0, "visual": "tren", "top_x": 1.15,
 		"peso": 60, "precio": 1800, "raro": true, "desc": "Acero macizo con pestaña: +15 % de punta y no se gastan. En la arena blanda se hunden."},
 	{"id": "colchon", "nombre": "Falda de aerodeslizador", "duro": 0.6, "arena": 1.7, "desgaste": 0.0, "vel": 300.0, "visual": "falda",
@@ -671,16 +679,16 @@ const PROB_ARMA := 0.025
 const MAPAS := [
 	{"id": "erg", "nombre": "Gran Erg", "erg": Color(0.76, 0.53, 0.3), "cara": Color(0.62, 0.41, 0.21), "ham": Color(0.66, 0.52, 0.38),
 		"fesh": Color(0.86, 0.74, 0.56), "chott": Color(0.8, 0.74, 0.64), "mancha1": Color(0.86, 0.42, 0.2), "mancha2": Color(0.93, 0.8, 0.52),
-		"roca": Color(1, 1, 1), "bruma": Color(0.85, 0.75, 0.62), "fondo": Color(0.78, 0.5, 0.26), "zonas": [1, 2, 3, 4, 5, 6, 8, 9]},
+		"roca": Color(1, 1, 1), "bruma": Color(0.85, 0.75, 0.62), "fondo": Color(0.78, 0.5, 0.26), "zonas": [1, 2, 3, 10, 4, 5, 6, 11, 8, 9]},
 	{"id": "salinas", "nombre": "Salinas Blancas", "erg": Color(0.74, 0.7, 0.63), "cara": Color(0.62, 0.57, 0.5), "ham": Color(0.68, 0.66, 0.62),
 		"fesh": Color(0.8, 0.78, 0.73), "chott": Color(0.82, 0.81, 0.78), "mancha1": Color(0.72, 0.6, 0.52), "mancha2": Color(0.84, 0.83, 0.8),
-		"roca": Color(1.05, 0.95, 0.95), "bruma": Color(0.9, 0.9, 0.92), "fondo": Color(0.72, 0.62, 0.6), "zonas": [2, 3, 5, 6, 8, 9]},
+		"roca": Color(1.05, 0.95, 0.95), "bruma": Color(0.9, 0.9, 0.92), "fondo": Color(0.72, 0.62, 0.6), "zonas": [2, 3, 11, 5, 6, 8, 10, 9]},
 	{"id": "canon_rojo", "nombre": "Cañón Rojo", "erg": Color(0.72, 0.36, 0.2), "cara": Color(0.58, 0.26, 0.13), "ham": Color(0.62, 0.38, 0.25),
 		"fesh": Color(0.8, 0.5, 0.32), "chott": Color(0.74, 0.5, 0.4), "mancha1": Color(0.7, 0.24, 0.12), "mancha2": Color(0.86, 0.56, 0.34),
-		"roca": Color(1.1, 0.8, 0.7), "bruma": Color(0.88, 0.62, 0.48), "fondo": Color(0.62, 0.28, 0.15), "zonas": [4, 3, 6, 2, 8, 5]},
+		"roca": Color(1.1, 0.8, 0.7), "bruma": Color(0.88, 0.62, 0.48), "fondo": Color(0.62, 0.28, 0.15), "zonas": [4, 10, 3, 6, 2, 11, 8, 5]},
 	{"id": "negro", "nombre": "Desierto Negro", "erg": Color(0.3, 0.28, 0.27), "cara": Color(0.2, 0.19, 0.19), "ham": Color(0.36, 0.33, 0.31),
 		"fesh": Color(0.42, 0.4, 0.38), "chott": Color(0.55, 0.52, 0.48), "mancha1": Color(0.4, 0.22, 0.16), "mancha2": Color(0.5, 0.48, 0.45),
-		"roca": Color(0.55, 0.52, 0.52), "bruma": Color(0.62, 0.6, 0.6), "fondo": Color(0.25, 0.23, 0.23), "zonas": [1, 3, 5, 6, 9, 2, 8]},
+		"roca": Color(0.55, 0.52, 0.52), "bruma": Color(0.62, 0.6, 0.6), "fondo": Color(0.25, 0.23, 0.23), "zonas": [1, 11, 3, 5, 10, 6, 9, 2, 8]},
 ]
 
 
@@ -892,6 +900,53 @@ func niv_propios(ranura: Dictionary) -> Array:
 	return np
 
 
+## Qué hace y dónde va lo que ofrece la chatarrería (texto para el panel de detalle)
+func describir_oferta(o: Dictionary) -> String:
+	var ref := str(o["ref"])
+	match str(o["tipo"]):
+		"motor":
+			var m := motor(ref)
+			var extra := ""
+			if m.has("top_x"):
+				extra += " · +%d %% de punta" % int(round((float(m["top_x"]) - 1.0) * 100.0))
+			if m.has("control"):
+				extra += " · control %d %%" % int(float(m["control"]) * 100.0)
+			return "VA EN: MOTOR (se guarda y lo montas tú)\n%d CV · %d slots · %d kg · consumo x%.1f%s\n%s" % [
+				int(m["hp"]), int(m["slots"]), int(m["peso"]), float(m["consumo"]), extra, str(m.get("desc", ""))]
+		"carroceria":
+			var c := carroceria(ref)
+			return "VA EN: CARROCERÍA (se guarda y la montas tú)\n%d kg · aerodinámica %.2f · estabilidad %.1f · arena %.2f\n%s" % [
+				int(c["peso"]), float(c["cda"]), float(c["estab"]), float(c["arena"]), str(c.get("desc", ""))]
+		"ruedas":
+			var r := ruedas(ref)
+			return "VA EN: RUEDAS (se guardan y las montas tú)\nagarre duro %.2f · arena %.2f · hasta %d km/h · %d kg · desgaste x%.2f\n%s" % [
+				float(r["duro"]), float(r["arena"]), int(r["vel"]), int(r["peso"]), float(r["desgaste"]), str(r.get("desc", ""))]
+		"pieza":
+			var p := pieza(ref)
+			return "VA EN: MOTOR · un slot libre (queda en el inventario)\n%s" % str(p.get("desc", p.get("nombre", "")))
+		"nivel":
+			var n := nivel_def(ref)
+			var efectos: Array = []
+			var nombres := {"hp": "potencia", "top_x": "punta", "consumo": "consumo", "planeo": "planeo", "aire_giro": "giro en el aire",
+				"nitro": "nitro", "arena_x": "agarre en arena", "duro_x": "agarre en duro", "cda_x": "resistencia al aire", "calor": "calor del motor",
+				"humo": "humo", "salida": "salida", "susp": "suspensión", "fiab": "fiabilidad", "choque": "golpe a rivales", "blindaje": "blindaje"}
+			for k in (n.get("fx", {}) as Dictionary).keys():
+				if nombres.has(k):
+					var vv := float(n["fx"][k])
+					if k in FX_SUMA:
+						efectos.append("%s %+d %%" % [nombres[k], int(round(vv * 100.0))])
+					else:
+						efectos.append("%s x%.2f" % [nombres[k], vv])
+			return "VA EN: %s (se guarda y la montas tú) · %+d kg\n%s%s" % [str(n.get("sec", "")), int(n.get("peso", 0)),
+				(" · ".join(efectos) + "\n") if not efectos.is_empty() else "", str(n.get("desc", ""))]
+		"arma":
+			var a := arma(ref)
+			return "VA EN: ARMAS (menú secreto)\n%s" % str(a.get("desc", a.get("nombre", "")))
+		"tecnico":
+			return "Desbloquea el DESGUACE: quitar asientos, moqueta y demás para aligerar el coche."
+	return ""
+
+
 ## ¿Ya tienes lo que ofrece la chatarrería? (las piezas de motor se pueden repetir)
 func tiene_oferta(ranura: Dictionary, o: Dictionary) -> bool:
 	var ref := str(o["ref"])
@@ -1071,6 +1126,7 @@ func stats(cfg: Dictionary) -> Dictionary:
 		"energia": energia, "kg_litro": 0.35 if electrico else 0.75,
 		"nitro": float(lx["nitro"]), "nitro_cargas": int(lx["nitro_cargas"]), "vuelo": float(lx["vuelo"]),
 		"flota": bool(r.get("flota", false)), "autorep": int(niv.get("autorreparacion", 0)), "barro_k": float(r.get("barro", 1.0)), "gancho": float(lx["gancho"]) > 0.0,
+		"trepa": bool(r.get("trepa", false)), "vuelo_libre": float(lx["vuelo_libre"]) > 0.0,
 		"pincha": bool(r.get("pincha", false)), "sin_ruedas": str(r.get("visual", "")) == "ninguna", "rampa": float(lx["rampa"]) > 0.0,
 		"humo": (0.5 + 1.0 / (1.0 + hp / 40.0)) * float(pot["humo_k"]),
 		"tono": float(motor(cfg["motor"])["tono"]),

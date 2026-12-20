@@ -344,7 +344,7 @@ func _construir_items() -> void:
 						else:
 							pide_chatarra.emit(oid),
 					{"puede": vendido == "" and not ya_tuyo and dinero >= int(o["precio"]), "col_icono": Color(1, 0.4, 0.3) if o["tipo"] == "arma" else Color(0.85, 0.7, 0.5),
-						"desc": "Cada carrera llegan 4 cosas raras (motores, piezas, ruedas, locuras...). Lo que compras aquí queda desbloqueado en la tienda."}))
+						"desc": Datos.describir_oferta(o)}))
 		"DESGUACE":
 			var q: Array = cfg["quitado"]
 			for p in Datos.QUITABLES:
