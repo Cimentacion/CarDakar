@@ -254,9 +254,6 @@ const NIVELES := [
 	{"id": "beadlock", "sec": "RUEDAS", "nombre": "Llantas beadlock", "icono": "llanta", "max": 1, "base": 240, "peso": 10, "ia": 0.3, "raro": false,
 		"fx": {"blindaje": 0.8, "arena_x": 1.05},
 		"desc": "La goma no se sale aunque vayas desinflado."},
-	{"id": "cadenas", "sec": "RUEDAS", "nombre": "Cadenas de nieve", "icono": "rueda", "max": 1, "base": 120, "peso": 18, "ia": 0.06, "raro": true,
-		"fx": {"arena_x": 1.2, "duro_x": 0.9, "top_x": 0.85},
-		"desc": "En el desierto. Muerden la arena y te frenan en lo duro."},
 	{"id": "autorreparables", "sec": "RUEDAS", "nombre": "Ruedas que se reparan solas", "icono": "rueda", "max": 1, "base": 900, "peso": 6, "ia": 0.06, "raro": true,
 		"fx": {"regen": 0.03},
 		"desc": "Tecnología militar robada: los pinchazos se cierran solos poco a poco."},
@@ -420,12 +417,68 @@ const NIVELES := [
 		"fx": {"luz": 2.4, "luz_ancha": 0.6}, "desc": "Un foco de helicóptero en el techo: lejos y ancho."},
 	{"id": "luces_feria", "sec": "CARROCERÍA", "nombre": "Luces de feria", "icono": "carroceria", "max": 1, "base": 150, "peso": 6, "ia": 0.06, "raro": true,
 		"fx": {"luz": 1.0, "premio_x": 1.1}, "desc": "Bombillas de colores por todo el coche. Alumbran poco, pero el público lo flipa (+10 % de premio)."},
+	# ---- ENERGÍAS ALTERNATIVAS (chatarrería): cambian la gasolina por otra cosa
+	{"id": "pack_carbon", "sec": "GASOLINA", "nombre": "Pack Carbón", "icono": "deposito", "max": 1, "base": 900, "peso": 380, "ia": 0.04, "raro": true,
+		"excluye": ["pack_vapor"], "fx": {"carbon": 1.0, "hp": 0.35, "calor": 1.5, "humo": 6.0},
+		"desc": "Remolque de carbón y un fogonero echando paladas sin parar. Pesa una barbaridad pero empuja más. Usa sacos de carbón en vez de gasolina, calienta el motor y de noche alumbra alrededor."},
+	{"id": "pack_vapor", "sec": "GASOLINA", "nombre": "Pack Vapor", "icono": "deposito", "max": 1, "base": 1300, "peso": 160, "ia": 0.04, "raro": true,
+		"excluye": ["pack_carbon"], "fx": {"vapor": 1.0, "hp": 0.15},
+		"desc": "Caldera y tuberías por todo el coche. Combustible infinito, pero la presión sube: al llegar al máximo te paras 5 s soltando vapor. Si vuelcas, la caldera revienta y sales volando."},
+	{"id": "remolque_gasolina", "sec": "GASOLINA", "nombre": "Remolque cisterna de 500 L", "icono": "deposito", "max": 1, "base": 1500, "peso": 320, "ia": 0.04, "raro": true,
+		"fx": {"dep_l": 500.0, "cda_x": 1.1}, "desc": "Una cisterna enganchada directamente al motor: 500 litros más. Nunca te quedarás tirado (pesa lo suyo)."},
+	{"id": "remolcador", "sec": "CARROCERÍA", "nombre": "Parachoques remolcador", "icono": "bajos", "max": 1, "base": 650, "peso": 70, "ia": 0.05, "raro": true,
+		"fx": {"rampa": 1.0}, "desc": "Una cuña delante: si alcanzas a uno corriendo, lo levantas y sale despedido hacia atrás o a un lado."},
+	# ---- RAREZAS DEL CHATARRERO
+	{"id": "asiento_eyectable", "sec": "CHASIS", "nombre": "Asiento eyectable", "icono": "jaula", "max": 1, "base": 400, "peso": 15, "ia": 0.04, "raro": true,
+		"fx": {"vuelco_x": 0.25}, "desc": "Si vuelcas, sales disparado, te recolocas y vuelves al coche en un momento."},
+	{"id": "bola_demolicion", "sec": "LOCURAS", "nombre": "Bola de demolición", "icono": "lastre", "max": 1, "base": 700, "peso": 400, "ia": 0.04, "raro": true,
+		"fx": {"choque": 3.0, "umbral": 1.0, "cda_x": 1.1}, "desc": "Una grúa con su bola colgando. Al que tocas lo mandas lejos."},
+	{"id": "radar_rally", "sec": "CHASIS", "nombre": "Radar de copiloto", "icono": "volante", "max": 1, "base": 300, "peso": 4, "ia": 0.04, "raro": true,
+		"fx": {"giro": 0.3, "baile_x": 0.7}, "desc": "Te canta las curvas antes de verlas: el coche va más fino."},
+	{"id": "iman", "sec": "CARROCERÍA", "nombre": "Imán de chatarrería", "icono": "carroceria", "max": 1, "base": 350, "peso": 90, "ia": 0.04, "raro": true,
+		"fx": {"choque": 1.5, "premio_x": 1.1}, "desc": "Por el camino se le pega chatarra que luego vendes (+10 % de premio)."},
+	{"id": "gatito", "sec": "CARROCERÍA", "nombre": "Gatito en el salpicadero", "icono": "carroceria", "max": 1, "base": 60, "peso": 3, "ia": 0.06, "raro": true,
+		"fx": {"premio_x": 1.05, "baile_x": 0.9}, "desc": "Te relaja. Conduces mejor y en las fotos sales más simpático."},
+	{"id": "ventilador", "sec": "AERO", "nombre": "Ventilador de granja", "icono": "carenado", "max": 1, "base": 220, "peso": 40, "ia": 0.04, "raro": true,
+		"fx": {"frio": 2.0, "cda_x": 1.05}, "desc": "Un ventilador enorme apuntando al motor: casi imposible calentarlo."},
+	{"id": "paneles_nave", "sec": "AERO", "nombre": "Paneles de nave espacial", "icono": "carenado", "max": 1, "base": 1200, "peso": 30, "ia": 0.03, "raro": true,
+		"fx": {"cda_x": 0.8, "viento_x": 1.3}, "desc": "Chapa de una nave estrellada: corta el aire (−20 %), pero el viento te zarandea."},
+	{"id": "rueda_gigante", "sec": "RUEDAS", "nombre": "Rueda de repuesto de camión", "icono": "rueda", "max": 1, "base": 120, "peso": 60, "ia": 0.04, "raro": true,
+		"fx": {"blindaje": 0.8}, "desc": "Atada atrás como escudo: los golpes te hacen menos."},
+	{"id": "ancla", "sec": "CHASIS", "nombre": "Ancla de barco", "icono": "lastre", "max": 1, "base": 180, "peso": 150, "ia": 0.04, "raro": true,
+		"fx": {"freno_x": 3.0, "umbral": 0.8}, "desc": "Frenas como si tiraras el ancla. Porque la tiras."},
+	{"id": "globo", "sec": "LOCURAS", "nombre": "Globo aerostático", "icono": "aleron", "max": 1, "base": 600, "peso": 50, "ia": 0.03, "raro": true,
+		"fx": {"planeo": 0.6, "viento_x": 2.0, "salto": 0.3}, "desc": "Atado al techo: en los saltos flotas como una pluma. Con viento, a ver dónde acabas."},
+	{"id": "confeti", "sec": "LOCURAS", "nombre": "Cañón de confeti", "icono": "torreta", "max": 1, "base": 250, "peso": 20, "ia": 0.04, "raro": true,
+		"fx": {"premio_x": 1.25}, "desc": "Cada vez que adelantas, confeti. El público te adora: +25 % de premio."},
+	{"id": "nevera", "sec": "CARROCERÍA", "nombre": "Mini nevera conectada al motor", "icono": "deposito", "max": 1, "base": 140, "peso": 25, "ia": 0.04, "raro": true,
+		"fx": {"frio": 1.4, "premio_x": 1.05}, "desc": "Enfría el motor y las cervezas. Vendes alguna en meta."},
+	{"id": "escoba", "sec": "LOCURAS", "nombre": "Escoba de bruja", "icono": "aleron", "max": 1, "base": 666, "peso": 5, "ia": 0.03, "raro": true,
+		"fx": {"top_x": 1.06, "baile_x": 1.2}, "desc": "Nadie sabe cómo, pero corres un 6 % más. El coche va un poco nervioso."},
+	{"id": "antena", "sec": "CARROCERÍA", "nombre": "Antena de radioaficionado", "icono": "carroceria", "max": 1, "base": 90, "peso": 8, "ia": 0.05, "raro": true,
+		"fx": {"giro": 0.2, "premio_x": 1.05}, "desc": "Escuchas a los demás pilotos. Sabes por dónde ir."},
+	{"id": "cama_elastica", "sec": "CHASIS", "nombre": "Muelles de cama elástica", "icono": "muelle", "max": 1, "base": 320, "peso": 30, "ia": 0.04, "raro": true,
+		"fx": {"salto": 1.3, "bajos": 1.5}, "desc": "Cada bache es un trampolín. Saltas muchísimo."},
+	{"id": "aceite_freir", "sec": "GASOLINA", "nombre": "Depósito de aceite de freír", "icono": "garrafa", "max": 1, "base": 100, "peso": 10, "ia": 0.05, "raro": true,
+		"fx": {"consumo": 0.7, "humo": 3.0, "hp": -0.05}, "desc": "Biodiésel del bar de la esquina: gasta un 30 % menos y huele a churros."},
+	{"id": "caja_negra", "sec": "CARROCERÍA", "nombre": "Caja negra de avión", "icono": "carroceria", "max": 1, "base": 450, "peso": 40, "ia": 0.03, "raro": true,
+		"fx": {"blindaje": 0.7, "fuga_x": 0.6}, "desc": "Lo que sobrevive a todo: el coche aguanta mejor los golpes."},
+	{"id": "organo", "sec": "LOCURAS", "nombre": "Escape de órgano de iglesia", "icono": "escape", "max": 1, "base": 380, "peso": 45, "ia": 0.04, "raro": true,
+		"fx": {"humo": 2.0, "hp": 0.08, "premio_x": 1.08}, "desc": "Ocho tubos que suenan a misa. +8 % de potencia y la gente aplaude."},
+	{"id": "rodillo", "sec": "LOCURAS", "nombre": "Rodillo de apisonadora", "icono": "bajos", "max": 1, "base": 480, "peso": 350, "ia": 0.04, "raro": true,
+		"fx": {"choque": 2.0, "atasco_x": 0.5, "top_x": 0.85}, "desc": "Allana la arena delante de ti: casi no te atascas, pero vas más lento."},
+	{"id": "dinosaurio", "sec": "LOCURAS", "nombre": "Dinosaurio hinchable", "icono": "carroceria", "max": 1, "base": 75, "peso": 6, "ia": 0.05, "raro": true,
+		"fx": {"cda_x": 1.15, "premio_x": 1.12}, "desc": "Un T-Rex hinchable de tres metros en el techo. Frena con el aire, pero los niños lo adoran."},
+	{"id": "bocina_barco", "sec": "LOCURAS", "nombre": "Bocina de transatlántico", "icono": "escape", "max": 1, "base": 210, "peso": 25, "ia": 0.04, "raro": true,
+		"fx": {"choque": 1.3, "rebufo": 0.3}, "desc": "Los de delante se apartan del susto: te pegas a su rebufo y empujas mejor."},
+	{"id": "cohete_botella", "sec": "LOCURAS", "nombre": "Cohetes de botella", "icono": "cohete", "max": 1, "base": 160, "peso": 8, "ia": 0.04, "raro": true,
+		"fx": {"salida": 0.8, "humo": 1.5}, "desc": "Veinte cohetes de agua a presión: una salida brutal los primeros 4 segundos."},
 ]
 
 
 ## Suma de los efectos de todas las piezas con "fx" (mejoras de una pieza y piezas de motor)
 const FX_SUMA := ["hp", "susp", "umbral", "dep_l", "carga", "planeo", "giro", "bajos", "salto", "rebufo", "salida",
-	"regen", "fiab", "solar", "aire_giro", "luz_gasto", "luz_ancha"]
+	"regen", "fiab", "solar", "aire_giro", "luz_gasto", "luz_ancha", "carbon", "vapor", "rampa"]
 
 
 func locuras_fx(cfg: Dictionary) -> Dictionary:
@@ -491,6 +544,17 @@ const RUEDAS := [
 		"peso": 13, "precio": 380, "desc": "Buenas en todo y duran."},
 	{"id": "balon_playa", "nombre": "Balones de playa", "duro": 0.5, "arena": 1.9, "desgaste": 2.5, "vel": 90.0,
 		"peso": 3, "precio": 120, "raro": true, "desc": "Flotan en la arena como nadie. En duro botan como pelotas."},
+	{"id": "oruga", "nombre": "Orugas de tanque", "duro": 1.4, "arena": 1.9, "desgaste": 0.4, "vel": 400.0, "visual": "oruga", "top_x": 0.7,
+		"peso": 70, "precio": 1400, "raro": true, "desc": "Agarre brutal en todo terreno. Pesan una tonelada y la punta baja un 30 %."},
+	{"id": "carruaje", "nombre": "Ruedas de carruaje medieval", "duro": 0.75, "arena": 0.6, "desgaste": 2.4, "vel": 120.0, "visual": "carruaje",
+		"peso": 5, "precio": 220, "raro": true, "desc": "Madera y radios: ligeras y altísimas, pero frágiles y patinan."},
+	{"id": "pinchos_lado", "nombre": "Ruedas con pinchos laterales", "duro": 1.0, "arena": 1.0, "desgaste": 1.0, "vel": 160.0, "visual": "pinchos", "pincha": true,
+		"peso": 25, "precio": 900, "raro": true, "desc": "Al que rozas de lado le revientas la rueda casi al momento. Pesan bastante."},
+	{"id": "cadenas", "nombre": "Ruedas con cadenas", "duro": 1.0, "arena": 0.95, "desgaste": 0.45, "vel": 150.0, "visual": "cadenas",
+		"peso": 22, "precio": 300, "raro": true, "desc": "Aquí no hay nieve. Son bonitas, pesan y duran el doble."},
+	{"id": "sin_ruedas", "nombre": "Sin ruedas (coche del futuro)", "duro": 1.0, "arena": 1.0, "desgaste": 0.0, "vel": 600.0, "visual": "ninguna",
+		"consumo_x": 1.25, "muy_raro": true, "peso": 0, "precio": 3000, "raro": true,
+		"desc": "Toberas de fuego por debajo y ni una rueda: nada que pinchar ni que pesar. Gasta un 25 % más."},
 ]
 
 ## Piezas que se pueden quitar con el "técnico sin licencia" (kg que se ahorran)
@@ -657,6 +721,22 @@ func coche_nuevo(carro := "utilitario") -> Dictionary:
 		"ruedas": "serie", "desgaste": 0.0, "repuestos": 0, "garrafas": [5.0], "quitado": [], "arma": ""}
 
 
+## Cosas que van encima del techo: solo cabe una a la vez (si no, se atraviesan)
+const TECHO := ["chimenea", "cohete_feria", "butano", "sofa", "nitro_lejia", "vela", "altavoces", "reaccion", "cabra",
+	"lavadora", "pack_carbon", "pack_vapor", "bola_demolicion", "globo", "organo", "dinosaurio", "confeti", "nevera"]
+
+
+## Lo que se desmonta al montar `id`: sus incompatibles y, si va en el techo, lo otro del techo
+func excluidos(id: String) -> Array:
+	var d := nivel_def(id)
+	var r: Array = (d.get("excluye", []) as Array).duplicate() if not d.is_empty() else []
+	if TECHO.has(id):
+		for x in TECHO:
+			if x != id and not r.has(x):
+				r.append(x)
+	return r
+
+
 func normalizar(c) -> Dictionary:
 	var b := coche_nuevo()
 	if not c is Dictionary:
@@ -673,6 +753,12 @@ func normalizar(c) -> Dictionary:
 	var cn = c.get("niv", {})
 	for k in niv.keys():
 		niv[k] = clampi(int(cn.get(k, 0)), 0, int(nivel_def(k)["max"]))
+	var en_techo := false
+	for x in TECHO:
+		if niv.has(x) and int(niv[x]) > 0:
+			if en_techo:
+				niv[x] = 0
+			en_techo = true
 	b["garrafas"] = (c.get("garrafas", []) as Array).map(func(x): return float(x))
 	b["quitado"] = (c.get("quitado", []) as Array).map(func(x): return str(x))
 	var n_slots := int(motor(b["motor"])["slots"])
@@ -689,7 +775,33 @@ func _ranura_nueva(i: int) -> Dictionary:
 	var c := coche_nuevo()
 	c["c1"] = COLORES[i].to_html(false)
 	return {"dinero": DINERO_INICIAL, "coche": c, "inventario": {}, "motores": ["mono50"],
-		"carrocerias": ["utilitario", "ranchera", "cajon"], "desbloqueos": [], "armas": [], "tecnico": false}
+		"carrocerias": ["utilitario", "ranchera", "cajon"], "desbloqueos": [], "armas": [], "tecnico": false,
+		"ruedas_propias": {c["ruedas"]: 0.0}}
+
+
+## Juegos de ruedas que tiene la ranura (id → desgaste guardado). Las partidas viejas tienen solo las montadas.
+func ruedas_propias(ranura: Dictionary) -> Dictionary:
+	if not ranura.has("ruedas_propias") or typeof(ranura["ruedas_propias"]) != TYPE_DICTIONARY:
+		ranura["ruedas_propias"] = {}
+	var rp: Dictionary = ranura["ruedas_propias"]
+	var montadas := str(ranura["coche"]["ruedas"])
+	if not rp.has(montadas):
+		rp[montadas] = float(ranura["coche"]["desgaste"])
+	return rp
+
+
+## Guarda un juego de ruedas nuevo en el almacén del garaje
+func guardar_ruedas(ranura: Dictionary, id: String) -> void:
+	ruedas_propias(ranura)[id] = 0.0
+
+
+## Cambia al juego guardado `id` (gratis): el que se quita se guarda con su desgaste
+func montar_ruedas(ranura: Dictionary, id: String) -> void:
+	var rp := ruedas_propias(ranura)
+	var cfg: Dictionary = ranura["coche"]
+	rp[str(cfg["ruedas"])] = float(cfg["desgaste"])
+	cfg["ruedas"] = id
+	cfg["desgaste"] = float(rp.get(id, 0.0))
 
 
 ## Peso de todo lo que lleva el coche (sin gasolina), en kg
@@ -776,7 +888,7 @@ func stats(cfg: Dictionary) -> Dictionary:
 	cda *= pow(0.93, float(niv["carenado"])) * (1.0 + 0.04 * al) * float(lx["cda_x"])
 	var masa := peso_seco(cfg)
 	var hp: float = pot["hp"]
-	var top_caja: float = VEL_CAJA[int(niv["caja"])] / 3.6 * float(lx["top_x"])
+	var top_caja: float = VEL_CAJA[int(niv["caja"])] / 3.6 * float(lx["top_x"]) * float(r.get("top_x", 1.0))
 	var top_pot := velocidad_tope(hp, cda, masa + 40.0)
 	# la potencia que sobra estira la caja (pasando de vueltas): hasta un 25 % más de punta
 	var caja_base := top_caja
@@ -805,7 +917,9 @@ func stats(cfg: Dictionary) -> Dictionary:
 		"planeo": float(lx["planeo"]), "choque": float(lx["choque"]), "dano_k": float(lx["dano"]), "calor_k": float(lx["calor"]),
 		"masa": masa / 1000.0,
 		"deposito": CAPACIDAD[int(niv["deposito"])] + float(lx["dep_l"]),
-		"consumo": (0.09 + 0.0035 * pow(hp, 0.82)) * float(pot["consumo_k"]),
+		"consumo": (0.09 + 0.0035 * pow(hp, 0.82)) * float(pot["consumo_k"]) * float(r.get("consumo_x", 1.0)) * (1.5 if float(lx["carbon"]) > 0.0 else 1.0),
+		"energia": "vapor" if float(lx["vapor"]) > 0.0 else ("carbon" if float(lx["carbon"]) > 0.0 else "gasolina"),
+		"pincha": bool(r.get("pincha", false)), "sin_ruedas": str(r.get("visual", "")) == "ninguna", "rampa": float(lx["rampa"]) > 0.0,
 		"humo": (0.5 + 1.0 / (1.0 + hp / 40.0)) * float(pot["humo_k"]),
 		"tono": float(motor(cfg["motor"])["tono"]),
 		"desgaste_k": float(r["desgaste"]) * float(lx["desgaste_x"]), "vel_rueda": float(r["vel"]) / 3.6, "peso_rueda": float(r["peso"]),
@@ -1071,7 +1185,8 @@ func _cargar_v4(d: Dictionary) -> void:
 		ranuras.append({"dinero": int(r.get("dinero", DINERO_INICIAL)), "coche": normalizar(r.get("coche", {})),
 			"inventario": inv, "motores": _strs(r.get("motores", ["mono50"])),
 			"carrocerias": _strs(r.get("carrocerias", ["utilitario"])), "desbloqueos": _strs(r.get("desbloqueos", [])),
-			"armas": _strs(r.get("armas", [])), "tecnico": bool(r.get("tecnico", false))})
+			"armas": _strs(r.get("armas", [])), "tecnico": bool(r.get("tecnico", false)),
+			"ruedas_propias": _dict_f(r.get("ruedas_propias", {}))})
 	rivales.clear()
 	for r in d["rivales"]:
 		var inv2 := {}
@@ -1092,6 +1207,14 @@ func _cargar_v4(d: Dictionary) -> void:
 			rv["gustos"] = _gustos_de(rv["estilo"], rng_e)
 	if chatarra.is_empty():
 		generar_chatarra()
+
+
+func _dict_f(d) -> Dictionary:
+	var o := {}
+	if typeof(d) == TYPE_DICTIONARY:
+		for k in d.keys():
+			o[str(k)] = float(d[k])
+	return o
 
 
 ## Partidas de versiones anteriores: se conserva el dinero y se devuelve el 70 % de lo gastado en mejoras
@@ -1153,7 +1276,7 @@ func generar_chatarra() -> void:
 		if c.get("raro", false):
 			pool.append({"tipo": "carroceria", "ref": c["id"], "nombre": c["nombre"], "precio": int(c["precio"])})
 	for r in RUEDAS:
-		if r.get("raro", false):
+		if r.get("raro", false) and not r.get("muy_raro", false):
 			pool.append({"tipo": "ruedas", "ref": r["id"], "nombre": r["nombre"], "precio": int(r["precio"])})
 	for nv in NIVELES:
 		if nv.get("raro", false):
@@ -1167,6 +1290,10 @@ func generar_chatarra() -> void:
 		o["id"] = "%d_%d" % [Time.get_ticks_msec(), i]
 		o["vendido"] = ""
 		chatarra.append(o)
+	for r2 in RUEDAS:
+		if r2.get("muy_raro", false) and rng.randf() < 0.02:
+			chatarra[rng.randi() % 4] = {"tipo": "ruedas", "ref": r2["id"], "nombre": r2["nombre"], "precio": int(r2["precio"]),
+				"id": "%d_r" % Time.get_ticks_msec(), "vendido": ""}
 	if rng.randf() < PROB_ARMA:
 		var a: Dictionary = ARMAS[rng.randi() % ARMAS.size()]
 		chatarra[rng.randi() % 4] = {"tipo": "arma", "ref": a["id"], "nombre": a["nombre"], "precio": int(a["precio"]),
@@ -1191,11 +1318,13 @@ func entregar_chatarra(ranura: Dictionary, o: Dictionary) -> String:
 				ranura["carrocerias"].append(ref)
 			return "Carrocería tuya: cámbiala en CARROCERÍA"
 		"ruedas":
-			ranura["coche"]["ruedas"] = ref
-			ranura["coche"]["desgaste"] = 0.0
-			return "Ruedas montadas"
+			guardar_ruedas(ranura, ref)
+			montar_ruedas(ranura, ref)
+			return "Ruedas montadas · las viejas se guardan en RUEDAS"
 		"nivel":
 			ranura["coche"]["niv"][ref] = 1
+			for x in excluidos(ref):
+				ranura["coche"]["niv"][x] = 0
 			return "Montada y desbloqueada en %s" % nivel_def(ref)["sec"]
 		"tecnico":
 			ranura["tecnico"] = true
@@ -1326,6 +1455,8 @@ func _comprar_rival(r: Dictionary, rng: RandomNumberGenerator) -> Array:
 							var c := coste_nivel(n["id"], int(cfg["niv"][n["id"]]))
 							if _pagar(r, c):
 								cfg["niv"][n["id"]] = int(cfg["niv"][n["id"]]) + 1
+								for xe in excluidos(n["id"]):
+									cfg["niv"][xe] = 0
 								hecho = "%s %d" % [n["nombre"], int(cfg["niv"][n["id"]])]
 							break
 				else:

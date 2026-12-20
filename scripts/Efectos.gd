@@ -243,3 +243,64 @@ static func explosion(grande: bool) -> GPUParticles3D:
 	p.draw_pass_1 = q
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return p
+
+
+## Vapor blanco de las tuberías (Pack Vapor)
+static func vapor(cantidad := 48) -> GPUParticles3D:
+	var p := humo(cantidad)
+	var pm: ParticleProcessMaterial = p.process_material.duplicate()
+	pm.color_ramp = _rampa(Color(0.95, 0.95, 0.97, 0.7), Color(1, 1, 1, 0.0))
+	pm.initial_velocity_min = 2.0
+	pm.initial_velocity_max = 3.5
+	p.process_material = pm
+	return p
+
+
+## Paladas de carbón: trozos negros que vuelan del remolque al coche
+static func paladas_carbon() -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.amount = 14
+	p.lifetime = 0.7
+	p.local_coords = true
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0, 1, 1)
+	pm.spread = 12.0
+	pm.initial_velocity_min = 3.5
+	pm.initial_velocity_max = 4.5
+	pm.gravity = Vector3(0, -9.8, 0)
+	pm.scale_min = 0.6
+	pm.scale_max = 1.2
+	p.process_material = pm
+	var b := BoxMesh.new()
+	b.size = Vector3(0.12, 0.1, 0.12)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.05, 0.05, 0.06)
+	b.material = mat
+	p.draw_pass_1 = b
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
+
+
+## Fuego de las toberas del coche sin ruedas
+static func tobera() -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.amount = 18
+	p.lifetime = 0.25
+	p.local_coords = true
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0, -1, 0)
+	pm.spread = 10.0
+	pm.initial_velocity_min = 3.0
+	pm.initial_velocity_max = 4.5
+	pm.gravity = Vector3.ZERO
+	pm.scale_min = 0.5
+	pm.scale_max = 1.0
+	pm.scale_curve = _curva(1.0, 0.2)
+	pm.color_ramp = _rampa(Color(1.0, 0.85, 0.3, 1.0), Color(1.0, 0.25, 0.05, 0.0))
+	p.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.45, 0.45)
+	q.material = _mat_billboard(tex_suave())
+	p.draw_pass_1 = q
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p

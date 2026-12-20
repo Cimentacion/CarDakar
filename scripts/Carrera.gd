@@ -213,7 +213,20 @@ func _crear_multimesh() -> void:
 		mi.layers = CAPA_RIVALES
 		add_child(mi)
 		g["mm"] = mm
-		n_ruedas += g["coches"].size() * (g["info"]["ruedas"] as Array).size()
+		var visibles: bool = g["info"].get("ruedas_visibles", true)
+		var mmr := MultiMesh.new()
+		mmr.transform_format = MultiMesh.TRANSFORM_3D
+		mmr.use_colors = true
+		mmr.mesh = ModeloCoche.malla_rueda_tipo(str(g["info"].get("rueda_tipo", "normal")))
+		mmr.instance_count = g["coches"].size() * (g["info"]["ruedas"] as Array).size() if visibles else 0
+		for k in mmr.instance_count:
+			mmr.set_instance_color(k, Color.WHITE)
+		var mir := MultiMeshInstance3D.new()
+		mir.multimesh = mmr
+		mir.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mir.layers = CAPA_RIVALES
+		add_child(mir)
+		g["mm_r"] = mmr
 	# de lejos (a más de 90 m de las cámaras) cada rival se pinta con la carrocería sola, sin ruedas ni piezas
 	for c: CocheSim in ia:
 		var tc: String = str(c.cfg.get("carroceria", "utilitario"))
@@ -234,18 +247,6 @@ func _crear_multimesh() -> void:
 		var gl: Dictionary = grupos_lejos[tc]
 		(gl["mm"] as MultiMesh).instance_count = int(gl["n"])
 		(gl["mm"] as MultiMesh).visible_instance_count = 0
-	mm_ruedas = MultiMesh.new()
-	mm_ruedas.transform_format = MultiMesh.TRANSFORM_3D
-	mm_ruedas.use_colors = true
-	mm_ruedas.mesh = ModeloCoche.malla_rueda()
-	mm_ruedas.instance_count = n_ruedas
-	for k in n_ruedas:
-		mm_ruedas.set_instance_color(k, Color.WHITE)
-	var b := MultiMeshInstance3D.new()
-	b.multimesh = mm_ruedas
-	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	b.layers = CAPA_RIVALES
-	add_child(b)
 
 
 func _crear_visual(c: CocheSim) -> void:
@@ -282,10 +283,28 @@ func _crear_visual(c: CocheSim) -> void:
 	var chorro := Efectos.chorro_gasolina()
 	add_child(chorro)
 	add_child(nodo)
+	var energia := str(c.st.get("energia", "gasolina"))
+	if energia == "carbon":
+		# paladas de carbón del fogonero al coche y brasas que alumbran de noche
+		var pal := Efectos.paladas_carbon()
+		nodo.add_child(pal)
+		pal.position = Vector3(0, 1.6, -float(c.st.get("masa", 1.0)) * 0.0 - 2.6)
+		var brasa := OmniLight3D.new()
+		brasa.light_color = Color(1.0, 0.55, 0.2)
+		brasa.omni_range = 16.0 if (clima and clima.tipo == Clima.Tipo.NOCHE) else 5.0
+		brasa.light_energy = 1.6
+		brasa.position = Vector3(0, 2.0, -2.0)
+		brasa.shadow_enabled = false
+		nodo.add_child(brasa)
+	if bool(c.st.get("sin_ruedas", false)):
+		for p in [Vector3(0.75, 0.25, 1.3), Vector3(-0.75, 0.25, 1.3), Vector3(0.75, 0.25, -1.3), Vector3(-0.75, 0.25, -1.3)]:
+			var fuego := Efectos.tobera()
+			nodo.add_child(fuego)
+			fuego.position = p
 	var humos: Array = []
 	var marcas: Array = []
 	for m in nodo.get_meta("puntas"):
-		var h := Efectos.humo(56)
+		var h := Efectos.vapor(56) if energia == "vapor" else Efectos.humo(56)
 		add_child(h)
 		humos.append(h)
 		marcas.append(m)
@@ -447,6 +466,9 @@ func _physics_process(dt: float) -> void:
 			c.freno = 1.0
 			c.giro = 0.0
 
+	# en el garaje (espera) la parrilla está congelada: nadie se mueve hasta la cuenta atrás
+	if estado == "espera":
+		return
 	var _t0 := Time.get_ticks_usec()
 	var v := clima.viento
 	var locales: Array = []
@@ -477,9 +499,16 @@ func _physics_process(dt: float) -> void:
 						cada = 3
 			c.dt_acum += dt
 			if cada == 1 or (_tick + c.id) % cada == 0:
+				var antes := c.pos
 				c.paso(c.dt_acum, terreno, v, clima.mult_agarre)
 				c.dt_acum = 0.0
 				movido = true
+				if estado == "cuenta":
+					# durante la cuenta atrás el coche se queda clavado en la parrilla (solo asienta la suspensión)
+					c.pos.x = antes.x
+					c.pos.z = antes.z
+					c.vel.x = 0.0
+					c.vel.z = 0.0
 			locales.append(c)
 			if corriendo and c.rotura_t > 0.0:
 				c.rotura_t -= dt
@@ -601,6 +630,28 @@ func _choques() -> void:
 							o.danar(fuerza * float(c.st.get("dano_k", 1.0)), -n, 1.0 if o.es_jugador else 0.35)
 						c.golpe = maxf(c.golpe, clampf(fuerza, 0.2, 1.0))
 						o.golpe = maxf(o.golpe, clampf(fuerza, 0.2, 1.0))
+					# ruedas con pinchos: roce de lado = rueda del otro reventada
+					for par in [[c, o, n], [o, c, -n]]:
+						var a: CocheSim = par[0]
+						var b2: CocheSim = par[1]
+						var nn: Vector3 = par[2]
+						if bool(a.st.get("pincha", false)) and not b2.remoto and absf(nn.dot(a.izquierda())) > 0.55 and not bool(b2.st.get("sin_ruedas", false)):
+							var izq_b := nn.dot(b2.izquierda()) < 0.0
+							var k := (0 if nn.dot(b2.adelante()) < 0.0 else 2) + (0 if izq_b else 1)
+							if float(b2.ruedas_dano[k]) < 1.0:
+								b2.ruedas_dano[k] = 1.0
+								b2.avisar("¡TE HAN RAJADO UNA RUEDA!", 1.2)
+					# parachoques remolcador: al que alcanzas corriendo lo levantas
+					for par2 in [[c, o, n], [o, c, -n]]:
+						var a2: CocheSim = par2[0]
+						var b3: CocheSim = par2[1]
+						var nn2: Vector3 = par2[2]
+						if bool(a2.st.get("rampa", false)) and not b3.remoto and b3.en_suelo and nn2.dot(a2.adelante()) > 0.6:
+							var rel_f := (a2.vel - b3.vel).dot(a2.adelante())
+							if rel_f > 5.0:
+								var lado := a2.izquierda() * (1.0 if randf() < 0.5 else -1.0)
+								b3.lanzar(Vector3(0, 6.0 + rel_f * 0.35, 0) + lado * rel_f * 0.4 - a2.adelante() * rel_f * 0.3,
+									Vector3(randf_range(-3, 3), randf_range(-2, 2), randf_range(-3, 3)), "¡TE HAN LEVANTADO!")
 					if rel < 0.0:
 						var mc: float = c.st["masa"]
 						var mo: float = o.st["masa"]
@@ -722,6 +773,9 @@ func _process(dt: float) -> void:
 		var r: float = info["radio"]
 		var w: float = info["ancho_rueda"]
 		var b := Basis().scaled(Vector3(w, r, r))
+		var mmr: MultiMesh = g["mm_r"]
+		var con_ruedas := mmr.instance_count > 0
+		k_rueda = 0
 		for i in g["coches"].size():
 			var c: CocheSim = g["coches"][i]
 			var tr := c.transformacion()
@@ -732,9 +786,10 @@ func _process(dt: float) -> void:
 					break
 			if lejos:
 				mm.set_instance_transform(i, cero)
-				for p in info["ruedas"]:
-					mm_ruedas.set_instance_transform(k_rueda, cero)
-					k_rueda += 1
+				if con_ruedas:
+					for p in info["ruedas"]:
+						mmr.set_instance_transform(k_rueda, cero)
+						k_rueda += 1
 				var tc: String = str(c.cfg.get("carroceria", "utilitario"))
 				var gl: Dictionary = grupos_lejos[tc]
 				var mml: MultiMesh = gl["mm"]
@@ -745,9 +800,10 @@ func _process(dt: float) -> void:
 				mml.set_instance_color(j, Color.WHITE)
 				continue
 			mm.set_instance_transform(i, tr)
-			for p in info["ruedas"]:
-				mm_ruedas.set_instance_transform(k_rueda, tr * Transform3D(b, p))
-				k_rueda += 1
+			if con_ruedas:
+				for p in info["ruedas"]:
+					mmr.set_instance_transform(k_rueda, tr * Transform3D(b, p))
+					k_rueda += 1
 	for tc in grupos_lejos.keys():
 		(grupos_lejos[tc]["mm"] as MultiMesh).visible_instance_count = int(usados[tc])
 
@@ -778,12 +834,17 @@ func _process(dt: float) -> void:
 			humo_k = 2.5
 		if c.volcado_t > 0.0:
 			humo_k = 0.6
+		if c.vapor_t > 0.0:
+			humo_k = 2.5          # sobrepresión: todas las válvulas soltando vapor
+		if c.caldera_rota and not v.get("boom", false):
+			v["boom"] = true
+			armas.boom_visual(-1, c.pos + Vector3(0, 1.0, 0), true)
 		for j in v["humos"].size():
 			var p: GPUParticles3D = v["humos"][j]
 			var m: Marker3D = v["marcas"][j]
 			p.global_position = m.global_position
 			p.amount_ratio = clampf(humo_k / 2.5, 0.05, 1.0)
-			p.emitting = c.motor_on or c.volcado_t > 0.0
+			p.emitting = c.motor_on or c.volcado_t > 0.0 or c.vapor_t > 0.0
 		var polvo: GPUParticles3D = v["polvo"]
 		polvo.global_position = nodo.global_transform * Vector3(0, 0.2, -1.6)
 		polvo.emitting = c.en_suelo and (absf(c.vf) > 2.0 or c.patina or (c.atascado() and c.gas > 0.1))

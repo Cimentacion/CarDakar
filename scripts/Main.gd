@@ -586,6 +586,8 @@ func _iniciar_carrera() -> void:
 			c.garrafas = [20.0, 10.0, 5.0]
 	var hay_tactil := unidos.has("tactil") or modo != "local"
 	tactil.modo = "carrera" if hay_tactil and DisplayServer.is_touchscreen_available() else "oculto"
+	if OS.get_environment("PYC_TACTIL") != "":   # TODO-TESTEO: ver los botones táctiles en el PC
+		tactil.modo = "carrera"
 	for v in vistas:
 		v["hud"].con_tactil = tactil.modo == "carrera"
 	tactil.con_arma = false

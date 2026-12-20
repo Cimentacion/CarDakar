@@ -98,6 +98,64 @@ static func material_ia() -> ShaderMaterial:
 	return _mat_ia
 
 
+static var _ruedas_tipo := {}
+
+
+## Rueda según su tipo: normal, carruaje (madera con radios), pinchos (cuchillas en el flanco), cadenas
+static func malla_rueda_tipo(tipo: String) -> ArrayMesh:
+	if tipo == "normal" or tipo == "":
+		return malla_rueda()
+	if _ruedas_tipo.has(tipo):
+		return _ruedas_tipo[tipo]
+	var s := SurfaceTool.new()
+	s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var seg := 12
+	var banda := Color(0.08, 0.07, 0.07)
+	var flanco := Color(0.1, 0.09, 0.09)
+	if tipo == "carruaje":
+		banda = Color(0.3, 0.3, 0.32)       # aro de hierro
+		flanco = Color(0.42, 0.28, 0.15)
+	for i in seg:
+		var a0 := TAU * i / seg
+		var a1 := TAU * (i + 1) / seg
+		var p0 := Vector3(0, cos(a0), sin(a0))
+		var p1 := Vector3(0, cos(a1), sin(a1))
+		var ancho := 0.5 if tipo != "carruaje" else 0.18
+		_quad(s, p0 + Vector3(-ancho, 0, 0), p1 + Vector3(-ancho, 0, 0), p1 + Vector3(ancho, 0, 0), p0 + Vector3(ancho, 0, 0), banda, Vector3.ZERO)
+		if tipo == "carruaje":
+			# solo la llanta de madera y los radios (se ve a través)
+			for lado in [-ancho, ancho]:
+				_quad(s, p0 * 0.86 + Vector3(lado, 0, 0), p1 * 0.86 + Vector3(lado, 0, 0), p1 + Vector3(lado, 0, 0), p0 + Vector3(lado, 0, 0), flanco, Vector3(lado * 4.0, 0, 0))
+			if i % 2 == 0:
+				_quad(s, Vector3(-0.08, 0, 0) + p0 * 0.12, Vector3(0.08, 0, 0) + p0 * 0.12, Vector3(0.08, 0, 0) + p0 * 0.88, Vector3(-0.08, 0, 0) + p0 * 0.88, flanco, Vector3(0, 0, 0) + p1 * 2.0)
+				_quad(s, Vector3(-0.08, 0, 0) + p0 * 0.12, Vector3(0.08, 0, 0) + p0 * 0.12, Vector3(0.08, 0, 0) + p0 * 0.88, Vector3(-0.08, 0, 0) + p0 * 0.88, flanco, Vector3(0, 0, 0) - p1 * 2.0)
+		else:
+			for lado in [-0.5, 0.5]:
+				var cx := Vector3(lado, 0, 0)
+				_tri(s, cx, cx + p0, cx + p1, flanco, Vector3(lado * 2.0, 0, 0))
+				_tri(s, cx * 1.02, cx * 1.02 + p0 * 0.58, cx * 1.02 + p1 * 0.58, Color(0.68, 0.68, 0.7), Vector3(lado * 2.0, 0, 0))
+			if tipo == "cadenas" and i % 2 == 0:
+				var pm := (p0 + p1) * 0.5 * 1.03
+				_quad(s, pm + Vector3(-0.52, 0, 0) - p0.cross(Vector3.RIGHT) * 0.05, pm + Vector3(0.52, 0, 0) - p0.cross(Vector3.RIGHT) * 0.05,
+					pm + Vector3(0.52, 0, 0) + p0.cross(Vector3.RIGHT) * 0.05, pm + Vector3(-0.52, 0, 0) + p0.cross(Vector3.RIGHT) * 0.05, Color(0.75, 0.76, 0.78), pm * 3.0)
+	if tipo == "carruaje":
+		bloque(s, Vector3.ZERO, Vector3(0.5, 0.28, 0.28), Color(0.35, 0.22, 0.12))
+	if tipo == "pinchos":
+		# buje y cuchillas que sobresalen hacia fuera por los dos lados
+		for lado in [-1.0, 1.0]:
+			bloque(s, Vector3(lado * 0.7, 0, 0), Vector3(0.45, 0.42, 0.42), Color(0.3, 0.3, 0.32))
+			bloque(s, Vector3(lado * 1.55, 0, 0), Vector3(1.4, 0.13, 0.13), Color(0.85, 0.86, 0.88))
+			for k in 4:
+				var a := k * TAU / 4.0 + PI / 4.0
+				bloque(s, Vector3(lado * 1.2, cos(a) * 0.22, sin(a) * 0.22), Vector3(0.9, 0.1, 0.1), Color(0.85, 0.86, 0.88))
+	var m := s.commit()
+	var mat := mat_fijo().duplicate() as StandardMaterial3D
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.surface_set_material(0, mat)
+	_ruedas_tipo[tipo] = m
+	return m
+
+
 static func malla_rueda() -> ArrayMesh:
 	if _malla_rueda == null:
 		var s := SurfaceTool.new()
@@ -285,6 +343,35 @@ static func _cuerpo(s: SurfaceTool, cfg: Dictionary, detalle: bool) -> Dictionar
 	for e in info["escapes"]:
 		esc.append(e + Vector3(0, sube, 0))
 	info["escapes"] = esc
+	var rt: String = info.get("rueda_tipo", "normal")
+	if rt == "oruga" or rt == "ninguna":
+		info["ruedas_visibles"] = false
+		var zs: Array = []
+		for p in ruedas:
+			zs.append(p.z)
+		var z0: float = zs.min() - r
+		var z1: float = zs.max() + r
+		for lado in [-1.0, 1.0]:
+			var xo: float = absf(ruedas[0].x) * lado
+			if rt == "oruga":
+				# cadena de la oruga con sus zapatas y las ruedas de dentro
+				bloque(s, Vector3(xo, r, (z0 + z1) * 0.5), Vector3(0.42, r * 2.0, z1 - z0), Color(0.12, 0.11, 0.1), 0.0, 0.0, 0.0)
+				var zz := z0 + 0.12
+				while zz < z1 - 0.05:
+					bloque(s, Vector3(xo + lado * 0.215, r, zz), Vector3(0.03, r * 2.04, 0.12), Color(0.25, 0.24, 0.23))
+					bloque(s, Vector3(xo, 0.02, zz), Vector3(0.44, 0.06, 0.14), Color(0.2, 0.19, 0.18))
+					zz += 0.26
+				for k in 4:
+					var zr := lerpf(z0 + r * 0.8, z1 - r * 0.8, k / 3.0)
+					bloque(s, Vector3(xo + lado * 0.23, r, zr), Vector3(0.04, r * 1.2, r * 1.2), Color(0.35, 0.36, 0.33))
+			else:
+				# coche del futuro: toberas que escupen fuego en vez de ruedas
+				for p in ruedas:
+					if signf(p.x) == lado:
+						bloque(s, Vector3(p.x * 0.85, r * 0.9, p.z), Vector3(0.45, 0.3, 0.6), Color(0.2, 0.2, 0.24), 0.08, 0.08, 0.08)
+						bloque(s, Vector3(p.x * 0.85, r * 0.72, p.z), Vector3(0.32, 0.06, 0.45), Color(1.0, 0.55, 0.1))
+	else:
+		info["ruedas_visibles"] = true
 	if sube > 0.05:
 		# amortiguadores y largueros a la vista entre la carrocería y las ruedas
 		for p in ruedas:
@@ -551,9 +638,14 @@ static func _cuerpo_base(s: SurfaceTool, cfg: Dictionary, detalle: bool) -> Dict
 		fac = 1.1
 	elif rd == "carretilla":
 		fac = 0.55
+	elif rd == "carruaje":
+		fac = 1.7
+	elif rd == "oruga":
+		fac = 1.05
 	elif rd == "tractor":
 		fac = 1.5
 	info["radio_base"] = r
+	info["rueda_tipo"] = str(Datos.ruedas(rd).get("visual", "normal"))
 	info["radio"] = r * fac
 	return info
 
@@ -593,12 +685,25 @@ static func _extras(s: SurfaceTool, cfg: Dictionary, info: Dictionary) -> void:
 		bloque(s, Vector3(0, techo + 0.28, (zf + zt) * 0.5), Vector3(0.07, 0.07, zf - zt), tubo)
 	for i in int(niv.get("lastre", 0)):
 		bloque(s, Vector3(-0.5 + (i % 3) * 0.5, techo + 0.15 + (i / 3) * 0.25, -0.9), Vector3(0.45, 0.25, 0.4), Color(0.6, 0.5, 0.33))
+	# si hay algo encima del techo, las garrafas van colgadas a los lados y los repuestos detrás
+	var techo_ocupado := false
+	for x in Datos.TECHO:
+		if int(niv.get(x, 0)) > 0:
+			techo_ocupado = true
 	var huecos := [Vector3(-0.42, techo + 0.24, 0.1), Vector3(0.42, techo + 0.24, 0.1), Vector3(-0.42, techo + 0.24, 0.45), Vector3(0.42, techo + 0.24, 0.45)]
+	if techo_ocupado:
+		var xl := ancho * 0.5 + 0.11
+		huecos = [Vector3(-xl, techo * 0.55, -largo * 0.22), Vector3(xl, techo * 0.55, -largo * 0.22),
+			Vector3(-xl, techo * 0.55, -largo * 0.06), Vector3(xl, techo * 0.55, -largo * 0.06)]
 	var garr: Array = cfg.get("garrafas", [])
 	for i in mini(garr.size(), 4):
-		bloque(s, huecos[i], Vector3(0.32, 0.42, 0.18), Color(0.78, 0.12, 0.08))
+		var tam_g := Vector3(0.18, 0.42, 0.32) if techo_ocupado else Vector3(0.32, 0.42, 0.18)
+		bloque(s, huecos[i], tam_g, Color(0.78, 0.12, 0.08))
 	for i in mini(int(cfg.get("repuestos", 0)), 2):
-		bloque(s, Vector3(0, techo + 0.12 + i * 0.25, -0.7 - 0.0), Vector3(0.9, 0.22, 0.9), Color(0.08, 0.07, 0.07))
+		if techo_ocupado:
+			bloque(s, Vector3(-0.25 + i * 0.5, techo * 0.5, -largo * 0.5 - 0.13), Vector3(0.5, 0.5, 0.22), Color(0.08, 0.07, 0.07))
+		else:
+			bloque(s, Vector3(0, techo + 0.12 + i * 0.25, -0.7 - 0.0), Vector3(0.9, 0.22, 0.9), Color(0.08, 0.07, 0.07))
 	var slots: Array = cfg.get("slots", [])
 	var turbos := 0
 	for p in slots:
@@ -638,12 +743,12 @@ static func construir(cfg: Dictionary, col_jugador := Color(-1, 0, 0)) -> Node3D
 	raiz.add_child(mi)
 	var r: float = info["radio"]
 	var ruedas: Array = []
-	for p in info["ruedas"]:
+	for p in (info["ruedas"] if info.get("ruedas_visibles", true) else []):
 		var pivote := Node3D.new()
 		pivote.position = p
 		raiz.add_child(pivote)
 		var rueda := MeshInstance3D.new()
-		rueda.mesh = malla_rueda()
+		rueda.mesh = malla_rueda_tipo(str(info.get("rueda_tipo", "normal")))
 		rueda.scale = Vector3(float(info["ancho_rueda"]), r, r)
 		pivote.add_child(rueda)
 		ruedas.append(pivote)
@@ -681,7 +786,9 @@ static func _firma_locuras(niv: Dictionary) -> String:
 
 
 const LOCURAS_VISIBLES := ["monster", "chimenea", "turbo_gigante", "cohete_feria", "helice", "butano", "pala", "alas", "sofa", "nitro_lejia", "cuernos",
-	"vela", "altavoces", "jacuzzi", "reaccion", "pinchos", "trampolin", "cabra", "lavadora", "muelle_gigante", "defensa", "faros_rally", "blindado"]
+	"vela", "altavoces", "jacuzzi", "reaccion", "pinchos", "trampolin", "cabra", "lavadora", "muelle_gigante", "defensa", "faros_rally", "blindado",
+	"pack_carbon", "pack_vapor", "remolque_gasolina", "remolcador", "bola_demolicion", "ventilador", "ancla", "globo", "antena", "gatito",
+	"organo", "rodillo", "dinosaurio", "confeti", "rueda_gigante", "nevera", "escoba", "radar_rally"]
 
 
 ## Malla de un rival con sus mejoras a la vista (alerón, carenado, jaula, lastre, garrafas, repuestos, toma del turbo, escape)
@@ -854,3 +961,130 @@ static func _locuras2(s: SurfaceTool, cfg: Dictionary, info: Dictionary) -> void
 		for lado in [-1.0, 1.0]:
 			bloque(s, Vector3(lado * (ancho * 0.5 + 0.04), base + 0.45, 0), Vector3(0.06, 0.6, largo * 0.75), gris_b)
 		bloque(s, Vector3(0, base + 0.5, largo * 0.5 + 0.05), Vector3(ancho * 0.9, 0.5, 0.06), gris_b)
+	_locuras3(s, cfg, info)
+
+
+## Energías alternativas, remolques y rarezas del chatarrero
+static func _locuras3(s: SurfaceTool, cfg: Dictionary, info: Dictionary) -> void:
+	var niv: Dictionary = cfg.get("niv", {})
+	var techo: float = info["techo"]
+	var largo: float = info["largo"]
+	var ancho: float = info["ancho"]
+	var base: float = float(info.get("sube", 0.0)) + float(info.get("radio_base", 0.4)) + 0.1
+	var negro := Color(0.07, 0.07, 0.07)
+	var zt := -largo * 0.5        # trasera
+	# ---- remolques (van fijos detrás, enganchados)
+	var remolque := ""
+	if int(niv.get("pack_carbon", 0)) > 0:
+		remolque = "carbon"
+	elif int(niv.get("remolque_gasolina", 0)) > 0:
+		remolque = "cisterna"
+	if remolque != "":
+		var lr := 3.0 if remolque == "carbon" else 3.6
+		var zc := zt - 0.6 - lr * 0.5
+		bloque(s, Vector3(0, base * 0.8, zt - 0.35), Vector3(0.12, 0.12, 0.9), GRIS)     # lanza
+		for lado in [-1.0, 1.0]:
+			bloque(s, Vector3(lado * ancho * 0.48, 0.36, zc), Vector3(0.28, 0.72, 0.72), negro)
+		if remolque == "carbon":
+			bloque(s, Vector3(0, 0.75, zc), Vector3(ancho * 0.95, 0.55, lr), Color(0.32, 0.22, 0.14))
+			for k in 6:
+				bloque(s, Vector3((k % 3 - 1) * 0.42, 1.08 + (k / 3) * 0.12, zc - 0.6 + (k % 2) * 1.0), Vector3(0.5, 0.25, 0.6), Color(0.06, 0.06, 0.07), 0.1, 0.1, 0.1)
+			# el fogonero: cuerpo, cabeza con gorra y la pala
+			var zf := zc + lr * 0.5 - 0.35
+			bloque(s, Vector3(0, 1.35, zf), Vector3(0.42, 0.62, 0.28), Color(0.25, 0.3, 0.45))
+			bloque(s, Vector3(0, 1.8, zf), Vector3(0.26, 0.26, 0.26), Color(0.85, 0.65, 0.5))
+			bloque(s, Vector3(0, 1.96, zf + 0.04), Vector3(0.3, 0.07, 0.34), negro)
+			bloque(s, Vector3(0.28, 1.45, zf + 0.25), Vector3(0.08, 0.08, 0.7), Color(0.4, 0.28, 0.16))
+			bloque(s, Vector3(0.28, 1.45, zf + 0.65), Vector3(0.26, 0.04, 0.24), GRIS)
+			# chimenea gorda sobre el coche
+			bloque(s, Vector3(0, techo + 0.7, -0.2), Vector3(0.4, 1.4, 0.4), Color(0.15, 0.14, 0.14))
+			bloque(s, Vector3(0, techo + 1.45, -0.2), Vector3(0.6, 0.18, 0.6), negro)
+			info["escapes"] = [Vector3(0, techo + 1.6, -0.2)]
+		else:
+			bloque(s, Vector3(0, 1.2, zc), Vector3(ancho * 0.9, 1.25, lr), Color(0.8, 0.82, 0.85), 0.25, 0.25, 0.25)
+			bloque(s, Vector3(0, 1.2, zc), Vector3(ancho * 0.92, 0.12, lr * 1.01), Color(0.85, 0.15, 0.1))
+			bloque(s, Vector3(0, 1.88, zc), Vector3(0.4, 0.12, 0.4), GRIS)
+			bloque(s, Vector3(0, 1.0, zt - 0.4), Vector3(0.1, 0.1, 0.7), negro)     # manguera al motor
+	# ---- vapor: caldera detrás de la cabina y tuberías por todo el coche
+	if int(niv.get("pack_vapor", 0)) > 0:
+		var cobre := Color(0.72, 0.42, 0.2)
+		bloque(s, Vector3(0, techo + 0.35, -largo * 0.25), Vector3(1.0, 0.75, 1.3), Color(0.3, 0.3, 0.32), 0.2, 0.2, 0.2)
+		for k in 3:
+			bloque(s, Vector3(0, techo + 0.35, -largo * 0.25 - 0.5 + k * 0.5), Vector3(1.04, 0.79, 0.06), cobre)
+		var puntas: Array = []
+		for lado in [-1.0, 1.0]:
+			var xo: float = lado * (ancho * 0.5 + 0.06)
+			bloque(s, Vector3(xo, base + 0.45, 0), Vector3(0.09, 0.09, largo * 0.85), cobre)
+			bloque(s, Vector3(xo, base + 0.15, 0.2), Vector3(0.07, 0.07, largo * 0.6), cobre)
+			for zz in [largo * 0.3, -largo * 0.15]:
+				bloque(s, Vector3(xo, base + 0.3 + techo * 0.25, zz), Vector3(0.08, techo * 0.5 + 0.3, 0.08), cobre)
+				bloque(s, Vector3(xo, techo + 0.15, zz), Vector3(0.14, 0.12, 0.14), Color(0.8, 0.75, 0.35))
+				puntas.append(Vector3(xo, techo + 0.22, zz))
+		info["escapes"] = puntas
+	# ---- parachoques remolcador: cuña con franjas
+	if int(niv.get("remolcador", 0)) > 0:
+		var zr := largo * 0.5 + 0.45
+		for k in 5:
+			var col := Color(0.95, 0.75, 0.1) if k % 2 == 0 else negro
+			bloque(s, Vector3((k - 2) * ancho * 0.19, base - 0.15, zr), Vector3(ancho * 0.19, 0.16, 0.9), col, 0.75, 0.0, 0.0)
+	# ---- rarezas
+	if int(niv.get("bola_demolicion", 0)) > 0:
+		bloque(s, Vector3(0, techo + 0.4, -0.6), Vector3(0.18, 0.8, 0.18), Color(0.9, 0.65, 0.1))
+		bloque(s, Vector3(0, techo + 0.8, -1.3), Vector3(0.15, 0.15, 1.5), Color(0.9, 0.65, 0.1))
+		bloque(s, Vector3(0, techo + 0.2, -2.0), Vector3(0.04, 1.2, 0.04), GRIS)
+		bloque(s, Vector3(0, techo - 0.55, -2.0), Vector3(0.7, 0.7, 0.7), Color(0.15, 0.15, 0.17), 0.2, 0.2, 0.2)
+	if int(niv.get("ventilador", 0)) > 0:
+		bloque(s, Vector3(0, techo * 0.6, largo * 0.5 + 0.3), Vector3(1.1, 1.1, 0.08), GRIS)
+		bloque(s, Vector3(0, techo * 0.6, largo * 0.5 + 0.36), Vector3(0.9, 0.16, 0.04), Color(0.9, 0.9, 0.92))
+		bloque(s, Vector3(0, techo * 0.6, largo * 0.5 + 0.36), Vector3(0.16, 0.9, 0.04), Color(0.9, 0.9, 0.92))
+	if int(niv.get("ancla", 0)) > 0:
+		var za := zt - 0.4
+		bloque(s, Vector3(0, base + 0.3, za), Vector3(0.1, 0.9, 0.1), negro)
+		bloque(s, Vector3(0, base - 0.1, za), Vector3(0.9, 0.1, 0.1), negro)
+		for lado in [-1.0, 1.0]:
+			bloque(s, Vector3(lado * 0.42, base + 0.02, za), Vector3(0.1, 0.25, 0.1), negro)
+	if int(niv.get("globo", 0)) > 0:
+		for k in 4:
+			bloque(s, Vector3((k % 2 - 0.5) * 0.9, techo + 1.1, (k / 2 - 0.5) * 0.9), Vector3(0.03, 2.2, 0.03), Color(0.4, 0.3, 0.2))
+		var cols := [Color(0.9, 0.2, 0.15), Color(0.95, 0.8, 0.2), Color(0.2, 0.5, 0.85)]
+		for k in 5:
+			var w: float = [1.6, 2.4, 2.7, 2.4, 1.4][k]
+			bloque(s, Vector3(0, techo + 2.6 + k * 0.55, 0), Vector3(w, 0.56, w), cols[k % 3])
+	if int(niv.get("antena", 0)) > 0:
+		bloque(s, Vector3(ancho * 0.4, techo + 1.4, -0.8), Vector3(0.04, 2.8, 0.04), GRIS)
+		bloque(s, Vector3(ancho * 0.4, techo + 2.8, -0.8), Vector3(0.12, 0.12, 0.12), Color(0.9, 0.15, 0.1))
+	if int(niv.get("gatito", 0)) > 0:
+		bloque(s, Vector3(0.3, techo * 0.72, 0.7), Vector3(0.22, 0.14, 0.3), Color(0.95, 0.6, 0.25))
+		bloque(s, Vector3(0.3, techo * 0.72 + 0.12, 0.85), Vector3(0.16, 0.14, 0.12), Color(0.95, 0.6, 0.25))
+	if int(niv.get("organo", 0)) > 0:
+		for k in 8:
+			var h := 0.6 + 0.12 * absf(3.5 - k) * -1.0 + 0.9
+			bloque(s, Vector3((k - 3.5) * 0.16, techo + h * 0.5, -largo * 0.4), Vector3(0.12, h, 0.12), Color(0.85, 0.75, 0.4))
+		info["escapes"] = (info["escapes"] as Array) + [Vector3(0, techo + 1.6, -largo * 0.4)]
+	if int(niv.get("rodillo", 0)) > 0:
+		var zr2 := largo * 0.5 + 0.9
+		bloque(s, Vector3(0, 0.55, zr2), Vector3(ancho + 0.4, 1.1, 1.1), Color(0.4, 0.4, 0.42), 0.3, 0.3, 0.0)
+		for lado in [-1.0, 1.0]:
+			bloque(s, Vector3(lado * (ancho * 0.5 + 0.25), 0.8, zr2 - 0.5), Vector3(0.1, 0.12, 1.0), Color(0.9, 0.65, 0.1))
+	if int(niv.get("dinosaurio", 0)) > 0:
+		var verde := Color(0.3, 0.7, 0.25)
+		bloque(s, Vector3(0, techo + 0.7, -0.3), Vector3(0.7, 0.9, 1.4), verde)
+		bloque(s, Vector3(0, techo + 1.55, 0.35), Vector3(0.45, 0.9, 0.45), verde)
+		bloque(s, Vector3(0, techo + 2.05, 0.6), Vector3(0.5, 0.4, 0.8), verde)
+		bloque(s, Vector3(0, techo + 0.55, -1.3), Vector3(0.3, 0.3, 1.0), verde)
+		for xx in [-0.2, 0.2]:
+			bloque(s, Vector3(xx, techo + 2.15, 0.85), Vector3(0.07, 0.07, 0.07), Color.WHITE)
+	if int(niv.get("confeti", 0)) > 0:
+		bloque(s, Vector3(-ancho * 0.35, techo + 0.35, 0.2), Vector3(0.3, 0.3, 0.9), Color(0.85, 0.2, 0.6), 0.0, 0.1, 0.05)
+	if int(niv.get("rueda_gigante", 0)) > 0:
+		bloque(s, Vector3(0, base + 0.6, zt - 0.3), Vector3(1.4, 1.4, 0.45), Color(0.08, 0.07, 0.07), 0.2, 0.2, 0.2)
+		bloque(s, Vector3(0, base + 0.6, zt - 0.54), Vector3(0.7, 0.7, 0.04), Color(0.6, 0.6, 0.62))
+	if int(niv.get("nevera", 0)) > 0:
+		bloque(s, Vector3(-0.4, techo + 0.3, -0.9), Vector3(0.5, 0.6, 0.5), Color(0.92, 0.92, 0.95))
+		bloque(s, Vector3(-0.4, techo + 0.3, -0.64), Vector3(0.06, 0.4, 0.02), GRIS)
+	if int(niv.get("escoba", 0)) > 0:
+		bloque(s, Vector3(ancho * 0.55, techo * 0.55, -0.2), Vector3(0.06, 0.06, 2.2), Color(0.45, 0.3, 0.15))
+		bloque(s, Vector3(ancho * 0.55, techo * 0.55, -1.45), Vector3(0.3, 0.3, 0.5), Color(0.8, 0.65, 0.3), 0.0, 0.2, 0.0)
+	if int(niv.get("radar_rally", 0)) > 0:
+		bloque(s, Vector3(0, techo + 0.12, 0.55), Vector3(0.5, 0.08, 0.3), negro)
+		bloque(s, Vector3(0, techo + 0.3, 0.55), Vector3(0.6, 0.3, 0.06), Color(0.3, 0.3, 0.32))

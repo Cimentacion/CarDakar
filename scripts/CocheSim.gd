@@ -55,6 +55,8 @@ var t_vivo := 0.0
 var dt_acum := 0.0
 var en_rebufo := false
 var luces_on := false
+var vapor_t := 0.0          # parado soltando vapor (sobrepresión)
+var caldera_rota := false   # el vapor reventó al volcar (lo pinta Carrera)
 var aviso_grieta := false
 
 # combustible
@@ -168,7 +170,7 @@ func danar(fuerza: float, dir := Vector3.ZERO, deposito_k := 1.0) -> void:
 		var izq := dir.dot(izquierda()) > 0.0
 		i = (0 if delante else 2) + (0 if izq else 1)
 	fuerza *= float(st.get("blindaje", 1.0))
-	if randf() < clampf(0.15 + fuerza * 0.3, 0.0, 0.9):
+	if not bool(st.get("sin_ruedas", false)) and randf() < clampf(0.15 + fuerza * 0.3, 0.0, 0.9):
 		ruedas_dano[i] = minf(1.0, float(ruedas_dano[i]) + fuerza * randf_range(0.25, 0.6))
 	if randf() < clampf(fuerza * 0.16 * deposito_k * float(st.get("fuga_k", 1.0)), 0.0, 0.6):
 		var antes := fuga
@@ -191,13 +193,24 @@ func _temperatura(dt: float) -> void:
 	if jugador < 0 and temp > 1.0:
 		gas = minf(gas, 0.4)
 	var aire := (0.11 + minf(v, 40.0) * 0.0025) * float(st.get("frio", 1.0))
+	var es_vapor := str(st.get("energia", "")) == "vapor"
+	if es_vapor:
+		aire *= 0.45      # la caldera no se enfría: la presión no para de subir mientras aceleras
+		if vapor_t > 0.0:
+			vapor_t -= dt
+			gas = 0.0
+			temp = maxf(0.55, temp - dt * 0.15)
+			calor = 0.0
+		elif temp >= 1.22:
+			vapor_t = 5.0
+			avisar("¡SOBREPRESIÓN!  soltando vapor 5 s", 2.0)
 	if not motor_on:
 		aire += 0.05
 	var antes := temp
 	temp = clampf(temp + (calor - (temp - 0.3) * aire) * dt, 0.2, 1.3)
 	if antes < 1.0 and temp >= 1.0 and not remoto:
 		avisar("¡MOTOR CALIENTE!  afloja o apágalo", 2.0)
-	if temp > 1.22 and motor_on:
+	if temp > 1.22 and motor_on and not es_vapor:
 		_caliente_t += dt
 		if _caliente_t > 5.0 and not roto_en_carrera:
 			romper_motor()
@@ -252,7 +265,8 @@ func _combustible(dt: float) -> void:
 		if fuga_t <= 0.0:
 			fuga = 0.0
 	if motor_on:
-		combustible -= (0.012 + float(st["consumo"]) * gas) * sqrt(masa_kg() / 1000.0) * dt
+		if str(st.get("energia", "")) != "vapor":
+			combustible -= (0.012 + float(st["consumo"]) * gas) * sqrt(masa_kg() / 1000.0) * dt
 		if luces_on:
 			combustible -= float(st.get("luz_gasto", 0.0)) * dt
 		if combustible <= 0.0:
@@ -654,6 +668,12 @@ func _chocar_pared(t: Terreno, x: float, z: float) -> void:
 
 func volcar() -> void:
 	if volcado_t > 0.0:
+		return
+	if str(st.get("energia", "")) == "vapor" and not caldera_rota and en_suelo:
+		caldera_rota = true
+		danar(2.5)
+		vel *= 0.3
+		lanzar(Vector3(randf_range(-4, 4), 17.0, randf_range(-4, 4)), Vector3(randf_range(-4, 4), randf_range(-3, 3), randf_range(-4, 4)), "¡LA CALDERA HA REVENTADO!")
 		return
 	volcado_t = 2.8 * float(st.get("vuelco_k", 1.0))
 	vueltas_dadas += 1

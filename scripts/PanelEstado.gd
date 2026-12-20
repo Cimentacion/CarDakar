@@ -278,14 +278,21 @@ func _cuadro(esq: Vector2) -> void:
 	var fr := clampf(coche.combustible / cap, 0.0, 1.0)
 	var c_gas := ROJO if fr < 0.2 else AMBAR
 	var gw := esq.x - gx
-	_lcd("GAS", Vector2(gx, y_top + 12.0 * e), 11, AMBAR)
+	var energia := str(coche.st.get("energia", "gasolina"))
+	_lcd({"carbon": "CARBÓN", "vapor": "PRESIÓN"}.get(energia, "GAS"), Vector2(gx, y_top + 12.0 * e), 11, AMBAR)
 	if coche.repostando:
 		_lcd("REPOSTANDO", Vector2(gx, y_top + 12.0 * e), 11, Color(0.45, 0.85, 1.0), gw, HORIZONTAL_ALIGNMENT_RIGHT)
 	elif not coche.motor_on:
 		_lcd("MOTOR OFF", Vector2(gx, y_top + 12.0 * e), 11, AMBAR, gw, HORIZONTAL_ALIGNMENT_RIGHT)
 	var litros := _num(coche.combustible)
+	if energia == "vapor":
+		# combustible infinito: se enseña la presión de la caldera
+		fr = clampf((coche.temp - 0.3) / 0.92, 0.0, 1.0)
+		c_gas = ROJO if (fr > 0.85 or coche.vapor_t > 0.0) else Color(0.85, 0.92, 1.0)
+		litros = "∞" if coche.vapor_t <= 0.0 else "PURGA"
 	_lcd(litros, Vector2(gx, y_top + 44.0 * e), 32, c_gas)
-	_lcd("/ %d L" % int(cap), Vector2(gx + _ancho(_mono, litros, 32) + 6.0 * e, y_top + 44.0 * e), 14, AMBAR)
+	if energia != "vapor":
+		_lcd(("/ %d kg" if energia == "carbon" else "/ %d L") % int(cap), Vector2(gx + _ancho(_mono, litros, 32) + 6.0 * e, y_top + 44.0 * e), 14, AMBAR)
 	var nseg := 12
 	var sw := gw / nseg
 	for k in nseg:
@@ -293,10 +300,12 @@ func _cuadro(esq: Vector2) -> void:
 	var en_garrafas := 0.0
 	for l in coche.garrafas:
 		en_garrafas += float(l)
-	if en_garrafas > 0.05:
-		_lcd("+ %s L EN GARRAFAS" % _num(en_garrafas), Vector2(gx, y_top + 74.0 * e), 12, AMBAR)
+	if energia == "vapor":
+		_lcd("CALDERA · SIN COMBUSTIBLE", Vector2(gx, y_top + 74.0 * e), 12, Color(AMBAR.r, AMBAR.g, AMBAR.b, 0.6))
+	elif en_garrafas > 0.05:
+		_lcd(("+ %s kg EN SACOS" if energia == "carbon" else "+ %s L EN GARRAFAS") % _num(en_garrafas), Vector2(gx, y_top + 74.0 * e), 12, AMBAR)
 	else:
-		_lcd("SIN GARRAFAS", Vector2(gx, y_top + 74.0 * e), 12, Color(AMBAR.r, AMBAR.g, AMBAR.b, 0.5))
+		_lcd("SIN SACOS" if energia == "carbon" else "SIN GARRAFAS", Vector2(gx, y_top + 74.0 * e), 12, Color(AMBAR.r, AMBAR.g, AMBAR.b, 0.5))
 
 	# --- botón de cambiar rueda: solo con gato y motor apagado
 	rect_ruedas = Rect2()

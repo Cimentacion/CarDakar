@@ -264,17 +264,32 @@ func _construir_items() -> void:
 						_hecho("Repuesto cargado"),
 				{"puede": dinero >= p_rep and int(cfg["repuestos"]) < Datos.MAX_REPUESTOS,
 					"previa": _previa(func(p): p["repuestos"] = int(p["repuestos"]) + 1)}))
+			var propias := Datos.ruedas_propias(r)
+			# primero los juegos que ya tienes guardados: se montan gratis
 			for t in Datos.RUEDAS:
-				if not Datos.desbloqueado(r, t) or t["id"] == cfg["ruedas"]:
-					continue
 				var tid: String = t["id"]
+				if not propias.has(tid) or tid == cfg["ruedas"]:
+					continue
+				var g_t := int(round(float(propias[tid]) * 100.0))
+				_items.append(_item("rueda", "MONTAR · " + str(t["nombre"]), "Tuyas, gastadas %d %% · duro %.2f · arena %.2f · %d kg" % [g_t, t["duro"], t["arena"], t["peso"]],
+					"GRATIS",
+					func():
+						Datos.montar_ruedas(r, tid)
+						_hecho("Montadas: " + str(t["nombre"])),
+					{"puede": true, "desc": str(t["desc"]) + "\nLas que llevas ahora se guardan con su desgaste.",
+						"previa": _previa(func(p): p["ruedas"] = tid)}))
+			# luego las que se pueden comprar (se montan y quedan guardadas para siempre)
+			for t in Datos.RUEDAS:
+				var tid: String = t["id"]
+				if not Datos.desbloqueado(r, t) or propias.has(tid):
+					continue
 				_items.append(_item("rueda", t["nombre"], "duro %.2f · arena %.2f · hasta %d km/h · %d kg" % [t["duro"], t["arena"], t["vel"], t["peso"]],
 					"%d €" % t["precio"],
 					func():
 						if _pagar(int(t["precio"])):
-							cfg["ruedas"] = tid
-							cfg["desgaste"] = 0.0
-							_hecho("Juego montado"),
+							Datos.guardar_ruedas(r, tid)
+							Datos.montar_ruedas(r, tid)
+							_hecho("Comprado y montado (queda guardado)"),
 					{"puede": dinero >= int(t["precio"]), "desc": t["desc"], "previa": _previa(func(p): p["ruedas"] = tid)}))
 			for n in Datos.niveles_de("RUEDAS"):
 				if Datos.desbloqueado(r, n) or int(cfg["niv"][n["id"]]) > 0:
@@ -284,9 +299,11 @@ func _construir_items() -> void:
 				if Datos.desbloqueado(r, n) or int(cfg["niv"][n["id"]]) > 0:
 					_items.append(_item_nivel(n, cfg, dinero))
 			var garr: Array = cfg["garrafas"]
-			for g in Datos.GARRAFAS:
+			var energia: String = str(Datos.stats(cfg).get("energia", "gasolina"))
+			for g in ([] if energia == "vapor" else Datos.GARRAFAS):
 				var gl: float = g["litros"]
-				_items.append(_item("garrafa", "Garrafa de %d L" % int(gl), "Pesa %d kg llena · llevas %d/%d" % [int(gl * 0.75 + 1), garr.size(), Datos.MAX_GARRAFAS],
+				var nom_g := ("Saco de carbón de %d kg" % int(gl * 2)) if energia == "carbon" else ("Garrafa de %d L" % int(gl))
+				_items.append(_item("garrafa", nom_g, "Pesa %d kg lleno · llevas %d/%d" % [int(gl * 0.75 + 1), garr.size(), Datos.MAX_GARRAFAS],
 					"%d €" % g["precio"],
 					func():
 						if garr.size() >= Datos.MAX_GARRAFAS:
@@ -375,8 +392,19 @@ func _item_nivel(n: Dictionary, cfg: Dictionary, dinero: int) -> Dictionary:
 					_hecho("Desmontada")
 				elif _pagar(c):
 					cfg["niv"][id] = 1
-					_hecho("¡Montada!"),
-			{"puede": niv > 0 or dinero >= c, "desc": n["desc"], "previa": _previa(func(p): p["niv"][id] = 0 if niv > 0 else 1)})
+					var quitadas: Array = []
+					for x in Datos.excluidos(id):
+						if int(cfg["niv"].get(x, 0)) > 0:
+							cfg["niv"][x] = 0
+							_ranura()["dinero"] = int(_ranura()["dinero"]) + Datos.coste_nivel(x, 0) / 2
+							quitadas.append(str(Datos.nivel_def(x)["nombre"]))
+					_hecho("¡Montada!" if quitadas.is_empty() else "¡Montada! Quitado del techo: " + ", ".join(quitadas)),
+			{"puede": niv > 0 or dinero >= c, "desc": str(n["desc"]) + ("\nVa en el TECHO: solo cabe una cosa arriba." if Datos.TECHO.has(id) else ""),
+				"previa": _previa(func(p):
+					p["niv"][id] = 0 if niv > 0 else 1
+					if niv == 0:
+						for x in Datos.excluidos(id):
+							p["niv"][x] = 0)})
 	return _item(n["icono"], n["nombre"], "%s%s · %+d kg/nivel" % [pips, extra_txt, n["peso"]],
 		"MÁX" if niv >= mx else "%d €" % c,
 		func():
