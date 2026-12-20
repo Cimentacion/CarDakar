@@ -40,14 +40,14 @@ void fragment() {
 	float polvo = fbm(q * vec2(1.0, 1.6) + vec2(t * 0.07, t * 0.018));
 	float polvo2 = fbm(q * 2.3 - vec2(t * 0.13, -t * 0.035) + polvo * 1.5);
 	vec3 col = mix(vec3(0.05, 0.042, 0.034), vec3(0.12, 0.085, 0.055), clamp(uv.y * 0.5 + polvo * 0.7, 0.0, 1.0));
-	col += vec3(0.24, 0.13, 0.05) * pow(polvo2, 2.6);
+	col += vec3(0.15, 0.085, 0.035) * pow(polvo2, 2.6);
 	float d = (p.x + p.y) * 0.5 - t * 16.0;
 	col += vec3(0.018, 0.013, 0.007) * step(0.5, fract(d / 46.0));
 	vec2 g = abs(fract(p / 32.0) - 0.5);
 	col += vec3(0.045, 0.036, 0.026) * smoothstep(0.465, 0.5, max(g.x, g.y));
-	float barrido = exp(-pow((uv.x - fract(t * 0.045) * 1.8 + 0.4) * 3.5, 2.0)) * 0.05;
+	float barrido = exp(-pow((uv.x - fract(t * 0.045) * 1.8 + 0.4) * 3.5, 2.0)) * 0.025;
 	col += vec3(1.2, 0.8, 0.4) * barrido;
-	col += (h1(floor(p * 0.5) + fract(t * 7.0) * vec2(91.0, 37.0)) - 0.5) * 0.05;
+	col += (h1(floor(p * 0.5) + fract(t * 7.0) * vec2(91.0, 37.0)) - 0.5) * 0.03;
 	vec2 c = uv - 0.5;
 	col *= 1.0 - dot(c, c) * 0.9;
 	float a = 1.0;
@@ -66,7 +66,7 @@ const TEAL := Color(0.22, 0.88, 0.75)
 const AMARILLO := Color(1.0, 0.82, 0.4)
 const VERDE := Color(0.45, 1.0, 0.45)
 const ROJO := Color(1.0, 0.42, 0.32)
-const GRIS := Color(0.56, 0.64, 0.71)
+const GRIS := Color(0.66, 0.73, 0.8)
 
 var jugador := 0
 var ranura_idx := 0
@@ -90,6 +90,7 @@ var vitrina := Rect2()
 var fondo: ColorRect
 var lienzo: Control
 var _font: Font
+var _mono: Font
 var _t := 0.0
 var e := 1.0
 var _sb := StyleBoxFlat.new()
@@ -100,6 +101,13 @@ var _r_listo := Rect2()
 var _r_arriba := Rect2()
 var _r_abajo := Rect2()
 var _r_comprar := Rect2()
+var _r_zona := Rect2()
+var _paso_fila := 0.0
+var _toque_ini := Vector2.ZERO
+var _arrastrando := false
+var _scroll_ini := 0
+var _seguir_sel := true
+var _confirmar_t := 0.0
 
 
 func _ready() -> void:
@@ -120,6 +128,10 @@ func _ready() -> void:
 	add_child(lienzo)
 	lienzo.draw.connect(_pintar)
 	_font = ThemeDB.fallback_font
+	var sf := SystemFont.new()
+	sf.font_names = PackedStringArray(["JetBrains Mono", "Roboto Mono", "Droid Sans Mono", "DejaVu Sans Mono", "Liberation Mono", "Consolas", "Cutive Mono", "monospace"])
+	sf.fallbacks = [_font]
+	_mono = sf
 
 
 func _ranura() -> Dictionary:
@@ -322,8 +334,8 @@ func _construir_items() -> void:
 						cfg["arma"] = "" if puesta else aid
 						_hecho("Desmontada" if puesta else "Arma montada (botón ARMA)"),
 					{"desc": a["desc"], "col_icono": Color(1, 0.35, 0.3)}))
-	_items.append(_item("listo", "✔ LISTO · esperando a los demás" if listo else "¡LISTO PARA CORRER!", "", "",
-		func(): listo = not listo, {"col_icono": Color(0.4, 1, 0.45)}))
+	if _items.is_empty():
+		_items.append(_item("listo", "Nada por aquí", "Prueba en otra sección", "", func(): pass, {"puede": false}))
 	sel = clampi(sel, 0, _items.size() - 1)
 
 
@@ -475,6 +487,8 @@ func _cambiar_seccion(s: String) -> void:
 	sel = 0
 	slot_abierto = -1
 	_scroll = 0
+	_seguir_sel = true
+	_confirmar_t = 0.0
 
 
 func _activar(i: int) -> void:
@@ -511,16 +525,27 @@ func _process(dt: float) -> void:
 		seccion = secs[0]
 	_construir_items()
 	var si := secs.find(seccion)
-	if Entrada.pulsado(dispositivo, "izq"):
+	var sel_antes := sel
+	# LB/RB cambian de sección siempre; izq/der también, salvo en la bahía, donde saltan de columna
+	if Entrada.pulsado(dispositivo, "repostar"):
 		_cambiar_seccion(secs[(si - 1 + secs.size()) % secs.size()])
-	if Entrada.pulsado(dispositivo, "der"):
+	if Entrada.pulsado(dispositivo, "arma"):
 		_cambiar_seccion(secs[(si + 1) % secs.size()])
+	for lado in ["izq", "der"]:
+		if Entrada.pulsado(dispositivo, lado):
+			if not _saltar_columna(lado == "der"):
+				_cambiar_seccion(secs[(si + (1 if lado == "der" else -1) + secs.size()) % secs.size()])
 	if Entrada.pulsado(dispositivo, "arriba"):
 		sel = (sel - 1 + _items.size()) % _items.size()
 	if Entrada.pulsado(dispositivo, "abajo"):
 		sel = (sel + 1) % _items.size()
+	if sel != sel_antes:
+		_seguir_sel = true
+		_confirmar_t = 0.0
 	if Entrada.pulsado(dispositivo, "atras"):
-		if slot_abierto >= 0:
+		if _confirmar_t > 0.0:
+			_confirmar_t = 0.0
+		elif slot_abierto >= 0:
 			slot_abierto = -1
 			sel = 0
 		elif listo:
@@ -528,7 +553,11 @@ func _process(dt: float) -> void:
 		elif _items[sel].get("garrafa", false):
 			_vender_garrafa()
 	if Entrada.pulsado(dispositivo, "aceptar"):
-		_activar(sel)
+		_comprar()
+	if Entrada.pulsado(dispositivo, "motor"):
+		listo = not listo
+	if _confirmar_t > 0.0:
+		_confirmar_t -= dt
 	if _mensaje_t > 0.0:
 		_mensaje_t -= dt
 	var mat := fondo.material as ShaderMaterial
@@ -553,21 +582,95 @@ func pulsar(p: Vector2) -> void:
 		listo = not listo
 		return
 	if _r_comprar.has_point(p):
-		_activar(sel)
+		_comprar()
 		return
 	if _r_arriba.has_point(p):
 		_scroll = maxi(0, _scroll - 1)
+		_seguir_sel = false
 		return
 	if _r_abajo.has_point(p):
 		_scroll += 1
+		_seguir_sel = false
 		return
 	for q in _r_tarjetas:
 		if (q[0] as Rect2).has_point(p):
-			if sel == int(q[1]):
-				_activar(sel)
+			var idx := int(q[1])
+			var it: Dictionary = _items[idx]
+			var navegar: bool = it.has("slot") or it["icono"] == "volver"
+			if sel != idx:
+				_confirmar_t = 0.0
+			if navegar:
+				sel = idx
+				_activar(idx)
+			elif sel == idx and not _es_compra(it):
+				_activar(idx)
 			else:
-				sel = int(q[1])
+				sel = idx
 			return
+
+
+## Dedo: al soltar sin moverse es un toque; arrastrando arriba/abajo se desplaza la lista de piezas
+func tocar(p: Vector2) -> void:
+	_toque_ini = p
+	_arrastrando = false
+	_scroll_ini = _scroll
+
+
+func mover(p: Vector2) -> void:
+	var d := p - _toque_ini
+	if not _arrastrando and d.length() > 14.0 * e and _r_zona.has_point(_toque_ini):
+		_arrastrando = true
+	if _arrastrando and _paso_fila > 1.0:
+		_scroll = maxi(0, _scroll_ini - int(round(d.y / _paso_fila)))
+		_seguir_sel = false
+
+
+func soltar(p: Vector2) -> void:
+	if not _arrastrando:
+		pulsar(p)
+	_arrastrando = false
+
+
+func _es_compra(it: Dictionary) -> bool:
+	return str(it["precio"]).ends_with("€")
+
+
+func _precio(it: Dictionary) -> int:
+	var s := str(it["precio"]).replace("€", "").replace(".", "").strip_edges()
+	return int(s) if s.is_valid_int() else 0
+
+
+## Compra con el botón (o ACEPTAR). Si cuesta más de la mitad de lo que tienes, pide confirmar.
+func _comprar() -> void:
+	if sel < 0 or sel >= _items.size():
+		return
+	var it: Dictionary = _items[sel]
+	if _es_compra(it) and it["puede"] and _precio(it) * 2 > int(_ranura()["dinero"]) and _confirmar_t <= 0.0:
+		_confirmar_t = 2.5
+		return
+	_confirmar_t = 0.0
+	_activar(sel)
+
+
+## En la bahía, izq/der saltan entre las dos columnas de slots. Devuelve false si no aplica.
+func _saltar_columna(a_der: bool) -> bool:
+	if seccion != "MOTOR" or slot_abierto >= 0 or not _items[sel].has("slot"):
+		return false
+	var i := int(_items[sel]["slot"])
+	var n := (_cfg()["slots"] as Array).size()
+	var izq := int(ceil(n / 2.0))
+	var destino := -1
+	if a_der and i < izq and n > izq:
+		destino = mini(izq + i, n - 1)
+	elif not a_der and i >= izq:
+		destino = mini(i - izq, izq - 1)
+	else:
+		return false
+	for k in _items.size():
+		if _items[k].has("slot") and int(_items[k]["slot"]) == destino:
+			sel = k
+			return true
+	return false
 
 
 # ------------------------------------------------------------------ utilidades de dibujo
@@ -589,32 +692,71 @@ func _fs(tam: float) -> int:
 	return maxi(7, int(round(tam * e)))
 
 
-func _cortar(t: String, fs: int, ancho: float) -> String:
-	if ancho <= 0.0 or _font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= ancho:
+## Fuente: la monoespaciada (técnica) para datos y etiquetas pequeñas; mono = -1 la elige sola
+func _fuente(tam: float, mono: int) -> Font:
+	if mono == 1 or (mono == -1 and tam <= 12.0):
+		return _mono
+	return _font
+
+
+func _cortar(t: String, fs: int, ancho: float, f: Font = null) -> String:
+	if f == null:
+		f = _font
+	if ancho <= 0.0 or f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= ancho:
 		return t
 	var n := t.length()
-	while n > 1 and _font.get_string_size(t.substr(0, n) + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > ancho:
+	while n > 1 and f.get_string_size(t.substr(0, n) + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > ancho:
 		n -= 1
 	return t.substr(0, n) + "…"
 
 
 ## Texto con su línea base en pos
-func _txt(t: String, pos: Vector2, tam: float, col: Color, ancho := -1.0, alin := HORIZONTAL_ALIGNMENT_LEFT, borde := true) -> void:
+func _txt(t: String, pos: Vector2, tam: float, col: Color, ancho := -1.0, alin := HORIZONTAL_ALIGNMENT_LEFT, borde := true, mono := -1) -> void:
 	var fs := _fs(tam)
-	var tt := _cortar(t, fs, ancho)
+	var f := _fuente(tam, mono)
+	var tt := _cortar(t, fs, ancho, f)
 	if borde:
-		lienzo.draw_string_outline(_font, pos, tt, alin, ancho, fs, maxi(2, int(3.0 * e)), Color(0, 0, 0, 0.7))
-	lienzo.draw_string(_font, pos, tt, alin, ancho, fs, col)
+		lienzo.draw_string_outline(f, pos, tt, alin, ancho, fs, maxi(2, int(3.0 * e)), Color(0, 0, 0, 0.7))
+	lienzo.draw_string(f, pos, tt, alin, ancho, fs, col)
 
 
 ## Texto centrado en vertical dentro de r
-func _txt_en(r: Rect2, t: String, tam: float, col: Color, alin := HORIZONTAL_ALIGNMENT_LEFT, borde := true) -> void:
+func _txt_en(r: Rect2, t: String, tam: float, col: Color, alin := HORIZONTAL_ALIGNMENT_LEFT, borde := true, mono := -1) -> void:
 	var fs := _fs(tam)
-	_txt(t, Vector2(r.position.x, r.position.y + r.size.y * 0.5 + fs * 0.36), tam, col, r.size.x, alin, borde)
+	_txt(t, Vector2(r.position.x, r.position.y + r.size.y * 0.5 + fs * 0.36), tam, col, r.size.x, alin, borde, mono)
 
 
-func _ancho(t: String, tam: float) -> float:
-	return _font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, _fs(tam)).x
+func _ancho(t: String, tam: float, mono := -1) -> float:
+	return _fuente(tam, mono).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, _fs(tam)).x
+
+
+## Cabecera de bloque técnica: marca de color, código y título en mayúsculas, con una línea fina
+func _rotulo(pos: Vector2, ancho: float, codigo: String, titulo: String, acento: Color, derecha := "") -> void:
+	var fs := 11.0
+	lienzo.draw_rect(Rect2(pos.x, pos.y - _fs(fs) * 0.85, 3.0 * e, _fs(fs) * 1.0), acento)
+	var x := pos.x + 7.0 * e
+	if codigo != "":
+		_txt(codigo, Vector2(x, pos.y), fs, acento, -1.0, HORIZONTAL_ALIGNMENT_LEFT, false, 1)
+		x += _ancho(codigo, fs, 1) + 6.0 * e
+	_txt(titulo, Vector2(x, pos.y), fs, Color(0.86, 0.9, 0.94), pos.x + ancho - x, HORIZONTAL_ALIGNMENT_LEFT, false, 1)
+	var xf := x + _ancho(titulo, fs, 1) + 8.0 * e
+	var xd := pos.x + ancho
+	if derecha != "":
+		xd -= _ancho(derecha, fs, 1) + 8.0 * e
+		_txt(derecha, Vector2(pos.x, pos.y), fs, Color(0.86, 0.9, 0.94), ancho, HORIZONTAL_ALIGNMENT_RIGHT, false, 1)
+	if xd > xf:
+		lienzo.draw_line(Vector2(xf, pos.y - _fs(fs) * 0.32), Vector2(xd, pos.y - _fs(fs) * 0.32), Color(1, 1, 1, 0.1), 1.0)
+
+
+## Escuadras en las esquinas (marco técnico)
+func _esquinas(r: Rect2, col: Color, largo := 12.0) -> void:
+	var l := largo * e
+	var g := maxf(1.5, 2.0 * e)
+	for c in [[r.position, Vector2(1, 1)], [Vector2(r.end.x, r.position.y), Vector2(-1, 1)], [r.end, Vector2(-1, -1)], [Vector2(r.position.x, r.end.y), Vector2(1, -1)]]:
+		var p: Vector2 = c[0]
+		var d: Vector2 = c[1]
+		lienzo.draw_line(p, p + Vector2(d.x * l, 0), col, g)
+		lienzo.draw_line(p, p + Vector2(0, d.y * l), col, g)
 
 
 func _caja(r: Rect2, bg: Color, borde: Color, radio := 8.0, grosor := 1.5) -> void:
@@ -712,30 +854,48 @@ func _pintar() -> void:
 	# ---- cabecera con cinta de peligro
 	var hh := 44.0 * e
 	_grad_v(Rect2(0, 0, s.x, hh), Color(0.17, 0.14, 0.1, 0.96), Color(0.09, 0.075, 0.055, 0.96))
-	var cinta := 7.0 * e
-	var paso := 26.0 * e
+	var cinta := 5.0 * e
+	var paso := 22.0 * e
 	var fase := fmod(_t * 30.0 * e, paso)
 	lienzo.draw_rect(Rect2(0, hh, s.x, cinta), Color(0.06, 0.05, 0.03))
 	var xx := -paso * 2.0 + fase
 	while xx < s.x + paso:
-		lienzo.draw_colored_polygon(PackedVector2Array([Vector2(xx, hh + cinta), Vector2(xx + paso * 0.5, hh), Vector2(xx + paso, hh), Vector2(xx + paso * 0.5, hh + cinta)]), Color(0.95, 0.71, 0.2))
+		lienzo.draw_colored_polygon(PackedVector2Array([Vector2(xx, hh + cinta), Vector2(xx + paso * 0.5, hh), Vector2(xx + paso, hh), Vector2(xx + paso * 0.5, hh + cinta)]), Color(0.85, 0.64, 0.2, 0.85))
 		xx += paso
-	var tit := "GARAJE · J%d" % (jugador + 1)
-	_txt(tit, Vector2(m * 1.5, hh * 0.5 + _fs(22) * 0.36), 22, color.lightened(0.15))
-	var xd := m * 1.5 + _ancho(tit, 22) + 18.0 * e
+	# J1 + ruta de dónde estás (GARAJE › MOTOR › SLOT 3) + dinero
+	var yb := hh * 0.5 + _fs(20) * 0.36
+	var chip := Rect2(m * 1.5, hh * 0.5 - 13.0 * e, 40.0 * e, 26.0 * e)
+	_caja(chip, color.darkened(0.2), Color(0, 0, 0, 0), 4.0)
+	_txt_en(chip, "J%d" % (jugador + 1), 17, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, false, 1)
+	var x := chip.end.x + 12.0 * e
+	var c_sec: Color = Datos.COLOR_SECCION.get(seccion, Color.GRAY)
+	var ruta := ["GARAJE", seccion]
+	if slot_abierto >= 0:
+		ruta.append("SLOT %d" % (slot_abierto + 1))
+	for k in ruta.size():
+		var trozo: String = ruta[k]
+		var col_t := Color(0.6, 0.62, 0.66) if k == 0 else (c_sec.lightened(0.45) if k == 1 else AMARILLO)
+		_txt(trozo, Vector2(x, yb), 20, col_t, -1.0, HORIZONTAL_ALIGNMENT_LEFT, true, 1)
+		x += _ancho(trozo, 20, 1)
+		if k < ruta.size() - 1:
+			_txt("  ›  ", Vector2(x, yb), 20, Color(1, 1, 1, 0.35), -1.0, HORIZONTAL_ALIGNMENT_LEFT, false, 1)
+			x += _ancho("  ›  ", 20, 1)
 	var dinero := "%s €" % _miles(int(r["dinero"]))
-	_txt(dinero, Vector2(xd, hh * 0.5 + _fs(22) * 0.36), 22, Color(0.56, 0.9, 0.53))
-	xd += _ancho(dinero, 22) + 18.0 * e
+	var info := ""
 	if carrera:
-		_txt("Carrera %d · %s" % [numero, carrera.clima.nombre()], Vector2(xd, hh * 0.5 + _fs(15) * 0.36), 15, GRIS)
-	var resumen := "%s kg   %d CV   %d km/h   Riesgo %d %%" % [_miles(int(tele["masa"])), int(round(float(tele["hp"]))),
-		int(round(float(tele["top_kmh"]))), int(round(float(tele["riesgo"]) * 100.0))]
-	_txt(resumen, Vector2(s.x - m * 1.5 - _ancho(resumen, 17), hh * 0.5 + _fs(17) * 0.36), 17, Color(0.85, 0.8, 0.7))
+		info = "CARRERA %02d · %s" % [numero, carrera.clima.nombre().to_upper()]
+	var xr := s.x - m * 1.5
+	var wd := _ancho(dinero, 22, 1)
+	var rd := Rect2(xr - wd - 20.0 * e, hh * 0.5 - 15.0 * e, wd + 20.0 * e, 30.0 * e)
+	_caja(rd, Color(0.1, 0.25, 0.12, 0.9), Color(0.45, 0.9, 0.45, 0.5), 4.0)
+	_txt_en(rd, dinero, 22, Color(0.62, 1.0, 0.6), HORIZONTAL_ALIGNMENT_CENTER, false, 1)
+	if info != "" and rd.position.x - _ancho(info, 13, 1) - 16.0 * e > x:
+		_txt(info, Vector2(rd.position.x - _ancho(info, 13, 1) - 14.0 * e, hh * 0.5 + _fs(13) * 0.36), 13, GRIS, -1.0, HORIZONTAL_ALIGNMENT_LEFT, false, 1)
 	var y0 := hh + cinta + m
 	var h_cuerpo := s.y - y0 - m
 
 	# ---- columnas
-	var cw := 178.0 * e
+	var cw := 186.0 * e
 	var resto := s.x - cw - 3.0 * m
 	var spw := clampf(resto * 0.4, 300.0 * e, 440.0 * e)
 	var cwid := resto - spw - m
@@ -801,13 +961,19 @@ func _pintar_pestanas(secs: Array, col: Rect2) -> void:
 			lienzo.draw_polyline(borde, AMARILLO, maxf(1.5, 2.0 * e), true)
 		var ics := rr.size.y - 10.0 * e
 		_icono(_icono_seccion(sec), Rect2(rr.position + Vector2(6.0 * e, 5.0 * e), Vector2(ics, ics)), Color(1, 1, 1, 0.95 if activo else 0.7))
-		var texto: String = sec
-		if sec == "RUEDAS":
-			texto += " · %d %%" % int(round(float(_cfg()["desgaste"]) * 100.0))
-		elif sec == "CHATARRERÍA":
-			texto += " · %d" % Datos.chatarra.size()
-		_txt_en(Rect2(rr.position.x + ics + 12.0 * e, rr.position.y, rr.size.x - ics - 14.0 * e - corte * 0.5, rr.size.y), texto,
-			17 if activo else 15, Color.WHITE if activo else Color(0.85, 0.85, 0.85))
+		var av := _aviso_seccion(sec)
+		var w_av := 0.0
+		if int(av[0]) > 0 or str(av[1]) != "":
+			var ta: String = av[1]
+			w_av = maxf(_ancho(ta, 12, 1) + 10.0 * e, rr.size.y * 0.5)
+			var ra := Rect2(rr.end.x - corte * 0.6 - w_av - 4.0 * e, rr.get_center().y - 9.0 * e, w_av, 18.0 * e)
+			var ca: Color = [Color(0.3, 0.33, 0.36), Color(0.95, 0.72, 0.2), Color(0.92, 0.25, 0.2)][int(av[0])]
+			if int(av[0]) == 2:
+				ca = ca.lerp(Color(1, 0.5, 0.45), 0.5 + 0.5 * sin(_t * 6.0))
+			_caja(ra, ca, Color(0, 0, 0, 0), 9.0)
+			_txt_en(ra, ta, 12, Color(0.08, 0.05, 0.03) if int(av[0]) > 0 else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, false, 1)
+		_txt_en(Rect2(rr.position.x + ics + 12.0 * e, rr.position.y, rr.size.x - ics - 18.0 * e - corte * 0.5 - w_av, rr.size.y), sec,
+			16 if activo else 14, Color.WHITE if activo else Color(0.85, 0.85, 0.85))
 		y += bh
 	# LISTO
 	_r_listo = Rect2(col.position.x, col.end.y - alto_listo, col.size.x, alto_listo)
@@ -818,7 +984,51 @@ func _pintar_pestanas(secs: Array, col: Rect2) -> void:
 	lienzo.draw_polygon(PackedVector2Array([_r_listo.position, Vector2(_r_listo.end.x, _r_listo.position.y), _r_listo.end, Vector2(_r_listo.position.x, _r_listo.end.y)]),
 		PackedColorArray([cv.lightened(0.25), cv.lightened(0.1), cv.darkened(0.35), cv.darkened(0.2)]))
 	lienzo.draw_rect(_r_listo, Color(0.7, 1, 0.7, 0.8), false, maxf(1.5, 2.0 * e))
-	_txt_en(_r_listo, "ESPERANDO…" if listo else "¡LISTO!", 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	var tecla := _tecla_listo()
+	if tecla != "":
+		_txt_en(Rect2(_r_listo.position.x, _r_listo.position.y, _r_listo.size.x, _r_listo.size.y * 0.72), "ESPERANDO…" if listo else "¡LISTO!", 22, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+		_txt(tecla, Vector2(_r_listo.position.x, _r_listo.end.y - 7.0 * e), 11, Color(0.85, 1, 0.85), _r_listo.size.x, HORIZONTAL_ALIGNMENT_CENTER, false, 1)
+	else:
+		_txt_en(_r_listo, "ESPERANDO…" if listo else "¡LISTO!", 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _tecla_listo() -> String:
+	if dispositivo == "teclado1":
+		return "[F]"
+	if dispositivo == "teclado2":
+		return "[CTRL]"
+	if dispositivo.begins_with("pad") or dispositivo.begins_with("mando") or dispositivo.is_valid_int():
+		return "[Y]"
+	return ""
+
+
+## [nivel 0/1/2, texto] del aviso de cada pestaña: amarillo = conviene mirarlo, rojo = urgente
+func _aviso_seccion(sec: String) -> Array:
+	var cfg := _cfg()
+	match sec:
+		"RUEDAS":
+			var d := float(cfg["desgaste"])
+			return [2 if d >= 0.85 else (1 if d >= 0.6 else 0), "%d%%" % int(round(d * 100.0))]
+		"MOTOR":
+			if cfg["roto"]:
+				return [2, "ROTO"]
+			if (cfg["slots"] as Array).has(""):
+				return [1, "+"]
+			var mz: float = Datos.potencia(cfg)["mezcla"]
+			if mz > 1.3 or mz < 0.75:
+				return [1, "!"]
+		"GASOLINA":
+			var au := float(_tele(cfg)["autonomia"])
+			if au < 60.0:
+				return [2, "%ds" % int(au)]
+		"CHATARRERÍA":
+			var libres := 0
+			for o in Datos.chatarra:
+				if str(o["vendido"]) == "":
+					libres += 1
+			if libres > 0:
+				return [1, str(libres)]
+	return [0, ""]
 
 
 func _icono_seccion(sec: String) -> String:
@@ -829,7 +1039,8 @@ func _icono_seccion(sec: String) -> String:
 
 func _panel(r: Rect2) -> void:
 	_sombra(r, 12.0)
-	_caja(r, Color(0.075, 0.063, 0.05, 0.82), Color(1, 1, 1, 0.08), 12.0)
+	_caja(r, Color(0.07, 0.062, 0.052, 0.9), Color(1, 1, 1, 0.07), 6.0)
+	_esquinas(r, Color(1, 1, 1, 0.22), 10.0)
 
 
 func _pintar_centro(c: Rect2, cfg: Dictionary, previa: Dictionary) -> void:
@@ -845,24 +1056,19 @@ func _pintar_centro(c: Rect2, cfg: Dictionary, previa: Dictionary) -> void:
 		_pintar_mezcla(rm, cfg, previa)
 		zona = Rect2(c.position.x, rm.end.y + 6.0 * e, c.size.x, r_barras.position.y - rm.end.y - 12.0 * e)
 	else:
-		var rt := Rect2(c.position, Vector2(c.size.x, 34.0 * e))
+		var rt := Rect2(c.position, Vector2(c.size.x, 22.0 * e))
 		var col: Color = Datos.COLOR_SECCION.get(seccion, Color.GRAY)
-		_grad_h(rt, Color(col.r, col.g, col.b, 0.55), Color(col.r, col.g, col.b, 0.0))
-		var t := seccion
-		var sub := ""
+		var sub := "%d OPCIONES" % _items.size()
+		var tit := "PIEZAS · " + seccion
 		if slot_abierto >= 0:
-			t = "MOTOR · SLOT %d" % (slot_abierto + 1)
-			sub = "Elige qué pieza va en este slot"
+			tit = "SLOT %d · ELIGE PIEZA" % (slot_abierto + 1)
 		elif seccion == "CHATARRERÍA":
-			sub = "3 cosas raras por carrera · lo que compras queda desbloqueado"
+			tit = "CHATARRERÍA · 3 RAREZAS POR CARRERA"
 		elif seccion == "DESGUACE":
-			sub = "Quitar cosas aligera el coche (y gasta menos)"
+			tit = "DESGUACE · QUITAR ALIGERA"
 		elif seccion == "ARMAS":
-			sub = "Solo para ti. Los rivales no pueden comprarlas"
-		_txt_en(Rect2(rt.position.x + 10.0 * e, rt.position.y, rt.size.x, rt.size.y), t, 22, Color.WHITE)
-		if sub != "":
-			var xs := rt.position.x + 22.0 * e + _ancho(t, 22)
-			_txt_en(Rect2(xs, rt.position.y, rt.end.x - xs - 8.0 * e, rt.size.y), sub, 14, Color(0.85, 0.8, 0.72))
+			tit = "ARMAS · SOLO PARA TI"
+		_rotulo(Vector2(rt.position.x + 4.0 * e, rt.position.y + 15.0 * e), rt.size.x - 8.0 * e, "01", tit, col.lightened(0.35), sub)
 		zona = Rect2(c.position.x, rt.end.y + 6.0 * e, c.size.x, r_barras.position.y - rt.end.y - 12.0 * e)
 	_pintar_tarjetas(zona, bahia)
 	_pintar_barras(r_barras, cfg, previa)
@@ -871,9 +1077,9 @@ func _pintar_centro(c: Rect2, cfg: Dictionary, previa: Dictionary) -> void:
 func _pintar_bahia(rb: Rect2, cfg: Dictionary, previa: Dictionary) -> void:
 	_panel(rb)
 	var mo := Datos.motor(cfg["motor"])
-	_txt("BAHÍA DEL MOTOR", rb.position + Vector2(14.0 * e, 26.0 * e), 21, Color(1.0, 0.5, 0.36))
-	var xs := rb.position.x + 24.0 * e + _ancho("BAHÍA DEL MOTOR", 21)
-	_txt("%s · %d slots · %d kg" % [mo["nombre"], int(mo["slots"]), int(mo["peso"])], Vector2(xs, rb.position.y + 26.0 * e), 14, Color(0.82, 0.77, 0.68), rb.end.x - xs - 10.0 * e)
+	var c_sec: Color = Datos.COLOR_SECCION.get("MOTOR", Color.RED)
+	_rotulo(rb.position + Vector2(12.0 * e, 22.0 * e), rb.size.x - 24.0 * e, "01", "BAHÍA · " + str(mo["nombre"]).to_upper(), c_sec.lightened(0.3),
+		"%d SLOTS · %d KG" % [int(mo["slots"]), int(mo["peso"])])
 	var slots: Array = cfg["slots"]
 	var n := slots.size()
 	var izq := int(ceil(n / 2.0))
@@ -1077,8 +1283,10 @@ func _pintar_tarjetas(zona: Rect2, bahia: bool) -> void:
 	var gap := 6.0 * e
 	var ch := 58.0 * e
 	var filas := maxi(1, int(floor((zona.size.y + gap) / (ch + gap))))
+	_r_zona = zona
+	_paso_fila = ch + gap
 	var pos_sel := lista.find(sel)
-	if pos_sel >= 0:
+	if pos_sel >= 0 and _seguir_sel:
 		var fila_sel := pos_sel / cols
 		if fila_sel < _scroll:
 			_scroll = fila_sel
@@ -1142,7 +1350,7 @@ func _pintar_barras(rb: Rect2, cfg: Dictionary, previa: Dictionary) -> void:
 		var x := rb.position.x + 8.0 * e + i * w
 		var a: float = act[i][1]
 		var b: float = nue[i][1]
-		_txt(str(act[i][0]), Vector2(x + 2.0 * e, rb.position.y + 17.0 * e), 12, GRIS, w - 8.0 * e)
+		_txt(str(act[i][0]).replace("Potencia/peso", "Pot./peso"), Vector2(x + 2.0 * e, rb.position.y + 17.0 * e), 12, GRIS, w - 8.0 * e)
 		var br := Rect2(x + 2.0 * e, rb.position.y + 25.0 * e, w - 10.0 * e, 8.0 * e)
 		lienzo.draw_rect(br, Color(1, 1, 1, 0.08))
 		_grad_h(Rect2(br.position, Vector2(br.size.x * minf(a, b), br.size.y)), Color(0.95, 0.5, 0.15), Color(1.0, 0.75, 0.25))
@@ -1153,7 +1361,7 @@ func _pintar_barras(rb: Rect2, cfg: Dictionary, previa: Dictionary) -> void:
 func _pintar_telemetria(R: Rect2, cfg: Dictionary, it: Dictionary, t: Dictionary, tn: Dictionary) -> void:
 	var hay_n := not tn.is_empty()
 	# vitrina con el coche (hueco del fondo)
-	var vh := clampf(R.size.y * 0.24, 70.0 * e, 150.0 * e)
+	var vh := clampf(R.size.y * 0.2, 64.0 * e, 128.0 * e)
 	vitrina = Rect2(R.position, Vector2(R.size.x, vh))
 	_grad_v(Rect2(vitrina.position.x, vitrina.end.y - 30.0 * e, vitrina.size.x, 30.0 * e), Color(0, 0, 0, 0), Color(0, 0, 0, 0.55))
 	_caja(vitrina, Color(0, 0, 0, 0), Color(TEAL.r, TEAL.g, TEAL.b, 0.45), 12.0, 1.5)
@@ -1165,10 +1373,14 @@ func _pintar_telemetria(R: Rect2, cfg: Dictionary, it: Dictionary, t: Dictionary
 
 	var P := Rect2(R.position.x, vitrina.end.y + 6.0 * e, R.size.x, R.end.y - vitrina.end.y - 6.0 * e)
 	_sombra(P, 12.0)
-	_caja(P, Color(0.035, 0.05, 0.065, 0.88), Color(TEAL.r, TEAL.g, TEAL.b, 0.22), 12.0)
+	_caja(P, Color(0.035, 0.05, 0.065, 0.92), Color(TEAL.r, TEAL.g, TEAL.b, 0.18), 6.0)
+	_esquinas(P, Color(TEAL.r, TEAL.g, TEAL.b, 0.7), 12.0)
+	_esquinas(vitrina, Color(TEAL.r, TEAL.g, TEAL.b, 0.9), 14.0)
 	var x := P.position.x + 12.0 * e
 	var w := P.size.x - 24.0 * e
-	var y := P.position.y + 10.0 * e
+	var y := P.position.y + 8.0 * e
+	_rotulo(Vector2(x, y + 11.0 * e), w, "02", "SELECCIÓN", TEAL)
+	y += 18.0 * e
 
 	# pieza elegida
 	var ics := 44.0 * e
@@ -1195,31 +1407,35 @@ func _pintar_telemetria(R: Rect2, cfg: Dictionary, it: Dictionary, t: Dictionary
 		_caja(dr, Color(1, 1, 1, 0.045), Color(0, 0, 0, 0), 7.0)
 		_txt(str(d[0]), Vector2(dr.position.x + 7.0 * e, dr.position.y + 15.0 * e), 11, GRIS, dw - 10.0 * e)
 		var va := _miles(int(round(float(d[1]))))
-		_txt(va, Vector2(dr.position.x + 7.0 * e, dr.position.y + 36.0 * e), 19, Color.WHITE, dw - 10.0 * e)
+		_txt(va, Vector2(dr.position.x + 7.0 * e, dr.position.y + 36.0 * e), 19, Color.WHITE, dw - 10.0 * e, HORIZONTAL_ALIGNMENT_LEFT, true, 1)
 		if hay_n and absf(float(d[2]) - float(d[1])) >= 0.5:
 			var mejor: bool = (float(d[2]) > float(d[1])) == bool(d[3])
 			var dif := float(d[2]) - float(d[1])
 			var vn := ("+" if dif > 0.0 else "−") + _miles(int(round(absf(dif))))
-			var xv := dr.position.x + 10.0 * e + _ancho(va, 19)
+			var xv := dr.position.x + 10.0 * e + _ancho(va, 19, 1)
 			var hueco := dr.end.x - xv - 4.0 * e
-			if _ancho(vn, 13) <= hueco:
-				_txt(vn, Vector2(xv, dr.position.y + 36.0 * e), 13, VERDE if mejor else ROJO, hueco)
+			if _ancho(vn, 13, 1) <= hueco:
+				_txt(vn, Vector2(xv, dr.position.y + 36.0 * e), 13, VERDE if mejor else ROJO, hueco, HORIZONTAL_ALIGNMENT_LEFT, true, 1)
 			else:
 				_txt(vn, Vector2(dr.position.x, dr.position.y + 15.0 * e), 11, VERDE if mejor else ROJO, dr.size.x - 6.0 * e, HORIZONTAL_ALIGNMENT_RIGHT)
 	y += dh + 10.0 * e
 
 	# reparto del alto restante
 	var alto_boton := 46.0 * e
-	var alto_cons := 56.0 * e
-	var libre := P.end.y - 10.0 * e - alto_boton - 8.0 * e - alto_cons - 8.0 * e - y
-	var alto_curva := libre * 0.4
-	var alto_marchas := libre - alto_curva - 8.0 * e
-	if alto_curva > 40.0 * e:
+	var alto_cons := 72.0 * e
+	var alto_res := 24.0 * e if hay_n else 0.0
+	var libre := P.end.y - 10.0 * e - alto_boton - 8.0 * e - alto_res - alto_cons - 8.0 * e - y
+	var alto_curva := clampf(libre * 0.45, 60.0 * e, 120.0 * e) if libre > 110.0 * e else 0.0
+	var alto_marchas := libre - alto_curva - (8.0 * e if alto_curva > 0.0 else 0.0)
+	if alto_curva > 0.0:
 		_pintar_curva(Rect2(x, y, w, alto_curva), t, tn)
-	y += alto_curva + 8.0 * e
+	if alto_curva > 0.0:
+		y += alto_curva + 8.0 * e
 	_pintar_marchas(Rect2(x, y, w, alto_marchas), t, tn)
 	y += alto_marchas + 8.0 * e
 	_pintar_consumo(Rect2(x, y, w, alto_cons), t, tn)
+	if hay_n:
+		_pintar_resumen(Rect2(x, P.end.y - 10.0 * e - alto_boton - 4.0 * e - alto_res, w, alto_res), t, tn)
 
 	# botón de comprar
 	_r_comprar = Rect2(x, P.end.y - 10.0 * e - alto_boton, w, alto_boton)
@@ -1250,7 +1466,10 @@ func _pintar_telemetria(R: Rect2, cfg: Dictionary, it: Dictionary, t: Dictionary
 	if it["icono"] == "listo":
 		accion = "ESPERANDO A LOS DEMÁS" if listo else "¡LISTO PARA CORRER!"
 		activo = true
-	var cb := TEAL if activo else Color(0.25, 0.3, 0.34)
+	var confirma := _confirmar_t > 0.0
+	if confirma:
+		accion = "¿SEGURO? TOCA OTRA VEZ · " + precio
+	var cb := (Color(1.0, 0.55, 0.25) if confirma else TEAL) if activo else Color(0.25, 0.3, 0.34)
 	_sombra(_r_comprar)
 	lienzo.draw_polygon(PackedVector2Array([_r_comprar.position, Vector2(_r_comprar.end.x, _r_comprar.position.y), _r_comprar.end, Vector2(_r_comprar.position.x, _r_comprar.end.y)]),
 		PackedColorArray([cb.lightened(0.2), cb.lightened(0.1), cb.darkened(0.25), cb.darkened(0.15)]))
@@ -1261,12 +1480,60 @@ func _pintar_telemetria(R: Rect2, cfg: Dictionary, it: Dictionary, t: Dictionary
 	_txt_en(_r_comprar, accion, 21, Color(0.02, 0.15, 0.13) if activo else Color(0.65, 0.7, 0.74), HORIZONTAL_ALIGNMENT_CENTER, false)
 
 
+## Aceleración que tiene sentido para este coche: 0-100, 0-50 o 0 hasta casi su punta
+func _arranque(t: Dictionary) -> Array:
+	var top := float(t["top_kmh"])
+	if top >= 105.0:
+		return ["0-100", float(t["t100"])]
+	if top >= 55.0:
+		return ["0-50", float(t["t50"])]
+	return ["0-%d" % int(float(t["v90"])), float(t["t90"])]
+
+
+## Una línea grande con lo que cambia de verdad si compras lo elegido
+func _pintar_resumen(r: Rect2, t: Dictionary, tn: Dictionary) -> void:
+	var partes: Array = []
+	var dv := float(tn["top_kmh"]) - float(t["top_kmh"])
+	if absf(dv) >= 0.5:
+		partes.append(["%+d km/h" % int(round(dv)), dv > 0.0])
+	var a0 := _arranque(t)
+	var a1 := _arranque(tn)
+	if str(a0[0]) == str(a1[0]) and float(a0[1]) > 0.0 and float(a1[1]) > 0.0 and absf(float(a1[1]) - float(a0[1])) >= 0.05:
+		var d := float(a1[1]) - float(a0[1])
+		partes.append(["%s %s%s s" % [a0[0], "+" if d > 0.0 else "−", _num(absf(d))], d < 0.0])
+	var da := float(tn["autonomia"]) - float(t["autonomia"])
+	if absf(da) >= 1.0:
+		partes.append(["autonomía %+d s" % int(round(da)), da > 0.0])
+	var dm := float(tn["masa"]) - float(t["masa"])
+	if absf(dm) >= 1.0:
+		partes.append(["%+d kg" % int(round(dm)), dm < 0.0])
+	var dr := float(tn["riesgo"]) - float(t["riesgo"])
+	if absf(dr) >= 0.005:
+		partes.append(["riesgo %+d %%" % int(round(dr * 100.0)), dr < 0.0])
+	_caja(r, Color(1, 1, 1, 0.05), Color(0, 0, 0, 0), 4.0)
+	if partes.is_empty():
+		_txt_en(r.grow_individual(-8.0 * e, 0, 0, 0), "SIN CAMBIOS EN EL RENDIMIENTO", 13, GRIS, HORIZONTAL_ALIGNMENT_LEFT, false, 1)
+		return
+	var x := r.position.x + 8.0 * e
+	_txt_en(Rect2(x, r.position.y, 60.0 * e, r.size.y), "CAMBIA", 11, GRIS, HORIZONTAL_ALIGNMENT_LEFT, false, 1)
+	x += _ancho("CAMBIA", 11, 1) + 10.0 * e
+	for q in partes:
+		var s: String = q[0]
+		var wq := _ancho(s, 15, 1)
+		if x + wq > r.end.x - 6.0 * e:
+			break
+		_txt_en(Rect2(x, r.position.y, wq + 2.0, r.size.y), s, 15, VERDE if bool(q[1]) else ROJO, HORIZONTAL_ALIGNMENT_LEFT, false, 1)
+		x += wq + 14.0 * e
+
+
 func _pintar_curva(r: Rect2, t: Dictionary, tn: Dictionary) -> void:
-	_txt("PAR Y POTENCIA POR VUELTAS", Vector2(r.position.x, r.position.y + 11.0 * e), 11, GRIS)
 	var ley := "— par  ‒ ‒ potencia"
-	_txt(ley, Vector2(r.position.x, r.position.y + 11.0 * e), 11, TEAL, r.size.x, HORIZONTAL_ALIGNMENT_RIGHT)
+	var w_ley := _ancho(ley, 11)
 	if not tn.is_empty():
+		w_ley += _ancho("con la pieza", 11) + 10.0 * e
 		_txt("con la pieza", Vector2(r.position.x, r.position.y + 11.0 * e), 11, AMARILLO, r.size.x - _ancho(ley, 11) - 10.0 * e, HORIZONTAL_ALIGNMENT_RIGHT)
+	_txt(ley, Vector2(r.position.x, r.position.y + 11.0 * e), 11, TEAL, r.size.x, HORIZONTAL_ALIGNMENT_RIGHT)
+	_rotulo(Vector2(r.position.x, r.position.y + 11.0 * e), r.size.x - w_ley - 10.0 * e, "A", "PAR Y POTENCIA", TEAL)
 	var g := Rect2(r.position.x + 30.0 * e, r.position.y + 18.0 * e, r.size.x - 34.0 * e, r.size.y - 34.0 * e)
 	if g.size.y < 10.0:
 		return
@@ -1316,12 +1583,13 @@ func _pintar_marchas(r: Rect2, t: Dictionary, tn: Dictionary) -> void:
 	var marn: Array = tn.get("marchas", [])
 	var n := mar.size()
 	var t100 := float(t["t100"])
-	var cab := "ACELERACIÓN POR MARCHA"
-	_txt(cab, Vector2(r.position.x, r.position.y + 11.0 * e), 11, GRIS)
-	var txt100 := "0-100: " + ("no llega" if t100 < 0.0 else _num(t100) + " s")
-	if not tn.is_empty() and float(tn["t100"]) > 0.0 and absf(float(tn["t100"]) - t100) > 0.05:
-		txt100 += " → " + _num(float(tn["t100"])) + " s"
-	_txt(txt100, Vector2(r.position.x, r.position.y + 11.0 * e), 11, Color(0.85, 0.9, 0.95), r.size.x, HORIZONTAL_ALIGNMENT_RIGHT)
+	var a0 := _arranque(t)
+	var txt100 := "%s: %s" % [a0[0], "—" if float(a0[1]) < 0.0 else _num(float(a0[1])) + " s"]
+	if not tn.is_empty():
+		var a1 := _arranque(tn)
+		if str(a1[0]) == str(a0[0]) and float(a1[1]) > 0.0 and absf(float(a1[1]) - float(a0[1])) > 0.05:
+			txt100 += " → " + _num(float(a1[1])) + " s"
+	_rotulo(Vector2(r.position.x, r.position.y + 11.0 * e), r.size.x, "B", "MARCHAS", TEAL, txt100)
 	var top := r.position.y + 18.0 * e
 	var alto := r.end.y - top
 	if alto < 12.0 * e:
@@ -1376,29 +1644,34 @@ func _pintar_marchas(r: Rect2, t: Dictionary, tn: Dictionary) -> void:
 				_txt("→" + (_num(tb) if tb >= 0.0 else "no"), Vector2(xn, yb), fs, VERDE if mejor else ROJO, x + cw - xn, HORIZONTAL_ALIGNMENT_LEFT, false)
 
 
-func _pintar_consumo(r: Rect2, t: Dictionary, tn: Dictionary) -> void:
+func _pintar_consumo(r0: Rect2, t: Dictionary, tn: Dictionary) -> void:
 	var hay := not tn.is_empty()
+	_rotulo(Vector2(r0.position.x, r0.position.y + 11.0 * e), r0.size.x, "C", "GASOLINA", TEAL)
+	var r := Rect2(r0.position.x, r0.position.y + 17.0 * e, r0.size.x, r0.size.y - 17.0 * e)
 	var f := float(t["fondo"])
-	var l1 := "Gasto a fondo %s L/s" % _num(f, 2)
-	_txt(l1, Vector2(r.position.x, r.position.y + 11.0 * e), 12, Color(0.85, 0.9, 0.95))
+	var yb := r.position.y + 11.0 * e
+	var l1 := "A FONDO %s L/s" % _num(f, 2)
+	_txt(l1, Vector2(r.position.x, yb), 12, Color(0.88, 0.92, 0.96), -1.0, HORIZONTAL_ALIGNMENT_LEFT, false, 1)
 	if hay and absf(float(tn["fondo"]) - f) > 0.004:
 		var peor := float(tn["fondo"]) > f
-		_txt("→ %s" % _num(float(tn["fondo"]), 2), Vector2(r.position.x + _ancho(l1, 12) + 6.0 * e, r.position.y + 11.0 * e), 12, ROJO if peor else VERDE)
-	_txt("medio gas %s L/s · %d L (%d kg)" % [_num(float(t["medio"]), 2), int(round(float(t["litros"]))), int(round(float(t["litros"]) * 0.75))],
-		Vector2(r.position.x, r.position.y + 11.0 * e), 12, GRIS, r.size.x, HORIZONTAL_ALIGNMENT_RIGHT)
+		_txt("→ %s" % _num(float(tn["fondo"]), 2), Vector2(r.position.x + _ancho(l1, 12, 1) + 6.0 * e, yb), 12, ROJO if peor else VERDE, -1.0, HORIZONTAL_ALIGNMENT_LEFT, false, 1)
+	_txt("MEDIO %s L/s · %d L" % [_num(float(t["medio"]), 2), int(round(float(t["litros"])))], Vector2(r.position.x, yb), 12, GRIS, r.size.x, HORIZONTAL_ALIGNMENT_RIGHT, false, 1)
 	var au := float(t["autonomia"])
 	var esc := 120.0
-	var br := Rect2(r.position.x, r.position.y + 22.0 * e, r.size.x, 12.0 * e)
+	var br := Rect2(r.position.x, r.position.y + 19.0 * e, r.size.x, 10.0 * e)
 	lienzo.draw_rect(br, Color(1, 1, 1, 0.06))
 	var ca := TEAL if au >= 60.0 else Color(1.0, 0.55, 0.3)
 	_grad_h(Rect2(br.position, Vector2(br.size.x * clampf(au / esc, 0.0, 1.0), br.size.y)), ca.darkened(0.3), ca)
+	for k in range(15, 120, 15):
+		var xk := br.position.x + br.size.x * k / esc
+		lienzo.draw_line(Vector2(xk, br.end.y), Vector2(xk, br.end.y + 3.0 * e), Color(1, 1, 1, 0.25), 1.0)
 	var x60 := br.position.x + br.size.x * 60.0 / esc
 	lienzo.draw_rect(Rect2(x60 - 1.0 * e, br.position.y - 3.0 * e, 2.0 * e, br.size.y + 6.0 * e), Color.WHITE)
 	if hay:
 		var xn := br.position.x + br.size.x * clampf(float(tn["autonomia"]) / esc, 0.0, 1.0)
 		lienzo.draw_rect(Rect2(xn - 1.5 * e, br.position.y - 3.0 * e, 3.0 * e, br.size.y + 6.0 * e), AMARILLO)
-	var ta := "Autonomía a fondo %s s" % _num(au, 0)
+	var ta := "AUTONOMÍA %s s" % _num(au, 0)
 	if hay and absf(float(tn["autonomia"]) - au) > 0.5:
 		ta += " → %s s" % _num(float(tn["autonomia"]), 0)
-	_txt(ta, Vector2(r.position.x, br.end.y + 15.0 * e), 12, Color(0.85, 0.9, 0.95))
-	_txt("carrera 60 s", Vector2(r.position.x, br.end.y + 15.0 * e), 12, GRIS, r.size.x, HORIZONTAL_ALIGNMENT_RIGHT)
+	_txt(ta, Vector2(r.position.x, br.end.y + 15.0 * e), 12, Color(0.88, 0.92, 0.96), -1.0, HORIZONTAL_ALIGNMENT_LEFT, false, 1)
+	_txt("| = 60 s DE CARRERA", Vector2(r.position.x, br.end.y + 15.0 * e), 12, GRIS, r.size.x, HORIZONTAL_ALIGNMENT_RIGHT, false, 1)

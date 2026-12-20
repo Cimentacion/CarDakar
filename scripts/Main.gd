@@ -39,6 +39,7 @@ var _tam_ui := Vector2.ZERO
 var _demo_t := 0.0
 var _res_t := 0.0
 var _seguir_demo: CocheSim
+var _garaje_toque := -1
 var _ultimo_tam := Vector2.ZERO
 
 # online
@@ -1077,13 +1078,29 @@ func _menu_entrada() -> void:
 
 func _input(ev: InputEvent) -> void:
 	# toques y clics en el garaje: se mandan a la vista donde caen
-	if estado == Estado.GARAJE and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-		for v in vistas:
-			var cont: SubViewportContainer = v["cont"]
-			var r := Rect2(cont.position, cont.size)
-			if v["garaje"] and r.has_point(ev.position) and r.size.x > 1.0:
-				var g: GarajeUI = v["garaje"]
-				g.pulsar((ev.position - cont.position) / r.size * g.size)
+	# (al soltar sin arrastrar es un toque; arrastrando se desplaza la lista)
+	if estado == Estado.GARAJE and ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+		if ev.pressed:
+			_garaje_toque = -1
+			for i in vistas.size():
+				var v: Dictionary = vistas[i]
+				var cont: SubViewportContainer = v["cont"]
+				var r := Rect2(cont.position, cont.size)
+				if v["garaje"] and r.has_point(ev.position) and r.size.x > 1.0:
+					_garaje_toque = i
+					var g: GarajeUI = v["garaje"]
+					g.tocar((ev.position - cont.position) / r.size * g.size)
+		elif _garaje_toque >= 0 and _garaje_toque < vistas.size():
+			var v2: Dictionary = vistas[_garaje_toque]
+			var c2: SubViewportContainer = v2["cont"]
+			var g2: GarajeUI = v2["garaje"]
+			g2.soltar((ev.position - c2.position) / c2.size * g2.size)
+			_garaje_toque = -1
+	if estado == Estado.GARAJE and ev is InputEventMouseMotion and _garaje_toque >= 0 and _garaje_toque < vistas.size():
+		var v3: Dictionary = vistas[_garaje_toque]
+		var c3: SubViewportContainer = v3["cont"]
+		var g3: GarajeUI = v3["garaje"]
+		g3.mover((ev.position - c3.position) / c3.size * g3.size)
 	if estado == Estado.CARRERA and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 		for v in vistas:
 			var cont2: SubViewportContainer = v["cont"]

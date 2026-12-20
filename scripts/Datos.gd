@@ -499,8 +499,11 @@ func telemetria(cfg: Dictionary) -> Dictionary:
 	var t := 0.0
 	var k := 0
 	var t100 := -1.0
+	var t50 := -1.0
+	var t90 := -1.0
+	var v90 := minf(top_caja, float(st["top"])) * 0.9
 	var dt := 0.04
-	while t < 120.0 and k < nm:
+	while t < 120.0 and (k < nm or t90 < 0.0):
 		var a: float = acel.call(v)
 		if a <= 0.01:
 			break
@@ -508,6 +511,10 @@ func telemetria(cfg: Dictionary) -> Dictionary:
 		t += dt
 		if t100 < 0.0 and v >= 27.78:
 			t100 = t
+		if t50 < 0.0 and v >= 13.89:
+			t50 = t
+		if t90 < 0.0 and v >= v90:
+			t90 = t
 		while k < nm and v >= float(marchas[k]["hasta"]) / 3.6 - 0.01:
 			marchas[k]["t"] = t
 			k += 1
@@ -537,7 +544,7 @@ func telemetria(cfg: Dictionary) -> Dictionary:
 	var k_masa := sqrt(masa / 1000.0)
 	var fondo := (0.012 + float(st["consumo"])) * k_masa
 	var medio := (0.012 + float(st["consumo"]) * 0.5) * k_masa
-	return {"marchas": marchas, "t100": t100, "top_kmh": float(st["top_kmh"]), "hp": hp, "par": par_max,
+	return {"marchas": marchas, "t100": t100, "t50": t50, "t90": t90, "v90": v90 * 3.6, "top_kmh": float(st["top_kmh"]), "hp": hp, "par": par_max,
 		"rpm_max": rpm_pico * 1.15, "rpm_min": rpm_pico * 0.12, "curva_cv": curva_cv, "curva_nm": curva_nm,
 		"masa": masa, "litros": litros, "deposito": float(st["deposito"]), "fondo": fondo, "medio": medio,
 		"autonomia": litros / maxf(0.001, fondo), "riesgo": float(st["riesgo"]), "mezcla": float(st["mezcla"])}
