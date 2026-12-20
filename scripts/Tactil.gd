@@ -14,13 +14,15 @@ var _toque_nuevo := false
 var botones := {}          # nombre → Rect2 (zona táctil, invisible)
 var circulos := {}         # nombre → [centro: Vector2, radio: float] (lo que se dibuja)
 var con_arma := false
+var con_nitro := false
+var con_gancho := false
 var coche_arma = null      # el coche del que se enseña la munición en el botón
 
 const COLORES := {
 	"gas": Color(0.35, 0.9, 0.45), "freno": Color(1.0, 0.35, 0.3), "izq": Color(0.95, 0.95, 0.95),
 	"der": Color(0.95, 0.95, 0.95), "motor": Color(1.0, 0.8, 0.3), "repostar": Color(1.0, 0.6, 0.2),
 	"arma": Color(1.0, 0.3, 0.25), "arriba": Color(0.95, 0.95, 0.95), "abajo": Color(0.95, 0.95, 0.95),
-	"aceptar": Color(0.35, 0.9, 0.45)}
+	"aceptar": Color(0.35, 0.9, 0.45), "nitro": Color(0.3, 0.65, 1.0), "gancho": Color(0.95, 0.75, 0.2)}
 
 
 func _ready() -> void:
@@ -74,6 +76,12 @@ func _calcular_botones() -> void:
 		if con_arma:
 			# encima del gas, a mano del pulgar derecho y lejos del velocímetro
 			_boton("arma", Vector2(w - u * 0.12, abajo - u * 0.25), u * 0.058)
+		if con_gancho:
+			# encima del freno, junto al motor
+			_boton("gancho", Vector2(w - u * 0.44, abajo - u * 0.25), u * 0.05)
+		if con_nitro:
+			# a la izquierda del arma, también al alcance del pulgar derecho
+			_boton("nitro", Vector2(w - u * (0.28 if con_arma else 0.12), abajo - u * 0.25), u * 0.058)
 	elif modo == "menu":
 		_boton("arriba", Vector2(w - u * 0.12, h * 0.32), u * 0.08)
 		_boton("abajo", Vector2(w - u * 0.12, h * 0.54), u * 0.08)
@@ -102,6 +110,8 @@ func _process(_dt: float) -> void:
 						"motor": t["motor"] = true
 						"repostar": t["repostar"] = true
 						"arma": t["arma"] = true
+						"nitro": t["nitro"] = true
+						"gancho": t["gancho"] = true
 	t["giro"] = clampf(t["giro"], -1.0, 1.0)
 	Entrada.tactil = t
 	_toque_nuevo = false
@@ -161,6 +171,20 @@ func _dibujar() -> void:
 				# garrafa: cuerpo con asa
 				lienzo.draw_rect(Rect2(c.x - k * 0.65, c.y - k * 0.6, k * 1.3, k * 1.5), blanco)
 				lienzo.draw_rect(Rect2(c.x - k * 0.3, c.y - k * 1.05, k * 0.6, k * 0.35), blanco, false, maxf(1.5, r * 0.08))
+			"gancho":
+				# gancho: anzuelo con su eslabón
+				lienzo.draw_arc(c + Vector2(0, k * 0.2), k * 0.55, deg_to_rad(0), deg_to_rad(200), 16, blanco, maxf(2.0, r * 0.11), true)
+				lienzo.draw_line(c + Vector2(k * 0.55, k * 0.2), c + Vector2(k * 0.55, -k * 0.9), blanco, maxf(2.0, r * 0.11), true)
+				lienzo.draw_arc(c + Vector2(k * 0.55, -k * 1.05), k * 0.2, 0, TAU, 12, blanco, maxf(1.5, r * 0.08), true)
+				if coche_arma != null and coche_arma.enganchado != null:
+					_texto(fuente, "SOLTAR", c + Vector2(0, r * 1.35), r * 0.3, Color(1, 1, 1, 0.85))
+			"nitro":
+				# rayo
+				lienzo.draw_colored_polygon(PackedVector2Array([c + Vector2(k * 0.25, -k * 1.1), c + Vector2(-k * 0.55, k * 0.15),
+					c + Vector2(-k * 0.05, k * 0.15), c + Vector2(-k * 0.3, k * 1.1), c + Vector2(k * 0.55, -k * 0.2), c + Vector2(k * 0.05, -k * 0.2)]), blanco)
+				if coche_arma != null:
+					var n := int(coche_arma.nitro_cargas)
+					_texto(fuente, "×%d" % n if coche_arma.nitro_t <= 0.0 else "¡YA!", c + Vector2(0, r * 1.35), r * 0.34, Color(1, 1, 1, 0.85))
 			"arma":
 				# punto de mira y munición debajo
 				lienzo.draw_arc(c, k * 0.75, 0, TAU, 32, blanco, maxf(2.0, r * 0.08), true)

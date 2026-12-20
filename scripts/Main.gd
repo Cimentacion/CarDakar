@@ -598,10 +598,15 @@ func _iniciar_carrera() -> void:
 	for v in vistas:
 		v["hud"].con_tactil = tactil.modo == "carrera"
 	tactil.con_arma = false
+	tactil.con_nitro = false
+	tactil.con_gancho = false
 	for c: CocheSim in carrera.jugadores_coches:
-		if not c.remoto and c.arma != "":
-			tactil.con_arma = true
+		if not c.remoto:
 			tactil.coche_arma = c
+			tactil.con_arma = c.arma != ""
+			tactil.con_nitro = int(c.st.get("nitro_cargas", 0)) > 0
+			tactil.con_gancho = bool(c.st.get("gancho", false))
+			break
 
 
 func _entrar_garaje() -> void:
@@ -656,7 +661,7 @@ func _preparar_local(tipo_forzado: int) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var tipo := tipo_forzado if tipo_forzado >= 0 else _elegir_clima(Datos.carrera_num)
-	_nueva_carrera(randi(), tipo, _jugadores_locales(), false)
+	_nueva_carrera((int(OS.get_environment("PYC_SEMILLA")) if OS.get_environment("PYC_SEMILLA") != "" else randi()), tipo, _jugadores_locales(), false)
 	var idx: Array = []
 	for i in Datos.jugadores.size():
 		idx.append(i)
@@ -915,7 +920,7 @@ func _host_empezar() -> void:
 	for id in orden:
 		var inf: Dictionary = info_red.get(id, {})
 		coches.append({"cfg": inf.get("cfg", Datos.coche_nuevo())})
-	var d := {"t": "preparar", "semilla": randi(), "tipo": _elegir_clima(Datos.carrera_num), "orden": orden,
+	var d := {"t": "preparar", "semilla": (int(OS.get_environment("PYC_SEMILLA")) if OS.get_environment("PYC_SEMILLA") != "" else randi()), "tipo": _elegir_clima(Datos.carrera_num), "orden": orden,
 		"coches": coches, "rivales": Datos.rivales, "num": Datos.carrera_num + 1, "mercado": Datos.mercado,
 		"chatarra": Datos.chatarra, "n": Datos.n_coches()}
 	Red.enviar(d)

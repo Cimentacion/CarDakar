@@ -4,10 +4,10 @@ extends RefCounted
 ## montañas con varios caminos, desfiladero y río verde. Todo se calcula en coordenadas de carrera
 ## (avance por la ruta, lateral), así las paredes y los caminos siguen las curvas de la ruta.
 
-enum { NINGUNO, MEGADUNAS, ACANTILADO, MONTANAS, DESFILADERO, RIO }
-const NOMBRES := ["", "DUNAS GIGANTES", "ACANTILADO", "MONTAÑAS", "DESFILADERO", "RÍO VERDE"]
-const LARGOS := [0.0, 680.0, 430.0, 760.0, 660.0, 640.0]
-const FUNDIDO := [0.0, 120.0, 90.0, 170.0, 150.0, 130.0]
+enum { NINGUNO, MEGADUNAS, ACANTILADO, MONTANAS, DESFILADERO, RIO, CUEVA, CRATER, SALTOS, PANTANO }
+const NOMBRES := ["", "DUNAS GIGANTES", "ACANTILADO", "MONTAÑAS", "DESFILADERO", "RÍO VERDE", "CUEVAS", "CRÁTER", "ZONA DE SALTOS", "PANTANO"]
+const LARGOS := [0.0, 680.0, 430.0, 760.0, 660.0, 640.0, 640.0, 0.0, 580.0, 620.0]
+const FUNDIDO := [0.0, 120.0, 90.0, 170.0, 150.0, 130.0, 110.0, 160.0, 90.0, 120.0]
 const NIVEL_AGUA := -3.6
 const CELDA := 100.0          # rejilla gorda para buscar el punto de ruta más cercano
 const ESQ := 16.0             # rejilla fina cacheada (avance, lateral) que se interpola
@@ -39,7 +39,7 @@ var b_blanda := -1.0    # blandura forzada (-1 = la normal)
 var b_rio := 999.0      # distancia al cauce
 
 
-func construir(r: Ruta, semilla: int) -> void:
+func construir(r: Ruta, semilla: int, zonas_mapa: Array = []) -> void:
 	ruta = r
 	var cfg := [[n_monte, 0.0065], [n_monte2, 0.019], [n_det, 0.09], [n_borde, 0.03]]
 	for i in cfg.size():
@@ -63,8 +63,16 @@ func construir(r: Ruta, semilla: int) -> void:
 	var largo := ruta.largo()
 	var a := 340.0 + rng.randf_range(0.0, 60.0)
 	var ultimo := -1
+	# el cráter lo pone la ruta (es una curva enorme): las demás zonas lo esquivan
+	var cr0 := INF
+	var cr1 := -INF
+	if not r.crater.is_empty():
+		cr0 = float(r.crater["a0"]) - 170.0
+		cr1 = float(r.crater["a1"]) + 170.0
+		var trc := {"tipo": CRATER, "a0": cr0, "a1": cr1, "f": FUNDIDO[CRATER], "c": r.crater["c"], "rr": float(r.crater["rr"])}
+		lista.append(trc)
 	while a < largo - 300.0:
-		var orden := [MEGADUNAS, ACANTILADO, MONTANAS, DESFILADERO, RIO]
+		var orden: Array = zonas_mapa.duplicate() if not zonas_mapa.is_empty() else [MEGADUNAS, ACANTILADO, MONTANAS, DESFILADERO, RIO, CUEVA, SALTOS, PANTANO]
 		for i in range(orden.size() - 1, 0, -1):
 			var j := rng.randi_range(0, i)
 			var tmp = orden[i]
@@ -75,6 +83,8 @@ func construir(r: Ruta, semilla: int) -> void:
 		var cabe := false
 		for t: int in orden:
 			var L: float = LARGOS[t] * rng.randf_range(0.92, 1.12)
+			if a + L > cr0 - 60.0 and a < cr1 + 60.0:
+				a = cr1 + rng.randf_range(130.0, 200.0)
 			if a + L > largo - 120.0:
 				continue
 			cabe = true
@@ -131,6 +141,17 @@ func _extra(tr: Dictionary, rng: RandomNumberGenerator) -> void:
 		DESFILADERO:
 			tr["alto"] = rng.randf_range(85.0, 115.0)
 			tr["ancho"] = rng.randf_range(19.0, 25.0)
+		CUEVA:
+			tr["ancho"] = rng.randf_range(17.0, 21.0)
+			tr["alto"] = rng.randf_range(26.0, 32.0)
+			tr["lado"] = 1.0 if rng.randf() < 0.5 else -1.0      # lado del arroyo
+			tr["cauce"] = 5.0
+		SALTOS:
+			tr["periodo"] = rng.randf_range(44.0, 56.0)
+			tr["rampa"] = rng.randf_range(3.2, 4.4)
+			tr["pared"] = rng.randf_range(24.0, 36.0)
+		PANTANO:
+			tr["cauce"] = 150.0
 		RIO:
 			tr["amp"] = rng.randf_range(48.0, 66.0)
 			tr["ciclos"] = rng.randf_range(1.0, 1.5)
@@ -328,10 +349,62 @@ func altura(x: float, z: float, h: float) -> float:
 			b_blanda = 0.1 + 0.4 * (1.0 - b_verde)
 			k = k
 			return lerpf(h, hv, w)
+		CUEVA:
+			# galería: suelo llano, paredes casi verticales y un arroyo pegado a un lado (el techo lo pone Terreno)
+			var media: float = tr["ancho"] * 0.5 + 2.5 * n_monte.get_noise_1d(a * 0.7)
+			var dl := absf(l) - media
+			var s := clampf(dl / 5.0, 0.0, 1.0)
+			var alto: float = tr["alto"] * (0.9 + 0.15 * n_monte.get_noise_2d(x * 0.5, z * 0.5))
+			var suelo := n_det.get_noise_2d(x, z) * 0.25 + n_monte2.get_noise_2d(x * 0.4, z * 0.4) * 0.5
+			var hc := suelo + s * s * (3.0 - 2.0 * s) * alto + maxf(0.0, dl - 5.0) * 0.05
+			var lr := float(tr["lado"]) * media * 0.62
+			var dr := absf(l - lr)
+			b_rio = dr
+			hc -= 4.6 * (1.0 - smoothstep(1.8, 3.4, dr)) * (1.0 - s)
+			b_roca = smoothstep(0.0, 0.4, s) * 0.9 + 0.1
+			b_blanda = 0.08
+			return lerpf(h, hc, w)
+		CRATER:
+			# cráter de 1000 m: fondo hundido, pared interior larga (por donde va la ruta) y borde que sobresale
+			var c: Vector2 = tr["c"]
+			var d := Vector2(x, z).distance_to(c) + n_borde.get_noise_2d(x * 0.3, z * 0.3) * 18.0
+			var t1 := clampf((d - 200.0) / 310.0, 0.0, 1.0)
+			var pared := -42.0 + 66.0 * t1 * t1 * (3.0 - 2.0 * t1)
+			var fuera := 24.0 * (1.0 - smoothstep(510.0, 660.0, d))
+			var hc2 := pared if d < 510.0 else fuera
+			hc2 += n_monte.get_noise_2d(x * 0.8, z * 0.8) * 2.5 + n_det.get_noise_2d(x, z) * 0.3
+			b_roca = smoothstep(440.0, 510.0, d) * (1.0 - smoothstep(540.0, 600.0, d)) * 0.9 + smoothstep(0.25, 0.45, t1 * (1.0 - t1) * 1.6) * 0.25
+			b_blanda = 0.22
+			return lerpf(h, hc2, w)
+		SALTOS:
+			# rampas cortas una detrás de otra (cada una acaba en un cortado de 3-4 m) entre paredes de roca
+			var per: float = tr["periodo"]
+			var u := fposmod(a - float(tr["a0"]), per) / per
+			var rampa: float = tr["rampa"] * (pow(u / 0.78, 1.7) if u < 0.78 else 1.0 - smoothstep(0.78, 0.83, u))
+			rampa *= 1.0 - smoothstep(46.0, 60.0, absf(l))
+			var pared2: float = tr["pared"] * smoothstep(64.0, 78.0, absf(l) + n_borde.get_noise_2d(x * 1.3, z * 1.3) * 9.0)
+			pared2 *= 0.7 + 0.5 * absf(n_monte2.get_noise_2d(x * 1.4, z * 1.4))
+			var hs := n_det.get_noise_2d(x, z) * 0.3 + rampa + pared2
+			b_roca = smoothstep(62.0, 72.0, absf(l)) * 0.9
+			b_blanda = 0.3 if rampa > 0.2 else 0.18
+			return lerpf(h, hs, w)
+		PANTANO:
+			# llano encharcado: barro, charcos y matas (el agua es una lámina al nivel del agua)
+			var charco := n_monte.get_noise_2d(x * 1.8, z * 1.8) * 1.4 + n_borde.get_noise_2d(x * 4.0, z * 4.0) * 0.4
+			var hp := NIVEL_AGUA + 0.35 + charco
+			hp = lerpf(hp, maxf(hp, NIVEL_AGUA + 0.15), 1.0 - smoothstep(4.0, 10.0, absf(l)))   # el camino, casi seco
+			b_verde = clampf(n_monte2.get_noise_2d(x * 2.2, z * 2.2) * 1.6 + 0.2, 0.0, 1.0) * smoothstep(5.0, 14.0, absf(l))
+			b_blanda = 0.97
+			b_rio = 0.0
+			return lerpf(h, hp, w)
 	return h
 
 
 func rio_lateral(tr: Dictionary, a: float) -> float:
+	if int(tr["tipo"]) == CUEVA:
+		return float(tr["lado"]) * float(tr["ancho"]) * 0.5 * 0.62
+	if int(tr["tipo"]) == PANTANO:
+		return 0.0
 	var k := (a - float(tr["a0"])) / (float(tr["a1"]) - float(tr["a0"]))
 	return float(tr["amp"]) * sin(TAU * k * float(tr["ciclos"]) + float(tr["fase"]))
 
@@ -428,6 +501,13 @@ func carril_ia(av: float, carril: float, pw: float, vmax: float) -> float:
 							return izq if absf(izq) < absf(der) else der
 		RIO, DESFILADERO, MONTANAS:
 			return clampf(carril, -8.0, 8.0)
+		CUEVA:
+			# por el lado seco de la galería, lejos del arroyo
+			return -float(tr["lado"]) * float(tr["ancho"]) * 0.18
+		CRATER, PANTANO:
+			return clampf(carril, -9.0, 9.0)
+		SALTOS:
+			return clampf(carril, -25.0, 25.0)
 	return carril
 
 

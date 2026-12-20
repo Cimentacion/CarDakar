@@ -56,6 +56,14 @@ var dt_acum := 0.0
 var en_rebufo := false
 var luces_on := false
 var vapor_t := 0.0          # parado soltando vapor (sobrepresión)
+var nitro_cargas := 0       # cargas de nitro que quedan en esta carrera
+var nitro_t := 0.0          # segundos de nitro activo
+var enganchado = null        # coche al que vas enganchado con el gancho (CocheSim) o null
+var gancho_t := 0.0          # segundos que quedan enganchado
+var gancho_cd := 0.0         # espera hasta poder volver a lanzarlo
+var barro := 0.0            # 0..1 cuánto te está chupando el barro del pantano
+var vuelo_t := 0.0          # segundos de vuelo que quedan en este salto (kit de avioneta)
+var volando := false
 var caldera_rota := false   # el vapor reventó al volcar (lo pinta Carrera)
 var aviso_grieta := false
 
@@ -123,6 +131,18 @@ func configurar(c: Dictionary) -> void:
 	roto = bool(c.get("roto", false))
 	arma = str(c.get("arma", ""))
 	municion = int(Datos.arma(arma).get("municion", 0)) if arma != "" else 0
+	nitro_cargas = int(st.get("nitro_cargas", 0))
+	nitro_t = 0.0
+	vuelo_t = float(st.get("vuelo", 0.0))
+
+
+## Botón NITRO: 3 segundos de +20-30 % (según la botella)
+func usar_nitro() -> void:
+	if nitro_cargas <= 0 or nitro_t > 0.0 or volcado_t > 0.0 or not motor_on:
+		return
+	nitro_cargas -= 1
+	nitro_t = 3.0
+	avisar("¡NITRO!", 1.0)
 
 
 func adelante() -> Vector3:
@@ -233,7 +253,7 @@ func litros_totales() -> float:
 ## Masa real ahora mismo: coche + gasolina (0,75 kg/L), descontando repuestos usados
 func masa_kg() -> float:
 	var usados := int(cfg.get("repuestos", 0)) - repuestos
-	return float(st["masa_kg"]) - usados * float(st["peso_rueda"]) + 0.75 * litros_totales()
+	return float(st["masa_kg"]) - usados * float(st["peso_rueda"]) + float(st.get("kg_litro", 0.75)) * litros_totales()
 
 
 func potencia_w() -> float:
@@ -241,6 +261,8 @@ func potencia_w() -> float:
 	if roto_en_carrera:
 		hp = hp / (1.0 + float(cfg.get("truco", 0.0))) * 0.7
 	var salida := float(st.get("salida", 0.0)) if t_vivo < 4.0 else 0.0
+	if nitro_t > 0.0:
+		salida += float(st.get("nitro", 0.0))
 	return hp * (1.0 + salida) * 745.7 * 0.85 * (1.0 - clampf((temp - 1.0) * 2.0, 0.0, 0.35))
 
 
@@ -364,6 +386,7 @@ func paso(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> void:
 			aviso = ""
 	golpe = move_toward(golpe, 0.0, dt * 2.0)
 	lento_t = maxf(0.0, lento_t - dt)
+	nitro_t = maxf(0.0, nitro_t - dt)
 	t_vivo += dt
 	# ruedas que se reparan solas y gasolina "solar"
 	var rg := float(st.get("regen", 0.0))
@@ -391,6 +414,16 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	var h := m4.x
 	var s := m4.y
 	var mu_suelo := m4.z * mult_agarre
+	# pantano: el barro atrapa (las cadenas, orugas y ruedas de tractor se libran bastante)
+	barro = 0.0
+	if t.tramos.b_tipo == Tramos.PANTANO and t.tramos.b_peso > 0.0:
+		barro = t.tramos.b_peso * float(st.get("barro_k", 1.0))
+		s = lerpf(s, 0.97, t.tramos.b_peso)
+	if bool(st.get("flota", false)):
+		# aerodeslizador: el colchón de aire pasa por encima de la arena blanda y del agua
+		s *= 0.25
+		mu_suelo = maxf(mu_suelo, 0.95 * mult_agarre)
+		barro *= 0.15
 	en_arena = s
 	_ruedas(dt, m4.w)
 	# bordes (puente, grieta, pared): no cuentan como pendiente bajo las ruedas
@@ -444,13 +477,17 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	vf += acc * dt
 	# resistencias: aire, rodadura y arena blanda
 	var cda_ef := float(st["cda"]) * (1.0 - clampf(float(st.get("rebufo", 0.0)), 0.0, 0.7) if en_rebufo else 1.0)
-	var res := (0.6 * cda_ef * v * v + masa * G * (0.015 + s * 0.22 * float(st["arena"]))) / masa
+	var res := (0.6 * cda_ef * v * v + masa * G * (0.015 + s * 0.22 * float(st["arena"]) * (1.0 + 1.4 * barro))) / masa
 	var dec := res * dt
 	if absf(vf) <= dec:
 		vf = 0.0
 	else:
 		vf -= signf(vf) * dec
 	var tope := top_caja
+	if nitro_t > 0.0:
+		tope *= 1.0 + float(st.get("nitro", 0.0)) * 0.6
+		if vf > top_caja * 0.97:
+			vf += 3.0 * float(st.get("nitro", 0.0)) * dt * 10.0
 	if pinchado:
 		tope *= 1.0 - 0.14 * planas()
 	if lento_t > 0.0:
@@ -464,7 +501,7 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	var empujando := motor_on and (gas > 0.1 or freno > 0.1)
 	var arena_k: float = st["arena"]
 	if s > 0.5 and absf(vf) < 0.7 and empujando:
-		atasco = minf(1.6, atasco + dt * s * arena_k * 1.4 * (1.0 - 0.15 * float(st["dif"])))
+		atasco = minf(1.6, atasco + dt * s * arena_k * 1.4 * (1.0 - 0.15 * float(st["dif"])) * (1.0 + 2.2 * barro))
 	elif absf(vf) > 1.5:
 		atasco = maxf(0.0, atasco - dt)
 	if atasco >= 1.0:
@@ -581,7 +618,23 @@ func _paso_aire(dt: float, t: Terreno, viento: Vector2) -> void:
 	vel.x += viento.x * k * dt
 	vel.z += viento.y * k * dt
 	# alas / hélice: planea (cae más despacio mientras baja)
-	vel.y -= G * dt * (1.0 - (clampf(float(st.get("planeo", 0.0)), 0.0, 0.6) if vel.y < 0.0 else 0.0))
+	vel.y -= G * dt * (1.0 - (clampf(float(st.get("planeo", 0.0)), 0.0, 0.8) if vel.y < 0.0 else 0.0))
+	# kit de avioneta: con gas pisado vuela unos segundos por salto (sustentación + empuje de la hélice)
+	volando = false
+	if vuelo_t > 0.0 and gas > 0.1 and motor_on and volcado_t <= 0.0:
+		volando = true
+		vuelo_t -= dt
+		vel.y += G * dt * 1.12
+		vel.y = minf(vel.y, 3.5)
+		var fz := Vector3(base.z.x, 0.0, base.z.z).normalized()
+		var vh := Vector2(vel.x, vel.z).length()
+		if vh < float(st["top"]) * 1.05:
+			vel.x += fz.x * 7.0 * dt
+			vel.z += fz.z * 7.0 * dt
+		# en vuelo el giro manda el morro como un avión
+		var vn := Vector2(vel.x, vel.z).rotated(giro * 0.9 * dt)
+		vel.x = vn.x
+		vel.z = vn.y
 	var v := Vector2(vel.x, vel.z).length()
 	var arrastre := 0.6 * float(st["cda"]) * v * v / masa_kg()
 	if v > 0.1:
@@ -617,6 +670,8 @@ func _aterrizar(t: Terreno, impacto: float) -> void:
 	var n := t.normal(pos.x, pos.z)
 	en_suelo = true
 	giro_aire = Vector3.ZERO
+	vuelo_t = float(st.get("vuelo", 0.0))
+	volando = false
 	normal_suelo = n
 	if base.y.dot(n) < 0.35:
 		volcar()

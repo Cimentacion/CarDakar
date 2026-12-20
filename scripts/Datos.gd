@@ -47,6 +47,16 @@ const CARROCERIAS := [
 		"arena": 1.0, "viento": 0.9, "raro": true, "desc": "Con el logo de una mercería. Pesa, pero aguanta lo que le eches."},
 	{"id": "funebre", "nombre": "Coche fúnebre", "precio": 700, "peso": 1600, "cda": 0.7, "estab": 0.8,
 		"arena": 0.95, "viento": 0.8, "raro": true, "desc": "Larguísimo y estable. Da mal rollo adelantarlo."},
+	{"id": "ocho_ruedas", "nombre": "Blindado 8x8 de rally", "precio": 7500, "peso": 1700, "cda": 0.62, "estab": 1.8,
+		"arena": 0.7, "viento": 0.55, "agarre_x": 1.15,
+		"desc": "Ocho ruedas: +15 % de agarre en todo, bajo y aerodinámico. Peso medio para lo grande que es: corre mucho."},
+	# trenes: rarísimos en la chatarrería. De lo más rápido que hay, pero beben muchísimo
+	{"id": "locomotora", "nombre": "Locomotora de vapor", "precio": 8000, "peso": 3800, "cda": 0.65, "hp_x": 1.6, "estab": 2.6,
+		"arena": 1.15, "viento": 0.3, "raro": true, "muy_raro": true, "prob": 0.015, "top_x": 1.25, "consumo_x": 2.2,
+		"desc": "Caldera, cabina y quitapiedras. La caldera empuja: +60 % de potencia y +25 % de punta, pero gasta más del doble. Con ruedas de tren y carbón es una bestia."},
+	{"id": "tren_bala", "nombre": "Tren bala eléctrico", "precio": 14000, "peso": 2400, "cda": 0.28, "estab": 2.0,
+		"arena": 1.2, "viento": 0.5, "raro": true, "muy_raro": true, "prob": 0.01, "top_x": 1.35, "electrico": true,
+		"desc": "Morro de tren bala con pantógrafo. Eléctrico de serie: va con baterías. +35 % de punta y cortaviento perfecto."},
 ]
 
 const MOTORES := [
@@ -55,23 +65,23 @@ const MOTORES := [
 	{"id": "bici125", "nombre": "Bicilíndrico 125 cc", "hp": 9.0, "slots": 3, "peso": 30, "consumo": 1.0,
 		"tono": 1.2, "precio": 80, "desc": "9 CV. Ya es algo."},
 	{"id": "tres600", "nombre": "Tres cilindros 600 cc", "hp": 30.0, "slots": 4, "peso": 60, "consumo": 1.0,
-		"tono": 1.0, "precio": 240, "desc": "30 CV. Ya se puede subir una duna."},
+		"tono": 1.0, "precio": 320, "desc": "30 CV. Ya se puede subir una duna."},
 	{"id": "cuatro16", "nombre": "Cuatro cilindros 1.6", "hp": 90.0, "slots": 5, "peso": 110, "consumo": 1.0,
-		"tono": 1.15, "precio": 650, "desc": "90 CV de berlina."},
+		"tono": 1.15, "precio": 1150, "desc": "90 CV de berlina."},
 	{"id": "diesel25", "nombre": "Turbodiésel 2.5", "hp": 120.0, "slots": 5, "peso": 190, "consumo": 0.75,
-		"tono": 0.75, "precio": 900, "aire": 0.5, "desc": "120 CV, sobrio y con turbo de serie. Pesa."},
+		"tono": 0.75, "precio": 1600, "aire": 0.5, "desc": "120 CV, sobrio y con turbo de serie. Pesa."},
 	{"id": "seis30", "nombre": "Seis en línea 3.0", "hp": 220.0, "slots": 6, "peso": 200, "consumo": 1.0,
-		"tono": 1.0, "precio": 1800, "desc": "220 CV muy finos."},
+		"tono": 1.0, "precio": 4200, "desc": "220 CV muy finos."},
 	{"id": "v8", "nombre": "V8 5.0", "hp": 400.0, "slots": 7, "peso": 260, "consumo": 1.15, "tono": 0.8,
-		"precio": 3500, "desc": "400 CV de los que retumban."},
+		"precio": 9500, "desc": "400 CV de los que retumban."},
 	{"id": "v10", "nombre": "V10 de competición", "hp": 650.0, "slots": 8, "peso": 230, "consumo": 1.1,
-		"tono": 1.3, "precio": 7000, "desc": "650 CV que gritan."},
+		"tono": 1.3, "precio": 19000, "desc": "650 CV que gritan."},
 	{"id": "cortacesped", "nombre": "Motor de cortacésped", "hp": 7.0, "slots": 1, "peso": 6, "consumo": 0.25,
 		"tono": 1.7, "precio": 15, "desc": "Arranca tirando de una cuerda. 7 CV, pesa como un gato y no gasta casi nada."},
 	{"id": "tanque", "nombre": "V12 diésel de tanque", "hp": 1300.0, "slots": 6, "peso": 1100, "consumo": 2.8,
 		"tono": 0.5, "precio": 9000, "raro": true, "desc": "Sacado de un carro de combate. 1300 CV, una tonelada de hierro y humo para tapar el sol."},
 	{"id": "w16", "nombre": "W16 cuatriturbo", "hp": 1000.0, "slots": 9, "peso": 300, "consumo": 1.2,
-		"tono": 0.95, "precio": 15000, "aire": 1.5, "desc": "1000 CV. Para pasar de 400 km/h."},
+		"tono": 0.95, "precio": 40000, "aire": 1.5, "desc": "1000 CV. Para pasar de 400 km/h."},
 	# raros: solo salen en la chatarrería (luego quedan desbloqueados en la tienda)
 	{"id": "micro74", "nombre": "74 cc con micro turbo", "hp": 12.0, "slots": 3, "peso": 16, "consumo": 0.9,
 		"tono": 1.7, "precio": 140, "aire": 0.6, "raro": true, "desc": "De una moto de carreras. Chillón y ligero."},
@@ -83,6 +93,19 @@ const MOTORES := [
 		"tono": 0.65, "precio": 2600, "raro": true, "desc": "Nueve cilindros en estrella. Nueve slots."},
 	{"id": "v12lancha", "nombre": "V12 de lancha", "hp": 800.0, "slots": 10, "peso": 520, "consumo": 1.8,
 		"tono": 0.7, "precio": 9000, "raro": true, "desc": "800 CV y diez slots. Pesa como un piano."},
+	# devoradores de combustible de récord: punta máxima, control mínimo (hay que comprar mucho para domarlos)
+	{"id": "v24", "nombre": "V24 de récord del salar", "hp": 1600.0, "slots": 6, "peso": 600, "consumo": 2.6,
+		"tono": 0.6, "precio": 14000, "raro": true, "top_x": 1.1, "control": 0.65,
+		"desc": "1600 CV y +10 % de punta. Gasta como cuatro motores y el coche se va de lado con nada."},
+	{"id": "turbina_salar", "nombre": "Turbina de coche récord", "hp": 2200.0, "slots": 4, "peso": 420, "consumo": 3.0,
+		"tono": 2.0, "precio": 18000, "raro": true, "top_x": 1.15, "control": 0.55,
+		"desc": "Una turbina de helicóptero. 2200 CV y +15 % de punta. Gira fatal: necesita dirección y suspensión a tope."},
+	{"id": "cohete_hibrido", "nombre": "Motor cohete híbrido", "hp": 3200.0, "slots": 2, "peso": 260, "consumo": 4.0,
+		"tono": 2.3, "precio": 22000, "raro": true, "top_x": 1.2, "control": 0.4,
+		"desc": "3200 CV y +20 % de punta. Se bebe el depósito en segundos y es casi imposible de girar."},
+	{"id": "motor_tren_bala", "nombre": "Motor de tren bala", "hp": 1400.0, "slots": 4, "peso": 500, "consumo": 1.0,
+		"tono": 2.5, "precio": 12000, "raro": true, "top_x": 1.1, "control": 0.85, "electrico": true,
+		"desc": "Eléctrico: va con baterías. 1400 CV, +10 % de punta y casi silencioso."},
 ]
 
 ## Piezas que van en los slots del motor. Se pueden repetir.
@@ -419,10 +442,10 @@ const NIVELES := [
 		"fx": {"luz": 1.0, "premio_x": 1.1}, "desc": "Bombillas de colores por todo el coche. Alumbran poco, pero el público lo flipa (+10 % de premio)."},
 	# ---- ENERGÍAS ALTERNATIVAS (chatarrería): cambian la gasolina por otra cosa
 	{"id": "pack_carbon", "sec": "GASOLINA", "nombre": "Pack Carbón", "icono": "deposito", "max": 1, "base": 900, "peso": 380, "ia": 0.04, "raro": true,
-		"excluye": ["pack_vapor"], "fx": {"carbon": 1.0, "hp": 0.35, "calor": 1.5, "humo": 6.0},
+		"excluye": ["pack_vapor", "pack_electrico"], "fx": {"carbon": 1.0, "hp": 0.35, "calor": 1.5, "humo": 6.0},
 		"desc": "Remolque de carbón y un fogonero echando paladas sin parar. Pesa una barbaridad pero empuja más. Usa sacos de carbón en vez de gasolina, calienta el motor y de noche alumbra alrededor."},
 	{"id": "pack_vapor", "sec": "GASOLINA", "nombre": "Pack Vapor", "icono": "deposito", "max": 1, "base": 1300, "peso": 160, "ia": 0.04, "raro": true,
-		"excluye": ["pack_carbon"], "fx": {"vapor": 1.0, "hp": 0.15},
+		"excluye": ["pack_carbon", "pack_electrico"], "fx": {"vapor": 1.0, "hp": 0.15},
 		"desc": "Caldera y tuberías por todo el coche. Combustible infinito, pero la presión sube: al llegar al máximo te paras 5 s soltando vapor. Si vuelcas, la caldera revienta y sales volando."},
 	{"id": "remolque_gasolina", "sec": "GASOLINA", "nombre": "Remolque cisterna de 500 L", "icono": "deposito", "max": 1, "base": 1500, "peso": 320, "ia": 0.04, "raro": true,
 		"fx": {"dep_l": 500.0, "cda_x": 1.1}, "desc": "Una cisterna enganchada directamente al motor: 500 litros más. Nunca te quedarás tirado (pesa lo suyo)."},
@@ -473,12 +496,41 @@ const NIVELES := [
 		"fx": {"choque": 1.3, "rebufo": 0.3}, "desc": "Los de delante se apartan del susto: te pegas a su rebufo y empujas mejor."},
 	{"id": "cohete_botella", "sec": "LOCURAS", "nombre": "Cohetes de botella", "icono": "cohete", "max": 1, "base": 160, "peso": 8, "ia": 0.04, "raro": true,
 		"fx": {"salida": 0.8, "humo": 1.5}, "desc": "Veinte cohetes de agua a presión: una salida brutal los primeros 4 segundos."},
+	# ruedas que se arreglan solas al acabar cada carrera
+	{"id": "autorreparacion", "sec": "RUEDAS", "nombre": "Ruedas autorreparables", "icono": "rueda", "max": 3, "base": 260, "peso": 5, "ia": 0.25,
+		"desc": "Al acabar cada carrera las ruedas se arreglan solas: 35 % por nivel (a nivel 3, como nuevas)."},
+	# NITRO: sección nueva, todo sale en la chatarrería. Botón de NITRO en carrera: 3 s por carga
+	{"id": "nitro_botella", "sec": "NITRO", "nombre": "Botella de nitro", "icono": "deposito", "max": 1, "base": 900, "peso": 12, "ia": 0.1, "raro": true,
+		"excluye": ["nitro_doble", "nitro_carreras"], "fx": {"nitro": 0.20, "nitro_cargas": 1.0},
+		"desc": "Botón NITRO: +20 % de rendimiento durante 3 segundos. 1 carga por carrera."},
+	{"id": "nitro_doble", "sec": "NITRO", "nombre": "Nitro de doble botella", "icono": "deposito", "max": 1, "base": 1700, "peso": 22, "ia": 0.08, "raro": true,
+		"excluye": ["nitro_botella", "nitro_carreras"], "fx": {"nitro": 0.25, "nitro_cargas": 2.0},
+		"desc": "Botón NITRO: +25 % durante 3 segundos. 2 cargas por carrera."},
+	{"id": "nitro_carreras", "sec": "NITRO", "nombre": "Nitro de carreras ilegales", "icono": "deposito", "max": 1, "base": 3000, "peso": 30, "ia": 0.06, "raro": true,
+		"excluye": ["nitro_botella", "nitro_doble"], "fx": {"nitro": 0.30, "nitro_cargas": 3.0},
+		"desc": "Botón NITRO: +30 % durante 3 segundos. 3 cargas por carrera. Llamarada azul incluida."},
+	# avión: carísimas y casi nunca salen (1-2 %)
+	{"id": "alas_avion", "sec": "AERO", "nombre": "Alas de avión", "icono": "aleron", "max": 1, "base": 6500, "peso": 140, "ia": 0.02, "raro": true,
+		"muy_raro": true, "prob": 0.02, "fx": {"planeo": 1.0, "aire_giro": 1.6, "cda_x": 1.12},
+		"desc": "Alas de verdad: en los saltos planeas muchísimo y giras en el aire como un avión."},
+	{"id": "kit_avioneta", "sec": "AERO", "nombre": "Kit de avioneta (hélice y cola)", "icono": "aleron", "max": 1, "base": 9500, "peso": 210, "ia": 0.02, "raro": true,
+		"muy_raro": true, "prob": 0.012, "fx": {"planeo": 1.2, "aire_giro": 2.0, "vuelo": 5.0, "hp": 0.1, "cda_x": 1.15},
+		"desc": "Hélice delante, alas y cola. En un salto, con el gas pisado, VUELAS hasta 5 segundos por salto."},
+	# gancho: rarísimo (1 %). Botón GANCHO: engancha al de delante y vas a rebufo pegado a él
+	{"id": "gancho", "sec": "LOCURAS", "nombre": "Gancho con cadena", "icono": "tecnico", "max": 1, "base": 4500, "peso": 60, "ia": 0.0, "raro": true,
+		"muy_raro": true, "prob": 0.01, "fx": {"gancho": 1.0},
+		"desc": "Botón GANCHO: dispara la cadena al coche que tengas delante (hasta 40 m) y te quedas enganchado detrás, a su velocidad, hasta 8 s. Otra pulsación te suelta."},
+	# eléctrico: baterías en vez de gasolina
+	{"id": "pack_electrico", "sec": "GASOLINA", "nombre": "Pack Eléctrico", "icono": "deposito", "max": 1, "base": 1500, "peso": 90, "ia": 0.05, "raro": true,
+		"excluye": ["pack_carbon", "pack_vapor"], "fx": {"electrico": 1.0},
+		"desc": "Baterías en vez de gasolina: pesan la mitad y duran bastante más, pero el motor sufre y se rompe antes."},
 ]
 
 
 ## Suma de los efectos de todas las piezas con "fx" (mejoras de una pieza y piezas de motor)
 const FX_SUMA := ["hp", "susp", "umbral", "dep_l", "carga", "planeo", "giro", "bajos", "salto", "rebufo", "salida",
-	"regen", "fiab", "solar", "aire_giro", "luz_gasto", "luz_ancha", "carbon", "vapor", "rampa"]
+	"regen", "fiab", "solar", "aire_giro", "luz_gasto", "luz_ancha", "carbon", "vapor", "rampa",
+	"nitro", "nitro_cargas", "vuelo", "electrico", "gancho"]
 
 
 func locuras_fx(cfg: Dictionary) -> Dictionary:
@@ -491,8 +543,10 @@ func locuras_fx(cfg: Dictionary) -> Dictionary:
 		fx[k] = 1.0
 	var listas: Array = []
 	var niv: Dictionary = cfg.get("niv", {})
-	for n in NIVELES:
-		if n.has("fx") and int(niv.get(n["id"], 0)) > 0:
+	if not _idx.has("con_fx"):
+		_idx["con_fx"] = NIVELES.filter(func(x): return x.has("fx"))
+	for n in _idx["con_fx"]:
+		if int(niv.get(n["id"], 0)) > 0:
 			listas.append(n["fx"])
 	for s in cfg.get("slots", []):
 		if s != "":
@@ -524,7 +578,7 @@ const RUEDAS := [
 		"peso": 12, "precio": 1500, "desc": "Las buenas de verdad."},
 	{"id": "carretilla", "nombre": "Ruedas de carretilla", "duro": 0.6, "arena": 0.45, "desgaste": 1.8, "vel": 70.0,
 		"peso": 2, "precio": 5, "desc": "Cinco euros el juego. Diminutas, se pinchan con mirarlas y en la arena te hundes."},
-	{"id": "tractor", "nombre": "Ruedas de tractor", "duro": 0.8, "arena": 1.6, "desgaste": 0.6, "vel": 100.0,
+	{"id": "tractor", "nombre": "Ruedas de tractor", "duro": 0.8, "arena": 1.6, "desgaste": 0.6, "vel": 100.0, "barro": 0.5,
 		"peso": 45, "precio": 700, "desc": "Tacos como ladrillos: suben cualquier duna. A más de 100 km/h se deshacen."},
 	{"id": "record", "nombre": "De récord de velocidad", "duro": 1.3, "arena": 0.8, "desgaste": 1.3, "vel": 540.0,
 		"peso": 10, "precio": 4000, "desc": "Aguantan 500 km/h. En arena, un horror."},
@@ -544,17 +598,24 @@ const RUEDAS := [
 		"peso": 13, "precio": 380, "desc": "Buenas en todo y duran."},
 	{"id": "balon_playa", "nombre": "Balones de playa", "duro": 0.5, "arena": 1.9, "desgaste": 2.5, "vel": 90.0,
 		"peso": 3, "precio": 120, "raro": true, "desc": "Flotan en la arena como nadie. En duro botan como pelotas."},
-	{"id": "oruga", "nombre": "Orugas de tanque", "duro": 1.4, "arena": 1.9, "desgaste": 0.4, "vel": 400.0, "visual": "oruga", "top_x": 0.7,
+	{"id": "oruga", "nombre": "Orugas de tanque", "duro": 1.4, "arena": 1.9, "desgaste": 0.4, "vel": 400.0, "visual": "oruga", "top_x": 0.7, "barro": 0.35,
 		"peso": 70, "precio": 1400, "raro": true, "desc": "Agarre brutal en todo terreno. Pesan una tonelada y la punta baja un 30 %."},
 	{"id": "carruaje", "nombre": "Ruedas de carruaje medieval", "duro": 0.75, "arena": 0.6, "desgaste": 2.4, "vel": 120.0, "visual": "carruaje",
 		"peso": 5, "precio": 220, "raro": true, "desc": "Madera y radios: ligeras y altísimas, pero frágiles y patinan."},
 	{"id": "pinchos_lado", "nombre": "Ruedas con pinchos laterales", "duro": 1.0, "arena": 1.0, "desgaste": 1.0, "vel": 160.0, "visual": "pinchos", "pincha": true,
 		"peso": 25, "precio": 900, "raro": true, "desc": "Al que rozas de lado le revientas la rueda casi al momento. Pesan bastante."},
-	{"id": "cadenas", "nombre": "Ruedas con cadenas", "duro": 1.0, "arena": 0.95, "desgaste": 0.45, "vel": 150.0, "visual": "cadenas",
-		"peso": 22, "precio": 300, "raro": true, "desc": "Aquí no hay nieve. Son bonitas, pesan y duran el doble."},
+	{"id": "cadenas", "nombre": "Ruedas con cadenas", "duro": 1.0, "arena": 0.95, "desgaste": 0.45, "vel": 150.0, "visual": "cadenas", "barro": 0.25,
+		"peso": 22, "precio": 300, "raro": true, "desc": "Aquí no hay nieve. Pesan y duran el doble. En el PANTANO no se atascan casi nada."},
 	{"id": "sin_ruedas", "nombre": "Sin ruedas (coche del futuro)", "duro": 1.0, "arena": 1.0, "desgaste": 0.0, "vel": 600.0, "visual": "ninguna",
 		"consumo_x": 1.25, "muy_raro": true, "peso": 0, "precio": 3000, "raro": true,
 		"desc": "Toberas de fuego por debajo y ni una rueda: nada que pinchar ni que pesar. Gasta un 25 % más."},
+	{"id": "oruga_gigante", "nombre": "Orugas gigantes", "duro": 1.6, "arena": 2.3, "desgaste": 0.3, "vel": 360.0, "visual": "oruga_g", "top_x": 0.6, "barro": 0.25,
+		"peso": 150, "precio": 2600, "raro": true, "desc": "Orugas de excavadora minera. Agarre absurdo en todo, pesan muchísimo y la punta baja un 40 %."},
+	{"id": "tren", "nombre": "Ruedas de tren", "duro": 1.35, "arena": 0.35, "desgaste": 0.08, "vel": 600.0, "visual": "tren", "top_x": 1.15,
+		"peso": 60, "precio": 1800, "raro": true, "desc": "Acero macizo con pestaña: +15 % de punta y no se gastan. En la arena blanda se hunden."},
+	{"id": "colchon", "nombre": "Falda de aerodeslizador", "duro": 0.6, "arena": 1.7, "desgaste": 0.0, "vel": 300.0, "visual": "falda",
+		"flota": true, "consumo_x": 1.3, "peso": 0, "precio": 2400, "raro": true,
+		"desc": "Aerodeslizador de tierra: va sobre un colchón de aire. Ni se atasca ni le afecta el agua, pero derrapa como un jabón y gasta un 30 % más."},
 ]
 
 ## Piezas que se pueden quitar con el "técnico sin licencia" (kg que se ahorran)
@@ -590,16 +651,41 @@ const ARMAS := [
 		"desc": "Un cohete recto hacia delante que estalla al chocar."},
 ]
 
-const SECCIONES := ["CARROCERÍA", "MOTOR", "TRANSMISIÓN", "RUEDAS", "CHASIS", "AERO", "GASOLINA", "LOCURAS", "CHATARRERÍA",
+const SECCIONES := ["CARROCERÍA", "MOTOR", "TRANSMISIÓN", "RUEDAS", "CHASIS", "AERO", "GASOLINA", "NITRO", "LOCURAS", "CHATARRERÍA",
 	"DESGUACE", "ARMAS"]
 const COLOR_SECCION := {
 	"CARROCERÍA": Color(0.22, 0.42, 0.85), "MOTOR": Color(0.85, 0.22, 0.18), "TRANSMISIÓN": Color(0.92, 0.55, 0.12),
 	"RUEDAS": Color(0.42, 0.44, 0.5), "CHASIS": Color(0.28, 0.65, 0.3), "AERO": Color(0.15, 0.68, 0.78),
 	"GASOLINA": Color(0.9, 0.74, 0.12), "CHATARRERÍA": Color(0.55, 0.37, 0.2), "DESGUACE": Color(0.55, 0.3, 0.72),
-	"ARMAS": Color(0.4, 0.05, 0.05), "LOCURAS": Color(0.88, 0.2, 0.62),
+	"ARMAS": Color(0.4, 0.05, 0.05), "LOCURAS": Color(0.88, 0.2, 0.62), "NITRO": Color(0.15, 0.45, 0.95),
 }
 const GARRAFAS := [{"litros": 5.0, "precio": 15}, {"litros": 10.0, "precio": 25}, {"litros": 20.0, "precio": 45}]
 const PROB_ARMA := 0.025
+
+## MAPAS: cada carrera cae en uno según su semilla (así en online todos ven el mismo).
+## Colores de la arena/roca, bruma del horizonte y qué zonas salen (1 MEGADUNAS, 2 ACANTILADO, 3 MONTAÑAS, 4 DESFILADERO, 5 RÍO).
+const MAPAS := [
+	{"id": "erg", "nombre": "Gran Erg", "erg": Color(0.76, 0.53, 0.3), "cara": Color(0.62, 0.41, 0.21), "ham": Color(0.66, 0.52, 0.38),
+		"fesh": Color(0.86, 0.74, 0.56), "chott": Color(0.8, 0.74, 0.64), "mancha1": Color(0.86, 0.42, 0.2), "mancha2": Color(0.93, 0.8, 0.52),
+		"roca": Color(1, 1, 1), "bruma": Color(0.85, 0.75, 0.62), "fondo": Color(0.78, 0.5, 0.26), "zonas": [1, 2, 3, 4, 5, 6, 8, 9]},
+	{"id": "salinas", "nombre": "Salinas Blancas", "erg": Color(0.74, 0.7, 0.63), "cara": Color(0.62, 0.57, 0.5), "ham": Color(0.68, 0.66, 0.62),
+		"fesh": Color(0.8, 0.78, 0.73), "chott": Color(0.82, 0.81, 0.78), "mancha1": Color(0.72, 0.6, 0.52), "mancha2": Color(0.84, 0.83, 0.8),
+		"roca": Color(1.05, 0.95, 0.95), "bruma": Color(0.9, 0.9, 0.92), "fondo": Color(0.72, 0.62, 0.6), "zonas": [2, 3, 5, 6, 8, 9]},
+	{"id": "canon_rojo", "nombre": "Cañón Rojo", "erg": Color(0.72, 0.36, 0.2), "cara": Color(0.58, 0.26, 0.13), "ham": Color(0.62, 0.38, 0.25),
+		"fesh": Color(0.8, 0.5, 0.32), "chott": Color(0.74, 0.5, 0.4), "mancha1": Color(0.7, 0.24, 0.12), "mancha2": Color(0.86, 0.56, 0.34),
+		"roca": Color(1.1, 0.8, 0.7), "bruma": Color(0.88, 0.62, 0.48), "fondo": Color(0.62, 0.28, 0.15), "zonas": [4, 3, 6, 2, 8, 5]},
+	{"id": "negro", "nombre": "Desierto Negro", "erg": Color(0.3, 0.28, 0.27), "cara": Color(0.2, 0.19, 0.19), "ham": Color(0.36, 0.33, 0.31),
+		"fesh": Color(0.42, 0.4, 0.38), "chott": Color(0.55, 0.52, 0.48), "mancha1": Color(0.4, 0.22, 0.16), "mancha2": Color(0.5, 0.48, 0.45),
+		"roca": Color(0.55, 0.52, 0.52), "bruma": Color(0.62, 0.6, 0.6), "fondo": Color(0.25, 0.23, 0.23), "zonas": [1, 3, 5, 6, 9, 2, 8]},
+]
+
+
+func mapa_de(semilla: int) -> Dictionary:
+	var forzado := OS.get_environment("PYC_MAPA")   # TODO-TESTEO
+	if forzado != "":
+		return MAPAS[int(forzado) % MAPAS.size()]
+	return MAPAS[posmod(semilla * 7 + 3, MAPAS.size())]
+
 
 const NOMBRES := ["Paco", "Manolo", "Jose Mari", "Vasile", "Ionut", "Toñi", "Rafa", "Chema", "Loli",
 	"Fermín", "Puri", "Andrei", "Mari Carmen", "Tomás", "Nacho", "Encarna", "Florin", "Rocío", "Javi", "Lola",
@@ -659,27 +745,37 @@ func buscar(lista: Array, id: String) -> Dictionary:
 	return {}
 
 
+## Índices id → definición (buscar en las listas una a una era lentísimo con 100 rivales)
+var _idx := {}
+
+
+func _indice_de(nombre: String, lista: Array) -> Dictionary:
+	if not _idx.has(nombre):
+		var d := {}
+		for e in lista:
+			d[e["id"]] = e
+		_idx[nombre] = d
+	return _idx[nombre]
+
+
 func carroceria(id: String) -> Dictionary:
-	var d := buscar(CARROCERIAS, id)
-	return d if not d.is_empty() else CARROCERIAS[0]
+	return _indice_de("car", CARROCERIAS).get(id, CARROCERIAS[0])
 
 
 func motor(id: String) -> Dictionary:
-	var d := buscar(MOTORES, id)
-	return d if not d.is_empty() else MOTORES[0]
+	return _indice_de("mot", MOTORES).get(id, MOTORES[0])
 
 
 func pieza(id: String) -> Dictionary:
-	return buscar(PIEZAS, id)
+	return _indice_de("pie", PIEZAS).get(id, {})
 
 
 func nivel_def(id: String) -> Dictionary:
-	return buscar(NIVELES, id)
+	return _indice_de("niv", NIVELES).get(id, {})
 
 
 func ruedas(id: String) -> Dictionary:
-	var d := buscar(RUEDAS, id)
-	return d if not d.is_empty() else RUEDAS[0]
+	return _indice_de("rue", RUEDAS).get(id, RUEDAS[0])
 
 
 func arma(id: String) -> Dictionary:
@@ -779,6 +875,39 @@ func _ranura_nueva(i: int) -> Dictionary:
 		"ruedas_propias": {c["ruedas"]: 0.0}}
 
 
+## Piezas de una sola unidad (locuras, packs, nitro…) que son tuyas aunque no las lleves montadas
+func niv_propios(ranura: Dictionary) -> Array:
+	if not ranura.has("niv_propios") or typeof(ranura["niv_propios"]) != TYPE_ARRAY:
+		ranura["niv_propios"] = []
+	var np: Array = ranura["niv_propios"]
+	var niv: Dictionary = ranura["coche"]["niv"]
+	for k in niv.keys():
+		var d := nivel_def(k)
+		if int(niv[k]) > 0 and d.has("fx") and int(d.get("max", 1)) == 1 and not np.has(k):
+			np.append(k)
+	return np
+
+
+## ¿Ya tienes lo que ofrece la chatarrería? (las piezas de motor se pueden repetir)
+func tiene_oferta(ranura: Dictionary, o: Dictionary) -> bool:
+	var ref := str(o["ref"])
+	var cfg: Dictionary = ranura["coche"]
+	match str(o["tipo"]):
+		"motor":
+			return (ranura["motores"] as Array).has(ref) or str(cfg["motor"]) == ref
+		"carroceria":
+			return (ranura["carrocerias"] as Array).has(ref) or str(cfg["carroceria"]) == ref
+		"ruedas":
+			return ruedas_propias(ranura).has(ref)
+		"nivel":
+			return niv_propios(ranura).has(ref)
+		"arma":
+			return (ranura["armas"] as Array).has(ref)
+		"tecnico":
+			return bool(ranura["tecnico"])
+	return false
+
+
 ## Juegos de ruedas que tiene la ranura (id → desgaste guardado). Las partidas viejas tienen solo las montadas.
 func ruedas_propias(ranura: Dictionary) -> Dictionary:
 	if not ranura.has("ruedas_propias") or typeof(ranura["ruedas_propias"]) != TYPE_DICTIONARY:
@@ -811,7 +940,9 @@ func peso_seco(cfg: Dictionary) -> float:
 		if s != "":
 			kg += float(pieza(s).get("peso", 0))
 	for k in cfg["niv"].keys():
-		kg += float(nivel_def(k)["peso"]) * int(cfg["niv"][k])
+		var nl := int(cfg["niv"][k])
+		if nl > 0:
+			kg += float(nivel_def(k).get("peso", 0)) * nl
 	var r := ruedas(cfg["ruedas"])
 	kg += float(r["peso"]) * (4 + int(cfg["repuestos"]))
 	for q in cfg["quitado"]:
@@ -859,14 +990,21 @@ func potencia(cfg: Dictionary) -> Dictionary:
 	else:
 		hp *= 1.0 + float(cfg["truco"])
 	var lx := locuras_fx(cfg)
-	hp *= maxf(0.2, 1.0 + float(lx["hp"]))
+	hp *= maxf(0.2, 1.0 + float(lx["hp"])) * float(carroceria(cfg["carroceria"]).get("hp_x", 1.0))
 	riesgo -= float(lx["fiab"])
+	if es_electrico(cfg):
+		riesgo = riesgo * 1.6 + 0.06
 	consumo *= float(lx["consumo"])
 	humo *= float(lx["humo"])
 	if str(cfg["motor"]) == "tanque":
 		humo *= 3.0
 	return {"hp": hp, "mezcla": mezcla, "aire": aire, "gas": gas, "consumo_k": consumo * float(m["consumo"]),
 		"humo_k": humo, "riesgo": clampf(riesgo, 0.0, 0.95)}
+
+
+func es_electrico(cfg: Dictionary) -> bool:
+	return float(locuras_fx(cfg)["electrico"]) > 0.0 or bool(carroceria(cfg["carroceria"]).get("electrico", false)) \
+		or bool(motor(cfg["motor"]).get("electrico", false))
 
 
 ## Todos los números de física de un coche
@@ -888,7 +1026,12 @@ func stats(cfg: Dictionary) -> Dictionary:
 	cda *= pow(0.93, float(niv["carenado"])) * (1.0 + 0.04 * al) * float(lx["cda_x"])
 	var masa := peso_seco(cfg)
 	var hp: float = pot["hp"]
-	var top_caja: float = VEL_CAJA[int(niv["caja"])] / 3.6 * float(lx["top_x"]) * float(r.get("top_x", 1.0))
+	var mt := motor(cfg["motor"])
+	var top_caja: float = VEL_CAJA[int(niv["caja"])] / 3.6 * float(lx["top_x"]) * float(r.get("top_x", 1.0)) \
+		* float(car.get("top_x", 1.0)) * float(mt.get("top_x", 1.0))
+	var control := float(mt.get("control", 1.0))
+	var electrico := es_electrico(cfg)
+	var energia := "electrico" if electrico else ("vapor" if float(lx["vapor"]) > 0.0 else ("carbon" if float(lx["carbon"]) > 0.0 else "gasolina"))
 	var top_pot := velocidad_tope(hp, cda, masa + 40.0)
 	# la potencia que sobra estira la caja (pasando de vueltas): hasta un 25 % más de punta
 	var caja_base := top_caja
@@ -900,12 +1043,14 @@ func stats(cfg: Dictionary) -> Dictionary:
 		"top_caja": top_caja, "top": minf(top_caja, top_pot), "top_kmh": minf(top_caja, top_pot) * 3.6,
 		"limita_caja": top_pot > caja_base * 1.25 + 0.5,
 		"marchas": int(niv["caja"]) + 1,
-		"grip_duro": float(r["duro"]) * float(lx["duro_x"]), "grip_arena": float(r["arena"]) * float(lx["arena_x"]),
+		"grip_duro": float(r["duro"]) * float(lx["duro_x"]) * float(car.get("agarre_x", 1.0)),
+		"grip_arena": float(r["arena"]) * float(lx["arena_x"]) * float(car.get("agarre_x", 1.0)),
 		"arena": float(car["arena"]) * (1.0 - 0.12 * float(niv["diferencial"])) * float(lx["atasco_x"]),
 		"dif": float(niv["diferencial"]), "embrague": float(niv["embrague"]),
 		"susp": su, "bajos": maxf(-2.0, bajos + float(lx["bajos"])),
-		"giro_resp": maxf(1.0, 2.2 + 0.45 * su + 0.8 * di + float(lx["giro"])),
-		"baile": 0.45 * maxf(0.0, 1.0 - su / 9.0 - di / 5.0) * float(lx["baile_x"]),
+		"giro_resp": maxf(1.0, (2.2 + 0.45 * su + 0.8 * di + float(lx["giro"])) * lerpf(0.55, 1.0, control)),
+		"baile": (0.45 * maxf(0.0, 1.0 - su / 9.0 - di / 5.0) + 0.5 * (1.0 - control)) * float(lx["baile_x"]),
+		"control": control,
 		"umbral_vuelco": maxf(2.5, 4.6 + 2.0 * float(niv["antivuelco"]) + 0.4 * su + estab + float(lx["umbral"])),
 		"carga": 0.08 * al + 0.1 * float(niv["difusor"]) + float(lx["carga"]),
 		"viento_k": float(car["viento"]) * 1000.0 / masa * float(lx["viento_x"]),
@@ -917,8 +1062,11 @@ func stats(cfg: Dictionary) -> Dictionary:
 		"planeo": float(lx["planeo"]), "choque": float(lx["choque"]), "dano_k": float(lx["dano"]), "calor_k": float(lx["calor"]),
 		"masa": masa / 1000.0,
 		"deposito": CAPACIDAD[int(niv["deposito"])] + float(lx["dep_l"]),
-		"consumo": (0.09 + 0.0035 * pow(hp, 0.82)) * float(pot["consumo_k"]) * float(r.get("consumo_x", 1.0)) * (1.5 if float(lx["carbon"]) > 0.0 else 1.0),
-		"energia": "vapor" if float(lx["vapor"]) > 0.0 else ("carbon" if float(lx["carbon"]) > 0.0 else "gasolina"),
+		"consumo": (0.09 + 0.0035 * pow(hp, 0.82)) * float(pot["consumo_k"]) * float(r.get("consumo_x", 1.0)) * float(car.get("consumo_x", 1.0))
+			* (1.5 if energia == "carbon" else (0.6 if energia == "electrico" else 1.0)),
+		"energia": energia, "kg_litro": 0.35 if electrico else 0.75,
+		"nitro": float(lx["nitro"]), "nitro_cargas": int(lx["nitro_cargas"]), "vuelo": float(lx["vuelo"]),
+		"flota": bool(r.get("flota", false)), "autorep": int(niv.get("autorreparacion", 0)), "barro_k": float(r.get("barro", 1.0)), "gancho": float(lx["gancho"]) > 0.0,
 		"pincha": bool(r.get("pincha", false)), "sin_ruedas": str(r.get("visual", "")) == "ninguna", "rampa": float(lx["rampa"]) > 0.0,
 		"humo": (0.5 + 1.0 / (1.0 + hp / 40.0)) * float(pot["humo_k"]),
 		"tono": float(motor(cfg["motor"])["tono"]),
@@ -1214,7 +1362,7 @@ func _cargar_v4(d: Dictionary) -> void:
 			"inventario": inv, "motores": _strs(r.get("motores", ["mono50"])),
 			"carrocerias": _strs(r.get("carrocerias", ["utilitario"])), "desbloqueos": _strs(r.get("desbloqueos", [])),
 			"armas": _strs(r.get("armas", [])), "tecnico": bool(r.get("tecnico", false)),
-			"ruedas_propias": _dict_f(r.get("ruedas_propias", {}))})
+			"ruedas_propias": _dict_f(r.get("ruedas_propias", {})), "niv_propios": _strs(r.get("niv_propios", []))})
 	rivales.clear()
 	for r in d["rivales"]:
 		var inv2 := {}
@@ -1295,19 +1443,19 @@ func generar_chatarra() -> void:
 	rng.randomize()
 	var pool: Array = []
 	for m in MOTORES:
-		if m.get("raro", false):
+		if m.get("raro", false) and not m.get("muy_raro", false):
 			pool.append({"tipo": "motor", "ref": m["id"], "nombre": m["nombre"], "precio": int(m["precio"])})
 	for p in PIEZAS:
 		if p.get("raro", false):
 			pool.append({"tipo": "pieza", "ref": p["id"], "nombre": p["nombre"], "precio": int(p["precio"])})
 	for c in CARROCERIAS:
-		if c.get("raro", false):
+		if c.get("raro", false) and not c.get("muy_raro", false):
 			pool.append({"tipo": "carroceria", "ref": c["id"], "nombre": c["nombre"], "precio": int(c["precio"])})
 	for r in RUEDAS:
 		if r.get("raro", false) and not r.get("muy_raro", false):
 			pool.append({"tipo": "ruedas", "ref": r["id"], "nombre": r["nombre"], "precio": int(r["precio"])})
 	for nv in NIVELES:
-		if nv.get("raro", false):
+		if nv.get("raro", false) and not nv.get("muy_raro", false):
 			pool.append({"tipo": "nivel", "ref": nv["id"], "nombre": nv["nombre"], "precio": int(nv["base"])})
 	pool.append({"tipo": "tecnico", "ref": "tecnico", "nombre": "Técnico sin licencia", "precio": 350})
 	pool.shuffle()
@@ -1318,10 +1466,27 @@ func generar_chatarra() -> void:
 		o["id"] = "%d_%d" % [Time.get_ticks_msec(), i]
 		o["vendido"] = ""
 		chatarra.append(o)
+	# lo rarísimo (sin ruedas, trenes, avión…): cada cosa con su probabilidad (1-2 %)
+	var muy_raros: Array = []
 	for r2 in RUEDAS:
-		if r2.get("muy_raro", false) and rng.randf() < 0.02:
-			chatarra[rng.randi() % 4] = {"tipo": "ruedas", "ref": r2["id"], "nombre": r2["nombre"], "precio": int(r2["precio"]),
-				"id": "%d_r" % Time.get_ticks_msec(), "vendido": ""}
+		if r2.get("muy_raro", false):
+			muy_raros.append(["ruedas", r2, int(r2["precio"])])
+	for c2 in CARROCERIAS:
+		if c2.get("muy_raro", false):
+			muy_raros.append(["carroceria", c2, int(c2["precio"])])
+	for m2 in MOTORES:
+		if m2.get("muy_raro", false):
+			muy_raros.append(["motor", m2, int(m2["precio"])])
+	for n2 in NIVELES:
+		if n2.get("muy_raro", false):
+			muy_raros.append(["nivel", n2, int(n2["base"])])
+	var hueco := 0
+	for mr in muy_raros:
+		var d2: Dictionary = mr[1]
+		if rng.randf() < float(d2.get("prob", 0.02)):
+			chatarra[hueco % 4] = {"tipo": mr[0], "ref": d2["id"], "nombre": d2["nombre"], "precio": mr[2],
+				"id": "%d_r%d" % [Time.get_ticks_msec(), hueco], "vendido": ""}
+			hueco += 1
 	if rng.randf() < PROB_ARMA:
 		var a: Dictionary = ARMAS[rng.randi() % ARMAS.size()]
 		chatarra[rng.randi() % 4] = {"tipo": "arma", "ref": a["id"], "nombre": a["nombre"], "precio": int(a["precio"]),
@@ -1347,13 +1512,12 @@ func entregar_chatarra(ranura: Dictionary, o: Dictionary) -> String:
 			return "Carrocería tuya: cámbiala en CARROCERÍA"
 		"ruedas":
 			guardar_ruedas(ranura, ref)
-			montar_ruedas(ranura, ref)
-			return "Ruedas montadas · las viejas se guardan en RUEDAS"
+			return "Ruedas guardadas: móntalas en RUEDAS"
 		"nivel":
-			ranura["coche"]["niv"][ref] = 1
-			for x in excluidos(ref):
-				ranura["coche"]["niv"][x] = 0
-			return "Montada y desbloqueada en %s" % nivel_def(ref)["sec"]
+			var np := niv_propios(ranura)
+			if not np.has(ref):
+				np.append(ref)
+			return "Guardada: móntala en %s" % nivel_def(ref)["sec"]
 		"tecnico":
 			ranura["tecnico"] = true
 			return "Nuevo menú: DESGUACE"
@@ -1374,15 +1538,139 @@ func liquidar_rivales(puestos: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var lista: Array = []
+	# los que no han corrido esta vez quedan donde les toca por coche (los mejores coches, mejores puestos)
+	var notas: Array = []
+	for i in rivales.size():
+		notas.append([puntuacion_ia(rivales[i]["coche"]), i])
+	notas.sort_custom(func(a, b): return a[0] > b[0])
+	var rango := {}
+	for k in notas.size():
+		rango[notas[k][1]] = k
 	for i in rivales.size():
 		var r: Dictionary = rivales[i]
-		var p := int(puestos.get(i, rng.randi_range(15, 100)))
-		r["dinero"] = int(r["dinero"]) + premio(p)
+		var estimado := clampi(int(lerpf(3.0, 90.0, float(rango[i]) / maxf(1.0, rivales.size() - 1.0))) + rng.randi_range(-8, 8), 1, 100)
+		var p := int(puestos.get(i, estimado))
+		# premio + patrocinio que crece con las carreras (para que sigan el ritmo del jugador)
+		r["dinero"] = int(r["dinero"]) + premio(p) + 60 + 22 * carrera_num
 		for c in _comprar_rival(r, rng):
 			lista.append({"puesto": p, "n": lista.size(), "txt": "%dº %s compra %s" % [p, r["nombre"], c]})
 	lista.sort_custom(func(a, b): return a["puesto"] < b["puesto"] or (a["puesto"] == b["puesto"] and a["n"] < b["n"]))
 	for e in lista:
 		mercado.append(e["txt"])
+
+
+## Lo bueno que es un coche para ganar: punta, aceleración, agarre en arena y que llegue con gasolina
+func puntuacion_ia(cfg: Dictionary) -> float:
+	var s := stats(cfg)
+	var garr := 0.0
+	for l in cfg.get("garrafas", []):
+		garr += float(l)
+	var falta := maxf(0.0, float(s["consumo"]) * 50.0 - float(s["deposito"]) - garr)
+	var acel := sqrt(float(s["hp"]) / maxf(250.0, float(s["masa_kg"])))
+	var arena := float(s["grip_arena"]) / maxf(0.3, float(s["arena"]))
+	var nota := float(s["top_kmh"]) + acel * 420.0 + arena * 35.0 + float(s["susp"]) * 3.0 + float(s["umbral_vuelco"]) * 2.0
+	nota -= falta * 4.0 + float(potencia(cfg)["riesgo"]) * 120.0
+	if float(cfg.get("desgaste", 0.0)) > 0.7:
+		nota -= 25.0
+	return nota
+
+
+## Niveles que sirven para correr (los demás son caprichos)
+const NIVELES_UTILES := ["caja", "deposito", "suspension", "diferencial", "embrague", "carenado", "direccion", "antivuelco",
+	"aleron", "difusor", "bajos", "refrigeracion", "radiador", "autorreparacion"]
+
+
+## Prueba cada compra posible y hace la que más mejora el coche por euro
+func _mejor_compra(r: Dictionary, rng: RandomNumberGenerator) -> String:
+	var cfg: Dictionary = r["coche"]
+	var dinero := int(r["dinero"])
+	var cands: Array = []
+	# motor: los dos siguientes normales
+	var im := indice(MOTORES, cfg["motor"])
+	var vistos := 0
+	for k in range(im + 1, MOTORES.size()):
+		var nm: Dictionary = MOTORES[k]
+		if nm.get("raro", false) or float(nm["hp"]) <= float(motor(cfg["motor"])["hp"]):
+			continue
+		cands.append({"tipo": "motor", "ref": nm["id"], "precio": int(nm["precio"]), "txt": "un motor %s" % nm["nombre"]})
+		vistos += 1
+		if vistos >= 2:
+			break
+	# pieza en un slot libre, según la mezcla
+	var vacio: int = cfg["slots"].find("")
+	if vacio >= 0:
+		var pot := potencia(cfg)
+		for pid in (["inyector", "bomba"] if float(pot["mezcla"]) > 1.15 else ["turbo", "admision", "compresor", "culata"]):
+			var pz := pieza(pid)
+			if not pz.is_empty():
+				cands.append({"tipo": "pieza", "ref": pid, "precio": int(pz["precio"]), "txt": str(pz["nombre"])})
+	# niveles útiles
+	var niv: Dictionary = cfg["niv"]
+	for id in NIVELES_UTILES:
+		var nd := nivel_def(id)
+		if nd.is_empty() or int(niv.get(id, 0)) >= int(nd["max"]):
+			continue
+		cands.append({"tipo": "nivel", "ref": id, "precio": coste_nivel(id, int(niv.get(id, 0))), "txt": "%s %d" % [nd["nombre"], int(niv.get(id, 0)) + 1]})
+	# ruedas: las dos normales siguientes más rápidas que las suyas
+	var rv := ruedas(cfg["ruedas"])
+	var rs: Array = RUEDAS.filter(func(x): return not x.get("raro", false) and float(x["vel"]) > float(rv["vel"]))
+	rs.sort_custom(func(a, b): return float(a["vel"]) < float(b["vel"]))
+	for rd in rs.slice(0, 2):
+		cands.append({"tipo": "ruedas", "ref": rd["id"], "precio": int(rd["precio"]), "txt": "ruedas %s" % rd["nombre"]})
+	# carrocería de su estilo
+	var carros: Array = ESTILOS.get(str(r.get("estilo", "")), {}).get("carros", ["todoterreno"])
+	var sig := carros.find(cfg["carroceria"]) + 1
+	if sig < carros.size():
+		var nc := carroceria(carros[sig])
+		cands.append({"tipo": "carroceria", "ref": carros[sig], "precio": int(nc["precio"]), "txt": "un %s" % nc["nombre"]})
+	var base := puntuacion_ia(cfg)
+	var mejor: Dictionary = {}
+	var mejor_v := 0.0
+	var g: Dictionary = r.get("gustos", {})
+	# también mira lo que aún no puede pagar (hasta 3 veces lo que tiene): si es lo mejor, ahorra para eso
+	var ahorrar := false
+	for cd: Dictionary in cands:
+		var precio: int = cd["precio"]
+		if precio <= 0 or precio > maxi(dinero, 1) * 3:
+			continue
+		var prueba := cfg.duplicate(true)
+		_aplicar_compra(r, prueba, cd, true)
+		var gana := puntuacion_ia(prueba) - base
+		if gana <= 0.5:
+			continue
+		var manía: float = float(g.get(cd["ref"], 1.0)) if (g.get(cd["ref"], 1.0) is float or g.get(cd["ref"], 1.0) is int) else 1.0
+		# lo caro rinde a la larga: se valora la mejora con algo de peso extra
+		var v := gana * pow(float(precio), 0.15) / float(precio) * rng.randf_range(0.85, 1.15) * manía
+		if v > mejor_v:
+			mejor_v = v
+			mejor = cd
+			ahorrar = precio > dinero - int(float(precio) * float(r.get("ahorro", 0.0)))
+	if mejor.is_empty() or ahorrar or not _pagar(r, int(mejor["precio"])):
+		return ""
+	_aplicar_compra(r, cfg, mejor, false)
+	return str(mejor["txt"])
+
+
+func _aplicar_compra(r: Dictionary, cfg: Dictionary, cd: Dictionary, prueba: bool) -> void:
+	match str(cd["tipo"]):
+		"motor":
+			if prueba:
+				cfg["motor"] = cd["ref"]
+				var sl: Array = []
+				for k in int(motor(cd["ref"])["slots"]):
+					sl.append(cfg["slots"][k] if k < (cfg["slots"] as Array).size() else "")
+				cfg["slots"] = sl
+			else:
+				montar_motor({"coche": cfg, "inventario": r["inventario"]}, cd["ref"])
+		"pieza":
+			cfg["slots"][cfg["slots"].find("")] = cd["ref"]
+		"nivel":
+			cfg["niv"][cd["ref"]] = int(cfg["niv"].get(cd["ref"], 0)) + 1
+		"ruedas":
+			cfg["ruedas"] = cd["ref"]
+			cfg["desgaste"] = 0.0
+		"carroceria":
+			cfg["carroceria"] = cd["ref"]
 
 
 func _pagar(r: Dictionary, precio: int) -> bool:
@@ -1440,8 +1728,14 @@ func _comprar_rival(r: Dictionary, rng: RandomNumberGenerator) -> Array:
 		if _pagar(r, int(gf["precio"])):
 			cfg["garrafas"].append(float(gf["litros"]))
 			hechas.append("una garrafa de %d L" % int(gf["litros"]))
-	# luego, mejorar según sus manías
+	# luego, mejorar con cabeza: lo que más rinde por euro (con un poco de sus manías)
 	for _vuelta in 6:
+		var h := _mejor_compra(r, rng)
+		if h == "":
+			break
+		hechas.append(h)
+	# y alguna manía de vez en cuando (sin dejarse el dinero)
+	for _vuelta in (1 if rng.randf() < 0.35 else 0):
 		var op := rng.randf() * (float(g.get("motor", 1.0)) + float(g.get("piezas", 1.0)) + 2.5 + float(g.get("carroceria", 0.3)) + float(g.get("truco", 0.0)))
 		var hecho := ""
 		op -= float(g.get("motor", 1.0))

@@ -3,22 +3,14 @@ extends Node3D
 ## Uso: godot --path . res://pruebas/Galeria.tscn   (PYC_GALERIA=carpeta de salida)
 
 const EJEMPLOS := [
-	["Pack Carbón", "todoterreno", "serie", ["pack_carbon"], "carbon"],
-	["Pack Vapor", "pickup", "serie", ["pack_vapor"], "vapor"],
-	["Remolque 500 L", "ranchera", "serie", ["remolque_gasolina"], ""],
-	["Parachoques remolcador", "camion", "taco", ["remolcador"], ""],
-	["Orugas de tanque", "todoterreno", "oruga", [], ""],
-	["Ruedas de carruaje", "funebre", "carruaje", [], ""],
-	["Pinchos laterales", "buggy", "pinchos_lado", [], ""],
-	["Cadenas de nieve", "pickup", "cadenas", [], ""],
-	["Sin ruedas (futuro)", "prototipo", "sin_ruedas", [], "toberas"],
-	["Dinosaurio + ventilador", "utilitario", "serie", ["dinosaurio", "ventilador"], ""],
-	["Globo + ancla", "furgo", "serie", ["globo", "ancla"], ""],
-	["Bola de demolición + rodillo", "camion", "serie", ["bola_demolicion", "rodillo"], ""],
-	["Órgano + gatito + antena", "barchetta", "serie", ["organo", "gatito", "antena"], "humo"],
-	["Paneles + rueda gigante + escoba", "cajon", "serie", ["paneles_nave", "rueda_gigante", "escoba"], ""],
-	["Nevera + radar + imán + bocina", "ranchera", "serie", ["nevera", "radar_rally", "iman", "bocina_barco"], ""],
-	["Confeti + cohete + eyectable + cama", "buggy", "serie", ["confeti", "cohete_botella", "asiento_eyectable", "cama_elastica"], ""],
+	["Locomotora + ruedas de tren + carbón", "locomotora", "tren", ["pack_carbon"], "humo"],
+	["Tren bala eléctrico", "tren_bala", "tren", [], ""],
+	["Blindado 8x8", "ocho_ruedas", "dakar", [], "humo"],
+	["Orugas gigantes", "pickup", "oruga_gigante", [], ""],
+	["Aerodeslizador", "buggy", "colchon", [], ""],
+	["Alas de avión", "prototipo", "rally", ["alas_avion"], ""],
+	["Kit de avioneta", "utilitario", "serie", ["kit_avioneta"], ""],
+	["Pack Eléctrico + gancho", "todoterreno", "all_terrain", ["pack_electrico", "gancho"], ""],
 ]
 const COLS := [Color(0.85, 0.2, 0.15), Color(0.15, 0.45, 0.85), Color(0.95, 0.75, 0.15), Color(0.2, 0.65, 0.3),
 	Color(0.55, 0.3, 0.7), Color(0.9, 0.45, 0.1), Color(0.85, 0.85, 0.88), Color(0.2, 0.2, 0.22)]

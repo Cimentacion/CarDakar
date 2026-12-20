@@ -237,10 +237,13 @@ func _construir_items() -> void:
 				_items_slot(r, cfg)
 			else:
 				_items_motor(r, cfg)
-		"TRANSMISIÓN", "CHASIS", "AERO", "LOCURAS":
+		"TRANSMISIÓN", "CHASIS", "AERO", "LOCURAS", "NITRO":
 			for n in Datos.niveles_de(seccion):
 				if Datos.desbloqueado(r, n) or int(cfg["niv"][n["id"]]) > 0:
 					_items.append(_item_nivel(n, cfg, dinero))
+			if seccion == "NITRO" and _items.is_empty():
+				_items.append(_item("listo", "Aún no tienes nitro", "Las botellas salen en la CHATARRERÍA: cómprala allí y aparece aquí", "",
+					func(): pass, {"puede": false, "desc": "Con nitro aparece el botón NITRO en carrera: 3 s de +20-30 % por carga."}))
 			if seccion == "LOCURAS" and _items.is_empty():
 				_items.append(_item("listo", "Aún no tienes ninguna locura", "Salen en la CHATARRERÍA: cómprala allí y aparece aquí", "",
 					func(): pass, {"puede": false, "desc": "Cada carrera llegan 4 cosas raras a la chatarrería."}))
@@ -302,8 +305,13 @@ func _construir_items() -> void:
 			var energia: String = str(Datos.stats(cfg).get("energia", "gasolina"))
 			for g in ([] if energia == "vapor" else Datos.GARRAFAS):
 				var gl: float = g["litros"]
-				var nom_g := ("Saco de carbón de %d kg" % int(gl * 2)) if energia == "carbon" else ("Garrafa de %d L" % int(gl))
-				_items.append(_item("garrafa", nom_g, "Pesa %d kg lleno · llevas %d/%d" % [int(gl * 0.75 + 1), garr.size(), Datos.MAX_GARRAFAS],
+				var nom_g := "Garrafa de %d L" % int(gl)
+				if energia == "carbon":
+					nom_g = "Saco de carbón de %d kg" % int(gl * 2)
+				elif energia == "electrico":
+					nom_g = "Batería extra de %d kWh" % int(gl)
+				var kg_g := gl * (0.35 if energia == "electrico" else 0.75) + 1.0
+				_items.append(_item("garrafa", nom_g, "Pesa %d kg · llevas %d/%d" % [int(kg_g), garr.size(), Datos.MAX_GARRAFAS],
 					"%d €" % g["precio"],
 					func():
 						if garr.size() >= Datos.MAX_GARRAFAS:
@@ -323,15 +331,19 @@ func _construir_items() -> void:
 					"nivel": str(Datos.nivel_def(str(o["ref"])).get("icono", "tecnico"))}.get(o["tipo"], "tecnico")
 				var vendido: String = o["vendido"]
 				var oid: String = o["id"]
-				_items.append(_item(ic, o["nombre"], tipo_txt + " · de segunda mano", ("VENDIDO a " + vendido) if vendido != "" else "%d €" % o["precio"],
+				var ya_tuyo := Datos.tiene_oferta(r, o)
+				var precio_txt := ("VENDIDO a " + vendido) if vendido != "" else ("COMPRADO" if ya_tuyo else "%d €" % o["precio"])
+				_items.append(_item(ic, o["nombre"], tipo_txt + (" · ya lo tienes" if ya_tuyo else " · de segunda mano"), precio_txt,
 					func():
-						if vendido != "":
+						if ya_tuyo:
+							_avisar("Ya lo tienes")
+						elif vendido != "":
 							_avisar("Ya está vendido")
 						elif int(r["dinero"]) < int(o["precio"]):
 							_avisar("No te llega la pasta")
 						else:
 							pide_chatarra.emit(oid),
-					{"puede": vendido == "" and dinero >= int(o["precio"]), "col_icono": Color(1, 0.4, 0.3) if o["tipo"] == "arma" else Color(0.85, 0.7, 0.5),
+					{"puede": vendido == "" and not ya_tuyo and dinero >= int(o["precio"]), "col_icono": Color(1, 0.4, 0.3) if o["tipo"] == "arma" else Color(0.85, 0.7, 0.5),
 						"desc": "Cada carrera llegan 4 cosas raras (motores, piezas, ruedas, locuras...). Lo que compras aquí queda desbloqueado en la tienda."}))
 		"DESGUACE":
 			var q: Array = cfg["quitado"]
@@ -381,25 +393,26 @@ func _item_nivel(n: Dictionary, cfg: Dictionary, dinero: int) -> Dictionary:
 		extra_txt = " · %d L → %d L" % [int(Datos.CAPACIDAD[niv]), int(Datos.CAPACIDAD[mini(niv + 1, mx)])]
 	var c := Datos.coste_nivel(id, niv)
 	if n.has("fx") and mx == 1:
-		# una de cada; si ya la llevas, tocar la desmonta (te devuelven la mitad)
-		var vuelta := c / 2
-		return _item(n["icono"], n["nombre"], "%+d kg%s" % [n["peso"], " · MONTADA" if niv > 0 else ""],
-			("quitar +%d €" % vuelta) if niv > 0 else "%d €" % c,
+		# una de cada. Lo que compras es tuyo: se monta y se quita gratis cuando quieras
+		var propios := Datos.niv_propios(_ranura())
+		var tuya := propios.has(id)
+		return _item(n["icono"], n["nombre"], "%+d kg%s" % [n["peso"], " · MONTADA" if niv > 0 else (" · TUYA, GUARDADA" if tuya else "")],
+			"QUITAR" if niv > 0 else ("MONTAR" if tuya else "%d €" % c),
 			func():
 				if niv > 0:
 					cfg["niv"][id] = 0
-					_ranura()["dinero"] = int(_ranura()["dinero"]) + vuelta
-					_hecho("Desmontada")
-				elif _pagar(c):
+					_hecho("Quitada (sigue siendo tuya)")
+				elif tuya or _pagar(c):
+					if not propios.has(id):
+						propios.append(id)
 					cfg["niv"][id] = 1
 					var quitadas: Array = []
 					for x in Datos.excluidos(id):
 						if int(cfg["niv"].get(x, 0)) > 0:
 							cfg["niv"][x] = 0
-							_ranura()["dinero"] = int(_ranura()["dinero"]) + Datos.coste_nivel(x, 0) / 2
 							quitadas.append(str(Datos.nivel_def(x)["nombre"]))
-					_hecho("¡Montada!" if quitadas.is_empty() else "¡Montada! Quitado del techo: " + ", ".join(quitadas)),
-			{"puede": niv > 0 or dinero >= c, "desc": str(n["desc"]) + ("\nVa en el TECHO: solo cabe una cosa arriba." if Datos.TECHO.has(id) else ""),
+					_hecho("¡Montada!" if quitadas.is_empty() else "¡Montada! Quitado (se guarda): " + ", ".join(quitadas)),
+			{"puede": niv > 0 or tuya or dinero >= c, "desc": str(n["desc"]) + ("\nVa en el TECHO: solo cabe una cosa arriba." if Datos.TECHO.has(id) else ""),
 				"previa": _previa(func(p):
 					p["niv"][id] = 0 if niv > 0 else 1
 					if niv == 0:

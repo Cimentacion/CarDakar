@@ -123,6 +123,9 @@ static func malla_rueda_tipo(tipo: String) -> ArrayMesh:
 	if tipo == "carruaje":
 		banda = Color(0.3, 0.3, 0.32)       # aro de hierro
 		flanco = Color(0.42, 0.28, 0.15)
+	if tipo == "tren":
+		banda = Color(0.45, 0.45, 0.47)     # llanta de acero
+		flanco = Color(0.12, 0.12, 0.13)
 	for i in seg:
 		var a0 := TAU * i / seg
 		var a1 := TAU * (i + 1) / seg
@@ -148,6 +151,13 @@ static func malla_rueda_tipo(tipo: String) -> ArrayMesh:
 					pm + Vector3(0.52, 0, 0) + p0.cross(Vector3.RIGHT) * 0.05, pm + Vector3(-0.52, 0, 0) + p0.cross(Vector3.RIGHT) * 0.05, Color(0.75, 0.76, 0.78), pm * 3.0)
 	if tipo == "carruaje":
 		bloque(s, Vector3.ZERO, Vector3(0.5, 0.28, 0.28), Color(0.35, 0.22, 0.12))
+	if tipo == "tren":
+		# pestaña: un disco algo mayor por dentro y contrapeso rojo
+		for i in seg:
+			var a0 := TAU * i / seg
+			var a1 := TAU * (i + 1) / seg
+			_tri(s, Vector3(-0.52, 0, 0), Vector3(-0.52, cos(a0) * 1.15, sin(a0) * 1.15), Vector3(-0.52, cos(a1) * 1.15, sin(a1) * 1.15), Color(0.4, 0.4, 0.42), Vector3(-2, 0, 0))
+		bloque(s, Vector3(0.52, 0.45, 0), Vector3(0.04, 0.35, 0.6), Color(0.7, 0.1, 0.08))
 	if tipo == "pinchos":
 		# buje y cuchillas que sobresalen hacia fuera por los dos lados
 		for lado in [-1.0, 1.0]:
@@ -352,7 +362,7 @@ static func _cuerpo(s: SurfaceTool, cfg: Dictionary, detalle: bool) -> Dictionar
 		esc.append(e + Vector3(0, sube, 0))
 	info["escapes"] = esc
 	var rt: String = info.get("rueda_tipo", "normal")
-	if rt == "oruga" or rt == "ninguna":
+	if rt == "oruga" or rt == "oruga_g" or rt == "ninguna" or rt == "falda":
 		info["ruedas_visibles"] = false
 		var zs: Array = []
 		for p in ruedas:
@@ -361,6 +371,21 @@ static func _cuerpo(s: SurfaceTool, cfg: Dictionary, detalle: bool) -> Dictionar
 		var z1: float = zs.max() + r
 		for lado in [-1.0, 1.0]:
 			var xo: float = absf(ruedas[0].x) * lado
+			if rt == "falda":
+				continue
+			if rt == "oruga_g":
+				# oruga de excavadora minera: ancha, alta y con zapatas enormes
+				xo = (absf(ruedas[0].x) + 0.25) * lado
+				bloque(s, Vector3(xo, r, (z0 + z1) * 0.5), Vector3(0.8, r * 2.0, z1 - z0), Color(0.1, 0.1, 0.09), 0.25, 0.25, 0.0)
+				var zg := z0 + 0.2
+				while zg < z1 - 0.1:
+					bloque(s, Vector3(xo + lado * 0.41, r, zg), Vector3(0.04, r * 2.05, 0.2), Color(0.28, 0.27, 0.25))
+					bloque(s, Vector3(xo, 0.04, zg), Vector3(0.84, 0.1, 0.24), Color(0.22, 0.21, 0.2))
+					zg += 0.42
+				for k in 5:
+					var zr2 := lerpf(z0 + r * 0.7, z1 - r * 0.7, k / 4.0)
+					bloque(s, Vector3(xo + lado * 0.43, r, zr2), Vector3(0.05, r * 1.1, r * 1.1), Color(0.85, 0.65, 0.1))
+				continue
 			if rt == "oruga":
 				# cadena de la oruga con sus zapatas y las ruedas de dentro
 				bloque(s, Vector3(xo, r, (z0 + z1) * 0.5), Vector3(0.42, r * 2.0, z1 - z0), Color(0.12, 0.11, 0.1), 0.0, 0.0, 0.0)
@@ -378,6 +403,21 @@ static func _cuerpo(s: SurfaceTool, cfg: Dictionary, detalle: bool) -> Dictionar
 					if signf(p.x) == lado:
 						bloque(s, Vector3(p.x * 0.85, r * 0.9, p.z), Vector3(0.45, 0.3, 0.6), Color(0.2, 0.2, 0.24), 0.08, 0.08, 0.08)
 						bloque(s, Vector3(p.x * 0.85, r * 0.72, p.z), Vector3(0.32, 0.06, 0.45), Color(1.0, 0.55, 0.1))
+		if rt == "falda":
+			# aerodeslizador: faldón de goma negra alrededor y un ventilador enorme detrás
+			var lf: float = float(info["largo"]) + 0.3
+			var af: float = float(info["ancho"]) + 0.35
+			bloque(s, Vector3(0, r * 0.55, 0), Vector3(af, r * 1.1, lf), Color(0.06, 0.06, 0.06), 0.3, 0.3, 0.12)
+			bloque(s, Vector3(0, r * 1.15, 0), Vector3(af + 0.08, 0.12, lf + 0.08), Color(0.2, 0.2, 0.22))
+			var zv := -lf * 0.5 + 0.25
+			var yv: float = float(info["techo"]) * 0.75
+			bloque(s, Vector3(0, yv, zv), Vector3(1.7, 1.7, 0.18), Color(0.3, 0.3, 0.33))
+			bloque(s, Vector3(0, yv, zv), Vector3(1.45, 1.45, 0.2), Color(0.06, 0.06, 0.07))
+			for k in 3:
+				var a := k * TAU / 3.0
+				bloque(s, Vector3(sin(a) * 0.35, yv + cos(a) * 0.35, zv - 0.02), Vector3(0.2, 0.7, 0.04), Color(0.75, 0.75, 0.78))
+			bloque(s, Vector3(0, yv, zv), Vector3(0.22, 0.22, 0.3), Color(0.8, 0.2, 0.1))
+			bloque(s, Vector3(0, yv * 0.5, zv + 0.2), Vector3(0.15, yv, 0.15), GRIS)
 	else:
 		info["ruedas_visibles"] = true
 	if sube > 0.05:
@@ -618,6 +658,83 @@ static func _cuerpo_base(s: SurfaceTool, cfg: Dictionary, detalle: bool) -> Dict
 			info["escapes"] = [Vector3(-0.6, y0 + 0.05, -2.4)]
 			info["largo"] = 4.8
 			info["ancho"] = 1.9
+		"ocho_ruedas":
+			# blindado 8x8: casco bajo en cuña, cabina pequeña y cuatro ejes
+			r = 0.46
+			var y0 := r + 0.15 + 0.05 * su
+			_pinta(s, Vector3(0, y0 + 0.35, -0.1), Vector3(2.15, 0.7, 6.0), 0.9, 0.5, 0.25)
+			bloque(s, Vector3(0, y0 - 0.05, 0), Vector3(1.9, 0.2, 6.2), Color(0.12, 0.12, 0.13))
+			info["techo"] = _cabina(s, 0.6, 2.2, 1.9, y0 + 0.7, 0.62, 0.7, 0.4, q)
+			_pinta(s, Vector3(0, y0 + 0.75, -1.8), Vector3(1.9, 0.12, 1.9))
+			for xx in [-1.09, 1.09]:
+				bloque(s, Vector3(xx, y0 + 0.4, -0.1), Vector3(0.06, 0.12, 5.6), Color(0.15, 0.15, 0.16))
+			for xx in [-0.65, 0.65]:
+				bloque(s, Vector3(xx, y0 + 0.42, 3.0), Vector3(0.4, 0.12, 0.05), FARO)
+			info["ruedas"] = [Vector3(1.02, r, 2.15), Vector3(-1.02, r, 2.15), Vector3(1.02, r, 0.85), Vector3(-1.02, r, 0.85),
+				Vector3(1.02, r, -0.85), Vector3(-1.02, r, -0.85), Vector3(1.02, r, -2.15), Vector3(-1.02, r, -2.15)]
+			info["escapes"] = [Vector3(0.7, y0 + 0.3, -3.15), Vector3(-0.7, y0 + 0.3, -3.15)]
+			info["ancho_rueda"] = 0.34
+			info["largo"] = 6.3
+			info["ancho"] = 2.2
+		"locomotora":
+			# locomotora de vapor: bastidor, caldera, chimenea, cúpula, cabina y quitapiedras
+			r = 0.55
+			var y0 := r + 0.2 + 0.04 * su
+			var negro := Color(0.08, 0.08, 0.09)
+			bloque(s, Vector3(0, y0, 0), Vector3(1.9, 0.3, 6.6), negro)
+			_pinta(s, Vector3(0, y0 + 0.85, 1.0), Vector3(1.45, 1.3, 3.6), 0.0, 0.0, 0.35)
+			for zf in [0.0, 1.0, 2.0]:
+				bloque(s, Vector3(0, y0 + 0.86, zf), Vector3(1.47, 1.28, 0.08), Color(0.8, 0.62, 0.2), 0.0, 0.0, 0.34)
+			bloque(s, Vector3(0, y0 + 0.86, 2.82), Vector3(1.3, 1.2, 0.12), negro, 0.0, 0.0, 0.3)
+			bloque(s, Vector3(0, y0 + 0.86, 2.9), Vector3(0.3, 0.3, 0.05), FARO)
+			bloque(s, Vector3(0, y0 + 1.9, 2.3), Vector3(0.45, 0.8, 0.45), negro)
+			bloque(s, Vector3(0, y0 + 2.35, 2.3), Vector3(0.6, 0.12, 0.6), negro)
+			bloque(s, Vector3(0, y0 + 1.6, 0.9), Vector3(0.55, 0.35, 0.55), Color(0.8, 0.62, 0.2), 0.12, 0.12, 0.12)
+			bloque(s, Vector3(0, y0 + 1.55, 0.2), Vector3(0.3, 0.25, 0.3), Color(0.8, 0.62, 0.2))
+			_pinta(s, Vector3(0, y0 + 1.15, -1.6), Vector3(1.95, 1.9, 1.7))
+			bloque(s, Vector3(0, y0 + 2.15, -1.6), Vector3(2.15, 0.12, 1.95), negro)
+			for xx in [-0.99, 0.99]:
+				bloque(s, Vector3(xx, y0 + 1.5, -1.45), Vector3(0.04, 0.55, 0.7), CRISTAL)
+			bloque(s, Vector3(0, y0 + 1.5, -0.74), Vector3(1.4, 0.5, 0.04), CRISTAL)
+			_pinta(s, Vector3(0, y0 + 0.65, -2.95), Vector3(1.8, 1.0, 1.0))
+			bloque(s, Vector3(0, y0 + 1.2, -2.95), Vector3(1.6, 0.15, 0.9), Color(0.05, 0.05, 0.06))
+			bloque(s, Vector3(0, r * 0.75, 3.35), Vector3(1.8, r * 1.1, 0.6), ROJO, 0.55, 0.0, 0.0)
+			for xx in [-1.0, 1.0]:
+				bloque(s, Vector3(xx * 1.02, r, 0.2), Vector3(0.05, 0.09, 3.0), CROMO)
+				bloque(s, Vector3(xx * 0.98, y0 + 0.35, 2.4), Vector3(0.25, 0.3, 0.7), negro)
+			info["techo"] = y0 + 2.25
+			info["ruedas"] = [Vector3(0.95, r, 2.0), Vector3(-0.95, r, 2.0), Vector3(0.95, r, 0.4), Vector3(-0.95, r, 0.4),
+				Vector3(0.95, r, -1.2), Vector3(-0.95, r, -1.2), Vector3(0.95, r, -2.8), Vector3(-0.95, r, -2.8)]
+			info["escapes"] = [Vector3(0, y0 + 2.45, 2.3)]
+			info["ancho_rueda"] = 0.3
+			info["largo"] = 6.8
+			info["ancho"] = 2.1
+		"tren_bala":
+			# morro afilado blanco con franja pintable, faldones bajos y pantógrafo
+			r = 0.42
+			var y0 := r + 0.05 + 0.03 * su
+			var blanco := Color(0.93, 0.94, 0.95)
+			bloque(s, Vector3(0, y0 + 0.55, -0.6), Vector3(2.1, 1.1, 5.4), blanco, 0.0, 0.1, 0.12)
+			bloque(s, Vector3(0, y0 + 0.4, 2.9), Vector3(2.1, 0.8, 1.7), blanco, 1.5, 0.0, 0.25)
+			bloque(s, Vector3(0, y0 + 1.25, -0.6), Vector3(1.9, 0.3, 5.3), blanco, 0.0, 0.0, 0.3)
+			_pinta(s, Vector3(0, y0 + 0.45, -0.6), Vector3(2.12, 0.18, 5.42))
+			_pinta(s, Vector3(0, y0 + 0.36, 2.9), Vector3(2.12, 0.14, 1.6), 1.4, 0.0, 0.2)
+			bloque(s, Vector3(0, y0 + 0.95, 1.95), Vector3(1.4, 0.35, 0.6), CRISTAL, 0.5, 0.0, 0.2)
+			for xx in [-1.06, 1.06]:
+				for zz in [-2.6, -1.6, -0.6, 0.4]:
+					bloque(s, Vector3(xx, y0 + 0.95, zz), Vector3(0.03, 0.3, 0.7), CRISTAL)
+			bloque(s, Vector3(0, y0 + 0.08, -0.4), Vector3(2.0, 0.16, 6.6), Color(0.25, 0.27, 0.3))
+			bloque(s, Vector3(0, y0 + 0.3, 3.75), Vector3(0.6, 0.1, 0.05), FARO)
+			info["techo"] = y0 + 1.4
+			bloque(s, Vector3(0, y0 + 1.47, -1.5), Vector3(0.6, 0.12, 0.4), GRIS)
+			bloque(s, Vector3(0, y0 + 1.8, -1.3), Vector3(0.05, 0.7, 0.05), GRIS)
+			bloque(s, Vector3(0, y0 + 2.15, -1.1), Vector3(1.2, 0.05, 0.08), CROMO)
+			info["ruedas"] = [Vector3(0.85, r, 2.0), Vector3(-0.85, r, 2.0), Vector3(0.85, r, 0.2), Vector3(-0.85, r, 0.2),
+				Vector3(0.85, r, -1.6), Vector3(-0.85, r, -1.6), Vector3(0.85, r, -2.9), Vector3(-0.85, r, -2.9)]
+			info["escapes"] = []
+			info["ancho_rueda"] = 0.26
+			info["largo"] = 7.2
+			info["ancho"] = 2.1
 		_:  # funebre
 			r = 0.4
 			var y0 := r + 0.12 + 0.05 * su
@@ -650,6 +767,10 @@ static func _cuerpo_base(s: SurfaceTool, cfg: Dictionary, detalle: bool) -> Dict
 		fac = 1.7
 	elif rd == "oruga":
 		fac = 1.05
+	elif rd == "oruga_gigante":
+		fac = 1.6
+	elif rd == "tren":
+		fac = 1.1
 	elif rd == "tractor":
 		fac = 1.5
 	info["radio_base"] = r
@@ -793,7 +914,7 @@ static func _firma_locuras(niv: Dictionary) -> String:
 	return f
 
 
-const LOCURAS_VISIBLES := ["monster", "chimenea", "turbo_gigante", "cohete_feria", "helice", "butano", "pala", "alas", "sofa", "nitro_lejia", "cuernos",
+const LOCURAS_VISIBLES := ["gancho", "alas_avion", "kit_avioneta", "pack_electrico", "monster", "chimenea", "turbo_gigante", "cohete_feria", "helice", "butano", "pala", "alas", "sofa", "nitro_lejia", "cuernos",
 	"vela", "altavoces", "jacuzzi", "reaccion", "pinchos", "trampolin", "cabra", "lavadora", "muelle_gigante", "defensa", "faros_rally", "blindado",
 	"pack_carbon", "pack_vapor", "remolque_gasolina", "remolcador", "bola_demolicion", "ventilador", "ancla", "globo", "antena", "gatito",
 	"organo", "rodillo", "dinosaurio", "confeti", "rueda_gigante", "nevera", "escoba", "radar_rally"]
@@ -970,9 +1091,53 @@ static func _locuras2(s: SurfaceTool, cfg: Dictionary, info: Dictionary) -> void
 			bloque(s, Vector3(lado * (ancho * 0.5 + 0.04), base + 0.45, 0), Vector3(0.06, 0.6, largo * 0.75), gris_b)
 		bloque(s, Vector3(0, base + 0.5, largo * 0.5 + 0.05), Vector3(ancho * 0.9, 0.5, 0.06), gris_b)
 	_locuras3(s, cfg, info)
+	_locuras4(s, cfg, info)
 
 
 ## Energías alternativas, remolques y rarezas del chatarrero
+static func _locuras4(s: SurfaceTool, cfg: Dictionary, info: Dictionary) -> void:
+	var niv: Dictionary = cfg.get("niv", {})
+	var techo: float = info["techo"]
+	var largo: float = info["largo"]
+	var ancho: float = info["ancho"]
+	var base: float = float(info.get("sube", 0.0)) + float(info.get("radio_base", 0.4)) + 0.1
+	var alu := Color(0.78, 0.8, 0.82)
+	var avioneta := int(niv.get("kit_avioneta", 0)) > 0
+	if int(niv.get("alas_avion", 0)) > 0 or avioneta:
+		# alas largas a media altura con alerones y luces de punta
+		var ya := base + (techo - base) * 0.45
+		for lado in [-1.0, 1.0]:
+			var xa: float = lado * (ancho * 0.5 + 1.6)
+			bloque(s, Vector3(xa, ya, 0.1), Vector3(3.2, 0.1, 1.3), alu, 0.35, 0.0, 0.0)
+			bloque(s, Vector3(xa + lado * 0.5, ya, -0.6), Vector3(1.6, 0.06, 0.25), Color(0.7, 0.15, 0.1))
+			bloque(s, Vector3(lado * (ancho * 0.5 + 3.2), ya, 0.2), Vector3(0.08, 0.12, 0.25), Color(0.1, 0.9, 0.2) if lado > 0 else Color(0.95, 0.1, 0.1))
+	if avioneta:
+		# hélice delante, cola con timón detrás
+		var zp := largo * 0.5 + 0.25
+		var yp := base + 0.45
+		bloque(s, Vector3(0, yp, zp - 0.15), Vector3(0.5, 0.5, 0.35), Color(0.75, 0.12, 0.08), 0.15, 0.0, 0.1)
+		bloque(s, Vector3(0, yp, zp + 0.05), Vector3(0.1, 1.9, 0.06), Color(0.15, 0.12, 0.1))
+		bloque(s, Vector3(0, yp, zp + 0.05), Vector3(1.9, 0.1, 0.06), Color(0.15, 0.12, 0.1))
+		var zc := -largo * 0.5 - 0.6
+		bloque(s, Vector3(0, techo - 0.2, zc + 0.5), Vector3(0.25, 0.25, 1.4), alu)
+		bloque(s, Vector3(0, techo - 0.15, zc), Vector3(2.2, 0.08, 0.7), alu, 0.25, 0.0, 0.0)
+		bloque(s, Vector3(0, techo + 0.4, zc), Vector3(0.08, 1.1, 0.8), alu, 0.45, 0.0, 0.0)
+		bloque(s, Vector3(0, techo + 0.4, zc - 0.25), Vector3(0.1, 0.9, 0.2), Color(0.7, 0.15, 0.1))
+	if int(niv.get("gancho", 0)) > 0:
+		# cabrestante con la cadena recogida en el parachoques delantero
+		var zg := largo * 0.5 + 0.1
+		bloque(s, Vector3(0, base + 0.15, zg), Vector3(0.7, 0.35, 0.35), Color(0.75, 0.6, 0.1))
+		bloque(s, Vector3(0, base + 0.15, zg + 0.2), Vector3(0.35, 0.35, 0.15), Color(0.5, 0.5, 0.52))
+		bloque(s, Vector3(0, base + 0.15, zg + 0.36), Vector3(0.12, 0.3, 0.2), Color(0.25, 0.25, 0.27))
+	if float(Datos.locuras_fx(cfg)["electrico"]) > 0.0:
+		# baterías en los laterales con cables naranjas y rayo
+		for lado in [-1.0, 1.0]:
+			var xb: float = lado * (ancho * 0.5 + 0.12)
+			bloque(s, Vector3(xb, base + 0.25, -0.2), Vector3(0.22, 0.45, 1.6), Color(0.15, 0.3, 0.6))
+			bloque(s, Vector3(xb + lado * 0.12, base + 0.25, -0.2), Vector3(0.02, 0.2, 0.35), Color(1.0, 0.85, 0.1))
+			bloque(s, Vector3(xb, base + 0.52, 0.0), Vector3(0.06, 0.06, 1.2), Color(1.0, 0.45, 0.05))
+
+
 static func _locuras3(s: SurfaceTool, cfg: Dictionary, info: Dictionary) -> void:
 	var niv: Dictionary = cfg.get("niv", {})
 	var techo: float = info["techo"]

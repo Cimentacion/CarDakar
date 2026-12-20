@@ -12,6 +12,8 @@ var dirs := PackedVector2Array()      # tangente unitaria
 var origen := Vector2.ZERO
 var _rejilla := {}                    # Vector2i -> PackedInt32Array de índices
 var curvas: Array = []                # [{"avance": a, "signo": +1 derecha / -1 izquierda}]
+var crater: Dictionary = {}           # curva enorme por dentro de un cráter: {a0, a1, c (centro), rr (radio de la ruta)}
+const RADIO_CRATER := 400.0           # la ruta va por la pared interior de un cráter de 1000 m
 
 
 func construir(semilla: int, angulo0: float) -> void:
@@ -24,7 +26,20 @@ func construir(semilla: int, angulo0: float) -> void:
 	# plan de tramos: [longitud, giro total]
 	var plan: Array = [[250.0, 0.0]]
 	var total := 250.0
+	var crater_en := rng.randf_range(1700.0, 4200.0) if rng.randf() < 0.7 else -1.0
 	while total < LARGO:
+		if crater_en > 0.0 and total >= crater_en:
+			# el cráter: una curva de 115° con radio 400 m por dentro de su pared
+			crater_en = -1.0
+			var desvio_c := wrapf(rumbo - rumbo0, -PI, PI)
+			var signo_c := -signf(desvio_c) if absf(desvio_c) > deg_to_rad(10.0) else (1.0 if rng.randf() < 0.5 else -1.0)
+			var ang_c := deg_to_rad(115.0)
+			plan.append([200.0, 0.0])
+			plan.append([RADIO_CRATER * ang_c, signo_c * ang_c, true])
+			plan.append([260.0, 0.0])
+			rumbo += signo_c * ang_c
+			total += 460.0 + RADIO_CRATER * ang_c
+			continue
 		# las primeras curvas son cerradas (coches lentos); más lejos, rectas largas y curvas abiertas para ir a 500
 		var lejos := clampf(total / 3000.0, 0.0, 1.0)
 		var recta := rng.randf_range(150.0, 450.0) + lejos * rng.randf_range(200.0, 700.0)
@@ -41,9 +56,15 @@ func construir(semilla: int, angulo0: float) -> void:
 		total += radio * ang + recta
 	rumbo = angulo0
 	var avance := 0.0
+	var i_crater := -1
+	var n_crater := 0
 	for tramo in plan:
 		var largo: float = tramo[0]
 		var giro: float = tramo[1]
+		if tramo.size() > 2:
+			i_crater = puntos.size()
+			n_crater = maxi(1, int(largo / PASO))
+			crater = {"a0": avance, "a1": avance + largo, "rr": RADIO_CRATER}
 		if giro != 0.0:
 			# en este juego girar a la derecha es reducir el rumbo
 			curvas.append({"avance": avance, "signo": -signf(giro), "grados": rad_to_deg(absf(giro)), "largo": largo})
@@ -56,6 +77,20 @@ func construir(semilla: int, angulo0: float) -> void:
 			rumbo += giro / pasos
 			p += Vector2(sin(rumbo), cos(rumbo)) * PASO
 			avance += PASO
+	if i_crater >= 0 and i_crater + n_crater < puntos.size():
+		# centro del cráter: circuncentro de tres puntos del arco
+		var p1 := puntos[i_crater]
+		var p2 := puntos[i_crater + n_crater / 2]
+		var p3 := puntos[i_crater + n_crater - 1]
+		var d := 2.0 * (p1.x * (p2.y - p3.y) + p2.x * (p3.y - p1.y) + p3.x * (p1.y - p2.y))
+		if absf(d) > 0.001:
+			var ux := ((p1.length_squared()) * (p2.y - p3.y) + (p2.length_squared()) * (p3.y - p1.y) + (p3.length_squared()) * (p1.y - p2.y)) / d
+			var uy := ((p1.length_squared()) * (p3.x - p2.x) + (p2.length_squared()) * (p1.x - p3.x) + (p3.length_squared()) * (p2.x - p1.x)) / d
+			crater["c"] = Vector2(ux, uy)
+		else:
+			crater = {}
+	else:
+		crater = {}
 	for i in puntos.size():
 		var c := _celda(puntos[i])
 		for ox in range(-1, 2):

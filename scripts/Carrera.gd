@@ -303,8 +303,13 @@ func _crear_visual(c: CocheSim) -> void:
 			fuego.position = p
 	var humos: Array = []
 	var marcas: Array = []
+	var nitros: Array = []
 	for m in nodo.get_meta("puntas"):
 		var h := Efectos.vapor(56) if energia == "vapor" else Efectos.humo(56)
+		if int(c.st.get("nitro_cargas", 0)) > 0:
+			var nz := Efectos.nitro()
+			add_child(nz)
+			nitros.append([nz, m])
 		add_child(h)
 		humos.append(h)
 		marcas.append(m)
@@ -340,7 +345,7 @@ func _crear_visual(c: CocheSim) -> void:
 	var bases_ruedas: Array = []
 	for piv in nodo.get_meta("ruedas"):
 		bases_ruedas.append((piv as Node3D).position)
-	var v := {"nodo": nodo, "humos": humos, "marcas": marcas, "polvo": polvo, "giro_ruedas": 0.0, "marcador": marcador,
+	var v := {"nodo": nodo, "humos": humos, "marcas": marcas, "nitros": nitros, "polvo": polvo, "giro_ruedas": 0.0, "marcador": marcador,
 		"chorro": chorro, "bases_ruedas": bases_ruedas, "bidones": [], "pos_prev": c.pos, "vel_prev": Vector3.ZERO, "golpe_prev": 0.0,
 		"techo": float(nodo.get_meta("techo"))}
 	while visuales.size() <= c.jugador:
@@ -364,6 +369,7 @@ var _perf_choq := 0
 var _perf_n := 0
 var _log_tramo := OS.get_environment("PYC_TRAMO") != ""   # TODO-TESTEO
 var _test_recto := OS.get_environment("PYC_ATROPELLO") != ""   # TODO-TESTEO
+var _test_gancho := OS.get_environment("PYC_GANCHO") != ""   # TODO-TESTEO
 const CAPA_RIVALES := 2
 const CAPAS_HUMANOS := 0xF << 14
 
@@ -456,11 +462,18 @@ func _physics_process(dt: float) -> void:
 				c.pide_motor = true
 			if Entrada.pulsado(dev, "ruedas"):
 				c.pide_ruedas = true
+			if Entrada.pulsado(dev, "nitro"):
+				c.usar_nitro()
+			if Entrada.pulsado(dev, "gancho"):
+				_gancho(c)
 	for c: CocheSim in ia:
 		if c.remoto:
 			continue
 		if corriendo:
 			_ia_decidir(c, dt)
+			# nitro de los rivales: en recta y a fondo, de vez en cuando
+			if c.nitro_cargas > 0 and c.gas > 0.9 and absf(c.giro) < 0.15 and randf() < dt * 0.1:
+				c.usar_nitro()
 		else:
 			c.gas = 0.0
 			c.freno = 1.0
@@ -525,6 +538,14 @@ func _physics_process(dt: float) -> void:
 		if c.remoto or c.es_jugador or movido:
 			_ruta(c)
 	_choques()
+	_arrastrar_ganchos(dt)
+	if _test_gancho and not jugadores_coches.is_empty():   # TODO-TESTEO
+		var jg: CocheSim = jugadores_coches[0]
+		if absf(tiempo - 4.0) < dt * 0.6:
+			_gancho(jg)
+			printerr("GANCHO lanzado -> ", jg.enganchado != null)
+		if jg.enganchado != null and int(tiempo * 2.0) != int((tiempo - dt) * 2.0):
+			printerr("GANCHO t=%.1f dist=%.1f vel=%.1f/%.1f" % [tiempo, jg.pos.distance_to(jg.enganchado.pos), Vector2(jg.vel.x, jg.vel.z).length(), Vector2(jg.enganchado.vel.x, jg.enganchado.vel.z).length()])
 	var lider := 0.0
 	for c: CocheSim in jugadores_coches:
 		lider = maxf(lider, c.avance)
@@ -734,7 +755,12 @@ func _persistir(c: CocheSim) -> void:
 		if float(l) > 0.05:
 			quedan.append(snappedf(float(l), 0.1))
 	c.fuente["garrafas"] = quedan
-	c.fuente["desgaste"] = snappedf(minf(c.desgaste, 1.0), 0.001)
+	var gaste := minf(c.desgaste, 1.0)
+	# ruedas autorreparables: al acabar se arreglan un 35 % por nivel
+	var ar := int(c.st.get("autorep", 0))
+	if ar > 0:
+		gaste *= maxf(0.0, 1.0 - 0.35 * ar) if ar < 3 else 0.0
+	c.fuente["desgaste"] = snappedf(gaste, 0.001)
 	c.fuente["repuestos"] = c.repuestos
 	if c.roto:
 		c.fuente["roto"] = true
@@ -760,7 +786,78 @@ func terminar_remoto() -> void:
 
 # ------------------------------------------------------------------ visual
 
+## Botón GANCHO: engancha al coche que tengas delante (hasta 40 m, en un cono de ±25°) o te suelta
+func _gancho(c: CocheSim) -> void:
+	if not bool(c.st.get("gancho", false)):
+		return
+	if c.enganchado != null:
+		c.enganchado = null
+		c.gancho_cd = 2.0
+		c.avisar("SUELTO", 0.8)
+		return
+	if c.gancho_cd > 0.0 or c.volcado_t > 0.0:
+		return
+	var f := c.adelante()
+	var mejor: CocheSim = null
+	var dmin := 40.0
+	for o: CocheSim in coches:
+		if o == c or o.volcado_t > 0.0:
+			continue
+		var d := o.pos - c.pos
+		d.y = 0.0
+		var dist := d.length()
+		if dist < dmin and dist > 3.0 and d.normalized().dot(f) > 0.9:
+			dmin = dist
+			mejor = o
+	if mejor == null:
+		c.avisar("NADIE A TIRO", 0.8)
+		c.gancho_cd = 0.6
+		return
+	c.enganchado = mejor
+	c.gancho_t = 8.0
+	c.avisar("¡ENGANCHADO!", 1.0)
+
+
+## Los enganchados van pegados detrás del coche al que han enganchado
+func _arrastrar_ganchos(dt: float) -> void:
+	for c: CocheSim in jugadores_coches:
+		c.gancho_cd = maxf(0.0, c.gancho_cd - dt)
+		if c.enganchado == null:
+			continue
+		var o: CocheSim = c.enganchado
+		c.gancho_t -= dt
+		if c.gancho_t <= 0.0 or o.volcado_t > 0.0 or c.volcado_t > 0.0 or c.pos.distance_to(o.pos) > 60.0:
+			c.enganchado = null
+			c.gancho_cd = 4.0
+			c.avisar("SE SUELTA LA CADENA", 0.8)
+			continue
+		var detras := o.pos - o.adelante() * (float(o.st.get("masa_kg", 1000.0)) / 900.0 + 6.5)
+		var k := minf(1.0, dt * 9.0)
+		c.pos.x = lerpf(c.pos.x, detras.x, k)
+		c.pos.z = lerpf(c.pos.z, detras.z, k)
+		c.vel.x = o.vel.x
+		c.vel.z = o.vel.z
+		c.yaw = lerp_angle(c.yaw, o.yaw, k)
+
+
+func _luz_cueva(dt: float) -> void:
+	var dentro := 0.0
+	for c: CocheSim in jugadores_coches:
+		if c.remoto:
+			continue
+		var tm := terreno.tramos
+		tm.evaluar(c.pos.x, c.pos.z)
+		if tm.b_tipo == Tramos.CUEVA:
+			var tr := tm.b_tr
+			var f: float = tr["f"]
+			if tm.b_a > float(tr["a0"]) + f * 0.75 and tm.b_a < float(tr["a1"]) - f * 0.75 and absf(tm.b_l) < float(tr["ancho"]) * 0.5 + 6.0:
+				dentro = 1.0
+		break
+	clima.interior = move_toward(clima.interior, dentro, dt * 1.5)
+
+
 func _process(dt: float) -> void:
+	_luz_cueva(dt)
 	var k_rueda := 0
 	var cero := Transform3D(Basis().scaled(Vector3.ZERO), Vector3(0, -500, 0))
 	var usados := {}
@@ -784,6 +881,8 @@ func _process(dt: float) -> void:
 				if c.pos.distance_squared_to(f) < 90.0 * 90.0:
 					lejos = false
 					break
+			if lejos and not grupos_lejos.has(str(c.cfg.get("carroceria", "utilitario"))):
+				lejos = false
 			if lejos:
 				mm.set_instance_transform(i, cero)
 				if con_ruedas:
@@ -845,6 +944,33 @@ func _process(dt: float) -> void:
 			p.global_position = m.global_position
 			p.amount_ratio = clampf(humo_k / 2.5, 0.05, 1.0)
 			p.emitting = c.motor_on or c.volcado_t > 0.0 or c.vapor_t > 0.0
+		# cadena del gancho tensa entre los dos coches
+		if c.enganchado != null:
+			if not v.has("cadena"):
+				var cm := MeshInstance3D.new()
+				var bm := BoxMesh.new()
+				bm.size = Vector3(0.12, 0.12, 1.0)
+				var mc := StandardMaterial3D.new()
+				mc.albedo_color = Color(0.3, 0.3, 0.32)
+				mc.metallic = 0.6
+				bm.material = mc
+				cm.mesh = bm
+				cm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				add_child(cm)
+				v["cadena"] = cm
+			var cad: MeshInstance3D = v["cadena"]
+			var o: CocheSim = c.enganchado
+			var p0 := c.pos + Vector3(0, 0.7, 0) + c.adelante() * 2.0
+			var p1 := o.pos + Vector3(0, 0.7, 0) - o.adelante() * 2.0
+			var largo_c := maxf(0.5, p0.distance_to(p1))
+			cad.visible = true
+			cad.global_transform = Transform3D(Basis.looking_at((p1 - p0) / largo_c, Vector3.UP).scaled(Vector3(1, 1, largo_c)), (p0 + p1) * 0.5)
+		elif v.has("cadena"):
+			(v["cadena"] as MeshInstance3D).visible = false
+		for nz in v.get("nitros", []):
+			var pn: GPUParticles3D = nz[0]
+			pn.global_position = (nz[1] as Marker3D).global_position
+			pn.emitting = c.nitro_t > 0.0
 		var polvo: GPUParticles3D = v["polvo"]
 		polvo.global_position = nodo.global_transform * Vector3(0, 0.2, -1.6)
 		polvo.emitting = c.en_suelo and (absf(c.vf) > 2.0 or c.patina or (c.atascado() and c.gas > 0.1))

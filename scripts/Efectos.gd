@@ -304,3 +304,18 @@ static func tobera() -> GPUParticles3D:
 	p.draw_pass_1 = q
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return p
+
+
+## Llamarada azul del nitro en los escapes
+static func nitro() -> GPUParticles3D:
+	var p := tobera()
+	var pm: ParticleProcessMaterial = p.process_material.duplicate()
+	pm.direction = Vector3(0, 0, -1)
+	pm.initial_velocity_min = 5.0
+	pm.initial_velocity_max = 8.0
+	pm.color_ramp = _rampa(Color(0.55, 0.8, 1.0, 1.0), Color(0.1, 0.25, 1.0, 0.0))
+	p.process_material = pm
+	p.amount = 24
+	p.local_coords = false
+	p.emitting = false
+	return p

@@ -22,6 +22,7 @@ var lado := Vector3(1, 0, 0)
 var eje_dunas := Vector2(1, 0)
 var mojado := 0.0
 var material: Material
+var mapa: Dictionary = {}   # paleta y zonas del mapa de esta carrera (Datos.MAPAS)
 var _ruido_tex: Texture2D
 var rng := RandomNumberGenerator.new()
 var semilla := 0
@@ -46,11 +47,12 @@ static var _malla_mata: Mesh
 
 func configurar(sem: int, angulo: float) -> void:
 	semilla = sem
+	mapa = Datos.mapa_de(sem)
 	rng.seed = sem
 	dir = Vector3(sin(angulo), 0, cos(angulo))
 	lado = Vector3(cos(angulo), 0, -sin(angulo))
 	ruta.construir(sem, angulo)
-	tramos.construir(ruta, sem)
+	tramos.construir(ruta, sem, mapa.get("zonas", []))
 	var ae := rng.randf() * TAU
 	eje_dunas = Vector2(cos(ae), sin(ae))
 	var cfg := [[n_zona, 0.0011], [n_zona2, 0.0015], [n_warp, 0.004], [n_campo, 0.0035], [n_fase, 0.006],
@@ -162,7 +164,7 @@ func muestra(x: float, z: float) -> Vector4:
 		s = lerpf(s, tramos.b_blanda * (1.0 - mojado * 0.4), w)
 		if tramos.b_tipo == Tramos.MONTANAS or tramos.b_tipo == Tramos.DESFILADERO:
 			rug = lerpf(rug, 0.65, w)
-		if tramos.b_tipo == Tramos.RIO and h < Tramos.NIVEL_AGUA:
+		if (tramos.b_tipo == Tramos.RIO or tramos.b_tipo == Tramos.CUEVA or tramos.b_tipo == Tramos.PANTANO) and h < Tramos.NIVEL_AGUA:
 			s = 0.8
 			mu = 0.75
 			rug = 0.2
@@ -471,11 +473,15 @@ func _trozo(k: Vector2i, lod: int) -> Node3D:
 	verts.resize(n * n)
 	norms.resize(n * n)
 	cols.resize(n * n)
-	var c_erg := Color(0.76, 0.53, 0.3)
-	var c_cara := Color(0.62, 0.41, 0.21)
-	var c_ham := Color(0.66, 0.52, 0.38)   # llanura de grava (reg): beige tostado, no marrón
-	var c_fesh := Color(0.86, 0.74, 0.56)
-	var c_chott := Color(0.8, 0.74, 0.64)
+	# colores del mapa de esta carrera (Gran Erg, Salinas, Cañón Rojo, Desierto Negro)
+	var c_erg: Color = mapa["erg"]
+	var c_cara: Color = mapa["cara"]
+	var c_ham: Color = mapa["ham"]       # llanura de grava (reg)
+	var c_fesh: Color = mapa["fesh"]
+	var c_chott: Color = mapa["chott"]
+	var c_m1: Color = mapa["mancha1"]
+	var c_m2: Color = mapa["mancha2"]
+	var k_roca: Color = mapa["roca"]
 	for jz in n:
 		for ix in n:
 			var kk := jz * n + ix
@@ -493,14 +499,14 @@ func _trozo(k: Vector2i, lod: int) -> Node3D:
 			var empinado := clampf((1.0 - nn.y) * 3.0, 0.0, 1.0)
 			var erg := c_erg.lerp(c_cara, empinado * 0.7)
 			var bl := clampf(n_blanda.get_noise_2d(x, z) * 1.5 + 0.35, 0.0, 1.0)
-			erg = erg.lerp(Color(0.88, 0.68, 0.42), bl * 0.35)
+			erg = erg.lerp(c_fesh, bl * 0.35)
 			var c := erg * zw.x + c_ham * zw.y + c_fesh * zw.z + c_chott * zw.w
 			# vertex colors no uniformes (estilo PS2): manchas grandes que tiran a rojo o a amarillo,
 			# valles más oscuros y un temblor de color distinto en cada vértice
 			var vm := n_campo.get_noise_2d(x * 3.1 + 517.0, z * 3.1 - 211.0)
 			var vt := n_ondula.get_noise_2d(x * 2.4 - 93.0, z * 2.4 + 41.0)
-			c = c.lerp(Color(0.86, 0.42, 0.2), clampf(vm, 0.0, 1.0) * 0.38)
-			c = c.lerp(Color(0.93, 0.8, 0.52), clampf(-vm, 0.0, 1.0) * 0.3)
+			c = c.lerp(c_m1, clampf(vm, 0.0, 1.0) * 0.38)
+			c = c.lerp(c_m2, clampf(-vm, 0.0, 1.0) * 0.3)
 			c = c * (1.0 + vt * 0.12)
 			var hv := hash(Vector2i(int(x * 2.0), int(z * 2.0)))
 			var j1 := float(hv & 255) / 255.0 - 0.5
@@ -522,8 +528,22 @@ func _trozo(k: Vector2i, lod: int) -> Node3D:
 					c_roca = Color(0.7, 0.36, 0.2)
 				elif tp == Tramos.ACANTILADO:
 					c_roca = Color(0.64, 0.42, 0.27)
-				c_roca = c_roca * (1.0 + vt * 0.15 + j1 * 0.08)
+				elif tp == Tramos.CUEVA:
+					c_roca = Color(0.3, 0.31, 0.36).lerp(Color(0.2, 0.24, 0.32), clampf(h / 25.0, 0.0, 1.0))
+				elif tp == Tramos.CRATER:
+					c_roca = Color(0.42, 0.34, 0.3)
+				elif tp == Tramos.SALTOS:
+					c_roca = Color(0.6, 0.44, 0.3)
+				c_roca = c_roca * k_roca * (1.0 + vt * 0.15 + j1 * 0.08)
 				c = c.lerp(c_roca, roca)
+			if tp == Tramos.PANTANO and pw > 0.0:
+				# barro oscuro con matas verdes
+				var c_barro := Color(0.27, 0.23, 0.14).lerp(Color(0.33, 0.3, 0.17), clampf(vm + 0.5, 0.0, 1.0)) * (1.0 + j1 * 0.1)
+				c = c.lerp(c_barro, pw * 0.9)
+				c = c.lerp(Color(0.24, 0.36, 0.13) * (1.0 + vt * 0.15), verde * pw)
+			if tp == Tramos.CUEVA and pw > 0.0:
+				# suelo de la galería: arena gris húmeda
+				c = c.lerp(Color(0.36, 0.34, 0.33) * (1.0 + j1 * 0.08), pw * (1.0 - roca) * 0.85)
 			if tp == Tramos.RIO and pw > 0.0:
 				var humedo := (1.0 - smoothstep(Tramos.NIVEL_AGUA - 0.3, Tramos.NIVEL_AGUA + 1.2, h)) * pw
 				c = c.lerp(Color(0.42, 0.34, 0.24), humedo * 0.8)
@@ -819,7 +839,8 @@ func _construir_fondo() -> void:
 			var h := (1.0 - crestas) * (25.0 + 85.0 * f) * smoothstep(0.0, 0.25, f) * (0.6 + 0.4 * n.get_noise_2d(a * 4.0, f * 6.0))
 			h = maxf(h, 0.0) - 2.0
 			verts.append(Vector3(dirv.x * r, h, dirv.y * r))
-			var tono := Color(0.78, 0.5, 0.26).lerp(Color(0.86, 0.6, 0.34), n.get_noise_2d(a * 9.0, f * 3.0) * 0.5 + 0.5)
+			var c_fo: Color = mapa["fondo"]
+			var tono := c_fo.lerp(c_fo.lightened(0.15), n.get_noise_2d(a * 9.0, f * 3.0) * 0.5 + 0.5)
 			cols.append(Color(tono.r, tono.g, tono.b, 0.0))
 	var idx := PackedInt32Array()
 	for j in anillos - 1:
@@ -862,6 +883,13 @@ func _construir_tramos() -> void:
 				_construir_rio(tr)
 			Tramos.ACANTILADO:
 				_construir_puente(tr)
+			Tramos.CUEVA:
+				_construir_rio(tr)
+				_construir_cueva(tr)
+			Tramos.PANTANO:
+				_construir_rio(tr)
+			Tramos.SALTOS:
+				_construir_agujas(tr)
 
 
 func _construir_rio(tr: Dictionary) -> void:
@@ -1103,6 +1131,132 @@ static func _hacer_arbusto() -> ArrayMesh:
 	var m := s.commit()
 	m.surface_set_material(0, _mat_doble())
 	return m
+
+
+## Techo de la galería con estalactitas y cristales azules que brillan
+func _construir_cueva(tr: Dictionary) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = int(float(tr["a0"])) * 13 + semilla
+	var f: float = tr["f"]
+	var a0: float = float(tr["a0"]) + f * 0.75
+	var a1: float = float(tr["a1"]) - f * 0.75
+	var media: float = tr["ancho"] * 0.5
+	var alto: float = tr["alto"]
+	var s := SurfaceTool.new()
+	s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cols := 8
+	var prev: Array = []
+	var a := a0
+	var roca := Color(0.22, 0.23, 0.27)
+	while a <= a1 + 0.1:
+		var fila: Array = []
+		var w := media + 9.0
+		for k in cols + 1:
+			var u := float(k) / cols * 2.0 - 1.0
+			var l := u * w
+			var q := ruta.punto(a, l)
+			var y: float = alto - 1.5 + 3.5 * (1.0 - u * u) + n_piedra.get_noise_2d(q.x * 0.3, q.y * 0.3) * 1.2
+			fila.append(Vector3(q.x, y, q.y))
+		if not prev.is_empty():
+			for k in cols:
+				var col := roca * (0.85 + 0.3 * r.randf())
+				var cen: Vector3 = (prev[k] + fila[k + 1]) * 0.5 + Vector3(0, 10, 0)
+				ModeloCoche._quad(s, prev[k], prev[k + 1], fila[k + 1], fila[k], col, cen)
+		prev = fila
+		a += 8.0
+	# estalactitas colgando del techo
+	var a2 := a0
+	while a2 < a1:
+		for _k in 3:
+			var l2 := r.randf_range(-media * 0.95, media * 0.95)
+			var q2 := ruta.punto(a2 + r.randf_range(-3.0, 3.0), l2)
+			var largo := r.randf_range(1.5, 5.5)
+			var y2 := alto - 1.0 + 3.5 * (1.0 - pow(l2 / (media + 9.0), 2.0))
+			var ww := r.randf_range(0.5, 1.2)
+			for j in 3:
+				var hh := largo / 3.0
+				ModeloCoche.bloque(s, Vector3(q2.x, y2 - hh * (j + 0.5), q2.y), Vector3(ww, hh, ww), roca * (1.1 - j * 0.1), ww * 0.15, ww * 0.15, ww * 0.15)
+				ww *= 0.6
+		a2 += r.randf_range(5.0, 9.0)
+	var m := s.commit()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 1.0
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.surface_set_material(0, mat)
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	# cristales azules en las paredes (brillan solos) y unas pocas luces
+	var sc := SurfaceTool.new()
+	sc.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var a3 := a0
+	var n_luz := 0
+	while a3 < a1:
+		var lado := 1.0 if r.randf() < 0.5 else -1.0
+		var q3 := ruta.punto(a3, lado * (media + r.randf_range(0.5, 2.5)))
+		var y3 := altura(q3.x, q3.y) + r.randf_range(0.2, 6.0)
+		for _j in r.randi_range(2, 4):
+			var tam := Vector3(r.randf_range(0.25, 0.5), r.randf_range(0.7, 1.8), r.randf_range(0.25, 0.5))
+			ModeloCoche.bloque(sc, Vector3(q3.x + r.randf_range(-0.6, 0.6), y3 + tam.y * 0.5, q3.y + r.randf_range(-0.6, 0.6)), tam,
+				Color(0.35, 0.75, 1.0).lerp(Color(0.6, 0.4, 1.0), r.randf()), tam.x * 0.4, tam.x * 0.4, tam.x * 0.4)
+		if n_luz < 5 and fmod(a3 - a0, 90.0) < 9.0 and not Datos.graficos_bajos:
+			var luz := OmniLight3D.new()
+			luz.light_color = Color(0.35, 0.6, 1.0)
+			luz.omni_range = 22.0
+			luz.light_energy = 1.4
+			luz.shadow_enabled = false
+			luz.position = Vector3(q3.x, y3 + 2.0, q3.y)
+			add_child(luz)
+			n_luz += 1
+		a3 += r.randf_range(7.0, 14.0)
+	var mc := sc.commit()
+	var mt := StandardMaterial3D.new()
+	mt.vertex_color_use_as_albedo = true
+	mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mc.surface_set_material(0, mt)
+	var mic := MeshInstance3D.new()
+	mic.mesh = mc
+	mic.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mic)
+
+
+## Zona de saltos: agujas y crestas verticales de roca en los bordes, de decorado
+func _construir_agujas(tr: Dictionary) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = int(float(tr["a0"])) * 7 + semilla
+	var s := SurfaceTool.new()
+	s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var a := float(tr["a0"]) + 40.0
+	while a < float(tr["a1"]) - 40.0:
+		for lado in [-1.0, 1.0]:
+			if r.randf() < 0.8:
+				var l: float = lado * r.randf_range(56.0, 95.0)
+				var q := ruta.punto(a + r.randf_range(-6.0, 6.0), l)
+				var alto := r.randf_range(10.0, 34.0)
+				var y := altura(q.x, q.y) - 0.5
+				var w := r.randf_range(3.0, 6.5)
+				var x := q.x
+				var z := q.y
+				var base := Color(0.62, 0.43, 0.28) * r.randf_range(0.85, 1.1)
+				var nt := 3 + int(alto / 5.0)
+				for i in nt:
+					var h := alto / nt
+					ModeloCoche.bloque(s, Vector3(x, y + h * 0.5, z), Vector3(w, h, w * r.randf_range(0.7, 1.3)), base * (0.85 + 0.25 * (i % 2)), w * 0.06, w * 0.06, w * 0.08)
+					y += h * 0.97
+					w *= r.randf_range(0.78, 0.92)
+					x += r.randf_range(-0.4, 0.4)
+					z += r.randf_range(-0.4, 0.4)
+		a += r.randf_range(18.0, 34.0)
+	var m := s.commit()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 1.0
+	m.surface_set_material(0, mat)
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	add_child(mi)
 
 
 func _aguja(s: SurfaceTool, r: RandomNumberGenerator, tr: Dictionary, la: float, d: float, alto: float) -> void:

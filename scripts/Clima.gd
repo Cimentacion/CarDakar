@@ -18,6 +18,8 @@ var entorno: Environment
 var sol: DirectionalLight3D
 var cielo: ShaderMaterial
 var cielo_simple: ProceduralSkyMaterial
+var interior := 0.0            # 0..1 dentro de la cueva (luz azul y oscura)
+var _amb_base := [Environment.AMBIENT_SOURCE_SKY, Color.WHITE, 0.4]
 var t := 0.0
 var n_racha := FastNoiseLite.new()
 var dir_base := Vector2(1, 0)
@@ -187,6 +189,12 @@ func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 
 func _cielo(arriba: Color, horizonte: Color, luz: Color, energia: float, niebla: Color, densidad: float,
 		medio: Color, bruma: Color, nubes: float) -> void:
+	# cada mapa tiñe el horizonte y la niebla con su polvo (blanco en las salinas, rojo en el cañón…)
+	if terreno and not terreno.mapa.is_empty() and tipo != Tipo.NOCHE:
+		var bm: Color = terreno.mapa["bruma"]
+		horizonte = horizonte.lerp(bm, 0.35)
+		niebla = niebla.lerp(bm, 0.45)
+		bruma = bruma.lerp(bm, 0.4)
 	if cielo_simple:
 		cielo_simple.sky_top_color = arriba
 		cielo_simple.sky_horizon_color = horizonte
@@ -216,6 +224,7 @@ func _cielo(arriba: Color, horizonte: Color, luz: Color, energia: float, niebla:
 		entorno.adjustment_enabled = false
 		entorno.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 		entorno.tonemap_exposure = 1.0
+	_amb_base = [entorno.ambient_light_source, entorno.ambient_light_color, entorno.ambient_light_energy]
 
 
 func nombre() -> String:
@@ -246,8 +255,17 @@ func _process(dt: float) -> void:
 	# relámpagos
 	if destello > 0.0:
 		destello = maxf(0.0, destello - dt * 5.0)
-	sol.light_energy = _energia_sol + destello * 3.5
-	entorno.fog_light_color = color_niebla.lerp(Color(0.8, 0.85, 1.0), destello * 0.6)
+	sol.light_energy = (_energia_sol + destello * 3.5) * (1.0 - 0.9 * interior)
+	entorno.fog_light_color = color_niebla.lerp(Color(0.8, 0.85, 1.0), destello * 0.6).lerp(Color(0.05, 0.1, 0.22), interior)
+	if interior > 0.01:
+		# bajo el techo de la cueva: luz ambiente azul y tenue
+		entorno.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		entorno.ambient_light_color = Color(0.55, 0.62, 0.75).lerp(Color(0.18, 0.32, 0.75), interior)
+		entorno.ambient_light_energy = lerpf(float(_amb_base[2]), 0.55, interior)
+	elif entorno.ambient_light_source != _amb_base[0] or entorno.ambient_light_energy != _amb_base[2]:
+		entorno.ambient_light_source = _amb_base[0]
+		entorno.ambient_light_color = _amb_base[1]
+		entorno.ambient_light_energy = _amb_base[2]
 	if _rayo_vida > 0.0:
 		_rayo_vida -= dt
 		_rayo_nodo.visible = _rayo_vida > 0.0 and fmod(_rayo_vida, 0.08) > 0.03

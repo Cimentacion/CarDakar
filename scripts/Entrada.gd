@@ -22,7 +22,7 @@ func _ready() -> void:
 
 func vacio() -> Dictionary:
 	return {"gas": 0.0, "freno": 0.0, "giro": 0.0, "aceptar": false, "atras": false,
-		"arriba": false, "abajo": false, "izq": false, "der": false, "motor": false, "repostar": false, "arma": false, "ruedas": false}
+		"arriba": false, "abajo": false, "izq": false, "der": false, "motor": false, "repostar": false, "arma": false, "ruedas": false, "nitro": false, "gancho": false}
 
 
 func _process(_dt: float) -> void:
@@ -52,6 +52,8 @@ func _leer(dev: String) -> Dictionary:
 			e["repostar"] = _k(KEY_R)
 			e["arma"] = _k(KEY_G)
 			e["ruedas"] = _k(KEY_C)
+			e["nitro"] = _k(KEY_N)
+			e["gancho"] = _k(KEY_H)
 		"teclado2":
 			e["gas"] = 1.0 if _k(KEY_UP) else 0.0
 			e["freno"] = 1.0 if _k(KEY_DOWN) else 0.0
@@ -66,6 +68,8 @@ func _leer(dev: String) -> Dictionary:
 			e["repostar"] = _k(KEY_SHIFT)
 			e["arma"] = _k(KEY_PAGEUP) or _k(KEY_KP_0)
 			e["ruedas"] = _k(KEY_PAGEDOWN) or _k(KEY_KP_PERIOD)
+			e["nitro"] = _k(KEY_END) or _k(KEY_KP_1)
+			e["gancho"] = _k(KEY_HOME) or _k(KEY_KP_2)
 		"tactil":
 			e = tactil.duplicate()
 		_:
@@ -96,6 +100,8 @@ func _leer(dev: String) -> Dictionary:
 			e["repostar"] = Input.is_joy_button_pressed(id, JOY_BUTTON_LEFT_SHOULDER)
 			e["arma"] = Input.is_joy_button_pressed(id, JOY_BUTTON_RIGHT_SHOULDER)
 			e["ruedas"] = Input.is_joy_button_pressed(id, JOY_BUTTON_BACK)
+			e["nitro"] = b
+			e["gancho"] = Input.is_joy_button_pressed(id, JOY_BUTTON_LEFT_STICK) or Input.is_joy_button_pressed(id, JOY_BUTTON_RIGHT_STICK)
 	return e
 
 
