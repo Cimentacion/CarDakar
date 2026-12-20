@@ -66,6 +66,10 @@ const MOTORES := [
 		"precio": 3500, "desc": "400 CV de los que retumban."},
 	{"id": "v10", "nombre": "V10 de competición", "hp": 650.0, "slots": 8, "peso": 230, "consumo": 1.1,
 		"tono": 1.3, "precio": 7000, "desc": "650 CV que gritan."},
+	{"id": "cortacesped", "nombre": "Motor de cortacésped", "hp": 7.0, "slots": 1, "peso": 6, "consumo": 0.25,
+		"tono": 1.7, "precio": 15, "desc": "Arranca tirando de una cuerda. 7 CV, pesa como un gato y no gasta casi nada."},
+	{"id": "tanque", "nombre": "V12 diésel de tanque", "hp": 1300.0, "slots": 6, "peso": 1100, "consumo": 2.8,
+		"tono": 0.5, "precio": 9000, "raro": true, "desc": "Sacado de un carro de combate. 1300 CV, una tonelada de hierro y humo para tapar el sol."},
 	{"id": "w16", "nombre": "W16 cuatriturbo", "hp": 1000.0, "slots": 9, "peso": 300, "consumo": 1.2,
 		"tono": 0.95, "precio": 15000, "aire": 1.5, "desc": "1000 CV. Para pasar de 400 km/h."},
 	# raros: solo salen en la chatarrería (luego quedan desbloqueados en la tienda)
@@ -156,7 +160,58 @@ const NIVELES := [
 		"desc": "Agarre a mucha velocidad sin frenar."},
 	{"id": "deposito", "sec": "GASOLINA", "nombre": "Depósito", "icono": "deposito", "max": 10, "base": 35, "peso": 3,
 		"desc": "Más litros dentro del coche. La gasolina pesa."},
+	# ---- LOCURAS: mejoras absurdas (una de cada, se ven en el coche). "fx" son sus efectos.
+	{"id": "monster", "sec": "LOCURAS", "nombre": "Suspensión de monster truck", "icono": "rueda", "max": 1, "base": 520, "peso": 260, "ia": 0.12,
+		"fx": {"susp": 6.0, "arena_x": 1.3, "umbral": -2.2, "cda_x": 1.3},
+		"desc": "Ruedas gigantes y el coche medio metro más alto. Pasas por encima de las dunas... y vuelcas más."},
+	{"id": "chimenea", "sec": "LOCURAS", "nombre": "Chimeneas de tractor", "icono": "escape", "max": 1, "base": 70, "peso": 25, "ia": 0.15,
+		"fx": {"hp": 0.12, "consumo": 1.35, "humo": 5.0},
+		"desc": "Dos tubos al cielo que echan humo negro como una central térmica. +12 % de potencia, +35 % de gasolina."},
+	{"id": "turbo_camion", "sec": "LOCURAS", "nombre": "Turbo de camión", "icono": "turbo", "max": 1, "base": 300, "peso": 70, "ia": 0.12,
+		"fx": {"hp": 0.45, "consumo": 1.7, "humo": 2.5, "calor": 1.4},
+		"desc": "Un caracol del tamaño de una lavadora asomando del capó. +45 % de potencia, bebe como un cosaco y se calienta."},
+	{"id": "cohete", "sec": "LOCURAS", "nombre": "Cohete de feria", "icono": "cohete", "max": 1, "base": 800, "peso": 90, "ia": 0.08,
+		"fx": {"hp": 0.7, "consumo": 2.2, "humo": 3.0, "calor": 1.25},
+		"desc": "Un cohete atado a la baca. +70 % de potencia y el doble de gasolina. Nadie sabe de dónde lo sacó Paco."},
+	{"id": "helice", "sec": "LOCURAS", "nombre": "Hélice de avioneta", "icono": "aleron", "max": 1, "base": 380, "peso": 80, "ia": 0.08,
+		"fx": {"hp": 0.25, "consumo": 1.3, "cda_x": 1.15, "planeo": 0.15},
+		"desc": "Empuja desde atrás: +25 % de potencia y en el aire caes un poco más despacio."},
+	{"id": "butano", "sec": "LOCURAS", "nombre": "Bombona gigante en el techo", "icono": "deposito", "max": 1, "base": 140, "peso": 55, "ia": 0.15,
+		"fx": {"dep_l": 60.0, "cda_x": 1.1, "umbral": -0.6},
+		"desc": "60 litros más de gasolina en una bombona naranja enorme. El coche se tambalea."},
+	{"id": "pala", "sec": "LOCURAS", "nombre": "Pala quitanieves", "icono": "bajos", "max": 1, "base": 200, "peso": 150, "ia": 0.12,
+		"fx": {"choque": 2.5, "cda_x": 1.25},
+		"desc": "En el desierto no hay nieve, pero hay rivales. Los apartas de un empujón (y frena con el aire)."},
+	{"id": "alas", "sec": "LOCURAS", "nombre": "Alas de avioneta", "icono": "aleron", "max": 1, "base": 480, "peso": 60, "ia": 0.08,
+		"fx": {"carga": 0.45, "cda_x": 1.4, "planeo": 0.45, "viento_x": 1.6},
+		"desc": "Agarre a mucha velocidad, saltos larguísimos planeando... y el viento te zarandea."},
+	{"id": "sofa", "sec": "LOCURAS", "nombre": "Sofá en la baca", "icono": "carroceria", "max": 1, "base": 45, "peso": 45, "ia": 0.2,
+		"fx": {"cda_x": 1.12, "viento_x": 0.75, "susp": 0.5},
+		"desc": "Un sofá de tres plazas bien atado. Pesa, frena con el aire... y el viento te mueve menos. Muy cómodo."},
+	{"id": "nitro_lejia", "sec": "LOCURAS", "nombre": "Nitro de garrafa de lejía", "icono": "nitro", "max": 1, "base": 160, "peso": 10, "ia": 0.12,
+		"fx": {"hp": 0.3, "consumo": 1.5, "humo": 1.5, "calor": 1.8},
+		"desc": "No preguntes qué lleva. +30 % de potencia, el motor se pone al rojo."},
+	{"id": "cuernos", "sec": "LOCURAS", "nombre": "Cuernos de toro en el morro", "icono": "torreta", "max": 1, "base": 95, "peso": 20, "ia": 0.15,
+		"fx": {"choque": 1.6, "dano": 2.0},
+		"desc": "Embistes más fuerte y al que le das se le pinchan las ruedas con más facilidad."},
 ]
+
+
+## Suma de los efectos de las locuras montadas
+func locuras_fx(cfg: Dictionary) -> Dictionary:
+	var fx := {"hp": 0.0, "consumo": 1.0, "humo": 1.0, "calor": 1.0, "cda_x": 1.0, "arena_x": 1.0, "susp": 0.0,
+		"umbral": 0.0, "dep_l": 0.0, "carga": 0.0, "planeo": 0.0, "viento_x": 1.0, "choque": 1.0, "dano": 1.0}
+	var niv: Dictionary = cfg.get("niv", {})
+	for n in NIVELES:
+		if n["sec"] != "LOCURAS" or int(niv.get(n["id"], 0)) <= 0:
+			continue
+		var e: Dictionary = n["fx"]
+		for k in e.keys():
+			if k in ["hp", "susp", "umbral", "dep_l", "carga", "planeo"]:
+				fx[k] = float(fx[k]) + float(e[k])
+			else:
+				fx[k] = float(fx[k]) * float(e[k])
+	return fx
 
 const RUEDAS := [
 	{"id": "serie", "nombre": "De serie gastadas", "duro": 0.8, "arena": 0.7, "desgaste": 1.4, "vel": 90.0,
@@ -171,6 +226,10 @@ const RUEDAS := [
 		"peso": 10, "precio": 600, "desc": "Rápidas en pista dura."},
 	{"id": "dakar", "nombre": "Competición Dakar", "duro": 1.25, "arena": 1.35, "desgaste": 0.8, "vel": 380.0,
 		"peso": 12, "precio": 1500, "desc": "Las buenas de verdad."},
+	{"id": "carretilla", "nombre": "Ruedas de carretilla", "duro": 0.6, "arena": 0.45, "desgaste": 1.8, "vel": 70.0,
+		"peso": 2, "precio": 5, "desc": "Cinco euros el juego. Diminutas, se pinchan con mirarlas y en la arena te hundes."},
+	{"id": "tractor", "nombre": "Ruedas de tractor", "duro": 0.8, "arena": 1.6, "desgaste": 0.6, "vel": 100.0,
+		"peso": 45, "precio": 700, "desc": "Tacos como ladrillos: suben cualquier duna. A más de 100 km/h se deshacen."},
 	{"id": "record", "nombre": "De récord de velocidad", "duro": 1.3, "arena": 0.8, "desgaste": 1.3, "vel": 540.0,
 		"peso": 10, "precio": 4000, "desc": "Aguantan 500 km/h. En arena, un horror."},
 	{"id": "avion", "nombre": "Ruedas de avioneta", "duro": 1.0, "arena": 1.1, "desgaste": 0.5, "vel": 300.0,
@@ -204,13 +263,13 @@ const ARMAS := [
 		"desc": "ARMA lanza una bomba hacia delante que estalla al caer."},
 ]
 
-const SECCIONES := ["CARROCERÍA", "MOTOR", "TRANSMISIÓN", "RUEDAS", "CHASIS", "AERO", "GASOLINA", "CHATARRERÍA",
+const SECCIONES := ["CARROCERÍA", "MOTOR", "TRANSMISIÓN", "RUEDAS", "CHASIS", "AERO", "GASOLINA", "LOCURAS", "CHATARRERÍA",
 	"DESGUACE", "ARMAS"]
 const COLOR_SECCION := {
 	"CARROCERÍA": Color(0.22, 0.42, 0.85), "MOTOR": Color(0.85, 0.22, 0.18), "TRANSMISIÓN": Color(0.92, 0.55, 0.12),
 	"RUEDAS": Color(0.42, 0.44, 0.5), "CHASIS": Color(0.28, 0.65, 0.3), "AERO": Color(0.15, 0.68, 0.78),
 	"GASOLINA": Color(0.9, 0.74, 0.12), "CHATARRERÍA": Color(0.55, 0.37, 0.2), "DESGUACE": Color(0.55, 0.3, 0.72),
-	"ARMAS": Color(0.4, 0.05, 0.05),
+	"ARMAS": Color(0.4, 0.05, 0.05), "LOCURAS": Color(0.88, 0.2, 0.62),
 }
 const GARRAFAS := [{"litros": 5.0, "precio": 15}, {"litros": 10.0, "precio": 25}, {"litros": 20.0, "precio": 45}]
 const PROB_ARMA := 0.025
@@ -238,7 +297,8 @@ const ESTILOS := {
 			"suspension": 1.2, "aleron": 0.1, "carenado": 0.1, "llantas": 0.2, "truco": 0.1, "carroceria": 0.8, "garrafas": 2.0}},
 	"chapuzas": {"nombre": "chapuzas", "carros": ["furgo", "funebre"], "ruedas": ["mixtas", "rally"],
 		"gustos": {"caja": 1.4, "motor": 0.7, "piezas": 2.4, "truco": 1.6, "aleron": 0.8, "difusor": 0.6, "embrague": 0.6,
-			"suspension": 0.5, "deposito": 0.8, "carroceria": 0.3}},
+			"suspension": 0.5, "deposito": 0.8, "carroceria": 0.3,
+			"chimenea": 1.4, "sofa": 1.4, "cuernos": 1.1, "nitro_lejia": 1.1, "turbo_camion": 0.9, "pala": 0.7, "butano": 0.8}},
 	"aerodinamico": {"nombre": "aerodinámico", "carros": ["barchetta", "prototipo"], "ruedas": ["rally", "record"],
 		"gustos": {"caja": 2.0, "motor": 1.3, "piezas": 1.0, "aleron": 2.4, "carenado": 2.4, "difusor": 2.2, "llantas": 1.5,
 			"suspension": 0.5, "lastre": 0.0, "deposito": 0.6, "truco": 0.3, "carroceria": 0.7}},
@@ -304,6 +364,8 @@ func niveles_de(sec: String) -> Array:
 
 func coste_nivel(id: String, nivel_actual: int) -> int:
 	var n := nivel_def(id)
+	if n["sec"] == "LOCURAS":
+		return int(n["base"])
 	return int(round(float(n["base"]) * pow(nivel_actual + 1, 1.75) / 5.0) * 5.0)
 
 
@@ -420,6 +482,12 @@ func potencia(cfg: Dictionary) -> Dictionary:
 		hp *= 0.7
 	else:
 		hp *= 1.0 + float(cfg["truco"])
+	var lx := locuras_fx(cfg)
+	hp *= 1.0 + float(lx["hp"])
+	consumo *= float(lx["consumo"])
+	humo *= float(lx["humo"])
+	if str(cfg["motor"]) == "tanque":
+		humo *= 3.0
 	return {"hp": hp, "mezcla": mezcla, "aire": aire, "gas": gas, "consumo_k": consumo * float(m["consumo"]),
 		"humo_k": humo, "riesgo": clampf(riesgo, 0.0, 0.95)}
 
@@ -439,28 +507,30 @@ func stats(cfg: Dictionary) -> Dictionary:
 		bajos += float(d.get("bajos", 0.0))
 		cda += float(d.get("cda", 0.0))
 	var al := float(niv["aleron"])
-	cda *= pow(0.93, float(niv["carenado"])) * (1.0 + 0.04 * al)
+	var lx := locuras_fx(cfg)
+	cda *= pow(0.93, float(niv["carenado"])) * (1.0 + 0.04 * al) * float(lx["cda_x"])
 	var masa := peso_seco(cfg)
 	var hp: float = pot["hp"]
 	var top_caja: float = VEL_CAJA[int(niv["caja"])] / 3.6
 	var top_pot := velocidad_tope(hp, cda, masa + 40.0)
-	var su := float(niv["suspension"])
+	var su := float(niv["suspension"]) + float(lx["susp"])
 	var di := float(niv["direccion"])
 	return {
 		"carroceria": cfg["carroceria"], "masa_kg": masa, "hp": hp, "cda": cda,
 		"top_caja": top_caja, "top": minf(top_caja, top_pot), "top_kmh": minf(top_caja, top_pot) * 3.6,
 		"marchas": int(niv["caja"]) + 1,
-		"grip_duro": float(r["duro"]), "grip_arena": float(r["arena"]),
+		"grip_duro": float(r["duro"]), "grip_arena": float(r["arena"]) * float(lx["arena_x"]),
 		"arena": float(car["arena"]) * (1.0 - 0.12 * float(niv["diferencial"])),
 		"dif": float(niv["diferencial"]), "embrague": float(niv["embrague"]),
 		"susp": su, "bajos": maxf(-2.0, bajos),
 		"giro_resp": 2.2 + 0.45 * su + 0.8 * di,
 		"baile": 0.45 * maxf(0.0, 1.0 - su / 9.0 - di / 5.0),
-		"umbral_vuelco": 4.6 + 2.0 * float(niv["antivuelco"]) + 0.4 * su + estab,
-		"carga": 0.08 * al + 0.1 * float(niv["difusor"]),
-		"viento_k": float(car["viento"]) * 1000.0 / masa,
+		"umbral_vuelco": maxf(2.5, 4.6 + 2.0 * float(niv["antivuelco"]) + 0.4 * su + estab + float(lx["umbral"])),
+		"carga": 0.08 * al + 0.1 * float(niv["difusor"]) + float(lx["carga"]),
+		"viento_k": float(car["viento"]) * 1000.0 / masa * float(lx["viento_x"]),
+		"planeo": float(lx["planeo"]), "choque": float(lx["choque"]), "dano_k": float(lx["dano"]), "calor_k": float(lx["calor"]),
 		"masa": masa / 1000.0,
-		"deposito": CAPACIDAD[int(niv["deposito"])],
+		"deposito": CAPACIDAD[int(niv["deposito"])] + float(lx["dep_l"]),
 		"consumo": (0.09 + 0.0035 * pow(hp, 0.82)) * float(pot["consumo_k"]),
 		"humo": (0.5 + 1.0 / (1.0 + hp / 40.0)) * float(pot["humo_k"]),
 		"tono": float(motor(cfg["motor"])["tono"]),
@@ -651,7 +721,7 @@ func _gustos_de(estilo: String, rng: RandomNumberGenerator) -> Dictionary:
 	var base: Dictionary = ESTILOS[estilo]["gustos"]
 	var g := {}
 	for n in NIVELES:
-		g[n["id"]] = float(base.get(n["id"], 0.6)) * rng.randf_range(0.6, 1.4)
+		g[n["id"]] = float(base.get(n["id"], n.get("ia", 0.6))) * rng.randf_range(0.6, 1.4)
 	for k in ["motor", "piezas", "carroceria", "truco", "garrafas"]:
 		g[k] = float(base.get(k, 0.6 if k != "truco" else 0.2)) * rng.randf_range(0.7, 1.3)
 	return g
@@ -925,12 +995,12 @@ func _comprar_rival(r: Dictionary, rng: RandomNumberGenerator) -> Array:
 					var total := 0.0
 					for n in NIVELES:
 						if int(cfg["niv"][n["id"]]) < int(n["max"]):
-							total += float(g.get(n["id"], 0.5))
+							total += float(g.get(n["id"], n.get("ia", 0.5)))
 					var x := rng.randf() * total
 					for n in NIVELES:
 						if int(cfg["niv"][n["id"]]) >= int(n["max"]):
 							continue
-						x -= float(g.get(n["id"], 0.5))
+						x -= float(g.get(n["id"], n.get("ia", 0.5)))
 						if x <= 0.0:
 							var c := coste_nivel(n["id"], int(cfg["niv"][n["id"]]))
 							if _pagar(r, c):

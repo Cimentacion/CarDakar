@@ -125,6 +125,21 @@ func _ready() -> void:
 				r2["coche"]["slots"] = ["turbo_g", "iny_avion", "turbo_g", "iny_avion", "culata", "intercooler", "levas", "bomba", "inyector"].slice(0, r2["coche"]["slots"].size())
 				r2["coche"]["niv"]["carenado"] = 5
 				r2["coche"]["niv"]["deposito"] = 8
+		var pl := OS.get_environment("PYC_LOCURAS")   # TODO-TESTEO: "monster,cohete" al jugador; "ia" se las pone a los rivales
+		if pl != "":
+			var rl := RandomNumberGenerator.new()
+			rl.seed = 7
+			var todas := ModeloCoche.LOCURAS_VISIBLES
+			for rv in Datos.rivales:
+				if pl.contains("ia"):
+					for _k in rl.randi_range(1, 3):
+						rv["coche"]["niv"][todas[rl.randi() % todas.size()]] = 1
+					rv["coche"]["niv"]["antivuelco"] = rl.randi_range(0, 4)
+					rv["coche"]["niv"]["aleron"] = rl.randi_range(0, 4)
+			for r3 in Datos.ranuras:
+				for k in pl.split(","):
+					if k != "ia":
+						r3["coche"]["niv"][k] = 1
 		_preparar_local(int(partes[1]) if partes.size() > 1 else -1)
 	else:
 		_ir_menu()

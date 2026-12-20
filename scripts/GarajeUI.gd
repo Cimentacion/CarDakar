@@ -234,7 +234,7 @@ func _construir_items() -> void:
 				_items_slot(r, cfg)
 			else:
 				_items_motor(r, cfg)
-		"TRANSMISIÓN", "CHASIS", "AERO":
+		"TRANSMISIÓN", "CHASIS", "AERO", "LOCURAS":
 			for n in Datos.niveles_de(seccion):
 				_items.append(_item_nivel(n, cfg, dinero))
 		"RUEDAS":
@@ -352,6 +352,20 @@ func _item_nivel(n: Dictionary, cfg: Dictionary, dinero: int) -> Dictionary:
 	elif id == "deposito":
 		extra_txt = " · %d L → %d L" % [int(Datos.CAPACIDAD[niv]), int(Datos.CAPACIDAD[mini(niv + 1, mx)])]
 	var c := Datos.coste_nivel(id, niv)
+	if n["sec"] == "LOCURAS":
+		# una de cada; si ya la llevas, tocar la desmonta (te devuelven la mitad)
+		var vuelta := c / 2
+		return _item(n["icono"], n["nombre"], "%+d kg%s" % [n["peso"], " · MONTADA" if niv > 0 else ""],
+			("quitar +%d €" % vuelta) if niv > 0 else "%d €" % c,
+			func():
+				if niv > 0:
+					cfg["niv"][id] = 0
+					_ranura()["dinero"] = int(_ranura()["dinero"]) + vuelta
+					_hecho("Desmontada")
+				elif _pagar(c):
+					cfg["niv"][id] = 1
+					_hecho("¡Montada!"),
+			{"puede": niv > 0 or dinero >= c, "desc": n["desc"], "previa": _previa(func(p): p["niv"][id] = 0 if niv > 0 else 1)})
 	return _item(n["icono"], n["nombre"], "%s%s · %+d kg/nivel" % [pips, extra_txt, n["peso"]],
 		"MÁX" if niv >= mx else "%d €" % c,
 		func():
@@ -1034,7 +1048,7 @@ func _aviso_seccion(sec: String) -> Array:
 func _icono_seccion(sec: String) -> String:
 	return str({"CARROCERÍA": "carroceria", "MOTOR": "motor", "TRANSMISIÓN": "caja", "RUEDAS": "rueda",
 		"CHASIS": "muelle", "AERO": "aleron", "GASOLINA": "garrafa", "CHATARRERÍA": "tecnico",
-		"DESGUACE": "quitar", "ARMAS": "torreta"}.get(sec, "listo"))
+		"DESGUACE": "quitar", "ARMAS": "torreta", "LOCURAS": "cohete"}.get(sec, "listo"))
 
 
 func _panel(r: Rect2) -> void:
@@ -1440,7 +1454,7 @@ func _pintar_telemetria(R: Rect2, cfg: Dictionary, it: Dictionary, t: Dictionary
 	# botón de comprar
 	_r_comprar = Rect2(x, P.end.y - 10.0 * e - alto_boton, w, alto_boton)
 	var precio: String = it["precio"]
-	var accion := "COMPRAR · " + precio
+	var accion := ("QUITAR · " + precio.trim_prefix("quitar ")) if precio.begins_with("quitar") else "COMPRAR · " + precio
 	var activo: bool = it["puede"]
 	if precio == "MONTADO" or precio == "MONTADA":
 		accion = precio

@@ -181,6 +181,7 @@ func _temperatura(dt: float) -> void:
 		calor = (0.015 + 0.05 * carga) * (1.0 + float(cfg.get("truco", 0.0)) * 0.8 + maxf(0.0, float(st["mezcla"]) - 1.3) * 0.8) * calor_ext
 		if roto_en_carrera:
 			calor *= 1.3
+		calor *= float(st.get("calor_k", 1.0))
 	# los rivales levantan el pie si se les calienta
 	if jugador < 0 and temp > 1.0:
 		gas = minf(gas, 0.4)
@@ -547,7 +548,8 @@ func _paso_aire(dt: float, t: Terreno, viento: Vector2) -> void:
 	var k := 0.10 * float(st["viento_k"])
 	vel.x += viento.x * k * dt
 	vel.z += viento.y * k * dt
-	vel.y -= G * dt
+	# alas / hélice: planea (cae más despacio mientras baja)
+	vel.y -= G * dt * (1.0 - (clampf(float(st.get("planeo", 0.0)), 0.0, 0.6) if vel.y < 0.0 else 0.0))
 	var v := Vector2(vel.x, vel.z).length()
 	var arrastre := 0.6 * float(st["cda"]) * v * v / masa_kg()
 	if v > 0.1:

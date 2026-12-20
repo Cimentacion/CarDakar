@@ -496,18 +496,22 @@ func _choques() -> void:
 					# choque fuerte: puede romper una rueda del lado del golpe o agujerear el depósito
 					if rel < -6.0:
 						var fuerza := (-rel - 6.0) / 6.0
+						# cuernos de toro: el que los lleva hace más daño al otro
 						if kc > 0.0:
-							c.danar(fuerza, n, 1.0 if c.es_jugador else 0.35)
+							c.danar(fuerza * float(o.st.get("dano_k", 1.0)), n, 1.0 if c.es_jugador else 0.35)
 						if ko > 0.0:
-							o.danar(fuerza, -n, 1.0 if o.es_jugador else 0.35)
+							o.danar(fuerza * float(c.st.get("dano_k", 1.0)), -n, 1.0 if o.es_jugador else 0.35)
 						c.golpe = maxf(c.golpe, clampf(fuerza, 0.2, 1.0))
 						o.golpe = maxf(o.golpe, clampf(fuerza, 0.2, 1.0))
 					if rel < 0.0:
 						var mc: float = c.st["masa"]
 						var mo: float = o.st["masa"]
 						var imp := -rel * 1.3 / (mc + mo)
-						c.vel -= n * imp * mo * kc * 2.0
-						o.vel += n * imp * mc * ko * 2.0
+						# pala quitanieves / cuernos: empujas más de lo que te empujan
+						var pc := float(c.st.get("choque", 1.0))
+						var po := float(o.st.get("choque", 1.0))
+						c.vel -= n * imp * mo * kc * 2.0 * po / pc
+						o.vel += n * imp * mc * ko * 2.0 * pc / po
 
 
 # ------------------------------------------------------------------ IA
