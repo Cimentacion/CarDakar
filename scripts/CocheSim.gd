@@ -52,6 +52,7 @@ var levantado := 0.0
 var vueltas_dadas := 0
 var tramo_visto := -1
 var t_vivo := 0.0
+var dt_acum := 0.0
 var en_rebufo := false
 var aviso_grieta := false
 
@@ -511,8 +512,8 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	var vy_suelo := (h2 - h) / dt
 	# velocidad vertical "de suspensión": la pendiente media bajo el coche, no el escalón de un fotograma
 	# (así un bordillo de 10 cm no te lanza por los aires; las rampas de verdad sí)
-	var ht := t.altura(nx - fwd.x * 1.3, nz - fwd.z * 1.3)
-	var vy_pend := clampf(vf * (h2 - ht) / 1.3, minf(vy_suelo, 0.0) - 1.0, maxf(vy_suelo, 0.0) + 1.0)
+	# (pendiente de detrás hacia delante bajo el coche, sin consultar más el terreno)
+	var vy_pend := lerpf(vel.y, clampf(vy_suelo, -40.0, 40.0), minf(1.0, dt * 12.0))
 	var vy_aire := vel.y - G * dt
 	pos.x = nx
 	pos.z = nz

@@ -60,6 +60,13 @@ var _esperando := false
 
 # actualizaciones
 var b_actualizar: Button
+var menu_ui: MenuUI
+var _invitar_al_abrir := false
+var _n_coches_red := 100
+var _mi_codigo := ""
+var _ultimo_online := ""
+var b_inv_wa: Button
+var b_inv_copiar: Button
 var _url_descarga := ""
 
 # TODO-TESTEO: PYC_PRUEBA="jugadores:clima[:puntos]" arranca una carrera local con bots;
@@ -89,6 +96,7 @@ func _ready() -> void:
 	add_child(audio)
 	_crear_ui()
 	Red.estado.connect(func(t): l_online.text = t; _texto_lobby())
+	Datos.cargar_ajustes()
 	Red.conectado.connect(_on_red_conectado)
 	Red.desconectado.connect(_on_red_desconectado)
 	Red.mensaje.connect(_on_red_mensaje)
@@ -190,6 +198,32 @@ func _crear_ui() -> void:
 	b_actualizar.pressed.connect(_actualizar)
 	menu.add_child(b_actualizar)
 
+	# menú nuevo dibujado a mano; los controles antiguos quedan escondidos (siguen dando servicio por dentro)
+	menu_ui = MenuUI.new()
+	menu_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+	menu_ui.version = VERSION
+	menu_ui.tactil = DisplayServer.is_touchscreen_available()
+	menu_ui.online_ok = Red.disponible()
+	menu.add_child(menu_ui)
+	menu_ui.jugar.connect(func():
+		if unidos.is_empty() or menu_ui.tactil:
+			var dev := "tactil" if menu_ui.tactil else "teclado1"
+			if not unidos.has(dev) and unidos.size() < 4:
+				unidos.append(dev)
+		_empezar_partida())
+	menu_ui.crear_sala.connect(_online_crear)
+	menu_ui.unirse.connect(func(c): _online_unirse(c))
+	menu_ui.invitar.connect(func():
+		_invitar_al_abrir = true
+		_online_crear())
+	menu_ui.cambiar_graficos.connect(func():
+		Datos.graficos_bajos = not Datos.graficos_bajos
+		Datos.guardar_ajustes())
+	menu_ui.nueva_partida.connect(func():
+		Datos.nueva_partida()
+		_texto_menu())
+	menu_ui.actualizar.connect(_actualizar)
+
 	# panel online del menú
 	panel_online = Panel.new()
 	panel_online.add_theme_stylebox_override("panel", _caja(Color(0.08, 0.06, 0.05, 0.8)))
@@ -225,6 +259,11 @@ func _crear_ui() -> void:
 	l_online.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if not Red.disponible():
 		l_online.text = "Online no disponible en esta plataforma"
+	for viejo in [tit, sub, l_unidos, l_menu_info, b_nueva, b_jugar_aqui, b_actualizar, panel_online]:
+		viejo.modulate.a = 0.0
+		viejo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		viejo.process_mode = Node.PROCESS_MODE_DISABLED
+	panel_online.position = Vector2(-5000, -5000)
 
 	# sala de espera
 	lobby = Panel.new()
@@ -239,6 +278,19 @@ func _crear_ui() -> void:
 	b_empezar.add_theme_font_size_override("font_size", 30)
 	b_empezar.pressed.connect(_host_empezar)
 	lobby.add_child(b_empezar)
+	b_inv_wa = Button.new()
+	b_inv_wa.text = "INVITAR POR WHATSAPP"
+	b_inv_wa.add_theme_font_size_override("font_size", 22)
+	b_inv_wa.add_theme_stylebox_override("normal", _caja(Color(0.16, 0.55, 0.28)))
+	b_inv_wa.add_theme_stylebox_override("hover", _caja(Color(0.2, 0.65, 0.34)))
+	b_inv_wa.add_theme_stylebox_override("pressed", _caja(Color(0.1, 0.4, 0.2)))
+	b_inv_wa.pressed.connect(func(): _compartir_invitacion(true))
+	lobby.add_child(b_inv_wa)
+	b_inv_copiar = Button.new()
+	b_inv_copiar.text = "COPIAR INVITACIÓN"
+	b_inv_copiar.add_theme_font_size_override("font_size", 20)
+	b_inv_copiar.pressed.connect(func(): _compartir_invitacion(false))
+	lobby.add_child(b_inv_copiar)
 	b_salir = Button.new()
 	b_salir.text = "Salir"
 	b_salir.add_theme_font_size_override("font_size", 22)
@@ -285,6 +337,8 @@ func _maquetar() -> void:
 	_poner(l_lobby, Vector2(0, 50), Vector2(W, 440))
 	_poner(b_empezar, Vector2(W * 0.5 - 160, H - 160), Vector2(320, 64))
 	_poner(b_salir, Vector2(20, H - 70), Vector2(160, 50))
+	_poner(b_inv_wa, Vector2(W * 0.5 - 330, H - 250), Vector2(320, 60))
+	_poner(b_inv_copiar, Vector2(W * 0.5 + 10, H - 250), Vector2(320, 60))
 	_poner(l_res, Vector2(40, 24), Vector2(W * 0.6, H * 0.6))
 	_poner(l_res_jug, Vector2(W - 540, 40), Vector2(520, H * 0.7))
 	_poner(l_mercado, Vector2(40, H - 230), Vector2(W * 0.6, 220))
@@ -320,6 +374,9 @@ func _texto_menu() -> void:
 		else:
 			t += "J%d · pulsa ACEPTAR para unirte\n" % (i + 1)
 	l_unidos.text = t
+	if menu_ui:
+		menu_ui.unidos = unidos.map(func(d): return Entrada.NOMBRES.get(d, str(d)))
+		menu_ui.carrera_num = Datos.carrera_num + 1
 	var info := "Progreso guardado: carrera %d   ·   Unirse/empezar: Espacio (WASD) · Enter (flechas) · A del mando · en el móvil, el botón JUGAR EN ESTE MÓVIL\n" % (Datos.carrera_num + 1)
 	info += "Quien ya está unido vuelve a pulsar ACEPTAR para empezar\n"
 	info += "Motor on/off: F · Ctrl · Y (mando)   ·   Repostar con garrafa (mantén): R · Shift · LB (mando)"
@@ -329,9 +386,16 @@ func _texto_menu() -> void:
 # ------------------------------------------------------------------ actualizaciones
 
 func _comprobar_actualizacion(n := 0) -> void:
-	if _prueba_online != "" or n >= URLS_RELEASE.size():
+	if _prueba_online != "" or _prueba != "":
 		return
+	if n >= URLS_RELEASE.size():
+		if menu_ui and menu_ui.update_estado == "buscando":
+			menu_ui.update_estado = "error"
+		return
+	if n == 0 and menu_ui and menu_ui.update_estado != "nueva":
+		menu_ui.update_estado = "buscando"
 	var h := HTTPRequest.new()
+	h.timeout = 15.0
 	add_child(h)
 	h.request_completed.connect(func(res: int, cod: int, _cab, cuerpo: PackedByteArray):
 		h.queue_free()
@@ -340,13 +404,17 @@ func _comprobar_actualizacion(n := 0) -> void:
 			return
 		var d = JSON.parse_string(cuerpo.get_string_from_utf8())
 		if not d is Dictionary:
+			_comprobar_actualizacion(n + 1)
 			return
 		var re := RegEx.new()
 		re.compile("v(\\d+)")
 		var m := re.search(str(d.get("name", "")) + " " + str(d.get("body", "")))
 		if m == null or int(m.get_string(1)) <= VERSION:
+			if menu_ui:
+				menu_ui.update_estado = "aldia"
 			return
 		var android := OS.has_feature("android")
+		_url_descarga = ""
 		for a in d.get("assets", []):
 			var nom := str(a.get("name", "")).to_lower()
 			if (android and nom.ends_with(".apk")) or (not android and nom.ends_with(".zip") and nom.contains("windows")):
@@ -354,46 +422,22 @@ func _comprobar_actualizacion(n := 0) -> void:
 		if _url_descarga == "":
 			_url_descarga = str(d.get("html_url", ""))
 		b_actualizar.text = "¡Versión v%s disponible! Descargar" % m.get_string(1)
-		b_actualizar.visible = true)
-	h.request(URLS_RELEASE[n], ["Accept: application/vnd.github+json"])
+		if menu_ui:
+			menu_ui.update_estado = "nueva"
+			menu_ui.update_txt = "ACTUALIZAR A v%s" % m.get_string(1))
+	h.request(URLS_RELEASE[n], ["Accept: application/vnd.github+json", "User-Agent: PolvoYChatarra"])
 
 
-var _descarga: HTTPRequest
-var _intentos_instalar := 0
-
-
-## Android: descarga el APK nuevo y abre el instalador (se instala encima, la partida se conserva).
-## Si algo falla, abre el enlace en el navegador.
+## Descarga la versión nueva con el navegador del móvil: al terminar, se toca la notificación de descarga
+## y Android la instala encima (la partida se conserva). Es lo único que funciona en todos los Android.
 func _actualizar() -> void:
-	if not OS.has_feature("android") or _intentos_instalar >= 2:
-		OS.shell_open(_url_descarga)
+	if _url_descarga == "":
+		_comprobar_actualizacion()
 		return
-	var ruta := OS.get_user_data_dir().path_join("actualizacion.apk")
-	if _intentos_instalar == 1 and FileAccess.file_exists(ruta):
-		_intentos_instalar = 2
-		if OS.shell_open(ruta) != OK:
-			OS.shell_open(_url_descarga)
-		return
-	if _descarga:
-		return
-	_descarga = HTTPRequest.new()
-	add_child(_descarga)
-	_descarga.download_file = ruta
-	b_actualizar.disabled = true
-	_descarga.request_completed.connect(func(res: int, cod: int, _c, _b):
-		_descarga.queue_free()
-		_descarga = null
-		b_actualizar.disabled = false
-		if res == HTTPRequest.RESULT_SUCCESS and cod == 200:
-			_intentos_instalar = 1
-			b_actualizar.text = "Instalar actualización (toca si no se abre)"
-			if OS.shell_open(ruta) != OK:
-				_intentos_instalar = 2
-				OS.shell_open(_url_descarga)
-		else:
-			_intentos_instalar = 2
-			b_actualizar.text = "Falló la descarga: abrir en el navegador")
-	_descarga.request(_url_descarga)
+	OS.shell_open(_url_descarga)
+	if menu_ui:
+		menu_ui.update_txt = "DESCARGANDO EN EL NAVEGADOR"
+		menu_ui.online_txt = "Cuando termine la descarga, toca la notificación (o abre Descargas) e instala encima. Si Android lo pide, permite instalar desde el navegador."
 
 
 # ------------------------------------------------------------------ estados comunes
@@ -407,6 +451,9 @@ func _ir_menu() -> void:
 	cargando.visible = false
 	lobby.visible = false
 	menu.visible = true
+	if menu_ui and menu_ui.update_estado != "nueva":
+		_comprobar_actualizacion()
+	_mirar_invitacion()
 	tactil.modo = "oculto"
 	_texto_menu()
 	_nueva_carrera(randi(), Clima.Tipo.DESPEJADO, [], true)
@@ -420,6 +467,7 @@ func _nueva_carrera(semilla: int, tipo: int, jugadores: Array, demo: bool, rival
 		carrera = null
 	_limpiar_vistas()
 	carrera = Carrera.new()
+	carrera.n_coches = _n_coches_red if (modo == "cliente" and not demo) else Datos.n_coches()
 	add_child(carrera)
 	var rol := "local" if demo else modo
 	carrera.preparar(semilla, tipo, jugadores, demo, rol, rivales, mi_indice if modo != "local" else 0)
@@ -571,9 +619,9 @@ func _on_terminada() -> void:
 	if modo == "local":
 		for i in carrera.jugadores_coches.size():
 			var r: Dictionary = Datos.ranuras[Datos.jugadores[i]["ranura"]]
-			r["dinero"] = int(r["dinero"]) + int(Datos.premio(puestos[i]) * float(carrera.jugadores_coches[i].st.get("premio_k", 1.0)))
+			r["dinero"] = int(r["dinero"]) + int(Datos.premio_de(puestos[i], carrera.n_coches) * float(carrera.jugadores_coches[i].st.get("premio_k", 1.0)))
 	else:
-		Datos.ranuras[0]["dinero"] = int(Datos.ranuras[0]["dinero"]) + int(Datos.premio(puestos[mi_indice]) * float(carrera.jugadores_coches[mi_indice].st.get("premio_k", 1.0)))
+		Datos.ranuras[0]["dinero"] = int(Datos.ranuras[0]["dinero"]) + int(Datos.premio_de(puestos[mi_indice], carrera.n_coches) * float(carrera.jugadores_coches[mi_indice].st.get("premio_k", 1.0)))
 		Red.enviar({"t": "fin", "puestos": puestos, "texto": txt, "mercado": Datos.mercado, "num": num_carrera})
 	Datos.guardar()
 	_mostrar_resultados(txt, puestos, Datos.mercado)
@@ -600,7 +648,7 @@ func _mostrar_resultados(txt: String, puestos: Array, mercado: Array) -> void:
 		tj += "J%d  ·  %dº  ·  %d m%s\n" % [i + 1, p, int(c.progreso), "   (tú)" if mio and modo != "local" else ""]
 		if mio:
 			var ranura: int = Datos.jugadores[i]["ranura"] if modo == "local" else 0
-			tj += "   +%d €   (total %d €)\n" % [int(Datos.premio(p) * float(c.st.get("premio_k", 1.0))), int(Datos.ranuras[ranura]["dinero"])]
+			tj += "   +%d €   (total %d €)\n" % [int(Datos.premio_de(p, carrera.n_coches) * float(c.st.get("premio_k", 1.0))), int(Datos.ranuras[ranura]["dinero"])]
 		if c.vueltas_dadas > 0:
 			tj += "   volcó %d %s\n" % [c.vueltas_dadas, "vez" if c.vueltas_dadas == 1 else "veces"]
 	if modo == "cliente":
@@ -631,7 +679,11 @@ func _online_crear() -> void:
 	orden = [1]
 	info_red = {1: {"listo": false}}
 	Red.crear_sala()
+	_mi_codigo = Red.codigo
 	_abrir_lobby()
+	if _invitar_al_abrir:
+		_invitar_al_abrir = false
+		_compartir_invitacion(true)
 
 
 func _online_unirse(cod: String) -> void:
@@ -658,7 +710,7 @@ func _texto_lobby() -> void:
 	var t := ""
 	if modo == "host":
 		t += "SALA  %s\n" % Red.codigo
-		t += "Pasa este código a los demás para que se unan\n\n"
+		t += "Invita a tus amigos: les llega el código por WhatsApp\n\n"
 	else:
 		t += "SALA  %s\n\n" % Red.codigo
 	for i in 4:
@@ -669,6 +721,8 @@ func _texto_lobby() -> void:
 	t += "\n" + l_online.text
 	l_lobby.text = t
 	b_empezar.visible = modo == "host"
+	b_inv_wa.visible = modo == "host" and Red.codigo != ""
+	b_inv_copiar.visible = b_inv_wa.visible
 	b_empezar.disabled = orden.size() < 2 and _prueba_online == ""
 
 
@@ -775,7 +829,7 @@ func _on_red_mensaje(de: int, d: Dictionary) -> void:
 				var puestos: Array = d["puestos"]
 				for i in puestos.size():
 					carrera.jugadores_coches[i].puesto = puestos[i]
-				Datos.ranuras[0]["dinero"] = int(Datos.ranuras[0]["dinero"]) + int(Datos.premio(puestos[mi_indice]) * float(carrera.jugadores_coches[mi_indice].st.get("premio_k", 1.0)) if carrera else Datos.premio(puestos[mi_indice]))
+				Datos.ranuras[0]["dinero"] = int(Datos.ranuras[0]["dinero"]) + int(Datos.premio_de(puestos[mi_indice], carrera.n_coches) * float(carrera.jugadores_coches[mi_indice].st.get("premio_k", 1.0)) if carrera else Datos.premio(puestos[mi_indice]))
 				Datos.guardar()
 				_mostrar_resultados(d["texto"], puestos, d["mercado"])
 
@@ -791,7 +845,7 @@ func _host_empezar() -> void:
 		coches.append({"cfg": inf.get("cfg", Datos.coche_nuevo())})
 	var d := {"t": "preparar", "semilla": randi(), "tipo": _elegir_clima(Datos.carrera_num), "orden": orden,
 		"coches": coches, "rivales": Datos.rivales, "num": Datos.carrera_num + 1, "mercado": Datos.mercado,
-		"chatarra": Datos.chatarra}
+		"chatarra": Datos.chatarra, "n": Datos.n_coches()}
 	Red.enviar(d)
 	_on_preparar(d)
 
@@ -805,6 +859,7 @@ func _on_preparar(d: Dictionary) -> void:
 	cargando.visible = true
 	tactil.modo = "oculto"
 	orden = d["orden"]
+	_n_coches_red = int(d.get("n", 100))
 	mi_indice = orden.find(Red.mi_id)
 	num_carrera = int(d["num"])
 	mercado_vista = d["mercado"]
@@ -938,7 +993,7 @@ func _crear_vistas(indices: Array, n: int) -> void:
 		var sv := SubViewport.new()
 		sv.world_3d = mundo
 		sv.audio_listener_enable_3d = false
-		sv.scaling_3d_scale = (0.7 if movil else 1.0) if n <= 2 else (0.6 if movil else 0.8)
+		sv.scaling_3d_scale = ((0.7 if movil else 1.0) if n <= 2 else (0.6 if movil else 0.8)) * (0.8 if Datos.graficos_bajos else 1.0)
 		cont.add_child(sv)
 		var cam := Camera3D.new()
 		cam.fov = 70.0
@@ -1026,8 +1081,9 @@ func _colocar_vistas() -> void:
 
 func _process(dt: float) -> void:
 	_maquetar()
-	if _descarga and _descarga.get_body_size() > 0:
-		b_actualizar.text = "Descargando… %d %%" % int(100.0 * _descarga.get_downloaded_bytes() / _descarga.get_body_size())
+	if menu_ui and estado == Estado.MENU and l_online.text != _ultimo_online:
+		_ultimo_online = l_online.text
+		menu_ui.online_txt = l_online.text
 	_colocar_vistas()
 	match estado:
 		Estado.MENU:
@@ -1266,3 +1322,43 @@ func _capturar(dt: float) -> void:
 			print("CAP %s %d t=%.1f puesto=%d prog=%.1f kmh=%.1f volc=%d" % [modo, _captura_n, carrera.tiempo, c.puesto, c.progreso, c.kmh(), c.vueltas_dadas])
 		if _captura_n > 70:
 			get_tree().quit()
+
+
+# ------------------------------------------------------------------ invitar amigos
+
+const URL_JUEGO := "https://github.com/Cimentacion/CarDakar/releases/latest"
+
+
+## Copia la invitación (con el código de sala) y, si se pide, abre WhatsApp para mandarla
+func _compartir_invitacion(whatsapp: bool) -> void:
+	if Red.codigo == "":
+		return
+	var txt := "¡Échate una carrera conmigo en Polvo y Chatarra!\nCódigo de sala: %s\nAbre el juego y toca UNIRSE (si copias este mensaje antes, el código se pone solo).\nDescarga el juego: %s" % [Red.codigo, URL_JUEGO]
+	DisplayServer.clipboard_set(txt)
+	if whatsapp:
+		OS.shell_open("https://wa.me/?text=" + txt.uri_encode())
+	else:
+		l_online.text = "Invitación copiada: pégala en cualquier chat"
+		_texto_lobby()
+
+
+## Si en el portapapeles hay una invitación de un amigo, el menú ofrece unirse con un toque
+func _mirar_invitacion() -> void:
+	if menu_ui == null or not DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
+		return
+	var cb := DisplayServer.clipboard_get()
+	menu_ui.invitacion = ""
+	if not cb.contains("Polvo y Chatarra"):
+		return
+	var re := RegEx.new()
+	re.compile("sala:\\s*([A-Z]{4})")
+	var m := re.search(cb)
+	if m != null and m.get_string(1) != _mi_codigo:
+		menu_ui.invitacion = m.get_string(1)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN and estado == Estado.MENU:
+		_mirar_invitacion()
+		if menu_ui and menu_ui.update_estado != "nueva":
+			_comprobar_actualizacion()

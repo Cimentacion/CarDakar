@@ -10,6 +10,7 @@ signal pide_disparo(d: Dictionary)
 
 const DURACION := 60.0
 const N_COCHES := 100
+var n_coches := 100           # 20 con gráficos bajos (el anfitrión manda en el online)
 const RADIO_CHOQUE := 1.6
 const COLUMNAS := 20
 
@@ -48,12 +49,14 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	rng.seed = semilla
 	var angulo := rng.randf() * TAU
 	terreno = Terreno.new()
+	terreno.radio = 320.0 if Datos.graficos_bajos else Terreno.RADIO
+	terreno.calidad_baja = Datos.graficos_bajos
 	add_child(terreno)
 	terreno.configurar(semilla, angulo)
 	terreno.construir()
 	clima = Clima.new()
 	add_child(clima)
-	clima.configurar(tipo_clima, semilla + 5, terreno, jugadores.size() <= 2 or rol != "local")
+	clima.configurar(tipo_clima, semilla + 5, terreno, (jugadores.size() <= 2 or rol != "local") and not Datos.graficos_bajos)
 	clima.remoto = rol == "cliente"
 	armas = Armas.new()
 	armas.carrera = self
@@ -64,7 +67,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 
 	# parrilla: 5 filas de 20; los humanos delante en el centro. Igual en todos los aparatos.
 	var huecos: Array = []
-	for i in N_COCHES:
+	for i in n_coches:
 		huecos.append(i)
 	var huecos_jug := [9, 10, 8, 11]
 	for h in huecos_jug.slice(0, jugadores.size()):
@@ -77,7 +80,19 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 		huecos[i] = huecos[j]
 		huecos[j] = tmp
 
-	for i in N_COCHES:
+	# en las carreras cortas salen rivales distintos cada vez (sorteados con la semilla, igual en todos los aparatos)
+	var orden_riv: Array = []
+	for k in rivales_lista.size():
+		orden_riv.append(k)
+	if n_coches < N_COCHES:
+		var rng_r := RandomNumberGenerator.new()
+		rng_r.seed = semilla + 4242
+		for i2 in range(orden_riv.size() - 1, 0, -1):
+			var j2 := rng_r.randi() % (i2 + 1)
+			var tmp2 = orden_riv[i2]
+			orden_riv[i2] = orden_riv[j2]
+			orden_riv[j2] = tmp2
+	for i in n_coches:
 		var c := CocheSim.new()
 		c.id = i
 		var hueco: int
@@ -95,8 +110,8 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 			jugadores_coches.append(c)
 			dispositivos.append(j.get("dispositivo", ""))
 		else:
-			var k := i - jugadores.size()
-			var r: Dictionary = rivales_lista[k % rivales_lista.size()]
+			var k: int = orden_riv[(i - jugadores.size()) % orden_riv.size()]
+			var r: Dictionary = rivales_lista[k]
 			c.rival = k
 			c.configurar(r["coche"])
 			c.garrafas = (r["coche"]["garrafas"] as Array).duplicate()
@@ -284,6 +299,13 @@ func _crear_visual(c: CocheSim) -> void:
 var _bidones_sueltos: Array = []
 var publico: Publico
 var banderas: Banderas
+var _tick := 0
+var _perf := OS.get_environment("PYC_PERF") != ""   # TODO-TESTEO
+var _perf_acc := 0
+var _perf_paso := 0
+var _perf_ruta := 0
+var _perf_choq := 0
+var _perf_n := 0
 var _log_tramo := OS.get_environment("PYC_TRAMO") != ""   # TODO-TESTEO
 var _test_recto := OS.get_environment("PYC_ATROPELLO") != ""   # TODO-TESTEO
 const CAPA_RIVALES := 2
@@ -335,7 +357,7 @@ func restante() -> float:
 
 func actualizar_terreno(focos: Array) -> void:
 	if terreno:
-		terreno.actualizar(focos, 3)
+		terreno.actualizar(focos, 2)
 
 
 func _physics_process(dt: float) -> void:
@@ -387,15 +409,35 @@ func _physics_process(dt: float) -> void:
 			c.freno = 1.0
 			c.giro = 0.0
 
+	var _t0 := Time.get_ticks_usec()
 	var v := clima.viento
 	var locales: Array = []
 	var calor: float = [1.05, 0.95, 1.2, 0.85][clamp(int(clima.tipo), 0, 3)]
+	# los rivales lejos de todas las cámaras se simulan menos veces (nadie los ve): 1 de cada 3 o de cada 6 pasos
+	_tick += 1
+	var focos_h: Array = []
+	for hc: CocheSim in jugadores_coches:
+		focos_h.append(hc.pos)
 	for c: CocheSim in coches:
 		if c.remoto:
 			c.seguir_red(dt)
 		else:
 			c.calor_ext = calor
-			c.paso(dt, terreno, v, clima.mult_agarre)
+			var cada := 1
+			if not c.es_jugador:
+				cada = 2
+				if not focos_h.is_empty():
+					var dmin := INF
+					for f: Vector3 in focos_h:
+						dmin = minf(dmin, c.pos.distance_squared_to(f))
+					if dmin > 450.0 * 450.0:
+						cada = 6
+					elif dmin > 160.0 * 160.0:
+						cada = 4
+			c.dt_acum += dt
+			if cada == 1 or (_tick + c.id) % cada == 0:
+				c.paso(c.dt_acum, terreno, v, clima.mult_agarre)
+				c.dt_acum = 0.0
 			locales.append(c)
 			if corriendo and c.rotura_t > 0.0:
 				c.rotura_t -= dt
@@ -417,6 +459,13 @@ func _physics_process(dt: float) -> void:
 	if demo and jugadores_coches.is_empty():
 		lider = clasificacion[0].avance if not clasificacion.is_empty() else 0.0
 	clima.aplicar(locales, dt, lider, corriendo)
+	if _perf:   # TODO-TESTEO
+		_perf_acc += Time.get_ticks_usec() - _t0
+		_perf_n += 1
+		if _perf_n >= 120:
+			printerr("PERF fisica %.2f ms/fotograma" % (_perf_acc / 120000.0))
+			_perf_acc = 0
+			_perf_n = 0
 
 	_orden_t -= dt
 	if _orden_t <= 0.0:
@@ -432,7 +481,7 @@ func _ruta(c: CocheSim) -> void:
 	c.ruta_idx = int(r.z)
 	c.progreso = c.avance - c.avance_salida
 	if c.es_jugador and _log_tramo and Engine.get_physics_frames() % 15 == 0:   # TODO-TESTEO
-		print("JUG av=%.0f lat=%.1f y=%.1f suelo=%s v=%.1f s=%.2f vuelco=%.2f latac=%.1f giro=%.2f fr=%.1f %s" % [c.avance, c.lateral, c.pos.y, c.en_suelo, c.vf, c.en_arena, c.vuelco, c.lat_acel, c.giro, c.freno, "VOLCADO" if c.volcado_t > 0.0 else ""])
+		printerr("JUG av=%.0f lat=%.1f y=%.1f suelo=%s v=%.1f s=%.2f vuelco=%.2f latac=%.1f giro=%.2f fr=%.1f %s" % [c.avance, c.lateral, c.pos.y, c.en_suelo, c.vf, c.en_arena, c.vuelco, c.lat_acel, c.giro, c.freno, "VOLCADO" if c.volcado_t > 0.0 else ""])
 	if c.es_jugador:
 		var tr := terreno.tramos.tramo_en(c.avance + 60.0)
 		var ti := terreno.tramos.lista.find(tr) if not tr.is_empty() else -1

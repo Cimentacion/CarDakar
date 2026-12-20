@@ -561,6 +561,7 @@ var chatarra: Array = []     # 3 ofertas de la chatarrería, compartidas por tod
 
 
 func _ready() -> void:
+	cargar_ajustes()
 	cargar()
 
 
@@ -933,6 +934,33 @@ func desbloqueado(ranura: Dictionary, e: Dictionary) -> bool:
 
 # ------------------------------------------------------------------ guardado
 
+# ------------------------------------------------------------------ ajustes (no van en la partida)
+
+var graficos_bajos := false
+const RUTA_AJUSTES := "user://ajustes.cfg"
+
+
+func cargar_ajustes() -> void:
+	var cf := ConfigFile.new()
+	if cf.load(RUTA_AJUSTES) == OK:
+		graficos_bajos = bool(cf.get_value("graficos", "bajos", false))
+
+
+func guardar_ajustes() -> void:
+	var cf := ConfigFile.new()
+	cf.set_value("graficos", "bajos", graficos_bajos)
+	cf.save(RUTA_AJUSTES)
+
+
+func n_coches() -> int:
+	return 20 if graficos_bajos else 100
+
+
+## Premio según el puesto, contando como si fuera una carrera de 100 (en las de 20 coches se reescala)
+func premio_de(puesto: int, total: int) -> int:
+	return premio(1 + int(round(float(puesto - 1) * 99.0 / maxf(1.0, float(total - 1)))))
+
+
 func nueva_partida() -> void:
 	carrera_num = 0
 	mercado.clear()
@@ -1156,7 +1184,7 @@ func liquidar_rivales(puestos: Dictionary) -> void:
 	var lista: Array = []
 	for i in rivales.size():
 		var r: Dictionary = rivales[i]
-		var p := int(puestos.get(i, 100))
+		var p := int(puestos.get(i, rng.randi_range(15, 100)))
 		r["dinero"] = int(r["dinero"]) + premio(p)
 		for c in _comprar_rival(r, rng):
 			lista.append({"puesto": p, "n": lista.size(), "txt": "%dº %s compra %s" % [p, r["nombre"], c]})

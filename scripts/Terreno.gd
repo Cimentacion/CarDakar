@@ -8,6 +8,8 @@ extends Node3D
 const TAM_TROZO := 64.0
 const RADIO := 470.0
 const RADIO_LOD := 230.0
+var radio := RADIO
+var calidad_baja := false
 const BORDE := 150.0          # a partir de aquí te empuja de vuelta a la pista
 const ANCHO_PISTA := 5.0
 
@@ -172,6 +174,7 @@ render_mode diffuse_lambert, specular_disabled;
 uniform sampler2D ruido : repeat_enable, filter_linear_mipmap;
 uniform float mojado = 0.0;
 uniform vec2 eje = vec2(1.0, 0.0);
+uniform bool baja = false;
 uniform sampler2D tex_arena : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D tex_tierra : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D tex_roca : source_color, repeat_enable, filter_linear_mipmap;
@@ -211,9 +214,14 @@ void fragment() {
 	vec2 uva = ua / 6.5;
 	float e = 1.0 / 512.0;
 	float ra = lum(texture(tex_arena, uva).rgb);
-	float rax = lum(texture(tex_arena, uva + vec2(e * 3.0, 0.0)).rgb);
-	float ray = lum(texture(tex_arena, uva + vec2(0.0, e * 3.0)).rgb);
-	float ra2 = lum(texture(tex_arena, ua / 31.0 + vec2(0.3, 0.6)).rgb);
+	float rax = ra;
+	float ray = ra;
+	float ra2 = ra;
+	if (!baja) {
+		rax = lum(texture(tex_arena, uva + vec2(e * 3.0, 0.0)).rgb);
+		ray = lum(texture(tex_arena, uva + vec2(0.0, e * 3.0)).rgb);
+		ra2 = lum(texture(tex_arena, ua / 31.0 + vec2(0.3, 0.6)).rgb);
+	}
 	float rip = clamp(mix(ra, ra2, 0.25) / 0.4, 0.7, 1.3);
 	float fuerza = (1.0 - ham) * (0.6 + 0.4 * n2) * smoothstep(0.6, 0.95, wnor.y);
 	// relieve de los rizos sacado del brillo de la foto (la cresta clara mira al sol)
@@ -234,7 +242,7 @@ void fragment() {
 	c = mix(c, c * vec3(1.08, 0.94, 0.82), smoothstep(0.92, 0.55, wnor.y) * (1.0 - ham) * 0.6);
 	c *= mix(1.0, rip, fuerza * 0.5);
 	// vetas que deja el viento
-	float veta = smoothstep(0.55, 0.75, texture(ruido, vec2(dot(wpos.xz, eje) * 0.02, dot(wpos.xz, vec2(-eje.y, eje.x)) * 0.35)).r);
+	float veta = baja ? 0.0 : smoothstep(0.55, 0.75, texture(ruido, vec2(dot(wpos.xz, eje) * 0.02, dot(wpos.xz, vec2(-eje.y, eje.x)) * 0.35)).r);
 	c = mix(c, c * vec3(1.06, 1.03, 0.98), veta * 0.35 * (1.0 - ham));
 	// granos que brillan y piedrecitas en la hamada
 	c += vec3(0.08, 0.07, 0.05) * smoothstep(0.86, 0.9, n3) * (1.0 - ham);
@@ -243,16 +251,23 @@ void fragment() {
 	float piedra = smoothstep(0.8, 0.84, ng) * grava;
 	c = mix(c, vec3(0.42, 0.33, 0.26), piedra * 0.7);
 	c = mix(c, c * vec3(0.9, 0.86, 0.82), smoothstep(0.45, 0.8, n) * grava * 0.35);
-	float lengua = smoothstep(0.5, 0.7, texture(ruido, vec2(dot(wpos.xz, eje) * 0.012, dot(wpos.xz, vec2(-eje.y, eje.x)) * 0.05)).r);
+	float lengua = baja ? 0.0 : smoothstep(0.5, 0.7, texture(ruido, vec2(dot(wpos.xz, eje) * 0.012, dot(wpos.xz, vec2(-eje.y, eje.x)) * 0.05)).r);
 	c = mix(c, vec3(0.8, 0.58, 0.34), lengua * grava * 0.6);
 	c += (n3 - 0.5) * 0.05 * grava;
 	float suelo_duro = ham0 * (1.0 - roca) * (1.0 - verde);
-	vec3 tt = mix(texture(tex_tierra, wpos.xz / 6.0).rgb, texture(tex_tierra, wpos.xz / 23.0 + 0.37).rgb, 0.35);
+	vec3 tt = texture(tex_tierra, wpos.xz / 6.0).rgb;
+	if (!baja) {
+		tt = mix(tt, texture(tex_tierra, wpos.xz / 23.0 + 0.37).rgb, 0.35);
+	}
 	c *= mix(vec3(1.0), clamp(tt / vec3(0.7, 0.51, 0.36), 0.45, 1.6), suelo_duro * 0.85);
 	// roca: estratos horizontales, repisas con polvo de arena encima y grietas
 	float banda = texture(ruido, vec2(wpos.y * 0.085 + n * 0.25, (wpos.x + wpos.z) * 0.0015)).r;
 	float banda2 = texture(ruido, vec2(wpos.y * 0.31, (wpos.x - wpos.z) * 0.004)).r;
-	if (roca > 0.01) {
+	if (roca > 0.01 && baja) {
+		// calidad baja: una sola foto de pared proyectada de lado
+		vec3 tb = texture(tex_pared, vec2(wpos.x + wpos.z, -wpos.y) / 15.0).rgb;
+		c = mix(c, mix(tb, lum(tb) * COLOR.rgb * 2.0, 0.4) * (0.86 + 0.28 * banda), roca);
+	} else if (roca > 0.01) {
 		float canon = max(UV2.x, 0.0);
 		float monte = max(-UV2.x, 0.0);
 		vec3 tp = triplanar(tex_pared, wpos, wnor, vec2(16.0, 13.0));
@@ -274,12 +289,14 @@ void fragment() {
 	cg = mix(cg, cg * vec3(1.15, 1.08, 0.7), smoothstep(0.6, 0.8, n) * 0.5);
 	c = mix(c, cg, verde);
 	// capa de arena por encima: grano fino irregular y polvo que corre a ras de suelo con el viento
-	float g1 = texture(ruido, wpos.xz * 3.7 + vec2(0.2, 0.9)).r;
-	float g2 = texture(ruido, wpos.xz * 9.3 + vec2(0.6, 0.1)).r;
-	c *= 0.95 + 0.07 * g1 + 0.05 * g2;
-	vec2 corre = wpos.xz * 0.08 - eje * TIME * 0.35;
-	float polvo = smoothstep(0.55, 0.85, texture(ruido, corre).r) * smoothstep(0.4, 0.8, texture(ruido, corre * 0.37 + vec2(0.3, 0.7)).r);
-	c = mix(c, vec3(0.95, 0.8, 0.58), polvo * 0.18);
+	if (!baja) {
+		float g1 = texture(ruido, wpos.xz * 3.7 + vec2(0.2, 0.9)).r;
+		float g2 = texture(ruido, wpos.xz * 9.3 + vec2(0.6, 0.1)).r;
+		c *= 0.95 + 0.07 * g1 + 0.05 * g2;
+		vec2 corre = wpos.xz * 0.08 - eje * TIME * 0.35;
+		float polvo = smoothstep(0.55, 0.85, texture(ruido, corre).r) * smoothstep(0.4, 0.8, texture(ruido, corre * 0.37 + vec2(0.3, 0.7)).r);
+		c = mix(c, vec3(0.95, 0.8, 0.58), polvo * 0.18);
+	}
 	// pista: rodadas pintadas en el suelo (siguen el relieve, nunca lo atraviesan)
 	float lat = UV2.y - 1000.0;
 	float xp = lat / 5.0;
@@ -313,6 +330,7 @@ void light() {
 	material.set_shader_parameter("ruido", nt)
 	material.set_shader_parameter("mojado", mojado)
 	material.set_shader_parameter("eje", eje_dunas)
+	material.set_shader_parameter("baja", calidad_baja)
 	for nom in ["arena", "tierra", "roca", "pared", "estratos"]:
 		material.set_shader_parameter("tex_" + nom, load("res://texturas/%s.png" % nom))
 	_construir_marcas()
@@ -327,7 +345,7 @@ func actualizar(focos: Array, presupuesto := 3) -> void:
 		var f0: Vector3 = focos[0]
 		fondo.position = Vector3(f0.x, 0.0, f0.z)
 	var necesarios := {}
-	var r_celdas := int(ceil(RADIO / TAM_TROZO))
+	var r_celdas := int(ceil(radio / TAM_TROZO))
 	for f in focos:
 		var fc := Vector2i(int(floor(f.x / TAM_TROZO)), int(floor(f.z / TAM_TROZO)))
 		for dx in range(-r_celdas, r_celdas + 1):
@@ -335,7 +353,7 @@ func actualizar(focos: Array, presupuesto := 3) -> void:
 				var k := fc + Vector2i(dx, dz)
 				var centro := Vector2((k.x + 0.5) * TAM_TROZO, (k.y + 0.5) * TAM_TROZO)
 				var d := centro.distance_to(Vector2(f.x, f.z))
-				if d > RADIO:
+				if d > radio:
 					continue
 				var lod := 0 if d < RADIO_LOD else 1
 				if not necesarios.has(k) or necesarios[k][0] > lod:
@@ -365,7 +383,7 @@ func actualizar(focos: Array, presupuesto := 3) -> void:
 
 
 func _trozo(k: Vector2i, lod: int) -> Node3D:
-	var celdas := 16 if lod == 0 else 9
+	var celdas := 16 if lod == 0 else 8
 	var x0 := k.x * TAM_TROZO
 	var z0 := k.y * TAM_TROZO
 	var paso := TAM_TROZO / celdas
