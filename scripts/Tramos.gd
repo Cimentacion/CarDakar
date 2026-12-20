@@ -158,10 +158,9 @@ func _extra(tr: Dictionary, rng: RandomNumberGenerator) -> void:
 			var rails: Array = []
 			var ar: float = float(tr["a0"]) + FUNDIDO[CORNISA]
 			while ar < float(tr["a1"]) - FUNDIDO[CORNISA]:
-				var lr := rng.randf_range(22.0, 48.0)
-				if rng.randf() < 0.7:
-					rails.append([ar, ar + lr])
-				ar += lr + rng.randf_range(8.0, 30.0)
+				var lr := rng.randf_range(40.0, 90.0)
+				rails.append([ar, ar + lr])
+				ar += lr + rng.randf_range(6.0, 16.0)
 			tr["rails"] = rails
 		FABRICAS:
 			# naves y almacenes a los lados de la calle; algunos almacenes cruzan la calle (se pasa por dentro)
@@ -406,7 +405,7 @@ func altura(x: float, z: float, h: float) -> float:
 			var p1: float = float(tr["a1"]) - f       # boca de salida
 			var m := smoothstep(p0 - 34.0, p0 - 4.0, a) * (1.0 - smoothstep(p1 + 4.0, p1 + 34.0, a))
 			var al := absf(l)
-			var s := smoothstep(media, media + 6.0, al)
+			var s := smoothstep(media + 2.0, media + 9.0, al)
 			var alto: float = tr["alto"] * (0.85 + 0.3 * absf(n_monte.get_noise_2d(x * 0.6, z * 0.6)))
 			alto += n_monte2.get_noise_2d(x * 1.5, z * 1.5) * 4.0
 			var extension := 1.0 - smoothstep(170.0, 250.0, al)
@@ -450,8 +449,13 @@ func altura(x: float, z: float, h: float) -> float:
 			var media: float = tr["ancho"] * 0.5
 			var hc3 := hl
 			if d > media:
-				hc3 = hl - float(tr["prof"]) * smoothstep(media, media + 6.0, d) + n_monte.get_noise_2d(x, z) * 3.0 * smoothstep(media + 6.0, media + 20.0, d)
-				b_roca = 0.95
+				# barranco: si caes, sigues por abajo hasta que el fondo vuelve a subir al acabar la zona
+				var env := pow(sin(u * PI), 0.6)
+				var d2 := d - media
+				var fondo: float = float(tr["prof"]) * env
+				hc3 = hl - fondo * smoothstep(0.0, 6.0, d2) + fondo * 0.8 * smoothstep(38.0, 62.0, d2)
+				hc3 += n_monte.get_noise_2d(x, z) * 2.0 * smoothstep(6.0, 14.0, d2)
+				b_roca = 0.95 if d2 < 8.0 or d2 > 36.0 else 0.4
 			elif d < -media:
 				var subida := smoothstep(-media, -media - 12.0, d)
 				hc3 = hl + float(tr["alto"]) * subida * (0.8 + 0.4 * absf(n_monte2.get_noise_2d(x * 0.8, z * 0.8))) + n_monte.get_noise_2d(x * 2.0, z * 2.0) * 6.0 * subida
@@ -464,7 +468,7 @@ func altura(x: float, z: float, h: float) -> float:
 			# polígono industrial: suelo de hormigón llano; bajo cada nave el suelo sube (es lo que choca)
 			var hf := 0.25 + n_det.get_noise_2d(x * 0.4, z * 0.4) * 0.05
 			var nv := nave_en(tr, a, l)
-			if not nv.is_empty() and not bool(nv["cruza"]):
+			if not nv.is_empty() and (not bool(nv["cruza"]) or absf(l) > 12.5):
 				hf += float(nv["alto"])
 			b_roca = 0.0
 			b_blanda = 0.02

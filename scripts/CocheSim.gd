@@ -474,7 +474,7 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	# pendiente
 	var pend := h_del - h
 	# orugas trepadoras: los tacos se clavan y la cuesta casi no frena
-	acc -= G * pend / sqrt(1.0 + pend * pend) * (0.35 if bool(st.get("trepa", false)) and pend > 0.0 else 1.0)
+	acc -= G * pend / sqrt(1.0 + pend * pend) * (float(st.get("pend_k", 1.0)) if pend > 0.0 else 1.0)
 	vf += acc * dt
 	# resistencias: aire, rodadura y arena blanda
 	var cda_ef := float(st["cda"]) * (1.0 - clampf(float(st.get("rebufo", 0.0)), 0.0, 0.7) if en_rebufo else 1.0)
@@ -559,7 +559,7 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	var h2 := t.altura(nx, nz)
 	# pared (desfiladero, grieta, montaña): no se trepa, se rebota
 	var paso := Vector2(vel.x, vel.z).length() * dt
-	var tope_pared := maxf(1.6, paso * 4.0) if bool(st.get("trepa", false)) else maxf(0.45, paso * 1.3)
+	var tope_pared := maxf(1.6, paso * 4.0) if bool(st.get("trepa", false)) else (maxf(0.9, paso * 2.2) if float(st.get("pend_k", 1.0)) < 0.9 else maxf(0.45, paso * 1.3))
 	if h2 - h > tope_pared or t.tramos.choca_barrera(pos.x, pos.z, nx, nz):
 		_chocar_pared(t, nx, nz)
 		nx = pos.x

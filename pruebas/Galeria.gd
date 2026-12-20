@@ -3,10 +3,14 @@ extends Node3D
 ## Uso: godot --path . res://pruebas/Galeria.tscn   (PYC_GALERIA=carpeta de salida)
 
 const EJEMPLOS := [
-	["Orugas trepadoras", "todoterreno", "oruga_trepadora", [], ""],
-	["Orugas ligeras de goma", "buggy", "oruga_ligera", [], ""],
-	["Alas con reactores", "prototipo", "rally", ["alas_propulsor"], "reactores"],
-	["Alas con reactores (pickup)", "pickup", "dakar", ["alas_propulsor"], "reactores"],
+	["Camión cisterna 3000 L", "cisterna", "dakar", [], "humo"],
+	["Autobús", "autobus", "mixtas", [], ""],
+	["Tanque ligero", "tanque_ligero", "serie", [], ""],
+	["Tanque medio", "tanque_medio", "serie", [], ""],
+	["Tanque pesado", "tanque_pesado", "serie", [], ""],
+	["Moto alta + ruedas engranaje", "moto_engranaje", "engranajes", [], ""],
+	["Robot transformable (10 m)", "transformer", "serie", [], ""],
+	["Remolque cisterna 10000 L", "pickup", "dakar", ["remolque_10000"], ""],
 ]
 const COLS := [Color(0.85, 0.2, 0.15), Color(0.15, 0.45, 0.85), Color(0.95, 0.75, 0.15), Color(0.2, 0.65, 0.3),
 	Color(0.55, 0.3, 0.7), Color(0.9, 0.45, 0.1), Color(0.85, 0.85, 0.88), Color(0.2, 0.2, 0.22)]
@@ -100,12 +104,18 @@ func _hacer_fotos() -> void:
 				t.position = q
 		# encuadre 3/4 desde delante a la izquierda; más lejos si lleva remolque o cosas altas
 		var lejos := 9.5
+		if ej[1] in ["autobus", "tanque_pesado", "cisterna"]:
+			lejos = 16.0
+		if ej[1] == "transformer":
+			lejos = 22.0
+		if ej[3].has("remolque_10000"):
+			lejos = 19.0
 		if ej[3].has("pack_carbon") or ej[3].has("remolque_gasolina") or ej[3].has("globo") or ej[3].has("bola_demolicion"):
 			lejos = 13.5
 		cam.position = Vector3(-lejos * 0.62, lejos * 0.38, lejos * 0.72) + Vector3(0, 0, -1.0 if lejos > 10 else 0.0)
 		if fx == "canon" or fx == "reactores":
 			cam.position = Vector3(-8.5, 4.2, -9.5)
-		cam.look_at(Vector3(0, 1.3 if lejos < 10 else 2.0, -1.2 if lejos > 10 else 0.0))
+		cam.look_at(Vector3(0, 5.0 if ej[1] == "transformer" else (1.3 if lejos < 10 else 2.0), -4.0 if ej[3].has("remolque_10000") else (-1.2 if lejos > 10 else 0.0)))
 		for f in 50:
 			await get_tree().process_frame
 		var img := get_viewport().get_texture().get_image()

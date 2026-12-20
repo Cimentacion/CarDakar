@@ -861,31 +861,21 @@ func _arrastrar_ganchos(dt: float) -> void:
 		c.yaw = lerp_angle(c.yaw, o.yaw, k)
 
 
-## Si te caes al foso de la cornisa: 2 s cayendo y te ponen otra vez en la repisa, 25 m más atrás
+## Si te caes al barranco de la cornisa: aviso (se sale por abajo, al final de la zona)
 func _caida_cornisa(c: CocheSim) -> void:
+	if not c.es_jugador:
+		return
 	var tm := terreno.tramos
 	tm.evaluar(c.pos.x, c.pos.z)
 	if tm.b_tipo != Tramos.CORNISA or tm.b_peso < 0.5:
-		c.set_meta("cayendo", 0.0)
+		c.set_meta("en_barranco", false)
 		return
 	var tr := tm.b_tr
 	var d := (tm.b_l - tm.centro_cornisa(tr, tm.b_a)) * float(tr["lado"])
-	if d < float(tr["ancho"]) * 0.5 + 4.0 or c.pos.y > terreno.altura(c.pos.x, c.pos.z) + 50.0:
-		return
-	var t_caida: float = float(c.get_meta("cayendo", 0.0)) + get_physics_process_delta_time()
-	c.set_meta("cayendo", t_caida)
-	if t_caida == get_physics_process_delta_time() and c.es_jugador:
-		c.avisar("¡AL FOSO!", 2.0)
-	if t_caida > 2.0:
-		var a_vuelta: float = maxf(float(tr["a0"]), tm.b_a - 25.0)
-		var lc := tm.centro_cornisa(tr, a_vuelta) - float(tr["lado"]) * 1.5
-		var q := terreno.ruta.punto(a_vuelta, lc)
-		c.pos = Vector3(q.x, terreno.altura(q.x, q.y) + 0.6, q.y)
-		c.vel = Vector3.ZERO
-		var dir := terreno.ruta.direccion(a_vuelta)
-		c.yaw = atan2(dir.x, dir.y)
-		c.danar(1.0)
-		c.set_meta("cayendo", 0.0)
+	var dentro := d > float(tr["ancho"]) * 0.5 + 8.0
+	if dentro and not bool(c.get_meta("en_barranco", false)):
+		c.avisar("¡AL BARRANCO!  sigue por abajo: sube al final", 2.5)
+	c.set_meta("en_barranco", dentro)
 
 
 func _luz_cueva(dt: float) -> void:
@@ -1019,6 +1009,15 @@ func _process(dt: float) -> void:
 			var pr2: GPUParticles3D = rx[0]
 			pr2.global_position = (rx[1] as Marker3D).global_position
 			pr2.emitting = c.volando
+		if str(c.cfg.get("carroceria", "")) == "transformer":
+			var vel_h := Vector2(c.vel.x, c.vel.z).length()
+			var paso_t: float = float(v.get("paso_t", 0.0)) + dt * clampf(vel_h * 0.35, 0.0, 7.0)
+			v["paso_t"] = paso_t
+			var cuerpo: Node3D = v["nodo"].get_child(0)
+			var amp := clampf(vel_h / 8.0, 0.0, 1.0)
+			cuerpo.position.y = absf(sin(paso_t)) * 0.45 * amp
+			cuerpo.rotation.z = sin(paso_t) * 0.06 * amp
+			cuerpo.rotation.x = -0.05 * amp
 		var cn: Array = v.get("canon", [])
 		if not cn.is_empty():
 			var boca := (cn[2] as Marker3D).global_position
