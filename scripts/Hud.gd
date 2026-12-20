@@ -54,7 +54,7 @@ uniform float desenfoque = 1.0;
 void fragment() {
 	// desenfoque de distancia: lo que queda cerca del horizonte (lo lejano) se difumina
 	float dy = UV.y - horizonte;
-	float w = dy > 0.0 ? 1.0 - smoothstep(0.0, 0.2, dy) : 1.0 - smoothstep(0.0, 0.08, -dy);
+	float w = dy > 0.0 ? 1.0 - smoothstep(0.0, 0.1, dy) : 1.0 - smoothstep(0.0, 0.05, -dy);
 	w = w * w * desenfoque;
 	vec3 c = texture(pantalla, SCREEN_UV).rgb;
 	if (w > 0.02) {
