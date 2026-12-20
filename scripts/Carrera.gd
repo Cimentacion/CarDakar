@@ -137,9 +137,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 		if c.jugador >= 0:
 			for _k in 6:
 				nombres.append(nom)
-	publico = Publico.new()
-	add_child(publico)
-	publico.construir(terreno, coches, nombres, semilla)
+	# (sin carteles ni público: Publico.gd queda en el proyecto por si se quiere volver a poner)
 	banderas = Banderas.new()
 	add_child(banderas)
 	banderas.construir(terreno, coches, clima)

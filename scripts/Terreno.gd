@@ -194,6 +194,13 @@ void fragment() {
 	float lengua = smoothstep(0.5, 0.7, texture(ruido, vec2(dot(wpos.xz, eje) * 0.012, dot(wpos.xz, vec2(-eje.y, eje.x)) * 0.05)).r);
 	c = mix(c, vec3(0.8, 0.58, 0.34), lengua * ham * 0.6);
 	c += (n3 - 0.5) * 0.05 * ham;
+	// capa de arena por encima: grano fino irregular y polvo que corre a ras de suelo con el viento
+	float g1 = texture(ruido, wpos.xz * 3.7 + vec2(0.2, 0.9)).r;
+	float g2 = texture(ruido, wpos.xz * 9.3 + vec2(0.6, 0.1)).r;
+	c *= 0.95 + 0.07 * g1 + 0.05 * g2;
+	vec2 corre = wpos.xz * 0.08 - eje * TIME * 0.35;
+	float polvo = smoothstep(0.55, 0.85, texture(ruido, corre).r) * smoothstep(0.4, 0.8, texture(ruido, corre * 0.37 + vec2(0.3, 0.7)).r);
+	c = mix(c, vec3(0.95, 0.8, 0.58), polvo * 0.18);
 	c = mix(c, c * vec3(0.55, 0.5, 0.48), mojado);
 	ALBEDO = c;
 	ROUGHNESS = mix(0.95, 0.45, mojado);
@@ -291,8 +298,8 @@ func _trozo(k: Vector2i, lod: int) -> Node3D:
 	var c_erg := Color(0.76, 0.53, 0.3)
 	var c_cara := Color(0.62, 0.41, 0.21)
 	var c_ham := Color(0.66, 0.52, 0.38)   # llanura de grava (reg): beige tostado, no marrón
-	var c_fesh := Color(0.90, 0.81, 0.64)
-	var c_chott := Color(0.88, 0.86, 0.80)
+	var c_fesh := Color(0.86, 0.74, 0.56)
+	var c_chott := Color(0.8, 0.74, 0.64)
 	for jz in n:
 		for ix in n:
 			var kk := jz * n + ix
@@ -312,6 +319,18 @@ func _trozo(k: Vector2i, lod: int) -> Node3D:
 			var bl := clampf(n_blanda.get_noise_2d(x, z) * 1.5 + 0.35, 0.0, 1.0)
 			erg = erg.lerp(Color(0.88, 0.68, 0.42), bl * 0.35)
 			var c := erg * zw.x + c_ham * zw.y + c_fesh * zw.z + c_chott * zw.w
+			# vertex colors no uniformes (estilo PS2): manchas grandes que tiran a rojo o a amarillo,
+			# valles más oscuros y un temblor de color distinto en cada vértice
+			var vm := n_campo.get_noise_2d(x * 3.1 + 517.0, z * 3.1 - 211.0)
+			var vt := n_ondula.get_noise_2d(x * 2.4 - 93.0, z * 2.4 + 41.0)
+			c = c.lerp(Color(0.86, 0.42, 0.2), clampf(vm, 0.0, 1.0) * 0.38)
+			c = c.lerp(Color(0.93, 0.8, 0.52), clampf(-vm, 0.0, 1.0) * 0.3)
+			c = c * (1.0 + vt * 0.12)
+			var hv := hash(Vector2i(int(x * 2.0), int(z * 2.0)))
+			var j1 := float(hv & 255) / 255.0 - 0.5
+			var j2 := float((hv >> 8) & 255) / 255.0 - 0.5
+			c = Color(c.r * (1.0 + j1 * 0.09), c.g * (1.0 + (j1 + j2) * 0.045), c.b * (1.0 + j2 * 0.08))
+			c = c.darkened(clampf(-(h - (hl + hr + hb + hf) * 0.25) * 0.6, 0.0, 0.18))
 			c.a = zw.y
 			cols[kk] = c
 	var idx := PackedInt32Array()
