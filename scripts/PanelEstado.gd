@@ -106,12 +106,12 @@ func _draw() -> void:
 	e = clampf(minf(s.y / 720.0, s.x / 1280.0), 0.42, 1.6)
 	_roadbook(Vector2(24.0 * e, 20.0 * e))
 	_tripmaster(Vector2(s.x - 24.0 * e, 20.0 * e))
-	var abajo := Vector2(s.x - 30.0 * e, s.y - 20.0 * e)
+	var abajo := Vector2(s.x - 16.0 * e, s.y - 10.0 * e)
 	if con_tactil:
-		abajo = Vector2(s.x * 0.47 + 170.0 * e, s.y - 14.0 * e)
-	# el cuadro del coche va un 30 % más grande que el resto
+		abajo = Vector2(s.x * 0.47 + 140.0 * e, s.y - 10.0 * e)
+	# el cuadro del coche va algo más grande que el resto
 	var e0 := e
-	e *= 1.3
+	e *= 1.2
 	_cuadro(abajo)
 	e = e0
 
@@ -214,131 +214,122 @@ func _tripmaster(esq: Vector2) -> void:
 		_lcd("%s ×%d" % [str(Datos.arma(coche.arma).get("nombre", "")).to_upper(), coche.municion], Vector2(r.position.x, r.end.y + 36.0 * e), 13, AMBAR, w, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
-## Cuadro del coche, sin caja (anclado por su esquina de abajo a la derecha)
+## Cuadro del coche, sin caja y pegado a la esquina (anclado por su esquina de abajo a la derecha):
+## arriba el coche con sus ruedas y la gasolina (litros del depósito en grande + litros en garrafas),
+## en medio la velocidad y abajo la temperatura
 func _cuadro(esq: Vector2) -> void:
-	var W := 300.0 * e
-	var o := Vector2(esq.x - W, esq.y - 250.0 * e)
-	_sombra_suave(esq + Vector2(-W * 0.45, -110.0 * e), Vector2(W * 0.85, 170.0 * e), 0.42)
+	var W := 232.0 * e
+	var x0 := esq.x - W
+	var y_tmp := esq.y - 6.0 * e                 # línea base de la temperatura
+	var y_vel := y_tmp - 24.0 * e                # línea base de la velocidad
+	var alto_vel := 70.0 * e
+	var y_top := y_vel - alto_vel - 80.0 * e     # arriba del bloque de gasolina
+	_sombra_suave(Vector2(esq.x - W * 0.45, (y_top + esq.y) * 0.5), Vector2(W * 0.95, (esq.y - y_top) * 0.85), 0.45)
 
-	# --- el coche desde arriba con sus ruedas
-	var cw := 34.0 * e
-	var ch := 104.0 * e
-	var cx := o.x + 24.0 * e
-	var cy := o.y + 8.0 * e
-	var cuerpo := Rect2(cx, cy, cw, ch)
+	# --- coche visto desde arriba (pequeño) con sus ruedas
+	var cw := 22.0 * e
+	var ch := 66.0 * e
+	var rw := 7.0 * e
+	var rh := 15.0 * e
+	var cx := x0 + rw + 3.0 * e
+	var cy := y_top + 4.0 * e
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.08, 0.06, 0.04, 0.45)
 	sb.border_color = AMBAR
-	sb.set_border_width_all(maxi(1, int(2.0 * e)))
-	sb.set_corner_radius_all(int(9.0 * e))
-	sb.shadow_color = Color(AMBAR.r, AMBAR.g, AMBAR.b, 0.25)
-	sb.shadow_size = int(5.0 * e)
-	draw_style_box(sb, cuerpo)
-	# motor delante, del color de su temperatura (rojo si está roto)
+	sb.set_border_width_all(maxi(1, int(1.5 * e)))
+	sb.set_corner_radius_all(int(6.0 * e))
+	draw_style_box(sb, Rect2(cx, cy, cw, ch))
 	var col_m := AMBAR if coche.temp < 0.85 else (NARANJA if coche.temp < 1.0 else _parpadeo(ROJO))
 	if coche.roto_en_carrera:
 		col_m = ROJO
-	draw_rect(Rect2(cx + 5.0 * e, cy + 7.0 * e, cw - 10.0 * e, 18.0 * e), col_m)
-	draw_line(Vector2(cx + 4.0 * e, cy + 34.0 * e), Vector2(cx + cw - 4.0 * e, cy + 34.0 * e), AMBAR, maxf(1.0, 2.0 * e))
-	# depósito detrás con su nivel
+	draw_rect(Rect2(cx + 4.0 * e, cy + 5.0 * e, cw - 8.0 * e, 11.0 * e), col_m)
+	draw_line(Vector2(cx + 3.0 * e, cy + 22.0 * e), Vector2(cx + cw - 3.0 * e, cy + 22.0 * e), AMBAR, maxf(1.0, 1.5 * e))
 	var cap := maxf(0.1, float(coche.st["deposito"]))
 	var fr := clampf(coche.combustible / cap, 0.0, 1.0)
-	var dr := Rect2(cx + 5.0 * e, cy + 62.0 * e, cw - 10.0 * e, 30.0 * e)
-	draw_rect(dr, AMBAR, false, maxf(1.0, 1.5 * e))
-	draw_rect(Rect2(dr.position.x, dr.end.y - dr.size.y * fr, dr.size.x, dr.size.y * fr), ROJO if fr < 0.2 else AMBAR)
-	# ruedas: relleno = goma que queda; tachada en rojo si está reventada
-	var rw := 11.0 * e
-	var rh := 23.0 * e
-	var pos := [Vector2(cx - rw - 3.0 * e, cy + 10.0 * e), Vector2(cx + cw + 3.0 * e, cy + 10.0 * e),
-		Vector2(cx - rw - 3.0 * e, cy + 66.0 * e), Vector2(cx + cw + 3.0 * e, cy + 66.0 * e)]
+	var c_gas := ROJO if fr < 0.2 else AMBAR
+	var dr := Rect2(cx + 4.0 * e, cy + 40.0 * e, cw - 8.0 * e, 20.0 * e)
+	draw_rect(dr, AMBAR, false, maxf(1.0, e))
+	draw_rect(Rect2(dr.position.x, dr.end.y - dr.size.y * fr, dr.size.x, dr.size.y * fr), c_gas)
+	var pos := [Vector2(cx - rw - 2.0 * e, cy + 6.0 * e), Vector2(cx + cw + 2.0 * e, cy + 6.0 * e),
+		Vector2(cx - rw - 2.0 * e, cy + 44.0 * e), Vector2(cx + cw + 2.0 * e, cy + 44.0 * e)]
 	for k in 4:
 		var x := coche.estado_rueda(k)
 		var rr := Rect2(pos[k], Vector2(rw, rh))
+		var g := maxf(1.0, 1.5 * e)
 		if x >= 1.0:
 			var cr := _parpadeo(ROJO)
-			draw_rect(rr, cr, false, maxf(1.0, 2.0 * e))
-			draw_line(rr.position, rr.end, cr, maxf(1.0, 2.0 * e))
-			draw_line(Vector2(rr.end.x, rr.position.y), Vector2(rr.position.x, rr.end.y), cr, maxf(1.0, 2.0 * e))
+			draw_rect(rr, cr, false, g)
+			draw_line(rr.position, rr.end, cr, g)
+			draw_line(Vector2(rr.end.x, rr.position.y), Vector2(rr.position.x, rr.end.y), cr, g)
 		else:
 			var cr2 := AMBAR if x < 0.6 else NARANJA
-			draw_rect(rr, cr2, false, maxf(1.0, 2.0 * e))
+			draw_rect(rr, cr2, false, g)
 			var queda := clampf(1.0 - x, 0.1, 1.0)
 			draw_rect(Rect2(rr.position.x, rr.end.y - rr.size.y * queda, rr.size.x, rr.size.y * queda), cr2)
 
-	# --- gasolina en grande (barra vertical de segmentos)
-	var gx := cx + cw + rw + 28.0 * e
-	var gw := 26.0 * e
-	var nseg := 14
-	var gh := ch
-	var hs := gh / nseg
-	var c_gas := ROJO if fr < 0.2 else AMBAR
-	for k in nseg:
-		var encendido := float(k) < fr * nseg - 0.01
-		_segmento(Rect2(gx, cy + gh - (k + 1) * hs + 1.0 * e, gw, hs - 2.0 * e), encendido, c_gas)
-	_lcd("GAS", Vector2(gx - 2.0 * e, cy - 6.0 * e), 11, AMBAR)
-	_lcd("%s L" % _num(coche.combustible), Vector2(gx + gw + 8.0 * e, cy + gh - 4.0 * e), 18, c_gas)
+	# --- gasolina: litros del depósito en grande, barra fina y litros en garrafas
+	var gx := cx + cw + rw + 12.0 * e
+	var gw := esq.x - gx
+	_lcd("GAS", Vector2(gx, y_top + 12.0 * e), 11, AMBAR)
 	if coche.fuga > 0.0 and coche.combustible > 0.0:
-		_lcd("▼ %s L/s" % _num(coche.fuga, 2), Vector2(gx + gw + 8.0 * e, cy + gh - 28.0 * e), 14, _parpadeo(ROJO))
+		_lcd("FUGA %s L/s" % _num(coche.fuga, 2), Vector2(gx, y_top + 12.0 * e), 11, _parpadeo(ROJO), gw, HORIZONTAL_ALIGNMENT_RIGHT)
 	elif coche.repostando:
-		_lcd("REPOSTANDO", Vector2(gx + gw + 8.0 * e, cy + gh - 28.0 * e), 13, Color(0.45, 0.85, 1.0))
+		_lcd("REPOSTANDO", Vector2(gx, y_top + 12.0 * e), 11, Color(0.45, 0.85, 1.0), gw, HORIZONTAL_ALIGNMENT_RIGHT)
 	elif not coche.motor_on:
-		_lcd("MOTOR OFF", Vector2(gx + gw + 8.0 * e, cy + gh - 28.0 * e), 13, AMBAR)
-	# garrafas del techo
-	var bx := gx + gw + 10.0 * e
-	var by := cy + 4.0 * e
-	_lcd("BID", Vector2(bx, by + 12.0 * e), 11, AMBAR)
-	for k in mini(coche.garrafas.size(), 5):
-		var litros := float(coche.garrafas[k])
-		var maxl := 20.0
-		for gd in Datos.GARRAFAS:
-			if float(gd["litros"]) >= litros - 0.01:
-				maxl = float(gd["litros"])
-				break
-		var b := Rect2(bx + 30.0 * e + k * 17.0 * e, by, 12.0 * e, 16.0 * e)
-		var f := clampf(litros / maxl, 0.0, 1.0)
-		draw_rect(b, AMBAR_OFF)
-		draw_rect(Rect2(b.position.x, b.end.y - b.size.y * f, b.size.x, b.size.y * f), AMBAR)
-		draw_rect(b, AMBAR, false, maxf(1.0, e))
+		_lcd("MOTOR OFF", Vector2(gx, y_top + 12.0 * e), 11, AMBAR, gw, HORIZONTAL_ALIGNMENT_RIGHT)
+	var litros := _num(coche.combustible)
+	_lcd(litros, Vector2(gx, y_top + 44.0 * e), 32, c_gas)
+	_lcd("/ %d L" % int(cap), Vector2(gx + _ancho(_mono, litros, 32) + 6.0 * e, y_top + 44.0 * e), 14, AMBAR)
+	var nseg := 12
+	var sw := gw / nseg
+	for k in nseg:
+		_segmento(Rect2(gx + k * sw, y_top + 51.0 * e, sw - 2.0 * e, 7.0 * e), float(k) < fr * nseg - 0.01, c_gas)
+	var en_garrafas := 0.0
+	for l in coche.garrafas:
+		en_garrafas += float(l)
+	if en_garrafas > 0.05:
+		_lcd("+ %s L EN GARRAFAS" % _num(en_garrafas), Vector2(gx, y_top + 74.0 * e), 12, AMBAR)
+	else:
+		_lcd("SIN GARRAFAS", Vector2(gx, y_top + 74.0 * e), 12, Color(AMBAR.r, AMBAR.g, AMBAR.b, 0.5))
 
 	# --- botón de cambiar rueda: solo con gato y motor apagado
 	rect_ruedas = Rect2()
 	var gato := int(coche.cfg.get("niv", {}).get("gato", 0)) > 0
 	var tocada := coche.pinchado or float((coche.ruedas_dano as Array).max()) > 0.35 or coche.desgaste > 0.7
 	if coche.cambiando_t > 0.0:
-		_lcd("CAMBIANDO %s s" % _num(coche.cambiando_t), Vector2(o.x, o.y - 14.0 * e), 14, AMBAR)
+		_lcd("CAMBIANDO RUEDA %s s" % _num(coche.cambiando_t), Vector2(x0, y_top - 10.0 * e), 13, AMBAR, W, HORIZONTAL_ALIGNMENT_RIGHT)
 	elif gato and not coche.motor_on and tocada:
-		rect_ruedas = Rect2(o.x + 4.0 * e, o.y - 46.0 * e, 200.0 * e, 34.0 * e)
+		rect_ruedas = Rect2(esq.x - 190.0 * e, y_top - 42.0 * e, 190.0 * e, 32.0 * e)
 		var sb2 := StyleBoxFlat.new()
 		sb2.bg_color = LCD
 		sb2.border_color = AMBAR
 		sb2.set_border_width_all(maxi(1, int(2.0 * e)))
 		sb2.set_corner_radius_all(int(5.0 * e))
 		draw_style_box(sb2, rect_ruedas)
-		_lcd("CAMBIAR RUEDA (%d)" % coche.repuestos, Vector2(rect_ruedas.position.x, rect_ruedas.position.y + 23.0 * e), 14, AMBAR, rect_ruedas.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		_lcd("CAMBIAR RUEDA (%d)" % coche.repuestos, Vector2(rect_ruedas.position.x, rect_ruedas.position.y + 22.0 * e), 13, AMBAR, rect_ruedas.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 
-	# --- velocidad
+	# --- velocidad, pegada a la derecha
 	var kmh := coche.kmh()
 	var top: float = coche.st["top_kmh"]
-	var yv := cy + ch + 84.0 * e
 	var vtxt := "%03d" % int(round(kmh))
 	var col_v := ROJO if kmh >= top - 0.5 else AMBAR
-	_lcd(vtxt, Vector2(esq.x - 70.0 * e - _ancho(_mono, vtxt, 88), yv), 88, col_v)
-	_lcd("KM/H", Vector2(esq.x - 62.0 * e, yv - 46.0 * e), 13, AMBAR)
-	_lcd("%d/%d" % [coche.marcha, int(coche.st["marchas"])], Vector2(esq.x - 62.0 * e, yv - 10.0 * e), 26, AMBAR)
+	var w_marcha := 48.0 * e
+	_lcd(vtxt, Vector2(esq.x - w_marcha - 6.0 * e - _ancho(_mono, vtxt, 78), y_vel), 78, col_v)
+	_lcd("KM/H", Vector2(esq.x - w_marcha, y_vel - 40.0 * e), 12, AMBAR)
+	_lcd("%d/%d" % [coche.marcha, int(coche.st["marchas"])], Vector2(esq.x - w_marcha, y_vel - 6.0 * e), 22, AMBAR)
 
 	# --- temperatura en horizontal debajo de la velocidad
-	var tw := 250.0 * e
-	var tx := esq.x - tw
-	var ty := yv + 14.0 * e
-	var nt := 20
-	var sw := (tw - 34.0 * e - 52.0 * e) / nt
-	_lcd("TMP", Vector2(tx, ty + 12.0 * e), 11, AMBAR)
-	var x0 := tx + 34.0 * e
+	var w_num := 44.0 * e
+	var bx := x0 + 32.0 * e
+	var bw := esq.x - w_num - bx
+	var nt := 18
+	var tsw := bw / nt
+	_lcd("TMP", Vector2(x0, y_tmp), 11, AMBAR)
 	for k in nt:
 		var tk := 0.2 + 1.1 * float(k) / nt
 		var ck := AMBAR if tk < 0.85 else (NARANJA if tk < 1.0 else ROJO)
-		_segmento(Rect2(x0 + k * sw, ty, sw - 2.0 * e, 12.0 * e), tk <= coche.temp, ck)
-	var x115 := x0 + (1.0 - 0.2) / 1.1 * nt * sw
-	draw_line(Vector2(x115 - 1.0 * e, ty - 4.0 * e), Vector2(x115 - 1.0 * e, ty + 16.0 * e), ROJO, maxf(1.0, 1.5 * e))
+		_segmento(Rect2(bx + k * tsw, y_tmp - 10.0 * e, tsw - 2.0 * e, 10.0 * e), tk <= coche.temp, ck)
+	var x115 := bx + (1.0 - 0.2) / 1.1 * nt * tsw
+	draw_line(Vector2(x115 - 1.0 * e, y_tmp - 14.0 * e), Vector2(x115 - 1.0 * e, y_tmp + 3.0 * e), ROJO, maxf(1.0, 1.5 * e))
 	var ctmp := AMBAR if coche.temp < 0.85 else (NARANJA if coche.temp < 1.0 else _parpadeo(ROJO))
-	_lcd("%d°" % int(round(coche.grados())), Vector2(tx, ty + 13.0 * e), 15, ctmp, tw + 4.0 * e, HORIZONTAL_ALIGNMENT_RIGHT)
+	_lcd("%d°" % int(round(coche.grados())), Vector2(esq.x - w_num, y_tmp), 14, ctmp, w_num, HORIZONTAL_ALIGNMENT_RIGHT)
