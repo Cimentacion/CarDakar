@@ -216,12 +216,11 @@ func _tripmaster(esq: Vector2) -> void:
 
 ## Cuadro del coche, sin caja y pegado a la esquina (anclado por su esquina de abajo a la derecha):
 ## arriba el coche con sus ruedas y la gasolina (litros del depósito en grande + litros en garrafas),
-## en medio la velocidad y abajo la temperatura
+## los grados del motor bajo el cochecito y abajo la velocidad
 func _cuadro(esq: Vector2) -> void:
 	var W := 232.0 * e
 	var x0 := esq.x - W
-	var y_tmp := esq.y - 6.0 * e                 # línea base de la temperatura
-	var y_vel := y_tmp - 24.0 * e                # línea base de la velocidad
+	var y_vel := esq.y - 8.0 * e                 # línea base de la velocidad
 	var alto_vel := 70.0 * e
 	var y_top := y_vel - alto_vel - 80.0 * e     # arriba del bloque de gasolina
 	_sombra_suave(Vector2(esq.x - W * 0.45, (y_top + esq.y) * 0.5), Vector2(W * 0.95, (esq.y - y_top) * 0.85), 0.45)
@@ -318,18 +317,6 @@ func _cuadro(esq: Vector2) -> void:
 	_lcd("KM/H", Vector2(esq.x - w_marcha, y_vel - 40.0 * e), 12, AMBAR)
 	_lcd("%d/%d" % [coche.marcha, int(coche.st["marchas"])], Vector2(esq.x - w_marcha, y_vel - 6.0 * e), 22, AMBAR)
 
-	# --- temperatura en horizontal debajo de la velocidad
-	var w_num := 44.0 * e
-	var bx := x0 + 32.0 * e
-	var bw := esq.x - w_num - bx
-	var nt := 18
-	var tsw := bw / nt
-	_lcd("TMP", Vector2(x0, y_tmp), 11, AMBAR)
-	for k in nt:
-		var tk := 0.2 + 1.1 * float(k) / nt
-		var ck := AMBAR if tk < 0.85 else (NARANJA if tk < 1.0 else ROJO)
-		_segmento(Rect2(bx + k * tsw, y_tmp - 10.0 * e, tsw - 2.0 * e, 10.0 * e), tk <= coche.temp, ck)
-	var x115 := bx + (1.0 - 0.2) / 1.1 * nt * tsw
-	draw_line(Vector2(x115 - 1.0 * e, y_tmp - 14.0 * e), Vector2(x115 - 1.0 * e, y_tmp + 3.0 * e), ROJO, maxf(1.0, 1.5 * e))
+	# --- temperatura: solo el número, debajo del motor del cochecito (rojo y parpadeando = se sobrecalienta)
 	var ctmp := AMBAR if coche.temp < 0.85 else (NARANJA if coche.temp < 1.0 else _parpadeo(ROJO))
-	_lcd("%d°" % int(round(coche.grados())), Vector2(esq.x - w_num, y_tmp), 14, ctmp, w_num, HORIZONTAL_ALIGNMENT_RIGHT)
+	_lcd("%d°" % int(round(coche.grados())), Vector2(x0 - 6.0 * e, y_top + 92.0 * e), 17, ctmp, cw + 2.0 * rw + 16.0 * e, HORIZONTAL_ALIGNMENT_CENTER)
