@@ -106,11 +106,6 @@ func _draw() -> void:
 	e = clampf(minf(s.y / 720.0, s.x / 1280.0), 0.42, 1.6)
 	_roadbook(Vector2(24.0 * e, 20.0 * e))
 	_tripmaster(Vector2(s.x - 24.0 * e, 20.0 * e))
-	# el coche con sus ruedas y los grados, a la izquierda del tripmaster
-	var e1 := e
-	e *= 1.2
-	_cochecito(Vector2(s.x - 24.0 * e1 - 250.0 * e1 - 58.0 * e, 22.0 * e1))
-	e = e1
 	var abajo := Vector2(s.x - 16.0 * e, s.y - 10.0 * e)
 	if con_tactil:
 		abajo = Vector2(s.x * 0.47 + 140.0 * e, s.y - 10.0 * e)
@@ -277,6 +272,9 @@ func _cuadro(esq: Vector2) -> void:
 	var y_top := y_vel - alto_vel - 80.0 * e     # arriba del bloque de gasolina
 	_sombra_suave(Vector2(esq.x - W * 0.45, (y_top + esq.y) * 0.5), Vector2(W * 0.95, (esq.y - y_top) * 0.85), 0.45)
 
+	# --- el coche con sus ruedas y los grados, pegado a la derecha encima de la gasolina
+	_cochecito(Vector2(esq.x - 44.0 * e, y_top - 96.0 * e))
+
 	# --- gasolina: litros del depósito en grande, barra fina y litros en garrafas
 	var gx := x0
 	var cap := maxf(0.1, float(coche.st["deposito"]))
@@ -308,9 +306,9 @@ func _cuadro(esq: Vector2) -> void:
 	var gato := int(coche.cfg.get("niv", {}).get("gato", 0)) > 0
 	var tocada := coche.pinchado or float((coche.ruedas_dano as Array).max()) > 0.35 or coche.desgaste > 0.7
 	if coche.cambiando_t > 0.0:
-		_lcd("CAMBIANDO RUEDA %s s" % _num(coche.cambiando_t), Vector2(x0, y_top - 10.0 * e), 13, AMBAR, W, HORIZONTAL_ALIGNMENT_RIGHT)
+		_lcd("CAMBIANDO RUEDA %s s" % _num(coche.cambiando_t), Vector2(x0 - 60.0 * e, y_top - 14.0 * e), 13, AMBAR, W, HORIZONTAL_ALIGNMENT_RIGHT)
 	elif gato and not coche.motor_on and tocada:
-		rect_ruedas = Rect2(esq.x - 190.0 * e, y_top - 42.0 * e, 190.0 * e, 32.0 * e)
+		rect_ruedas = Rect2(esq.x - 54.0 * e - 190.0 * e, y_top - 42.0 * e, 190.0 * e, 32.0 * e)
 		var sb2 := StyleBoxFlat.new()
 		sb2.bg_color = LCD
 		sb2.border_color = AMBAR
