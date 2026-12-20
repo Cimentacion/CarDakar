@@ -144,6 +144,8 @@ const NIVELES := [
 		"desc": "Los aterrizajes te frenan menos."},
 	{"id": "lastre", "sec": "CHASIS", "nombre": "Lastre", "icono": "lastre", "max": 5, "base": 30, "peso": 40,
 		"desc": "40 kg por saco: el viento te mueve menos."},
+	{"id": "gato", "sec": "RUEDAS", "nombre": "Gato hidráulico", "icono": "reparar", "max": 1, "base": 90, "peso": 15,
+		"desc": "Sin gato no puedes cambiar una rueda en carrera. Con él: apaga el motor y pulsa RUEDAS (o el botón)."},
 	{"id": "llantas", "sec": "RUEDAS", "nombre": "Llantas ligeras", "icono": "llanta", "max": 5, "base": 60, "peso": -8,
 		"desc": "Quitan peso de donde más se nota."},
 	{"id": "aleron", "sec": "AERO", "nombre": "Alerón trasero", "icono": "aleron", "max": 6, "base": 70, "peso": 6,

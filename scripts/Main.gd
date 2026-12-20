@@ -443,8 +443,16 @@ func _iniciar_carrera() -> void:
 			v["garaje"].visible = false
 		v["hud"].mostrar_carrera(true)
 	carrera.empezar()
+	if OS.get_environment("PYC_DANO") != "":   # TODO-TESTEO: coche ya dañado para ver el panel
+		for c: CocheSim in carrera.jugadores_coches:
+			c.ruedas_dano = [0.2, 1.0, 0.5, 0.8]
+			c.fuga = 0.3
+			c.temp = 0.97
+			c.garrafas = [20.0, 10.0, 5.0]
 	var hay_tactil := unidos.has("tactil") or modo != "local"
 	tactil.modo = "carrera" if hay_tactil and DisplayServer.is_touchscreen_available() else "oculto"
+	for v in vistas:
+		v["hud"].con_tactil = tactil.modo == "carrera"
 	tactil.con_arma = false
 	for c: CocheSim in carrera.jugadores_coches:
 		if not c.remoto and c.arma != "":
@@ -1219,6 +1227,10 @@ func _capturar(dt: float) -> void:
 	if _captura_t >= 1.0:
 		_captura_t = 0.0
 		_captura_n += 1
+		if OS.get_environment("PYC_SINHUD") != "":   # TODO-TESTEO: capturas limpias para maquetar el HUD
+			for v in vistas:
+				v["hud"].visible = false
+			tactil.visible = false
 		if _captura_n in [3, 8, 15, 25, 40, 55]:
 			var img := get_viewport().get_texture().get_image()
 			img.save_png("%s/cap_%s_%02d.png" % [_captura, modo, _captura_n])

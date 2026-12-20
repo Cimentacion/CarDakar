@@ -183,8 +183,14 @@ func _crear_visual(c: CocheSim) -> void:
 			h.queue_free()
 		viejo["polvo"].queue_free()
 		viejo["marcador"].queue_free()
-	var nodo := ModeloCoche.construir(c.cfg)
+		if viejo.has("chorro"):
+			viejo["chorro"].queue_free()
+	var cfg_vis: Dictionary = c.cfg.duplicate()
+	cfg_vis["garrafas"] = []   # las garrafas del techo van sueltas, con física
+	var nodo := ModeloCoche.construir(cfg_vis)
 	_poner_capas(nodo, 1 << (14 + c.jugador % 4))
+	var chorro := Efectos.chorro_gasolina()
+	add_child(chorro)
 	add_child(nodo)
 	var humos: Array = []
 	var marcas: Array = []
@@ -222,7 +228,11 @@ func _crear_visual(c: CocheSim) -> void:
 		tri.layers = marcador_capas
 		et.layers = marcador_capas
 	add_child(marcador)
+	var bases_ruedas: Array = []
+	for piv in nodo.get_meta("ruedas"):
+		bases_ruedas.append((piv as Node3D).position)
 	var v := {"nodo": nodo, "humos": humos, "marcas": marcas, "polvo": polvo, "giro_ruedas": 0.0, "marcador": marcador,
+		"chorro": chorro, "bases_ruedas": bases_ruedas, "bidones": [], "pos_prev": c.pos, "vel_prev": Vector3.ZERO, "golpe_prev": 0.0,
 		"techo": float(nodo.get_meta("techo"))}
 	while visuales.size() <= c.jugador:
 		visuales.append(null)
@@ -231,6 +241,7 @@ func _crear_visual(c: CocheSim) -> void:
 
 ## Capas de render: los rivales van en la 2 y cada humano en la 15+i, para que la vitrina del garaje
 ## enseñe solo tu coche
+var _bidones_sueltos: Array = []
 const CAPA_RIVALES := 2
 const CAPAS_HUMANOS := 0xF << 14
 
@@ -330,10 +341,12 @@ func _physics_process(dt: float) -> void:
 
 	var v := clima.viento
 	var locales: Array = []
+	var calor: float = [1.05, 0.95, 1.2, 0.85][clamp(int(clima.tipo), 0, 3)]
 	for c: CocheSim in coches:
 		if c.remoto:
 			c.seguir_red(dt)
 		else:
+			c.calor_ext = calor
 			c.paso(dt, terreno, v, clima.mult_agarre)
 			locales.append(c)
 			if corriendo and c.rotura_t > 0.0:
@@ -420,6 +433,15 @@ func _choques() -> void:
 					c.pos -= n * meter * kc
 					o.pos += n * meter * ko
 					var rel := (o.vel - c.vel).dot(n)
+					# choque fuerte: puede romper una rueda del lado del golpe o agujerear el depósito
+					if rel < -6.0:
+						var fuerza := (-rel - 6.0) / 6.0
+						if kc > 0.0:
+							c.danar(fuerza, n, 1.0 if c.es_jugador else 0.35)
+						if ko > 0.0:
+							o.danar(fuerza, -n, 1.0 if o.es_jugador else 0.35)
+						c.golpe = maxf(c.golpe, clampf(fuerza, 0.2, 1.0))
+						o.golpe = maxf(o.golpe, clampf(fuerza, 0.2, 1.0))
 					if rel < 0.0:
 						var mc: float = c.st["masa"]
 						var mo: float = o.st["masa"]
@@ -544,9 +566,21 @@ func _process(dt: float) -> void:
 		v["marcador"].position = c.pos + Vector3(0, float(v["techo"]) + 1.6, 0)
 		v["giro_ruedas"] += c.vf * dt / float(nodo.get_meta("radio"))
 		var ruedas: Array = nodo.get_meta("ruedas")
+		var bases: Array = v["bases_ruedas"]
+		var radio := float(nodo.get_meta("radio"))
 		for k in ruedas.size():
 			var piv: Node3D = ruedas[k]
 			piv.rotation = Vector3(v["giro_ruedas"], -c.giro * 0.45 if k < 2 else 0.0, 0)
+			# rueda reventada: se hunde (el coche cojea de ese lado)
+			if k < 4 and k < bases.size():
+				var plana := c.estado_rueda(k) >= 1.0
+				piv.position = (bases[k] as Vector3) - Vector3(0, radio * 0.3 if plana else 0.0, 0)
+		var chorro: GPUParticles3D = v["chorro"]
+		chorro.emitting = c.fuga > 0.0 and c.combustible > 0.0
+		if chorro.emitting:
+			chorro.global_transform = nodo.global_transform * Transform3D(Basis(), Vector3(0.75, 0.55, -1.1))
+			chorro.amount_ratio = clampf(0.35 + c.fuga * 1.5, 0.35, 1.0)
+		_bidones(c, v, dt)
 		var humo_k := float(c.st["humo"]) * (0.35 + 0.65 * c.rpm)
 		if c.roto_en_carrera:
 			humo_k = 2.5
@@ -562,6 +596,7 @@ func _process(dt: float) -> void:
 		polvo.global_position = nodo.global_transform * Vector3(0, 0.2, -1.6)
 		polvo.emitting = c.en_suelo and (absf(c.vf) > 2.0 or c.patina or (c.atascado() and c.gas > 0.1))
 		polvo.amount_ratio = clampf(0.3 + c.en_arena + absf(c.vf) / 20.0 + (0.5 if c.patina else 0.0), 0.2, 1.0)
+	_bidones_volando(dt)
 
 	_humo_t -= dt
 	if _humo_t <= 0.0:
@@ -576,6 +611,89 @@ func _process(dt: float) -> void:
 		h.global_position = c.transformacion() * Vector3(-0.5, 0.6, -2.0)
 		h.amount_ratio = clampf(float(c.st["humo"]) * (0.3 + 0.7 * c.rpm) / 2.5, 0.05, 1.0)
 		h.emitting = c.motor_on
+
+
+## Garrafas del techo con física de muelle: botan con los baches, se deslizan al frenar y girar,
+## saltan con los golpes; la que se vacía sale volando.
+func _bidones(c: CocheSim, v: Dictionary, dt: float) -> void:
+	if dt <= 0.0:
+		return
+	var nodo: Node3D = v["nodo"]
+	var lista: Array = v["bidones"]
+	var techo := float(v["techo"])
+	var huecos := [Vector3(-0.42, techo + 0.24, 0.1), Vector3(0.42, techo + 0.24, 0.1), Vector3(-0.42, techo + 0.24, 0.45), Vector3(0.42, techo + 0.24, 0.45)]
+	var quiero := mini(4, c.garrafas.size())
+	while lista.size() < quiero:
+		var mi := MeshInstance3D.new()
+		mi.mesh = ModeloCoche.malla_bidon()
+		mi.layers = 1 << (14 + c.jugador % 4)
+		nodo.add_child(mi)
+		lista.append({"nodo": mi, "base": huecos[lista.size()], "o": Vector3(0, 0.25, 0), "vo": Vector3.ZERO})
+	while lista.size() > quiero:
+		var b: Dictionary = lista.pop_back()
+		_soltar_bidon(b["nodo"], c)
+	# aceleración del coche en sus propios ejes
+	var vel_real := (c.pos - (v["pos_prev"] as Vector3)) / dt
+	var acel := ((vel_real - (v["vel_prev"] as Vector3)) / dt).limit_length(60.0)
+	v["pos_prev"] = c.pos
+	v["vel_prev"] = vel_real
+	var a_loc := c.base.inverse() * acel
+	var golpe_nuevo := c.golpe > float(v["golpe_prev"]) + 0.15
+	v["golpe_prev"] = c.golpe
+	for b in lista:
+		var o: Vector3 = b["o"]
+		var vo: Vector3 = b["vo"]
+		if golpe_nuevo:
+			vo += Vector3(randf_range(-1.5, 1.5), randf_range(1.5, 3.5) * c.golpe, randf_range(-1.5, 1.5))
+		var ac := Vector3(-a_loc.x * 0.6 - 70.0 * o.x - 7.0 * vo.x, -9.8 - clampf(a_loc.y, -30.0, 30.0), -a_loc.z * 0.6 - 70.0 * o.z - 7.0 * vo.z)
+		vo += ac * dt
+		o += vo * dt
+		if o.y < 0.0:
+			o.y = 0.0
+			if vo.y < 0.0:
+				vo.y = -vo.y * 0.3
+				vo.x *= 0.8
+				vo.z *= 0.8
+		o.y = minf(o.y, 0.5)
+		for eje in [0, 2]:
+			if absf(o[eje]) > 0.17:
+				o[eje] = signf(o[eje]) * 0.17
+				vo[eje] = -vo[eje] * 0.25
+		b["o"] = o
+		b["vo"] = vo
+		var mi: MeshInstance3D = b["nodo"]
+		mi.position = (b["base"] as Vector3) + o
+		mi.rotation = Vector3(clampf(o.z * 2.5 + vo.z * 0.08, -0.6, 0.6), vo.x * 0.05, clampf(-o.x * 2.5 - vo.x * 0.08, -0.6, 0.6))
+
+
+func _bidones_volando(dt: float) -> void:
+	for k in range(_bidones_sueltos.size() - 1, -1, -1):
+		var s: Dictionary = _bidones_sueltos[k]
+		var n3: Node3D = s["nodo"]
+		s["t"] = float(s["t"]) - dt
+		var vv: Vector3 = s["vel"]
+		vv.y -= 9.8 * dt
+		s["vel"] = vv
+		n3.global_position += vv * dt
+		n3.rotate_x(dt * 7.0)
+		n3.rotate_z(dt * 4.0)
+		var suelo := terreno.altura(n3.global_position.x, n3.global_position.z) + 0.15
+		if n3.global_position.y < suelo:
+			n3.global_position.y = suelo
+			s["vel"] = Vector3(vv.x * 0.5, absf(vv.y) * 0.35, vv.z * 0.5)
+		if float(s["t"]) <= 0.0:
+			n3.queue_free()
+			_bidones_sueltos.remove_at(k)
+
+
+func _soltar_bidon(mi: MeshInstance3D, c: CocheSim) -> void:
+	var gt := mi.global_transform
+	mi.get_parent().remove_child(mi)
+	add_child(mi)
+	mi.global_transform = gt
+	mi.layers = 1
+	var lado := c.izquierda() * (1.0 if randf() < 0.5 else -1.0)
+	_bidones_sueltos.append({"nodo": mi, "vel": c.vel * 0.8 + Vector3(0, 3.5, 0) + lado * 2.5, "t": 3.0})
 
 
 func _repartir_humo() -> void:

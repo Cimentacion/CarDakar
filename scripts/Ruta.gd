@@ -46,7 +46,7 @@ func construir(semilla: int, angulo0: float) -> void:
 		var giro: float = tramo[1]
 		if giro != 0.0:
 			# en este juego girar a la derecha es reducir el rumbo
-			curvas.append({"avance": avance, "signo": -signf(giro)})
+			curvas.append({"avance": avance, "signo": -signf(giro), "grados": rad_to_deg(absf(giro)), "largo": largo})
 		var pasos := maxi(1, int(largo / PASO))
 		for _k in pasos:
 			if puntos.size() >= n:

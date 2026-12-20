@@ -15,6 +15,7 @@ const INTERIOR := Color(0.16, 0.13, 0.11)
 static var _shader: Shader
 static var _mat_ia: ShaderMaterial
 static var _mallas_ia := {}
+static var _malla_bidon: ArrayMesh
 static var _malla_rueda: ArrayMesh
 static var _mat_fijo: StandardMaterial3D
 
@@ -117,6 +118,20 @@ static func malla_rueda() -> ArrayMesh:
 		_malla_rueda = s.commit()
 		_malla_rueda.surface_set_material(0, mat_fijo())
 	return _malla_rueda
+
+
+## Garrafa de gasolina (para el techo): cuerpo rojo, asa y tapón
+static func malla_bidon() -> ArrayMesh:
+	if _malla_bidon == null:
+		var s := SurfaceTool.new()
+		s.begin(Mesh.PRIMITIVE_TRIANGLES)
+		bloque(s, Vector3(0, 0, 0), Vector3(0.18, 0.4, 0.32), Color(0.78, 0.12, 0.08))
+		bloque(s, Vector3(0.0, 0.0, 0.0), Vector3(0.19, 0.06, 0.2), Color(0.62, 0.08, 0.05))
+		bloque(s, Vector3(0, 0.23, -0.05), Vector3(0.05, 0.06, 0.18), Color(0.12, 0.1, 0.1))
+		bloque(s, Vector3(0, 0.23, 0.11), Vector3(0.07, 0.07, 0.07), Color(0.85, 0.75, 0.2))
+		_malla_bidon = s.commit()
+		_malla_bidon.surface_set_material(0, mat_fijo())
+	return _malla_bidon
 
 
 static func mat_fijo() -> StandardMaterial3D:

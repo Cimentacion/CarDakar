@@ -76,6 +76,33 @@ static func humo(cantidad := 48) -> GPUParticles3D:
 	return p
 
 
+## Chorro de gasolina que sale del depósito agujereado (hacia el lado y abajo)
+static func chorro_gasolina() -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.amount = 70
+	p.lifetime = 0.9
+	p.local_coords = false
+	p.emitting = false
+	p.visibility_aabb = AABB(Vector3(-20, -10, -20), Vector3(40, 20, 40))
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(1, 0.15, -0.4)
+	pm.spread = 9.0
+	pm.initial_velocity_min = 3.0
+	pm.initial_velocity_max = 4.5
+	pm.gravity = Vector3(0, -9.8, 0)
+	pm.scale_min = 0.7
+	pm.scale_max = 1.2
+	pm.scale_curve = _curva(1.0, 0.5)
+	pm.color_ramp = _rampa(Color(1.0, 0.85, 0.3, 0.95), Color(0.85, 0.6, 0.15, 0.0))
+	p.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.24, 0.24)
+	q.material = _mat_billboard(tex_suave())
+	p.draw_pass_1 = q
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
+
+
 static func polvo() -> GPUParticles3D:
 	var p := GPUParticles3D.new()
 	p.amount = 40

@@ -29,6 +29,8 @@ var l_gasolina: Label
 var gas_fondo: ColorRect
 var gas_barra: ColorRect
 var _escala := 1.0
+var panel: PanelEstado
+var con_tactil := false
 
 
 static func ajustes(tam: int, color := Color.WHITE, borde := 6) -> LabelSettings:
@@ -133,9 +135,16 @@ func _label(tam: int, col := Color.WHITE) -> Label:
 
 
 func mostrar_carrera(v: bool) -> void:
-	for n in [l_puesto, l_total, l_tiempo, l_dist, l_vel, l_unid, l_max, l_aviso, l_cuenta, l_clima,
-			barra_fondo, barra, flecha, flecha_viento, l_gasolina, gas_fondo, gas_barra, caja_ruedas, l_ruedas, l_estado]:
+	for n in [l_aviso, l_cuenta, flecha]:
 		n.visible = v
+	# lo viejo lo sustituye el HUD de rally (roadbook, tripmaster y cuadro del coche)
+	for n in [l_puesto, l_total, l_tiempo, l_dist, l_vel, l_unid, l_max, l_clima, barra_fondo, barra,
+			flecha_viento, caja_ruedas, l_ruedas, l_estado, l_gasolina, gas_fondo, gas_barra]:
+		n.visible = false
+	if panel == null:
+		panel = PanelEstado.new()
+		add_child(panel)
+	panel.visible = v
 
 
 func _process(_dt: float) -> void:
@@ -149,7 +158,7 @@ func _process(_dt: float) -> void:
 			if n is Label:
 				n.label_settings.font_size = int(float(n.get_meta("tam")) * esc)
 				n.label_settings.outline_size = int(maxf(3.0, 6.0 * esc))
-	if carrera == null or coche == null or not l_puesto.visible:
+	if carrera == null or coche == null or not flecha.visible:
 		return
 	var m := 16.0 * esc
 	l_puesto.text = "%dº" % coche.puesto
@@ -213,9 +222,17 @@ func _process(_dt: float) -> void:
 	if coche.cambiando_t > 0.0:
 		l_ruedas.text = "CAMBIANDO… %.1f s" % coche.cambiando_t
 	else:
-		l_ruedas.text = "CAMBIAR RUEDAS (%d)\n%s" % [coche.repuestos, "¡PINCHADA!" if coche.pinchado else "gastadas %d %%" % gastadas]
+		var peor := 0.0
+		for k in 4:
+			peor = maxf(peor, float(coche.ruedas_dano[k]))
+		var estado_r := "gastadas %d %%" % gastadas
+		if coche.pinchado:
+			estado_r = "¡%d REVENTADA%s!" % [coche.planas(), "S" if coche.planas() > 1 else ""]
+		elif peor > 0.35:
+			estado_r = "una tocada %d %%" % int(round(peor * 100.0))
+		l_ruedas.text = "CAMBIAR RUEDA (%d)\n%s" % [coche.repuestos, estado_r]
 	var sbr: StyleBoxFlat = caja_ruedas.get_theme_stylebox("panel")
-	sbr.border_color = Color(1, 0.25, 0.2) if coche.pinchado else (Color(1, 0.7, 0.2) if gastadas > 70 else Color(0.8, 0.75, 0.6, 0.6))
+	sbr.border_color = Color(1, 0.25, 0.2) if coche.pinchado else (Color(1, 0.7, 0.2) if gastadas > 70 or coche.ruedas_dano.max() > 0.35 else Color(0.8, 0.75, 0.6, 0.6))
 	var est := ""
 	if coche.arma != "":
 		est += "%s ×%d\n" % [Datos.arma(coche.arma).get("nombre", ""), coche.municion]
@@ -252,6 +269,15 @@ func _process(_dt: float) -> void:
 	gas_barra.size = Vector2(bw * clampf(fr, 0.0, 1.0), 7 * esc)
 	gas_barra.color = Color(0.95, 0.2, 0.15) if fr < 0.2 else (Color(0.4, 0.9, 1.0) if coche.repostando else Color(0.35, 0.85, 0.35))
 	l_gasolina.label_settings.font_color = Color(1, 0.45, 0.35) if (not coche.motor_on or fr < 0.2) else Color(0.95, 0.92, 0.8)
+
+	# panel de estado: abajo en el centro, entre los mandos táctiles
+	if panel:
+		panel.coche = coche
+		panel.carrera = carrera
+		panel.con_tactil = con_tactil
+		panel.size = s
+		panel.position = Vector2.ZERO
+		rect_ruedas = panel.rect_ruedas
 
 	# avisos y cuenta atrás
 	l_aviso.text = coche.aviso
