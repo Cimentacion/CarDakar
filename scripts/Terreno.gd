@@ -20,6 +20,8 @@ var mojado := 0.0
 var material: ShaderMaterial
 var rng := RandomNumberGenerator.new()
 var semilla := 0
+var _mallas_extra: Array = []
+var fondo: MeshInstance3D           # dunas grandes del horizonte, siguen a la cámara
 var trozos := {}                   # Vector2i -> {"nodo": Node3D, "lod": int}
 
 var n_zona := FastNoiseLite.new()
@@ -171,6 +173,11 @@ void fragment() {
 	// color: grandes manchas ocre/claro, crestas más claras, caras al viento más rojizas
 	vec3 c = COLOR.rgb;
 	c *= mix(vec3(0.93, 0.9, 0.88), vec3(1.07, 1.04, 0.98), nm);
+	// zonas de arena naranja intensa (erg rojo) y otras más pálidas
+	float naranja = smoothstep(0.42, 0.66, texture(ruido, wpos.xz * 0.0023 + vec2(0.13, 0.77)).r) * (1.0 - ham * 0.7);
+	c = mix(c, c * vec3(1.22, 0.8, 0.5), naranja * 0.9);
+	float palido = smoothstep(0.6, 0.8, texture(ruido, wpos.xz * 0.0031 + vec2(0.61, 0.29)).r) * (1.0 - ham);
+	c = mix(c, c * vec3(1.06, 1.04, 1.0) + vec3(0.05), palido * 0.5);
 	c *= 0.88 + 0.16 * n + 0.06 * n2;
 	c = mix(c, c * vec3(1.08, 0.94, 0.82), smoothstep(0.92, 0.55, wnor.y) * (1.0 - ham) * 0.6);
 	c *= mix(1.0, 0.95 + 0.07 * rip, fuerza);
@@ -185,6 +192,14 @@ void fragment() {
 	c = mix(c, c * vec3(0.55, 0.5, 0.48), mojado);
 	ALBEDO = c;
 	ROUGHNESS = mix(0.95, 0.45, mojado);
+}
+// luz de la arena: crestas muy iluminadas, sotavento en sombra fría y una franja naranja saturada en el borde
+void light() {
+	float ndl = dot(NORMAL, LIGHT);
+	float luz = smoothstep(-0.05, 0.6, ndl) * 0.9;
+	vec3 borde = vec3(1.0, 0.45, 0.12) * exp(-pow((ndl - 0.08) * 6.0, 2.0)) * 0.55;
+	vec3 sombra = vec3(0.32, 0.36, 0.55) * (1.0 - luz) * 0.35;
+	DIFFUSE_LIGHT += (LIGHT_COLOR * ATTENUATION * (luz + borde) + sombra * LIGHT_COLOR) / PI;
 }
 """
 	material = ShaderMaterial.new()
@@ -201,11 +216,15 @@ void fragment() {
 	material.set_shader_parameter("eje", eje_dunas)
 	_construir_pista()
 	_construir_marcas()
+	_construir_fondo()
 	actualizar([Vector3.ZERO], 100000)
 
 
 ## Mantiene generados los trozos alrededor de los focos (cámaras). presupuesto = trozos nuevos por llamada
 func actualizar(focos: Array, presupuesto := 3) -> void:
+	if fondo and not focos.is_empty():
+		var f0: Vector3 = focos[0]
+		fondo.position = Vector3(f0.x, 0.0, f0.z)
 	var necesarios := {}
 	var r_celdas := int(ceil(RADIO / TAM_TROZO))
 	for f in focos:
@@ -364,6 +383,96 @@ func _props(raiz: Node3D, k: Vector2i, x0: float, z0: float) -> void:
 		mmi.multimesh = mm2
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		raiz.add_child(mmi)
+	# cactus, huesos, neumáticos viejos y coches abandonados (fuera de la pista)
+	if _mallas_extra.is_empty():
+		_mallas_extra = [_malla_cactus(), _malla_huesos(), _malla_neumatico(), _malla_chatarra()]
+	var cuantos_x := [int(cz.y * 4.0 + cz.z * 3.0 + cz.x * 1.2 + r.randf() * 1.5), int(r.randf() * 2.2), 1 if r.randf() < 0.25 else 0, 1 if r.randf() < 0.07 else 0]
+	for tipo in 4:
+		if cuantos_x[tipo] <= 0:
+			continue
+		var mm3 := MultiMesh.new()
+		mm3.transform_format = MultiMesh.TRANSFORM_3D
+		mm3.mesh = _mallas_extra[tipo]
+		var tr: Array = []
+		for i in cuantos_x[tipo]:
+			var x := x0 + r.randf() * TAM_TROZO
+			var z := z0 + r.randf() * TAM_TROZO
+			var q := ruta.proyectar(x, z)
+			if absf(q.y) < 14.0:
+				continue
+			var e := r.randf_range(0.7, 1.4)
+			var b := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * e)
+			if tipo == 3:
+				b = b.rotated(Vector3.FORWARD, r.randf_range(-0.3, 0.3))
+			tr.append(Transform3D(b, Vector3(x, altura(x, z) - (0.35 if tipo == 3 else 0.05), z)))
+		if tr.is_empty():
+			continue
+		mm3.instance_count = tr.size()
+		for i in tr.size():
+			mm3.set_instance_transform(i, tr[i])
+		var mmi3 := MultiMeshInstance3D.new()
+		mmi3.multimesh = mm3
+		mmi3.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if tipo in [0, 3] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi3.visibility_range_end = 380.0
+		raiz.add_child(mmi3)
+
+
+static func _malla_cactus() -> ArrayMesh:
+	var s := SurfaceTool.new()
+	s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var v := Color(0.27, 0.46, 0.22)
+	var v2 := Color(0.22, 0.4, 0.18)
+	ModeloCoche.bloque(s, Vector3(0, 1.9, 0), Vector3(0.55, 3.8, 0.55), v, 0.08, 0.08, 0.08)
+	ModeloCoche.bloque(s, Vector3(0.55, 1.6, 0), Vector3(0.6, 0.35, 0.35), v2)
+	ModeloCoche.bloque(s, Vector3(0.75, 2.3, 0), Vector3(0.35, 1.3, 0.35), v2, 0.05, 0.05, 0.05)
+	ModeloCoche.bloque(s, Vector3(-0.5, 2.2, 0), Vector3(0.5, 0.32, 0.32), v2)
+	ModeloCoche.bloque(s, Vector3(-0.68, 2.75, 0), Vector3(0.32, 1.0, 0.32), v2, 0.05, 0.05, 0.05)
+	ModeloCoche.bloque(s, Vector3(0, 3.85, 0), Vector3(0.2, 0.15, 0.2), Color(0.95, 0.75, 0.3))
+	var m := s.commit()
+	m.surface_set_material(0, ModeloCoche.mat_fijo())
+	return m
+
+
+static func _malla_huesos() -> ArrayMesh:
+	var s := SurfaceTool.new()
+	s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var h := Color(0.9, 0.86, 0.76)
+	ModeloCoche.bloque(s, Vector3(0, 0.25, 0), Vector3(0.5, 0.42, 0.6), h)
+	ModeloCoche.bloque(s, Vector3(0, 0.15, 0.42), Vector3(0.36, 0.25, 0.3), h)
+	ModeloCoche.bloque(s, Vector3(-0.12, 0.3, 0.29), Vector3(0.12, 0.12, 0.05), Color(0.1, 0.08, 0.06))
+	ModeloCoche.bloque(s, Vector3(0.12, 0.3, 0.29), Vector3(0.12, 0.12, 0.05), Color(0.1, 0.08, 0.06))
+	ModeloCoche.bloque(s, Vector3(0.6, 0.06, -0.6), Vector3(1.2, 0.1, 0.12), h)
+	ModeloCoche.bloque(s, Vector3(-0.4, 0.06, -0.9), Vector3(0.12, 0.1, 0.9), h)
+	var m := s.commit()
+	m.surface_set_material(0, ModeloCoche.mat_fijo())
+	return m
+
+
+static func _malla_neumatico() -> Mesh:
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.28
+	tm.outer_radius = 0.55
+	tm.rings = 10
+	tm.ring_segments = 6
+	var mt := StandardMaterial3D.new()
+	mt.albedo_color = Color(0.09, 0.08, 0.08)
+	mt.roughness = 1.0
+	tm.material = mt
+	return tm
+
+
+static func _malla_chatarra() -> ArrayMesh:
+	var s := SurfaceTool.new()
+	s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var oxido := Color(0.55, 0.28, 0.14)
+	var oxido2 := Color(0.42, 0.22, 0.12)
+	ModeloCoche.bloque(s, Vector3(0, 0.45, 0), Vector3(1.7, 0.7, 3.8), oxido, 0.3, 0.1)
+	ModeloCoche.bloque(s, Vector3(0, 1.05, -0.3), Vector3(1.5, 0.55, 1.8), oxido2, 0.4, 0.2, 0.1)
+	ModeloCoche.bloque(s, Vector3(0, 1.0, 0.35), Vector3(1.3, 0.4, 0.05), Color(0.1, 0.1, 0.1))
+	ModeloCoche.bloque(s, Vector3(0.9, 0.25, 1.2), Vector3(0.3, 0.6, 0.6), Color(0.1, 0.09, 0.09))
+	var m := s.commit()
+	m.surface_set_material(0, ModeloCoche.mat_fijo())
+	return m
 
 
 ## Pista marcada por las rodadas: una cinta oscura que sigue la ruta
@@ -411,6 +520,51 @@ void fragment() {
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+
+
+## Anillo de dunas grandes en el horizonte (de 520 m a 1,7 km), más allá de los trozos que se cargan.
+## Sale con el mismo material de arena, así que coge las mismas luces, naranjas y sombras.
+func _construir_fondo() -> void:
+	var n := FastNoiseLite.new()
+	n.seed = semilla + 31
+	n.frequency = 0.9
+	var segs := 160
+	var anillos := 9
+	var r0 := 520.0
+	var r1 := 1700.0
+	var verts := PackedVector3Array()
+	var cols := PackedColorArray()
+	for j in anillos:
+		var f := float(j) / (anillos - 1)
+		var r := lerpf(r0, r1, pow(f, 1.3))
+		for i in segs:
+			var a := TAU * i / segs
+			var dirv := Vector2(cos(a), sin(a))
+			var crestas := absf(n.get_noise_2d(dirv.x * 3.0 + f * 2.0, dirv.y * 3.0)) 
+			var h := (1.0 - crestas) * (25.0 + 85.0 * f) * smoothstep(0.0, 0.25, f) * (0.6 + 0.4 * n.get_noise_2d(a * 4.0, f * 6.0))
+			h = maxf(h, 0.0) - 2.0
+			verts.append(Vector3(dirv.x * r, h, dirv.y * r))
+			var tono := Color(0.78, 0.5, 0.26).lerp(Color(0.86, 0.6, 0.34), n.get_noise_2d(a * 9.0, f * 3.0) * 0.5 + 0.5)
+			cols.append(Color(tono.r, tono.g, tono.b, 0.0))
+	var idx := PackedInt32Array()
+	for j in anillos - 1:
+		for i in segs:
+			var a0 := j * segs + i
+			var a1 := j * segs + (i + 1) % segs
+			var b0 := (j + 1) * segs + i
+			var b1 := (j + 1) * segs + (i + 1) % segs
+			idx.append_array([a0, b0, a1, a1, b0, b1])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in idx:
+		st.set_color(cols[k])
+		st.add_vertex(verts[k])
+	st.generate_normals()
+	fondo = MeshInstance3D.new()
+	fondo.mesh = st.commit()
+	fondo.material_override = material
+	fondo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(fondo)
 
 
 ## Banderas cada 100 m a los dos lados de la ruta

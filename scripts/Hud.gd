@@ -49,8 +49,28 @@ shader_type canvas_item;
 uniform sampler2D pantalla : hint_screen_texture, filter_linear;
 uniform float grano = 0.05;
 uniform vec3 tinte = vec3(1.05, 1.0, 0.9);
+uniform float horizonte = 0.4;     // altura del horizonte en pantalla (0 arriba, 1 abajo)
+uniform float desenfoque = 1.0;
 void fragment() {
-	vec3 c = texture(pantalla, SCREEN_UV).rgb * tinte;
+	// desenfoque de distancia: lo que queda cerca del horizonte (lo lejano) se difumina
+	float dy = UV.y - horizonte;
+	float w = dy > 0.0 ? 1.0 - smoothstep(0.0, 0.2, dy) : 1.0 - smoothstep(0.0, 0.08, -dy);
+	w = w * w * desenfoque;
+	vec3 c = texture(pantalla, SCREEN_UV).rgb;
+	if (w > 0.02) {
+		vec2 px = SCREEN_PIXEL_SIZE * (1.0 + 6.0 * w);
+		vec3 acc = c * 0.2;
+		acc += texture(pantalla, SCREEN_UV + vec2(px.x, 0.0)).rgb * 0.1;
+		acc += texture(pantalla, SCREEN_UV - vec2(px.x, 0.0)).rgb * 0.1;
+		acc += texture(pantalla, SCREEN_UV + vec2(0.0, px.y)).rgb * 0.1;
+		acc += texture(pantalla, SCREEN_UV - vec2(0.0, px.y)).rgb * 0.1;
+		acc += texture(pantalla, SCREEN_UV + px).rgb * 0.1;
+		acc += texture(pantalla, SCREEN_UV - px).rgb * 0.1;
+		acc += texture(pantalla, SCREEN_UV + vec2(px.x, -px.y)).rgb * 0.1;
+		acc += texture(pantalla, SCREEN_UV + vec2(-px.x, px.y)).rgb * 0.1;
+		c = mix(c, acc, clamp(w * 1.6, 0.0, 1.0));
+	}
+	c *= tinte;
 	vec2 uv = UV - 0.5;
 	float vig = 1.0 - dot(uv, uv) * 0.85;
 	float g = fract(sin(dot(UV * 917.0 + vec2(TIME * 37.0, TIME * 11.0), vec2(12.9898, 78.233))) * 43758.5453);
@@ -269,6 +289,17 @@ func _process(_dt: float) -> void:
 	gas_barra.size = Vector2(bw * clampf(fr, 0.0, 1.0), 7 * esc)
 	gas_barra.color = Color(0.95, 0.2, 0.15) if fr < 0.2 else (Color(0.4, 0.9, 1.0) if coche.repostando else Color(0.35, 0.85, 0.35))
 	l_gasolina.label_settings.font_color = Color(1, 0.45, 0.35) if (not coche.motor_on or fr < 0.2) else Color(0.95, 0.92, 0.8)
+
+	# altura del horizonte en pantalla para el desenfoque de distancia
+	if camara and post and post.material:
+		var fwd := -camara.global_basis.z
+		fwd.y = 0.0
+		if fwd.length() > 0.01:
+			var lejos := camara.global_position + fwd.normalized() * 900.0
+			lejos.y = camara.global_position.y - 8.0
+			if not camara.is_position_behind(lejos):
+				var sp := camara.unproject_position(lejos)
+				(post.material as ShaderMaterial).set_shader_parameter("horizonte", clampf(sp.y / maxf(1.0, s.y), 0.0, 1.0))
 
 	# panel de estado: abajo en el centro, entre los mandos táctiles
 	if panel:

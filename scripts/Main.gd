@@ -926,7 +926,7 @@ func _crear_vistas(indices: Array, n: int) -> void:
 		cont.add_child(sv)
 		var cam := Camera3D.new()
 		cam.fov = 70.0
-		cam.far = 650.0
+		cam.far = 1900.0
 		cam.near = 0.15
 		cam.cull_mask = 0x3FF | (1 << (10 + i)) | Carrera.CAPAS_HUMANOS
 		sv.add_child(cam)

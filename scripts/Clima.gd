@@ -125,7 +125,7 @@ func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 	add_child(we)
 
 	sol = DirectionalLight3D.new()
-	sol.rotation = Vector3(deg_to_rad(-38), rng.randf() * TAU, 0)
+	sol.rotation = Vector3(deg_to_rad(-27), rng.randf() * TAU, 0)   # sol bajo: sombras largas en las dunas
 	sol.shadow_enabled = sombras
 	sol.directional_shadow_max_distance = 45.0
 	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -133,7 +133,7 @@ func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 
 	match tipo:
 		Tipo.DESPEJADO:
-			_cielo(Color(0.08, 0.27, 0.7), Color(0.72, 0.84, 0.95), Color(1.0, 0.92, 0.8), 0.9, Color(0.68, 0.78, 0.9), 0.0012,
+			_cielo(Color(0.08, 0.27, 0.7), Color(0.72, 0.84, 0.95), Color(1.0, 0.88, 0.72), 0.95, Color(0.86, 0.74, 0.62), 0.00055,
 				Color(0.3, 0.55, 0.9), Color(0.96, 0.88, 0.74), 0.35)
 			fuerza_base = 1.5
 			amplitud_racha = 1.5
