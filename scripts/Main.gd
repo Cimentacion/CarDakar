@@ -1069,10 +1069,18 @@ func _crear_vistas(indices: Array, n: int) -> void:
 		sv.scaling_3d_scale = ((0.7 if movil else 1.0) if n <= 2 else (0.6 if movil else 0.8)) * (0.8 if Datos.graficos_bajos else 1.0)
 		# antialiasing: en las GPU de móvil el MSAA x2 es casi gratis y quita los dientes de sierra
 		sv.msaa_3d = Viewport.MSAA_2X if (movil or n > 2) else Viewport.MSAA_4X
+		if Datos.compatible:
+			# lo más básico: sin MSAA ni reescalado (en algunas gráficas el búfer intermedio sale gris)
+			sv.msaa_3d = Viewport.MSAA_DISABLED
+			sv.scaling_3d_scale = 1.0
+			sv.use_hdr_2d = false
 		cont.add_child(sv)
 		var cam := Camera3D.new()
 		cam.fov = 70.0
 		cam.far = 1900.0
+		if Datos.compatible:
+			cam.near = 0.15        # más precisión de profundidad en móviles con búfer de 16 bits
+			cam.far = 1200.0
 		cam.near = 0.15
 		cam.cull_mask = 0x3FF | (1 << (10 + i)) | Carrera.CAPAS_HUMANOS
 		sv.add_child(cam)

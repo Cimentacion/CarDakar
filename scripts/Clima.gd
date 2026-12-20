@@ -192,6 +192,12 @@ func _cielo(arriba: Color, horizonte: Color, luz: Color, energia: float, niebla:
 		cielo_simple.sky_horizon_color = horizonte
 		cielo_simple.ground_horizon_color = horizonte
 		cielo_simple.ground_bottom_color = niebla.darkened(0.25)
+		# fondo de color liso y luz ambiente fija: no depende de pintar el cielo
+		entorno.background_mode = Environment.BG_COLOR
+		entorno.background_color = arriba.lerp(horizonte, 0.45)
+		entorno.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		entorno.ambient_light_color = arriba.lerp(horizonte, 0.5).lerp(Color.WHITE, 0.3)
+		entorno.ambient_light_energy = 0.45
 	else:
 		cielo.set_shader_parameter("cenit", arriba)
 		cielo.set_shader_parameter("medio", medio)
@@ -204,6 +210,12 @@ func _cielo(arriba: Color, horizonte: Color, luz: Color, energia: float, niebla:
 	sol.light_energy = energia
 	entorno.fog_light_color = niebla
 	entorno.fog_density = densidad
+	if Datos.compatible:
+		# sin niebla, sin ajustes de color ni tonemap: en algunas gráficas lo dejaban todo color niebla
+		entorno.fog_enabled = false
+		entorno.adjustment_enabled = false
+		entorno.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+		entorno.tonemap_exposure = 1.0
 
 
 func nombre() -> String:
