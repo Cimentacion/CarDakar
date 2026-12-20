@@ -23,7 +23,8 @@ var online_ok := true
 var online_txt := ""
 var invitacion := ""            # código de sala encontrado en el portapapeles
 var update_txt := ""            # "" = nada; si no, texto del botón de actualizar
-var update_estado := "buscando" # buscando · aldia · nueva · error
+var update_estado := "buscando" # buscando · bajando · aldia · nueva · error
+var descarga := 0.0
 var tactil := false
 
 var e := 1.0
@@ -156,9 +157,14 @@ func _draw() -> void:
 
 	# versión y actualización (arriba a la derecha)
 	var r_v := Rect2(cx, 22.0 * e, S.x - m - cx, 56.0 * e)
-	if update_estado == "nueva":
+	if update_estado == "bajando":
+		_panel(r_v)
+		var pr := clampf(descarga, 0.0, 1.0)
+		draw_rect(Rect2(r_v.position + Vector2(10, 40) * e, Vector2((r_v.size.x - 20.0 * e) * pr, 6.0 * e)), VERDE)
+		_txt(update_txt + ("  %d %%" % int(pr * 100.0) if pr > 0.0 else ""), r_v.position + Vector2(14, 28) * e, 15, CREMA, r_v.size.x - 28.0 * e, fuente_b)
+	elif update_estado == "nueva":
 		var pul := 0.5 + 0.5 * sin(_t * 4.0)
-		_boton("actualizar", r_v, VERDE.lerp(Color(0.5, 1, 0.5), pul * 0.3), Color(0.1, 0.45, 0.2), update_txt, "toca para descargar · la partida se guarda", 18)
+		_boton("actualizar", r_v, VERDE.lerp(Color(0.5, 1, 0.5), pul * 0.3), Color(0.1, 0.45, 0.2), update_txt, ("se aplica al volver a abrir el juego" if update_txt.contains("LISTA") else "toca para descargar · la partida se guarda"), 18)
 	else:
 		_panel(r_v)
 		var vt: String = {"buscando": "buscando actualizaciones…", "aldia": "estás en la última versión", "error": "sin conexión para buscar versiones"}.get(update_estado, "")

@@ -419,6 +419,7 @@ func _physics_process(dt: float) -> void:
 	for hc: CocheSim in jugadores_coches:
 		focos_h.append(hc.pos)
 	for c: CocheSim in coches:
+		var movido := false
 		if c.remoto:
 			c.seguir_red(dt)
 		else:
@@ -431,13 +432,16 @@ func _physics_process(dt: float) -> void:
 					for f: Vector3 in focos_h:
 						dmin = minf(dmin, c.pos.distance_squared_to(f))
 					if dmin > 450.0 * 450.0:
-						cada = 6
+						cada = 8
 					elif dmin > 160.0 * 160.0:
-						cada = 4
+						cada = 5
+					elif dmin > 60.0 * 60.0:
+						cada = 3
 			c.dt_acum += dt
 			if cada == 1 or (_tick + c.id) % cada == 0:
 				c.paso(c.dt_acum, terreno, v, clima.mult_agarre)
 				c.dt_acum = 0.0
+				movido = true
 			locales.append(c)
 			if corriendo and c.rotura_t > 0.0:
 				c.rotura_t -= dt
@@ -451,7 +455,8 @@ func _physics_process(dt: float) -> void:
 						armas.crear(d)
 					else:
 						pide_disparo.emit(d)
-		_ruta(c)
+		if c.remoto or c.es_jugador or movido:
+			_ruta(c)
 	_choques()
 	var lider := 0.0
 	for c: CocheSim in jugadores_coches:

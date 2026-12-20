@@ -119,7 +119,7 @@ func _ready() -> void:
 	var sh := Shader.new()
 	sh.code = SHADER_FONDO
 	var mat := ShaderMaterial.new()
-	mat.shader = sh
+	mat.shader = Datos.cache_shader(sh)
 	fondo.material = mat
 	add_child(fondo)
 	lienzo = Control.new()
@@ -1433,7 +1433,11 @@ func _pintar_telemetria(R: Rect2, cfg: Dictionary, it: Dictionary, t: Dictionary
 				_txt(vn, Vector2(xv, dr.position.y + 36.0 * e), 13, VERDE if mejor else ROJO, hueco, HORIZONTAL_ALIGNMENT_LEFT, true, 1)
 			else:
 				_txt(vn, Vector2(dr.position.x, dr.position.y + 15.0 * e), 11, VERDE if mejor else ROJO, dr.size.x - 6.0 * e, HORIZONTAL_ALIGNMENT_RIGHT)
-	y += dh + 10.0 * e
+	y += dh + 4.0 * e
+	if bool(t.get("limita_caja", false)):
+		_txt("La CAJA DE CAMBIOS frena tu punta: súbela en TRANSMISIÓN (el motor ya da para más)", Vector2(x, y + 11.0 * e), 11, Color(1.0, 0.72, 0.25), w)
+		y += 16.0 * e
+	y += 6.0 * e
 
 	# reparto del alto restante
 	var alto_boton := 46.0 * e

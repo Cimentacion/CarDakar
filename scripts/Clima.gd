@@ -106,7 +106,7 @@ func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 	cielo = ShaderMaterial.new()
 	var sh_cielo := Shader.new()
 	sh_cielo.code = SHADER_CIELO
-	cielo.shader = sh_cielo
+	cielo.shader = Datos.cache_shader(sh_cielo)
 	var sky := Sky.new()
 	sky.sky_material = cielo
 	entorno.background_mode = Environment.BG_SKY
@@ -328,7 +328,7 @@ void fragment(){
 }
 """
 	var m := ShaderMaterial.new()
-	m.shader = sh
+	m.shader = Datos.cache_shader(sh)
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.add_child(mi)

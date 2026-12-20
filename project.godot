@@ -5,7 +5,7 @@ config_version=5
 
 config/name="Polvo y Chatarra"
 config/description="Rally cutre por el desierto a pantalla partida, hasta 4 jugadores y 100 coches."
-run/main_scene="res://escenas/Main.tscn"
+run/main_scene="res://escenas/Arranque.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://icon.svg"
 

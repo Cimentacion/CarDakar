@@ -344,6 +344,28 @@ func zonas(zw: Vector4) -> Vector4:
 	return zw.lerp(obj, b_peso)
 
 
+var _cajas_puente: Array = []
+
+
+## Rápido: ¿está (x, z) en la caja de algún puente? (para no evaluar tramos en cada consulta de altura)
+func cerca_de_puente(x: float, z: float) -> bool:
+	if _cajas_puente.is_empty() and not lista.is_empty():
+		_cajas_puente.append(Rect2())   # marca de "ya calculadas"
+		for tr: Dictionary in lista:
+			if int(tr["tipo"]) == ACANTILADO:
+				var hw: float = tr["ancho"] * 0.5 + 8.0
+				var a_c: float = float(tr["ac"]) + float(tr["lp"]) * float(tr["sesgo"])
+				var r := Rect2(ruta.punto(a_c - hw, float(tr["lp"])), Vector2.ZERO)
+				for d in [-hw, 0.0, hw]:
+					for la in [-7.0, 7.0]:
+						r = r.expand(ruta.punto(a_c + d, float(tr["lp"]) + la))
+				_cajas_puente.append(r.grow(4.0))
+	for i in range(1, _cajas_puente.size()):
+		if (_cajas_puente[i] as Rect2).has_point(Vector2(x, z)):
+			return true
+	return false
+
+
 ## Altura del puente de piedra (para la física), o -INF si (x, z) no está encima
 func puente(x: float, z: float) -> float:
 	evaluar(x, z)

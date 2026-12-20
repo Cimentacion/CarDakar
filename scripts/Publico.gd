@@ -182,7 +182,7 @@ void fragment() {
 }
 """
 	var m := ShaderMaterial.new()
-	m.shader = sh
+	m.shader = Datos.cache_shader(sh)
 	return m
 
 

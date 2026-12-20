@@ -54,6 +54,11 @@ jobs:
           sed -i "s/^const VERSION := .*/const VERSION := $V/" scripts/Main.gd
           sed -i "s/^version\/code=.*/version\/code=$V/; s/^version\/name=.*/version\/name=\"$V.0\"/" export_presets.cfg
           grep -n "const VERSION" scripts/Main.gd
+          # huella de lo que un parche (.pck) no puede cambiar: si cambia, hace falta APK nuevo
+          FIRMA=$( (grep -rh "^class_name" scripts | sort; sed -n '/^\[autoload\]/,/^\[/p' project.godot; grep -h "^permissions" export_presets.cfg; find webrtc -type f | sort; cat scripts/Arranque.gd | grep -v "^const VERSION_APK\|^const FIRMA_APK") | sha1sum | cut -c1-12)
+          echo "FIRMA=$FIRMA" >> "$GITHUB_ENV"
+          sed -i "s/^const VERSION_APK := .*/const VERSION_APK := $V/; s/^const FIRMA_APK := .*/const FIRMA_APK := \"$FIRMA\"/" scripts/Arranque.gd
+          grep -n "^const" scripts/Arranque.gd
       - name: Exportar APK y Windows
         run: |
           G=~/godot/Godot_v4.8-stable_linux.x86_64
@@ -62,6 +67,9 @@ jobs:
           $G --headless --path . --export-debug "Android" "$PWD/build/PolvoYChatarra.apk"
           $G --headless --path . --export-release "Windows" "$PWD/build/win/PolvoYChatarra.exe"
           test -s build/PolvoYChatarra.apk
+          # el juego entero en un .pck: los móviles con un APK compatible se actualizan solo con esto
+          $G --headless --path . --export-pack "Android" "$PWD/build/polvo.pck"
+          test -s build/polvo.pck
           # firma también con el esquema antiguo (v1) para instaladores y gestores de archivos quisquillosos
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/apksigner" sign --ks firma/polvo.keystore --ks-pass pass:android --ks-key-alias androiddebugkey \
@@ -83,7 +91,9 @@ jobs:
           body: |
             Compilado automáticamente desde main (build ${{ github.run_number }}).
             Se instala encima de la anterior sin perder la partida.
+            firma: ${{ env.FIRMA }}
           files: |
             build/PolvoYChatarra.apk
             build/PolvoYChatarra_Windows.zip
+            build/polvo.pck
           make_latest: true

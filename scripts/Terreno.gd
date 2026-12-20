@@ -26,6 +26,7 @@ var rng := RandomNumberGenerator.new()
 var semilla := 0
 var _mallas_extra: Array = []
 var fondo: MeshInstance3D           # dunas grandes del horizonte, siguen a la cámara
+var _alturas := {}                 # Vector2i -> alturas de la malla del trozo (para la física)
 var trozos := {}                   # Vector2i -> {"nodo": Node3D, "lod": int}
 
 var n_zona := FastNoiseLite.new()
@@ -112,14 +113,44 @@ func _altura_con(x: float, z: float, zw: Vector4) -> float:
 
 
 func altura(x: float, z: float) -> float:
-	var h := _altura_con(x, z, zonas(x, z))
-	return maxf(h, tramos.puente(x, z))
+	# rápido: la altura ya calculada de la malla del trozo (los mismos triángulos que se ven)
+	var k := Vector2i(int(floor(x / TAM_TROZO)), int(floor(z / TAM_TROZO)))
+	var a = _alturas.get(k)
+	var h: float
+	if a != null:
+		var arr: PackedFloat32Array = a
+		var n := int(round(sqrt(float(arr.size()))))
+		var paso := TAM_TROZO / (n - 1)
+		var fx := (x - k.x * TAM_TROZO) / paso
+		var fz := (z - k.y * TAM_TROZO) / paso
+		var ix := clampi(int(fx), 0, n - 2)
+		var iz := clampi(int(fz), 0, n - 2)
+		fx -= ix
+		fz -= iz
+		var ha := arr[iz * n + ix]
+		var hb := arr[iz * n + ix + 1]
+		var hc := arr[(iz + 1) * n + ix]
+		if fx + fz <= 1.0:
+			h = ha + (hb - ha) * fx + (hc - ha) * fz
+		else:
+			var hd := arr[(iz + 1) * n + ix + 1]
+			h = hd + (hc - hd) * (1.0 - fx) + (hb - hd) * (1.0 - fz)
+	else:
+		h = _altura_con(x, z, zonas(x, z))
+	if tramos.cerca_de_puente(x, z):
+		h = maxf(h, tramos.puente(x, z))
+	return h
 
 
 ## Vector4(altura, blandura 0..1, agarre del suelo, rugosidad)
 func muestra(x: float, z: float) -> Vector4:
 	var zw := zonas(x, z)
-	var h := _altura_con(x, z, zw)
+	# la altura sale de la malla (igual que altura()); del tramo solo hace falta saber lo blando que es
+	if tramos.b_peso > 0.0:
+		tramos.altura(x, z, 0.0)
+	else:
+		tramos.b_blanda = -1.0
+	var h := altura(x, z)
 	var bl := clampf(n_blanda.get_noise_2d(x, z) * 1.5 + 0.35, 0.0, 1.0)
 	var s := zw.x * bl * 0.85 + zw.y * 0.03 + zw.z * 0.95 + zw.w * 0.08
 	s *= 1.0 - mojado * 0.55
@@ -134,9 +165,8 @@ func muestra(x: float, z: float) -> Vector4:
 			s = 0.8
 			mu = 0.75
 			rug = 0.2
-	var hp := tramos.puente(x, z)
-	if hp > h:
-		h = hp
+	var hp := tramos.puente(x, z) if tramos.cerca_de_puente(x, z) else -INF
+	if hp >= h - 0.01:
 		s = 0.02
 		rug = 0.35
 		mu = 1.0
@@ -319,7 +349,7 @@ void light() {
 }
 """
 	material = ShaderMaterial.new()
-	material.shader = sh
+	material.shader = Datos.cache_shader(sh)
 	var nt := NoiseTexture2D.new()
 	nt.width = 256
 	nt.height = 256
@@ -330,7 +360,8 @@ void light() {
 	material.set_shader_parameter("ruido", nt)
 	material.set_shader_parameter("mojado", mojado)
 	material.set_shader_parameter("eje", eje_dunas)
-	material.set_shader_parameter("baja", calidad_baja)
+	# en el móvil siempre el camino ligero del shader (roca en un plano, sin relieve de rizos ni grano)
+	material.set_shader_parameter("baja", calidad_baja or OS.has_feature("mobile"))
 	for nom in ["arena", "tierra", "roca", "pared", "estratos"]:
 		material.set_shader_parameter("tex_" + nom, load("res://texturas/%s.png" % nom))
 	_construir_marcas()
@@ -364,6 +395,7 @@ func actualizar(focos: Array, presupuesto := 3) -> void:
 		if not necesarios.has(k):
 			trozos[k]["nodo"].queue_free()
 			trozos.erase(k)
+			_alturas.erase(k)
 	# construir los que faltan, primero los más cercanos
 	var pendientes: Array = []
 	for k in necesarios.keys():
@@ -519,6 +551,12 @@ func _trozo(k: Vector2i, lod: int) -> Node3D:
 	if lod == 0:
 		_props(raiz, k, x0, z0)
 	add_child(raiz)
+	var alt := PackedFloat32Array()
+	alt.resize(n * n)
+	for jz in n:
+		for ix in n:
+			alt[jz * n + ix] = hs[(jz + 1) * w + (ix + 1)]
+	_alturas[k] = alt
 	return raiz
 
 
@@ -729,7 +767,7 @@ void fragment() {
 }
 """
 	var mat := ShaderMaterial.new()
-	mat.shader = sh
+	mat.shader = Datos.cache_shader(sh)
 	mat.render_priority = -1
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
@@ -859,7 +897,7 @@ void fragment() {
 }
 """
 	var mat := ShaderMaterial.new()
-	mat.shader = sh
+	mat.shader = Datos.cache_shader(sh)
 	mat.set_shader_parameter("ruido", material.get_shader_parameter("ruido"))
 	var mi := MeshInstance3D.new()
 	mi.mesh = m

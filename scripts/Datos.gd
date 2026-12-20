@@ -762,11 +762,15 @@ func stats(cfg: Dictionary) -> Dictionary:
 	var hp: float = pot["hp"]
 	var top_caja: float = VEL_CAJA[int(niv["caja"])] / 3.6 * float(lx["top_x"])
 	var top_pot := velocidad_tope(hp, cda, masa + 40.0)
+	# la potencia que sobra estira la caja (pasando de vueltas): hasta un 25 % más de punta
+	var caja_base := top_caja
+	top_caja *= 1.0 + 0.25 * clampf(top_pot / maxf(0.1, top_caja) - 1.0, 0.0, 1.0)
 	var su := float(niv["suspension"]) + float(lx["susp"])
 	var di := float(niv["direccion"])
 	return {
 		"carroceria": cfg["carroceria"], "masa_kg": masa, "hp": hp, "cda": cda,
 		"top_caja": top_caja, "top": minf(top_caja, top_pot), "top_kmh": minf(top_caja, top_pot) * 3.6,
+		"limita_caja": top_pot > caja_base * 1.25 + 0.5,
 		"marchas": int(niv["caja"]) + 1,
 		"grip_duro": float(r["duro"]) * float(lx["duro_x"]), "grip_arena": float(r["arena"]) * float(lx["arena_x"]),
 		"arena": float(car["arena"]) * (1.0 - 0.12 * float(niv["diferencial"])) * float(lx["atasco_x"]),
@@ -890,7 +894,7 @@ func telemetria(cfg: Dictionary) -> Dictionary:
 	var k_masa := sqrt(masa / 1000.0)
 	var fondo := (0.012 + float(st["consumo"])) * k_masa
 	var medio := (0.012 + float(st["consumo"]) * 0.5) * k_masa
-	return {"marchas": marchas, "t100": t100, "t50": t50, "t90": t90, "v90": v90 * 3.6, "top_kmh": float(st["top_kmh"]), "hp": hp, "par": par_max,
+	return {"marchas": marchas, "t100": t100, "t50": t50, "t90": t90, "v90": v90 * 3.6, "top_kmh": float(st["top_kmh"]), "limita_caja": bool(st.get("limita_caja", false)), "hp": hp, "par": par_max,
 		"rpm_max": rpm_pico * 1.15, "rpm_min": rpm_pico * 0.12, "curva_cv": curva_cv, "curva_nm": curva_nm,
 		"masa": masa, "litros": litros, "deposito": float(st["deposito"]), "fondo": fondo, "medio": medio,
 		"autonomia": litros / maxf(0.001, fondo), "riesgo": float(st["riesgo"]), "mezcla": float(st["mezcla"])}
@@ -933,6 +937,20 @@ func desbloqueado(ranura: Dictionary, e: Dictionary) -> bool:
 
 
 # ------------------------------------------------------------------ guardado
+
+# ------------------------------------------------------------------ caché de shaders
+## Los shaders se crean con el mismo código en cada carrera: si se reutiliza el mismo recurso,
+## el móvil no tiene que volver a compilarlo (eso era gran parte de la espera de "Generando desierto")
+var _shaders := {}
+
+
+func cache_shader(sh: Shader) -> Shader:
+	var k := sh.code.hash()
+	if _shaders.has(k):
+		return _shaders[k]
+	_shaders[k] = sh
+	return sh
+
 
 # ------------------------------------------------------------------ ajustes (no van en la partida)
 

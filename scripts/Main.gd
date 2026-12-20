@@ -414,6 +414,16 @@ func _comprobar_actualizacion(n := 0) -> void:
 				menu_ui.update_estado = "aldia"
 			return
 		var android := OS.has_feature("android")
+		# ¿vale un parche (solo el .pck) para el APK que tengo? Entonces se baja solo, sin reinstalar
+		var fm := RegEx.new()
+		fm.compile("firma:\\s*([0-9a-f]+)")
+		var mf := fm.search(str(d.get("body", "")))
+		var firma_rel := mf.get_string(1) if mf else ""
+		if android and firma_rel != "" and firma_rel == str(Engine.get_meta("firma_apk", "")):
+			for a2 in d.get("assets", []):
+				if str(a2.get("name", "")).to_lower().ends_with(".pck"):
+					_bajar_parche(str(a2.get("browser_download_url", "")), int(m.get_string(1)), firma_rel)
+					return
 		_url_descarga = ""
 		for a in d.get("assets", []):
 			var nom := str(a.get("name", "")).to_lower()
@@ -428,9 +438,60 @@ func _comprobar_actualizacion(n := 0) -> void:
 	h.request(URLS_RELEASE[n], ["Accept: application/vnd.github+json", "User-Agent: PolvoYChatarra"])
 
 
+var _parche_http: HTTPRequest
+
+
+func _bajar_parche(url: String, version: int, firma: String) -> void:
+	if _parche_http:
+		return
+	var cf := ConfigFile.new()
+	if cf.load("user://parche.cfg") == OK and int(cf.get_value("parche", "version", 0)) >= version and FileAccess.file_exists("user://parche.pck"):
+		_parche_listo(version)
+		return
+	_parche_http = HTTPRequest.new()
+	_parche_http.download_file = "user://parche_bajando.pck"
+	_parche_http.timeout = 600.0
+	add_child(_parche_http)
+	if menu_ui:
+		menu_ui.update_estado = "bajando"
+		menu_ui.update_txt = "BAJANDO v%d…" % version
+	_parche_http.request_completed.connect(func(res: int, cod: int, _c, _b):
+		_parche_http.queue_free()
+		_parche_http = null
+		var ruta := ProjectSettings.globalize_path("user://parche_bajando.pck")
+		if res == HTTPRequest.RESULT_SUCCESS and cod == 200 and FileAccess.file_exists("user://parche_bajando.pck"):
+			var fin := ProjectSettings.globalize_path("user://parche.pck")
+			DirAccess.remove_absolute(fin)
+			DirAccess.rename_absolute(ruta, fin)
+			var cf2 := ConfigFile.new()
+			cf2.set_value("parche", "version", version)
+			cf2.set_value("parche", "firma", firma)
+			cf2.save("user://parche.cfg")
+			_parche_listo(version)
+		else:
+			DirAccess.remove_absolute(ruta)
+			if menu_ui:
+				menu_ui.update_estado = "error")
+	_parche_http.request(url)
+
+
+func _parche_listo(version: int) -> void:
+	_url_descarga = ""
+	if menu_ui:
+		menu_ui.update_estado = "nueva"
+		menu_ui.update_txt = "v%d LISTA · CERRAR Y ABRIR" % version
+	_parche_preparado = true
+
+
+var _parche_preparado := false
+
+
 ## Descarga la versión nueva con el navegador del móvil: al terminar, se toca la notificación de descarga
 ## y Android la instala encima (la partida se conserva). Es lo único que funciona en todos los Android.
 func _actualizar() -> void:
+	if _parche_preparado:
+		get_tree().quit()     # al volver a abrir, el arranque carga el parche
+		return
 	if _url_descarga == "":
 		_comprobar_actualizacion()
 		return
@@ -1081,6 +1142,8 @@ func _colocar_vistas() -> void:
 
 func _process(dt: float) -> void:
 	_maquetar()
+	if menu_ui and _parche_http and _parche_http.get_body_size() > 0:
+		menu_ui.descarga = float(_parche_http.get_downloaded_bytes()) / float(_parche_http.get_body_size())
 	if menu_ui and estado == Estado.MENU and l_online.text != _ultimo_online:
 		_ultimo_online = l_online.text
 		menu_ui.online_txt = l_online.text

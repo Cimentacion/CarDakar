@@ -51,7 +51,7 @@ func construir(terreno: Terreno, lista_coches: Array, cl: Clima) -> void:
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = _mm
 	_mat = ShaderMaterial.new()
-	_mat.shader = _shader()
+	_mat.shader = Datos.cache_shader(_shader())
 	mi.material_override = _mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(mi)
