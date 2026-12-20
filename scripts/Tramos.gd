@@ -284,9 +284,16 @@ func altura(x: float, z: float, h: float) -> float:
 			var l2 := -signf(float(tr["amp1"])) * float(tr["amp2"]) * (0.55 + 0.45 * sin(TAU * k * 0.7 + float(tr["f2"])))
 			var dp := minf(absf(l), minf(absf(l - l1), absf(l - l2)))
 			var mascara := smoothstep(9.0, 60.0, dp)
-			var r1 := 1.0 - absf(n_monte.get_noise_2d(x, z))
-			var r2 := 1.0 - absf(n_monte2.get_noise_2d(x, z))
-			var monte := (r1 * r1 * 0.72 + r2 * r2 * 0.28) * float(tr["monte"]) * pow(mascara, 1.3)
+			# macizos con faldas suaves; las crestas (y los barrancos) solo en lo alto, retorcidas
+			var wx := x + n_borde.get_noise_2d(x * 0.5, z * 0.5) * 40.0
+			var wz := z + n_borde.get_noise_2d(z * 0.5 + 50.0, x * 0.5) * 40.0
+			var masa := clampf(n_monte.get_noise_2d(wx * 0.6, wz * 0.6) * 0.6 + 0.55, 0.0, 1.0)
+			masa = masa * masa * (3.0 - 2.0 * masa)
+			var cresta := 1.0 - absf(n_monte2.get_noise_2d(wx, wz))
+			cresta = cresta * cresta
+			var barranco := absf(n_monte.get_noise_2d(wx * 2.6, wz * 2.6))
+			var monte := float(tr["monte"]) * pow(mascara, 1.4) * (0.62 * masa + 0.38 * cresta * masa * masa) * (0.8 + 0.2 * barranco)
+			monte += n_borde.get_noise_2d(x * 1.7, z * 1.7) * 2.5 * mascara
 			var hm := subida + monte + n_det.get_noise_2d(x, z) * 0.3
 			b_roca = smoothstep(0.06, 0.32, mascara)
 			b_blanda = lerpf(0.04, 0.2, mascara)

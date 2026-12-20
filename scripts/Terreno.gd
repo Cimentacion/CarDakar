@@ -365,7 +365,7 @@ func actualizar(focos: Array, presupuesto := 3) -> void:
 
 
 func _trozo(k: Vector2i, lod: int) -> Node3D:
-	var celdas := 16 if lod == 0 else 6
+	var celdas := 16 if lod == 0 else 9
 	var x0 := k.x * TAM_TROZO
 	var z0 := k.y * TAM_TROZO
 	var paso := TAM_TROZO / celdas
