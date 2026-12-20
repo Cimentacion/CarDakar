@@ -922,7 +922,7 @@ func _pintar() -> void:
 	# ---- columnas
 	var cw := 186.0 * e
 	var resto := s.x - cw - 3.0 * m
-	var spw := clampf(resto * 0.4, 300.0 * e, 440.0 * e)
+	var spw := clampf(resto * 0.46, 330.0 * e, 540.0 * e)
 	var cwid := resto - spw - m
 	if cwid < 330.0 * e:
 		spw = 0.0
@@ -1385,22 +1385,12 @@ func _pintar_barras(rb: Rect2, cfg: Dictionary, previa: Dictionary) -> void:
 
 func _pintar_telemetria(R: Rect2, cfg: Dictionary, it: Dictionary, t: Dictionary, tn: Dictionary) -> void:
 	var hay_n := not tn.is_empty()
-	# vitrina con el coche (hueco del fondo)
-	var vh := clampf(R.size.y * 0.2, 64.0 * e, 128.0 * e)
-	vitrina = Rect2(R.position, Vector2(R.size.x, vh))
-	_grad_v(Rect2(vitrina.position.x, vitrina.end.y - 30.0 * e, vitrina.size.x, 30.0 * e), Color(0, 0, 0, 0), Color(0, 0, 0, 0.55))
-	_caja(vitrina, Color(0, 0, 0, 0), Color(TEAL.r, TEAL.g, TEAL.b, 0.45), 12.0, 1.5)
-	var car := Datos.carroceria(cfg["carroceria"])
-	_txt("%s · %s" % [car["nombre"], Datos.motor(cfg["motor"])["nombre"]], Vector2(vitrina.position.x + 10.0 * e, vitrina.end.y - 9.0 * e), 14, Color.WHITE, vitrina.size.x - 20.0 * e)
-	if carrera and not mercado.is_empty():
-		var linea := str(mercado[int(_t / 3.0) % mercado.size()])
-		_txt(linea, Vector2(vitrina.position.x + 10.0 * e, vitrina.position.y + 18.0 * e), 12, Color(1, 0.9, 0.6), vitrina.size.x - 20.0 * e)
-
-	var P := Rect2(R.position.x, vitrina.end.y + 6.0 * e, R.size.x, R.end.y - vitrina.end.y - 6.0 * e)
+	# sin vitrina: toda la columna para las estadísticas
+	vitrina = Rect2()
+	var P := R
 	_sombra(P, 12.0)
 	_caja(P, Color(0.035, 0.05, 0.065, 0.92), Color(TEAL.r, TEAL.g, TEAL.b, 0.18), 6.0)
 	_esquinas(P, Color(TEAL.r, TEAL.g, TEAL.b, 0.7), 12.0)
-	_esquinas(vitrina, Color(TEAL.r, TEAL.g, TEAL.b, 0.9), 14.0)
 	var x := P.position.x + 12.0 * e
 	var w := P.size.x - 24.0 * e
 	var y := P.position.y + 8.0 * e

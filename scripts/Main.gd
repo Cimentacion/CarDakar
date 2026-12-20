@@ -467,7 +467,7 @@ func _nueva_carrera(semilla: int, tipo: int, jugadores: Array, demo: bool, rival
 		carrera = null
 	_limpiar_vistas()
 	carrera = Carrera.new()
-	carrera.n_coches = _n_coches_red if (modo == "cliente" and not demo) else Datos.n_coches()
+	carrera.n_coches = 24 if demo else (_n_coches_red if modo == "cliente" else Datos.n_coches())
 	add_child(carrera)
 	var rol := "local" if demo else modo
 	carrera.preparar(semilla, tipo, jugadores, demo, rol, rivales, mi_indice if modo != "local" else 0)

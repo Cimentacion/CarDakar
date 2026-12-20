@@ -91,6 +91,8 @@ func _ready() -> void:
 	m.shader = shader_post()
 	post.material = m
 	add_child(post)
+	# sin pasada de pantalla completa: copiar la pantalla cada fotograma es carísimo en el móvil (y el desenfoque molestaba)
+	post.visible = false
 
 	l_puesto = _label(64, Color(1, 0.86, 0.4))
 	l_total = _label(26)

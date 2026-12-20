@@ -336,7 +336,8 @@ void light() {
 	_construir_marcas()
 	_construir_fondo()
 	_construir_tramos()
-	actualizar([Vector3.ZERO], 100000)
+	# solo lo de alrededor de la salida; el resto se va haciendo mientras se juega (antes tardaba muchísimo en cargar)
+	actualizar([Vector3.ZERO], 26)
 
 
 ## Mantiene generados los trozos alrededor de los focos (cámaras). presupuesto = trozos nuevos por llamada

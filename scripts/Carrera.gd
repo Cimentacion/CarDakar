@@ -481,7 +481,7 @@ func _ruta(c: CocheSim) -> void:
 	c.ruta_idx = int(r.z)
 	c.progreso = c.avance - c.avance_salida
 	if c.es_jugador and _log_tramo and Engine.get_physics_frames() % 15 == 0:   # TODO-TESTEO
-		printerr("JUG av=%.0f lat=%.1f y=%.1f suelo=%s v=%.1f s=%.2f vuelco=%.2f latac=%.1f giro=%.2f fr=%.1f %s" % [c.avance, c.lateral, c.pos.y, c.en_suelo, c.vf, c.en_arena, c.vuelco, c.lat_acel, c.giro, c.freno, "VOLCADO" if c.volcado_t > 0.0 else ""])
+		printerr("JUG av=%.0f v=%.1f temp=%.2f atasco=%.2f hund=%.2f gas=%.1f motor=%s comb=%.1f s=%.2f %s" % [c.avance, c.vf, c.temp, c.atasco, c.hundido, c.gas, c.motor_on, c.combustible, c.en_arena, "VOLCADO" if c.volcado_t > 0.0 else ""])
 	if c.es_jugador:
 		var tr := terreno.tramos.tramo_en(c.avance + 60.0)
 		var ti := terreno.tramos.lista.find(tr) if not tr.is_empty() else -1

@@ -189,7 +189,7 @@ func _temperatura(dt: float) -> void:
 	# los rivales levantan el pie si se les calienta
 	if jugador < 0 and temp > 1.0:
 		gas = minf(gas, 0.4)
-	var aire := (0.03 + minf(v, 40.0) * 0.0033) * float(st.get("frio", 1.0))
+	var aire := (0.11 + minf(v, 40.0) * 0.0025) * float(st.get("frio", 1.0))
 	if not motor_on:
 		aire += 0.05
 	var antes := temp
