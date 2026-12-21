@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dgek6bextulpe"
-path="res://.godot/imported/adobe_roca.png-c4a198ec7be0badc7c2029968e42bb9a.ctex"
+uid="uid://5yqkfoyijguh"
+path="res://.godot/imported/enlucido_roca.png-2f09df39fcd7489e02ec1f761167d8da.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://texturas/adobe_roca.png"
-dest_files=["res://.godot/imported/adobe_roca.png-c4a198ec7be0badc7c2029968e42bb9a.ctex"]
+source_file="res://texturas/enlucido_roca.png"
+dest_files=["res://.godot/imported/enlucido_roca.png-2f09df39fcd7489e02ec1f761167d8da.ctex"]
 
 [params]
 

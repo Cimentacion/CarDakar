@@ -1927,7 +1927,7 @@ func _construir_oasis(tr: Dictionary) -> void:
 		var liso_a := smoothstep(Ac0 - D + 6.0, Ac0 - D + 34.0, a) * smoothstep(Ac1 + D - 6.0, Ac1 + D - 34.0, a)
 		var lsurf := cos(th) * Wd * s
 		var liso := maxf(liso_a, smoothstep(26.0, 58.0, absf(lsurf)))
-		var bulto := (nm.get_noise_2d(a * 0.35, th * 40.0) * 0.16 + nm.get_noise_2d(a * 1.2 + 200.0, th * 120.0) * 0.06 + nm.get_noise_2d(a * 3.0 + 400.0, th * 300.0) * 0.018) * liso
+		var bulto := (nm.get_noise_2d(a * 0.35, th * 40.0) * 0.16 + nm.get_noise_2d(a * 1.2 + 200.0, th * 120.0) * 0.06) * liso
 		var alto := 1.0 + nm.get_noise_1d(a * 0.22 + 50.0) * 0.22 * liso
 		var sy := pow(sin(th), lerpf(1.0, 0.7, liso))
 		var l := cos(th) * Wd * s * (1.0 + bulto)
@@ -1948,6 +1948,8 @@ func _construir_oasis(tr: Dictionary) -> void:
 		return Y0 + Hd * s * sqrt(1.0 - q * q)
 	var sd := SurfaceTool.new()       # roca de la cúpula y de las lenguas
 	sd.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sdo := SurfaceTool.new()      # la cúpula sola, con normales suavizadas
+	sdo.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var cortes_c: Array = []
 	var ac := Ac0 - D
 	while ac < Ac0:
@@ -1987,7 +1989,7 @@ func _construir_oasis(tr: Dictionary) -> void:
 			var cen6: Vector3 = punto_cupula.call((a0c + a1c) * 0.5, PI * 0.5)
 			cen6.y = Y0
 			var med: Vector3 = (vs6[0][0] + vs6[2][0]) * 0.5
-			_quad_col(sd, vs6, med - cen6)
+			_quad_liso(sdo, vs6, med - cen6)
 	# zócalo: del borde de la cúpula baja en vertical al fondo del abismo
 	for i in cortes_c.size() - 1:
 		for lado in [0.0, PI]:
@@ -1998,13 +2000,6 @@ func _construir_oasis(tr: Dictionary) -> void:
 			var cz0: Vector3 = punto_cupula.call(cortes_c[i], PI * 0.5)
 			_quad_col(sd, [[f0, Color(0.32, 0.27, 0.22)], [f1, Color(0.32, 0.27, 0.22)], [p1c, Color(0.55, 0.45, 0.34)], [p0c, Color(0.55, 0.45, 0.34)]],
 				(p0c - cz0) * Vector3(1, 0, 1))
-	# matorrales sueltos sobre la cúpula
-	for k in 120:
-		var ax := r.randf_range(Ac0 - D * 0.8, Ac1 + D * 0.8)
-		var th := r.randf_range(0.25, PI - 0.25)
-		var pb: Vector3 = punto_cupula.call(ax, th)
-		var tam := r.randf_range(1.2, 3.0)
-		ModeloCoche._tubo(sv, pb - Vector3(0, 0.5, 0), pb + Vector3(0, tam, 0), tam, tam * 0.35, Color(0.26, 0.34, 0.16) * r.randf_range(0.8, 1.15))
 	# ---- un arco de medio punto en cada extremo: dovelas en cuña, clave saliente, impostas, jambas con basa y túnel
 	var sk := SurfaceTool.new()        # dovelas (piedra lisa)
 	sk.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -2105,10 +2100,13 @@ func _construir_oasis(tr: Dictionary) -> void:
 
 	# ---- lengua de roca natural que cruza el abismo, piedras en los bordes, agujas de roca y mar de niebla
 	_calzadas_cantera(tr, sd, sf, r)
-	var m_cup := _mat_tex("adobe_roca", 10.0, 0.95).duplicate() as StandardMaterial3D
+	var m_cup := _mat_tex("enlucido_roca", 9.0, 0.95).duplicate() as StandardMaterial3D
 	m_cup.uv1_triplanar_sharpness = 12.0
 	m_cup.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	_malla(sd, m_cup)
+	_malla(sd, m_cup, false)
+	sdo.index()
+	sdo.generate_normals()
+	_malla(sdo, m_cup, false)
 	for k in 34:
 		var ax := lerpf(float(tr["P0"]) - 150.0, float(tr["P1"]) + 150.0, r.randf())
 		var lx := (1.0 if r.randf() < 0.5 else -1.0) * r.randf_range(Wd + 40.0, 520.0)
@@ -2337,10 +2335,22 @@ func _quad_col(s: SurfaceTool, vs: Array, fuera := Vector3.ZERO) -> void:
 	var n := (p1 - p0).cross(p3 - p0).normalized()
 	if n == Vector3.ZERO:
 		n = Vector3.UP
+	var orden := [0, 2, 1, 0, 3, 2]
 	if fuera != Vector3.ZERO and n.dot(fuera) < 0.0:
 		n = -n
-	for k in [0, 2, 1, 0, 3, 2]:
+		orden = [0, 1, 2, 0, 2, 3]     # el giro de los vértices tiene que ir con la normal (si no, sale a oscuras)
+	for k in orden:
 		s.set_normal(n)
+		s.set_color(vs[k][1])
+		s.add_vertex(vs[k][0])
+
+
+## Como _quad_col pero sin normal: para mallas que luego se suavizan con generate_normals (el giro va hacia "fuera")
+func _quad_liso(s: SurfaceTool, vs: Array, fuera: Vector3) -> void:
+	var p0: Vector3 = vs[0][0]
+	var n := (Vector3(vs[1][0]) - p0).cross(Vector3(vs[3][0]) - p0)
+	var orden := [0, 2, 1, 0, 3, 2] if n.dot(fuera) >= 0.0 else [0, 1, 2, 0, 2, 3]
+	for k in orden:
 		s.set_color(vs[k][1])
 		s.add_vertex(vs[k][0])
 
