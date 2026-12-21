@@ -10,6 +10,7 @@ signal desconectado(id: int)
 signal mensaje(de: int, datos: Dictionary)
 signal snapshot(datos: PackedByteArray)
 signal coche_remoto(de: int, datos: PackedByteArray)
+signal sala_lan(codigo: String)      # alguien ha creado sala en la misma wifi
 
 const SERVIDOR := "wss://0.peerjs.com:443/peerjs"
 const PREFIJO := "polvoychatarra-v2-"
@@ -32,6 +33,13 @@ var conexiones := {}    # id -> {"rtc": WebRTCPeerConnection, "pj": String}
 var _latido := 0.0
 var _ws_abierto := false
 var _join_t := 0.0
+# partidas en la misma wifi: el anfitrión avisa por difusión UDP y los demás escuchan
+const PUERTO_LAN := 47731
+var _lan_rx := PacketPeerUDP.new()
+var _lan_tx := PacketPeerUDP.new()
+var _lan_escucha := false
+var _lan_t := 0.0
+var salas_lan := {}            # código → segundos desde el último aviso
 
 
 func _ready() -> void:
@@ -108,7 +116,45 @@ func _abrir_ws() -> void:
 		estado.emit("No se pudo conectar al servidor de salas (%d)" % err)
 
 
+## Escuchar (o dejar de escuchar) los avisos de salas de la misma wifi
+func escuchar_lan(si: bool) -> void:
+	if si and not _lan_escucha:
+		_lan_rx.close()
+		_lan_escucha = _lan_rx.bind(PUERTO_LAN) == OK
+	elif not si and _lan_escucha:
+		_lan_rx.close()
+		_lan_escucha = false
+		salas_lan.clear()
+
+
+func _lan(dt: float) -> void:
+	# anfitrión: avisa cada segundo de su sala a toda la red local
+	if activo and es_host and codigo != "":
+		_lan_t -= dt
+		if _lan_t <= 0.0:
+			_lan_t = 1.0
+			_lan_tx.set_broadcast_enabled(true)
+			if _lan_tx.set_dest_address("255.255.255.255", PUERTO_LAN) == OK:
+				_lan_tx.put_packet(("PYC2|" + codigo).to_utf8_buffer())
+	if not _lan_escucha:
+		return
+	while _lan_rx.get_available_packet_count() > 0:
+		var txt := _lan_rx.get_packet().get_string_from_utf8()
+		if txt.begins_with("PYC2|"):
+			var cod := txt.substr(5, 4)
+			if cod.length() == 4 and cod != codigo:
+				var nueva := not salas_lan.has(cod)
+				salas_lan[cod] = 0.0
+				if nueva:
+					sala_lan.emit(cod)
+	for cod in salas_lan.keys():
+		salas_lan[cod] = float(salas_lan[cod]) + dt
+		if float(salas_lan[cod]) > 4.0:
+			salas_lan.erase(cod)
+
+
 func _process(dt: float) -> void:
+	_lan(dt)
 	if not activo:
 		return
 	ws.poll()

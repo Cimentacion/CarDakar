@@ -38,6 +38,11 @@ var b_salir: Button
 var _tam_ui := Vector2.ZERO
 var _demo_t := 0.0
 var _res_t := 0.0
+var _prep_lista := true      # el taller de la siguiente carrera ya está generado (online se genera de fondo)
+var _quiere_taller := false  # ha pulsado IR AL TALLER y espera a que se genere
+var _preparando := false
+var _lan_auto := {}          # partida encontrada en la wifi: {"codigo", "t"} cuenta atrás para entrar sola
+var _lan_rechazadas: Array = []
 var _seguir_demo: CocheSim
 var _garaje_toque := -1
 var _ultimo_tam := Vector2.ZERO
@@ -100,12 +105,18 @@ func _ready() -> void:
 	Red.conectado.connect(_on_red_conectado)
 	Red.desconectado.connect(_on_red_desconectado)
 	Red.mensaje.connect(_on_red_mensaje)
+	Red.sala_lan.connect(_on_sala_lan)
+	Red.escuchar_lan(true)
 	Red.snapshot.connect(func(b):
-		if modo == "cliente" and carrera and (estado == Estado.CARRERA or estado == Estado.RESULTADOS):
+		if modo == "cliente" and carrera and not _preparando and (estado == Estado.CARRERA or (estado == Estado.RESULTADOS and not _prep_lista)):
 			carrera.aplicar_snapshot(b))
 	Red.coche_remoto.connect(func(id, b):
 		if modo == "host" and carrera and estado == Estado.CARRERA:
 			carrera.aplicar_coche(orden.find(id), b))
+	if OS.get_environment("PYC_ECO") != "":   # TODO-TESTEO: mejoras de negocio a ese nivel
+		for r in Datos.ranuras:
+			for e in Datos.ECONOMIA:
+				Datos.eco(r)[e["id"]] = int(OS.get_environment("PYC_ECO"))
 	var pa := OS.get_environment("PYC_ARMA")   # TODO-TESTEO
 	if pa != "":
 		for r in Datos.ranuras:
@@ -306,15 +317,16 @@ func _crear_ui() -> void:
 		_ir_menu())
 	lobby.add_child(b_salir)
 
-	resultados = Panel.new()
-	resultados.add_theme_stylebox_override("panel", _caja(Color(0.07, 0.05, 0.04, 0.88)))
-	resultados.set_anchors_preset(Control.PRESET_FULL_RECT)
-	resultados.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	resultados = (load("res://scripts/ResultadosUI.gd") as GDScript).new()
 	resultados.visible = false
 	ui.add_child(resultados)
-	l_res = _label_ui(resultados, 20, Color.WHITE, 4)
-	l_res_jug = _label_ui(resultados, 26, Color(1, 0.85, 0.4), 6)
-	l_mercado = _label_ui(resultados, 16, Color(0.75, 0.9, 1.0), 4)
+	resultados.ir_taller.connect(_pulsar_taller)
+	var viejo := Control.new()      # etiquetas de la pantalla antigua (ya no se ven)
+	viejo.visible = false
+	ui.add_child(viejo)
+	l_res = _label_ui(viejo, 20, Color.WHITE, 4)
+	l_res_jug = _label_ui(viejo, 26, Color(1, 0.85, 0.4), 6)
+	l_mercado = _label_ui(viejo, 16, Color(0.75, 0.9, 1.0), 4)
 
 	cargando = _label_ui(ui, 40, Color(1, 0.85, 0.5), 8)
 	cargando.text = "Generando desierto…"
@@ -693,15 +705,23 @@ func _on_terminada() -> void:
 	Datos.liquidar_rivales(p_riv)
 	Datos.generar_chatarra()
 	Datos.carrera_num += 1
+	var cobros := {}
 	if modo == "local":
 		for i in carrera.jugadores_coches.size():
 			var r: Dictionary = Datos.ranuras[Datos.jugadores[i]["ranura"]]
-			r["dinero"] = int(r["dinero"]) + int(Datos.premio_de(puestos[i], carrera.n_coches) * float(carrera.jugadores_coches[i].st.get("premio_k", 1.0)))
+			cobros[i] = _cobrar(r, i, puestos[i])
 	else:
-		Datos.ranuras[0]["dinero"] = int(Datos.ranuras[0]["dinero"]) + int(Datos.premio_de(puestos[mi_indice], carrera.n_coches) * float(carrera.jugadores_coches[mi_indice].st.get("premio_k", 1.0)))
+		cobros[mi_indice] = _cobrar(Datos.ranuras[0], mi_indice, puestos[mi_indice])
 		Red.enviar({"t": "fin", "puestos": puestos, "texto": txt, "mercado": Datos.mercado, "num": num_carrera})
 	Datos.guardar()
-	_mostrar_resultados(txt, puestos, Datos.mercado)
+	_mostrar_resultados(txt, puestos, Datos.mercado, cobros)
+
+
+func _cobrar(r: Dictionary, i: int, puesto: int) -> Dictionary:
+	var c: CocheSim = carrera.jugadores_coches[i]
+	var cb := Datos.cobro(r, puesto, carrera.n_coches, c.progreso, float(c.st.get("premio_k", 1.0)))
+	r["dinero"] = int(r["dinero"]) + int(cb["total"])
+	return cb
 
 
 func _tabla_resultados(n: int) -> String:
@@ -713,37 +733,64 @@ func _tabla_resultados(n: int) -> String:
 	return txt
 
 
-func _mostrar_resultados(txt: String, puestos: Array, mercado: Array) -> void:
+func _mostrar_resultados(txt: String, puestos: Array, mercado: Array, cobros: Dictionary = {}) -> void:
 	estado = Estado.RESULTADOS
 	_res_t = 0.0
 	l_res.text = txt
-	var tj := ""
-	for i in puestos.size():
-		var p: int = puestos[i]
-		var mio := modo == "local" or i == mi_indice
-		var c: CocheSim = carrera.jugadores_coches[i]
-		tj += "J%d  ·  %dº  ·  %d m%s\n" % [i + 1, p, int(c.progreso), "   (tú)" if mio and modo != "local" else ""]
-		if mio:
-			var ranura: int = Datos.jugadores[i]["ranura"] if modo == "local" else 0
-			tj += "   +%d €   (total %d €)\n" % [int(Datos.premio_de(p, carrera.n_coches) * float(c.st.get("premio_k", 1.0))), int(Datos.ranuras[ranura]["dinero"])]
-		if c.vueltas_dadas > 0:
-			tj += "   volcó %d %s\n" % [c.vueltas_dadas, "vez" if c.vueltas_dadas == 1 else "veces"]
-	if modo == "cliente":
-		tj += "\nEsperando a que el anfitrión siga…"
-	else:
-		tj += "\nPulsa ACEPTAR para ir al garaje"
-	l_res_jug.text = tj
 	mercado_vista = mercado
-	var tm := "MERCADO DE RIVALES (lo que se han comprado)\n"
-	if mercado.is_empty():
-		tm += "Nadie ha comprado nada: están todos tiesos."
-	for i in mini(8, mercado.size()):
-		tm += str(mercado[i]) + "\n"
-	if mercado.size() > 8:
-		tm += "…y %d compras más" % (mercado.size() - 8)
-	l_mercado.text = tm
-	resultados.visible = true
-	tactil.modo = "unirse" if (unidos.has("tactil") or modo != "local") else "oculto"
+	var ui_r = resultados
+	ui_r.titulo = "CARRERA %d · TERMINADA" % num_carrera
+	ui_r.subtitulo = "%s  ·  %d coches" % [carrera.clima.nombre(), carrera.n_coches]
+	var filas: Array = []
+	var vistos := {}
+	for i in mini(10, carrera.clasificacion.size()):
+		var c: CocheSim = carrera.clasificacion[i]
+		var ij := carrera.jugadores_coches.find(c)
+		vistos[ij] = true
+		filas.append({"pos": i + 1, "nombre": c.nombre, "metros": c.progreso, "kmh": c.st["top_kmh"], "jugador": ij,
+			"color": Datos.COLORES[ij % Datos.COLORES.size()] if ij >= 0 else Color.WHITE})
+	for ij in carrera.jugadores_coches.size():
+		if not vistos.has(ij):
+			var c2: CocheSim = carrera.jugadores_coches[ij]
+			filas.append({"pos": int(puestos[ij]), "nombre": c2.nombre, "metros": c2.progreso, "kmh": c2.st["top_kmh"], "jugador": ij,
+				"color": Datos.COLORES[ij % Datos.COLORES.size()]})
+	var tarjetas: Array = []
+	for ij in cobros.keys():
+		var cb: Dictionary = cobros[ij]
+		var ranura: int = Datos.jugadores[ij]["ranura"] if modo == "local" else 0
+		var c3: CocheSim = carrera.jugadores_coches[ij]
+		tarjetas.append({"nombre": ("JUGADOR %d" % (ij + 1)) if modo == "local" else "TÚ", "puesto": int(puestos[ij]), "de": carrera.n_coches,
+			"desglose": [["Premio por puesto", cb["base"]], ["Patrocinadores", cb["patrocinio"]], ["Prima de salida", cb["prima"]],
+				["Por kilómetros", cb["kilometraje"]], ["Apuestas (top 10)", cb["apuestas"]]],
+			"total": cb["total"], "saldo": int(Datos.ranuras[ranura]["dinero"]), "volcadas": c3.vueltas_dadas,
+			"color": Datos.COLORES[ij % Datos.COLORES.size()]})
+	ui_r.filas = filas
+	ui_r.tarjetas = tarjetas
+	ui_r.mercado = mercado
+	# en local el taller se prepara al pulsar; online la siguiente carrera se genera de fondo y cada uno entra cuando quiere
+	_prep_lista = modo == "local"
+	_quiere_taller = false
+	ui_r.listo = _prep_lista
+	ui_r.mostrar()
+	tactil.modo = "oculto"
+	if modo == "host":
+		get_tree().create_timer(1.5).timeout.connect(func():
+			if estado == Estado.RESULTADOS and modo == "host" and not _preparando and not _prep_lista:
+				_host_empezar())
+
+
+## IR AL TALLER: cada jugador va cuando quiere (online, en cuanto su taller esté generado)
+func _pulsar_taller() -> void:
+	if estado != Estado.RESULTADOS:
+		return
+	if modo == "local":
+		_preparar_local(-1)
+	elif _prep_lista:
+		resultados.visible = false
+		_entrar_garaje()
+	else:
+		_quiere_taller = true
+		resultados.esperando = true
 
 
 # ------------------------------------------------------------------ modo online
@@ -906,9 +953,9 @@ func _on_red_mensaje(de: int, d: Dictionary) -> void:
 				var puestos: Array = d["puestos"]
 				for i in puestos.size():
 					carrera.jugadores_coches[i].puesto = puestos[i]
-				Datos.ranuras[0]["dinero"] = int(Datos.ranuras[0]["dinero"]) + int(Datos.premio_de(puestos[mi_indice], carrera.n_coches) * float(carrera.jugadores_coches[mi_indice].st.get("premio_k", 1.0)) if carrera else Datos.premio(puestos[mi_indice]))
+				var cb := _cobrar(Datos.ranuras[0], mi_indice, puestos[mi_indice])
 				Datos.guardar()
-				_mostrar_resultados(d["texto"], puestos, d["mercado"])
+				_mostrar_resultados(d["texto"], puestos, d["mercado"], {mi_indice: cb})
 
 
 ## Anfitrión: prepara la siguiente carrera y la manda a todos
@@ -929,12 +976,15 @@ func _host_empezar() -> void:
 
 func _on_preparar(d: Dictionary) -> void:
 	printerr("RED preparar recibido modo=%s jugadores=%d rivales=%d" % [modo, (d["orden"] as Array).size(), (d.get("rivales", []) as Array).size()])
-	estado = Estado.CARGANDO
+	var de_fondo := estado == Estado.RESULTADOS and resultados.visible
+	_preparando = true
 	lobby.visible = false
 	menu.visible = false
-	resultados.visible = false
-	cargando.text = "Generando desierto…"
-	cargando.visible = true
+	if not de_fondo:
+		estado = Estado.CARGANDO
+		resultados.visible = false
+		cargando.text = "Generando desierto…"
+		cargando.visible = true
 	tactil.modo = "oculto"
 	orden = d["orden"]
 	_n_coches_red = int(d.get("n", 100))
@@ -960,6 +1010,12 @@ func _on_preparar(d: Dictionary) -> void:
 	_nueva_carrera(int(d["semilla"]), int(d["tipo"]), jugadores, false, d["rivales"] if modo == "cliente" else [])
 	_crear_vistas([mi_indice], 1)
 	cargando.visible = false
+	_preparando = false
+	_prep_lista = true
+	if de_fondo and not _quiere_taller and estado == Estado.RESULTADOS:
+		resultados.listo = true      # se queda viendo los resultados hasta que pulse IR AL TALLER
+		return
+	resultados.visible = false
 	_entrar_garaje()
 
 
@@ -990,10 +1046,11 @@ func _cobrar_chatarra(ranura: Dictionary, oid: String, quien: String) -> void:
 	var o := _oferta(oid)
 	if o.is_empty():
 		return
-	if int(ranura["dinero"]) < int(o["precio"]):
+	var p_tuyo := Datos.precio_chatarra(ranura, int(o["precio"]))
+	if int(ranura["dinero"]) < p_tuyo:
 		_avisar_garajes("No te llega la pasta")
 		return
-	ranura["dinero"] = int(ranura["dinero"]) - int(o["precio"])
+	ranura["dinero"] = int(ranura["dinero"]) - p_tuyo
 	if quien != "":
 		o["vendido"] = quien
 	elif o["vendido"] == "":
@@ -1168,6 +1225,7 @@ func _colocar_vistas() -> void:
 # ------------------------------------------------------------------ bucle
 
 func _process(dt: float) -> void:
+	_lan_menu(dt)
 	_maquetar()
 	if menu_ui and _parche_http and _parche_http.get_body_size() > 0:
 		menu_ui.descarga = float(_parche_http.get_downloaded_bytes()) / float(_parche_http.get_body_size())
@@ -1213,22 +1271,18 @@ func _process(dt: float) -> void:
 					Red.enviar_coche(carrera.empaquetar_propio())
 		Estado.RESULTADOS:
 			_res_t += dt
-			if modo != "cliente":
-				var sigue := (_prueba != "" or _prueba_online != "") and _res_t > 3.0
-				if _res_t > 1.0:
-					if modo == "local":
-						for j in Datos.jugadores:
-							if Entrada.pulsado(j["dispositivo"], "aceptar"):
-								sigue = true
-					elif Entrada.pulsado("todos", "aceptar"):
-						sigue = true
-				if _res_t > 25.0 and modo == "local":
+			var sigue := (_prueba != "" or _prueba_online != "") and _res_t > 3.0
+			if _res_t > 1.0 and not _quiere_taller:
+				if modo == "local":
+					for j in Datos.jugadores:
+						if Entrada.pulsado(j["dispositivo"], "aceptar"):
+							sigue = true
+				elif Entrada.pulsado("todos", "aceptar"):
 					sigue = true
-				if sigue:
-					if modo == "host":
-						_host_empezar()
-					else:
-						_preparar_local(-1)
+			if _res_t > 25.0 and modo == "local":
+				sigue = true
+			if sigue and not _quiere_taller:
+				_pulsar_taller()
 	_camaras(dt)
 	if extra and carrera and estado == Estado.CARRERA:
 		var t := "CLASIFICACIÓN\n"
@@ -1256,6 +1310,7 @@ func _menu_entrada() -> void:
 
 
 func _input(ev: InputEvent) -> void:
+	_lan_cancelar(ev)
 	# toques y clics en el garaje: se mandan a la vista donde caen
 	# (al soltar sin arrastrar es un toque; arrastrando se desplaza la lista)
 	if estado == Estado.GARAJE and ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
@@ -1405,7 +1460,7 @@ func _capturar(dt: float) -> void:
 			get_viewport().get_texture().get_image().save_png("%s/garaje.png" % _captura)
 			get_tree().quit()
 		return
-	if estado != Estado.CARRERA:
+	if estado != Estado.CARRERA and estado != Estado.RESULTADOS and estado != Estado.GARAJE:
 		return
 	_captura_t += dt
 	if _captura_t >= 1.0:
@@ -1446,6 +1501,54 @@ func _compartir_invitacion(whatsapp: bool) -> void:
 
 
 ## Si en el portapapeles hay una invitación de un amigo, el menú ofrece unirse con un toque
+## Alguien ha creado sala en la misma wifi: en el menú se entra sola en 3 s (tocar cualquier cosa lo cancela)
+func _on_sala_lan(cod: String) -> void:
+	if estado != Estado.MENU or modo != "local" or _lan_rechazadas.has(cod):
+		return
+	_lan_auto = {"codigo": cod, "t": 3.0}
+
+
+func _lan_menu(dt: float) -> void:
+	if menu_ui == null:
+		return
+	if estado != Estado.MENU:
+		_lan_auto = {}
+		return
+	if not _lan_auto.is_empty():
+		var cod: String = _lan_auto["codigo"]
+		if not Red.salas_lan.has(cod):
+			_lan_auto = {}
+		else:
+			_lan_auto["t"] = float(_lan_auto["t"]) - dt
+			menu_ui.invitacion = cod
+			menu_ui.inv_texto = "partida en tu wifi · entras en %d s (toca otra cosa para quedarte)" % ceili(float(_lan_auto["t"]))
+			if float(_lan_auto["t"]) <= 0.0:
+				_lan_auto = {}
+				_lan_rechazadas.append(cod)
+				menu_ui.inv_texto = ""
+				_online_unirse(cod)
+			return
+	# sin cuenta atrás: si sigue habiendo una sala en la wifi, el botón queda para entrar con un toque
+	if not Red.salas_lan.is_empty() and (menu_ui.invitacion == "" or menu_ui.inv_texto != ""):
+		menu_ui.invitacion = str(Red.salas_lan.keys()[0])
+		menu_ui.inv_texto = "hay una partida en tu wifi: toca para entrar"
+	elif Red.salas_lan.is_empty() and menu_ui.inv_texto != "":
+		menu_ui.invitacion = ""
+		menu_ui.inv_texto = ""
+
+
+func _lan_cancelar(ev: InputEvent) -> void:
+	# tocar cualquier cosa en el menú cancela la entrada automática en la partida de la wifi
+	if _lan_auto.is_empty():
+		return
+	if (ev is InputEventScreenTouch and ev.pressed) or (ev is InputEventMouseButton and ev.pressed) or (ev is InputEventKey and ev.pressed) or (ev is InputEventJoypadButton and ev.pressed):
+		var cod: String = _lan_auto["codigo"]
+		_lan_rechazadas.append(cod)
+		_lan_auto = {}
+		if menu_ui:
+			menu_ui.inv_texto = "hay una partida en tu wifi: toca para entrar"
+
+
 func _mirar_invitacion() -> void:
 	if menu_ui == null or not DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
 		return

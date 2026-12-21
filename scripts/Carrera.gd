@@ -450,7 +450,7 @@ func _physics_process(dt: float) -> void:
 			estado = "corriendo"
 	if corriendo and not demo:
 		tiempo += dt
-		if tiempo >= DURACION and rol != "cliente":
+		if tiempo >= (float(OS.get_environment("PYC_DURACION")) if OS.get_environment("PYC_DURACION") != "" else DURACION) and rol != "cliente":   # TODO-TESTEO: carreras más cortas
 			_terminar()
 			return
 

@@ -21,7 +21,8 @@ var unidos: Array = []          # nombres de dispositivo ya unidos a la pantalla
 var carrera_num := 1
 var online_ok := true
 var online_txt := ""
-var invitacion := ""            # código de sala encontrado en el portapapeles
+var invitacion := ""            # código de sala encontrado en el portapapeles (o en la wifi)
+var inv_texto := ""             # subtítulo del botón de la invitación (vacío = la del portapapeles)
 var update_txt := ""            # "" = nada; si no, texto del botón de actualizar
 var update_estado := "buscando" # buscando · bajando · aldia · nueva · error
 var descarga := 0.0
@@ -139,7 +140,7 @@ func _draw() -> void:
 	var yy := r_on.position.y + 48.0 * e
 	if invitacion != "":
 		var r_inv := Rect2(bx, yy, bw, 64.0 * e)
-		_boton("aceptar_inv", r_inv, Color(0.2, 0.7, 0.35), Color(0.1, 0.45, 0.2), "UNIRSE A %s" % invitacion, "te han invitado: el código estaba copiado", 22)
+		_boton("aceptar_inv", r_inv, Color(0.2, 0.7, 0.35), Color(0.1, 0.45, 0.2), "UNIRSE A %s" % invitacion, inv_texto if inv_texto != "" else "te han invitado: el código estaba copiado", 22)
 		yy += 74.0 * e
 	_boton("crear", Rect2(bx, yy, bw, 56.0 * e), Color(0.35, 0.42, 0.55), Color(0.2, 0.25, 0.35), "CREAR SALA", "", 22)
 	yy += 66.0 * e

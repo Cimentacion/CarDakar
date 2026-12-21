@@ -181,6 +181,12 @@ static func pintar(ci: CanvasItem, tipo: String, color: Color, r: Rect2) -> void
 			ci.draw_line(P.call(0.35, 0.5), P.call(0.65, 0.5), c, lw)
 		"listo":
 			ci.draw_polyline(PackedVector2Array([P.call(0.15, 0.5), P.call(0.42, 0.78), P.call(0.88, 0.2)]), c, lw * 3)
+		"dinero":
+			ci.draw_circle(P.call(0.5, 0.5), s * 0.38, Color(0.95, 0.75, 0.15))
+			ci.draw_circle(P.call(0.5, 0.5), s * 0.3, Color(1.0, 0.86, 0.3))
+			ci.draw_line(P.call(0.5, 0.25), P.call(0.5, 0.75), Color(0.55, 0.38, 0.05), lw * 1.5)
+			ci.draw_arc(P.call(0.5, 0.42), s * 0.12, PI * 0.3, PI * 1.6, 10, Color(0.55, 0.38, 0.05), lw * 1.5)
+			ci.draw_arc(P.call(0.5, 0.58), s * 0.12, PI * 1.3, PI * 2.6, 10, Color(0.55, 0.38, 0.05), lw * 1.5)
 		"volver":
 			ci.draw_polyline(PackedVector2Array([P.call(0.6, 0.15), P.call(0.25, 0.5), P.call(0.6, 0.85)]), c, lw * 3)
 		_:

@@ -708,12 +708,12 @@ const ARMAS := [
 ]
 
 const SECCIONES := ["CARROCERÍA", "MOTOR", "TRANSMISIÓN", "RUEDAS", "CHASIS", "AERO", "GASOLINA", "NITRO", "LOCURAS", "CHATARRERÍA",
-	"DESGUACE", "ARMAS"]
+	"NEGOCIO", "DESGUACE", "ARMAS"]
 const COLOR_SECCION := {
 	"CARROCERÍA": Color(0.22, 0.42, 0.85), "MOTOR": Color(0.85, 0.22, 0.18), "TRANSMISIÓN": Color(0.92, 0.55, 0.12),
 	"RUEDAS": Color(0.42, 0.44, 0.5), "CHASIS": Color(0.28, 0.65, 0.3), "AERO": Color(0.15, 0.68, 0.78),
 	"GASOLINA": Color(0.9, 0.74, 0.12), "CHATARRERÍA": Color(0.55, 0.37, 0.2), "DESGUACE": Color(0.55, 0.3, 0.72),
-	"ARMAS": Color(0.4, 0.05, 0.05), "LOCURAS": Color(0.88, 0.2, 0.62), "NITRO": Color(0.15, 0.45, 0.95),
+	"ARMAS": Color(0.4, 0.05, 0.05), "LOCURAS": Color(0.88, 0.2, 0.62), "NEGOCIO": Color(0.2, 0.62, 0.32), "NITRO": Color(0.15, 0.45, 0.95),
 }
 const GARRAFAS := [{"litros": 5.0, "precio": 15}, {"litros": 10.0, "precio": 25}, {"litros": 20.0, "precio": 45}]
 const PROB_ARMA := 0.025
@@ -1392,6 +1392,67 @@ func n_coches() -> int:
 ## Premio según el puesto, contando como si fuera una carrera de 100 (en las de 20 coches se reescala)
 func premio_de(puesto: int, total: int) -> int:
 	return premio(1 + int(round(float(puesto - 1) * 99.0 / maxf(1.0, float(total - 1)))))
+
+
+# ------------------------------------------------------------------ negocio: mejoras que hacen ganar más dinero
+
+const ECONOMIA := [
+	{"id": "patrocinio", "nombre": "Patrocinadores", "max": 8, "base": 900,
+		"desc": "Pegatinas de marcas en el coche. Cada nivel cobras un 30 % más del premio por puesto."},
+	{"id": "prima", "nombre": "Prima de salida", "max": 8, "base": 700,
+		"desc": "La organización te paga por salir, quedes como quedes. Cada nivel +150 € por carrera."},
+	{"id": "kilometraje", "nombre": "Cobro por kilómetro", "max": 8, "base": 1100,
+		"desc": "Una marca de aceite te paga por cada kilómetro que recorres en carrera. Cada nivel +90 € por km."},
+	{"id": "apuestas", "nombre": "Apuestas en el bar", "max": 6, "base": 1600,
+		"desc": "Apuestas por ti a quedar entre los 10 primeros. Si lo consigues, cada nivel +400 €; si no, nada."},
+	{"id": "contactos", "nombre": "Contactos en la chatarrería", "max": 5, "base": 1300,
+		"desc": "Conoces al chatarrero. Cada nivel un 7 % de descuento en todo lo de la chatarrería."},
+]
+
+
+func eco(ranura: Dictionary) -> Dictionary:
+	if not ranura.has("eco") or typeof(ranura["eco"]) != TYPE_DICTIONARY:
+		ranura["eco"] = {}
+	return ranura["eco"]
+
+
+func eco_nivel(ranura: Dictionary, id: String) -> int:
+	return int(eco(ranura).get(id, 0))
+
+
+func precio_eco(e: Dictionary, nivel: int) -> int:
+	return int(round(float(e["base"]) * pow(1.65, nivel) / 50.0) * 50.0)
+
+
+## Qué da ahora y qué daría el siguiente nivel (una línea para el garaje)
+func texto_eco(e: Dictionary, nivel: int) -> String:
+	var f := func(n: int) -> String:
+		match str(e["id"]):
+			"patrocinio": return "+%d %% premio" % (30 * n)
+			"prima": return "+%d € por carrera" % (150 * n)
+			"kilometraje": return "+%d € por km" % (90 * n)
+			"apuestas": return "+%d € si quedas top 10" % (400 * n)
+			"contactos": return "-%d %% chatarrería" % (7 * n)
+		return ""
+	if nivel >= int(e["max"]):
+		return "Ahora: " + str(f.call(nivel)) + " (al máximo)"
+	return "Ahora: %s  →  siguiente: %s" % [f.call(nivel), f.call(nivel + 1)]
+
+
+## Lo que cobra un jugador al acabar: premio por puesto y los extras del negocio
+func cobro(ranura: Dictionary, puesto: int, total: int, metros: float, premio_k: float) -> Dictionary:
+	var base := int(premio_de(puesto, total) * premio_k)
+	var d := {"base": base,
+		"patrocinio": int(base * 0.3 * eco_nivel(ranura, "patrocinio")),
+		"prima": 150 * eco_nivel(ranura, "prima"),
+		"kilometraje": int(metros / 1000.0 * 90.0 * eco_nivel(ranura, "kilometraje")),
+		"apuestas": 400 * eco_nivel(ranura, "apuestas") if puesto <= 10 else 0}
+	d["total"] = int(d["base"]) + int(d["patrocinio"]) + int(d["prima"]) + int(d["kilometraje"]) + int(d["apuestas"])
+	return d
+
+
+func precio_chatarra(ranura: Dictionary, precio: int) -> int:
+	return int(round(precio * (1.0 - 0.07 * eco_nivel(ranura, "contactos"))))
 
 
 func nueva_partida() -> void:

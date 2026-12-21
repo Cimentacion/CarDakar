@@ -332,19 +332,35 @@ func _construir_items() -> void:
 				var vendido: String = o["vendido"]
 				var oid: String = o["id"]
 				var ya_tuyo := Datos.tiene_oferta(r, o)
-				var precio_txt := ("VENDIDO a " + vendido) if vendido != "" else ("COMPRADO" if ya_tuyo else "%d €" % o["precio"])
+				var p_tuyo := Datos.precio_chatarra(r, int(o["precio"]))
+				var precio_txt := ("VENDIDO a " + vendido) if vendido != "" else ("COMPRADO" if ya_tuyo else "%d €" % p_tuyo)
 				_items.append(_item(ic, o["nombre"], tipo_txt + (" · ya lo tienes" if ya_tuyo else " · de segunda mano"), precio_txt,
 					func():
 						if ya_tuyo:
 							_avisar("Ya lo tienes")
 						elif vendido != "":
 							_avisar("Ya está vendido")
-						elif int(r["dinero"]) < int(o["precio"]):
+						elif int(r["dinero"]) < p_tuyo:
 							_avisar("No te llega la pasta")
 						else:
 							pide_chatarra.emit(oid),
-					{"puede": vendido == "" and not ya_tuyo and dinero >= int(o["precio"]), "col_icono": Color(1, 0.4, 0.3) if o["tipo"] == "arma" else Color(0.85, 0.7, 0.5),
+					{"puede": vendido == "" and not ya_tuyo and dinero >= p_tuyo, "col_icono": Color(1, 0.4, 0.3) if o["tipo"] == "arma" else Color(0.85, 0.7, 0.5),
 						"desc": Datos.describir_oferta(o)}))
+		"NEGOCIO":
+			for e in Datos.ECONOMIA:
+				var eid: String = e["id"]
+				var lv := Datos.eco_nivel(r, eid)
+				var maxl := int(e["max"])
+				var precio := Datos.precio_eco(e, lv)
+				var nom: String = e["nombre"]
+				_items.append(_item("dinero", "%s · nivel %d/%d" % [nom, lv, maxl], Datos.texto_eco(e, lv), "MÁXIMO" if lv >= maxl else "%d €" % precio,
+					func():
+						if lv >= maxl:
+							_avisar("Ya está al máximo")
+						elif _pagar(precio):
+							Datos.eco(r)[eid] = lv + 1
+							_hecho(nom + " · nivel %d" % (lv + 1)),
+					{"puede": lv < maxl and dinero >= precio, "desc": e["desc"], "col_icono": Color(1.0, 0.82, 0.25)}))
 		"DESGUACE":
 			var q: Array = cfg["quitado"]
 			for p in Datos.QUITABLES:
@@ -1100,7 +1116,7 @@ func _aviso_seccion(sec: String) -> Array:
 func _icono_seccion(sec: String) -> String:
 	return str({"CARROCERÍA": "carroceria", "MOTOR": "motor", "TRANSMISIÓN": "caja", "RUEDAS": "rueda",
 		"CHASIS": "muelle", "AERO": "aleron", "GASOLINA": "garrafa", "CHATARRERÍA": "tecnico",
-		"DESGUACE": "quitar", "ARMAS": "torreta", "LOCURAS": "cohete"}.get(sec, "listo"))
+		"DESGUACE": "quitar", "ARMAS": "torreta", "LOCURAS": "cohete", "NEGOCIO": "dinero"}.get(sec, "listo"))
 
 
 func _panel(r: Rect2) -> void:
@@ -1132,6 +1148,8 @@ func _pintar_centro(c: Rect2, cfg: Dictionary, previa: Dictionary) -> void:
 			tit = "CHATARRERÍA · 4 RAREZAS POR CARRERA"
 		elif seccion == "DESGUACE":
 			tit = "DESGUACE · QUITAR ALIGERA"
+		elif seccion == "NEGOCIO":
+			tit = "NEGOCIO · GANA MÁS PASTA EN CADA CARRERA"
 		elif seccion == "ARMAS":
 			tit = "ARMAS · SOLO PARA TI"
 		_rotulo(Vector2(rt.position.x + 4.0 * e, rt.position.y + 15.0 * e), rt.size.x - 8.0 * e, "01", tit, col.lightened(0.35), sub)
