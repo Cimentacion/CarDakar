@@ -9,10 +9,13 @@ enum { NINGUNO, MEGADUNAS, ACANTILADO, MONTANAS, DESFILADERO, RIO, CUEVA, CRATER
 const NOMBRES := ["", "DUNAS GIGANTES", "ACANTILADO", "MONTAÑAS", "DESFILADERO", "RÍO VERDE", "CUEVAS", "CRÁTER", "ZONA DE SALTOS", "PANTANO",
 	"CORNISA DEL PRECIPICIO", "FÁBRICAS ABANDONADAS", "AERÓDROMO ABANDONADO", "GASOLINERA", "PASO A NIVEL", "CANTERAS SUBTERRÁNEAS", "PARQUE EÓLICO",
 	"TORMENTA DE ARENA"]
-const LARGOS := [0.0, 680.0, 430.0, 760.0, 660.0, 640.0, 640.0, 0.0, 580.0, 620.0, 720.0, 1250.0, 760.0, 380.0, 420.0, 700.0, 720.0, 600.0]
+const LARGOS := [0.0, 680.0, 430.0, 760.0, 660.0, 640.0, 640.0, 0.0, 580.0, 620.0, 720.0, 1250.0, 760.0, 380.0, 420.0, 1980.0, 720.0, 600.0]
 const FUNDIDO := [0.0, 120.0, 90.0, 170.0, 150.0, 130.0, 110.0, 160.0, 90.0, 120.0, 130.0, 90.0, 100.0, 70.0, 80.0, 100.0, 120.0, 90.0]
 var normal_barrera := Vector2.ZERO    # normal del último quitamiedos contra el que se ha chocado
 const NIVEL_AGUA := -3.6
+const PUENTE_C := 110.0       # puentes de entrada y salida de las canteras
+const REPISA_C := 26.0        # repisa de roca delante de cada fachada
+const ABISMO := -150.0
 const CELDA := 100.0          # rejilla gorda para buscar el punto de ruta más cercano
 const ESQ := 16.0             # rejilla fina cacheada (avance, lateral) que se interpola
 
@@ -242,8 +245,17 @@ func _extra(tr: Dictionary, rng: RandomNumberGenerator) -> void:
 			tr["sentido"] = 1.0 if rng.randf() < 0.5 else -1.0
 		OASIS:
 			# canteras subterráneas: naves de 20 m excavadas en arenisca, separadas por muros con huecos
-			var A0: float = float(tr["a0"]) + FUNDIDO[OASIS]
-			var A1: float = float(tr["a1"]) - FUNDIDO[OASIS]
+			# tierra · puente · repisa · roca de 1500 m · repisa · puente · tierra; a los lados, abismo
+			var P0: float = float(tr["a0"]) + FUNDIDO[OASIS]
+			var P1: float = float(tr["a1"]) - FUNDIDO[OASIS]
+			var R0 := P0 + PUENTE_C
+			var R1 := P1 - PUENTE_C
+			var A0 := R0 + REPISA_C
+			var A1 := R1 - REPISA_C
+			tr["P0"] = P0
+			tr["P1"] = P1
+			tr["R0"] = R0
+			tr["R1"] = R1
 			var bloques: Array = []        # [a0, a1, l0, l1] rocas macizas (huella en el suelo)
 			# filas de muros: [l0, l1]; la nave central va de -13 a 13
 			var filas: Array = []
@@ -279,12 +291,12 @@ func _extra(tr: Dictionary, rng: RandomNumberGenerator) -> void:
 			tr["A1"] = A1
 			# pozos de luz en las naves laterales (agujero en el techo)
 			var pozos: Array = []
-			for k in 2:
-				var lado2 := -1.0 if k == 0 else 1.0
-				var ap := lerpf(A0, A1, rng.randf_range(0.25, 0.75))
+			for k in 4:
+				var lado2 := -1.0 if k % 2 == 0 else 1.0
+				var ap := lerpf(A0, A1, (k + 0.5) / 4.0 + rng.randf_range(-0.06, 0.06))
 				# en medio de la nave lateral (entre la primera y la segunda fila de muros)
-				var f1: Array = filas[0 if k == 0 else 2]
-				var f2: Array = filas[1 if k == 0 else 3]
+				var f1: Array = filas[0 if k % 2 == 0 else 2]
+				var f2: Array = filas[1 if k % 2 == 0 else 3]
 				var lc := (absf(float(f1[0] if lado2 < 0 else f1[1])) + absf(float(f2[1] if lado2 < 0 else f2[0]))) * 0.5
 				pozos.append([ap, lado2 * lc])
 			tr["pozos"] = pozos
@@ -606,8 +618,22 @@ func altura(x: float, z: float, h: float) -> float:
 			b_roca = 0.0
 			b_blanda = 0.15
 			b_verde = 0.0
-			var borde := maxf(absf(float(tr["borde_-1"])), absf(float(tr["borde_1"])))
-			return lerpf(h, 0.3, w * (1.0 - smoothstep(borde + 10.0, borde + 45.0, absf(l))))
+			var P0: float = tr["P0"]
+			var P1: float = tr["P1"]
+			if a < P0 or a > P1:
+				# tierra firme: explanada llana hasta el borde del abismo
+				return lerpf(h, 0.3, w * (1.0 - smoothstep(25.0, 70.0, absf(l))))
+			var bi: float = tr["borde_-1"]
+			var bd: float = tr["borde_1"]
+			var solido := false
+			if (a >= float(tr["R0"]) and a < float(tr["A0"])) or (a > float(tr["A1"]) and a <= float(tr["R1"])):
+				solido = l >= bi - 6.0 and l <= bd + 6.0
+			elif a >= float(tr["A0"]) and a <= float(tr["A1"]):
+				solido = l >= bi - 3.5 and l <= bd + 3.5
+			if solido:
+				return 0.3
+			b_roca = 1.0
+			return ABISMO + n_det.get_noise_2d(x * 0.3, z * 0.3) * 8.0
 		EOLICO:
 			# lomas suaves con hierba seca
 			var he := h * 0.35 + n_monte.get_noise_2d(x * 0.5, z * 0.5) * 3.0 + 1.0
@@ -706,6 +732,25 @@ func _choca_nave(x0: float, z0: float) -> bool:
 	return true
 
 
+## Cubierta de los puentes de las canteras (algo abombada; en los extremos al nivel de la repisa), o -INF
+func cubierta_cantera(tr: Dictionary, a: float, l: float) -> float:
+	if absf(l) > 6.6:
+		return -INF
+	for tp in [[float(tr["P0"]), float(tr["R0"])], [float(tr["R1"]), float(tr["P1"])]]:
+		if a >= tp[0] - 1.5 and a <= tp[1] + 1.5:
+			return 0.32
+	return -INF
+
+
+## ¿Está (a, l) sobre el abismo de las canteras? (ni puente, ni repisa, ni roca)
+func abismo_cantera(tr: Dictionary, a: float, l: float) -> bool:
+	if a < float(tr["P0"]) or a > float(tr["P1"]):
+		return false
+	if a < float(tr["R0"]) or a > float(tr["R1"]):
+		return absf(l) > 6.2
+	return l < float(tr["borde_-1"]) - 6.0 or l > float(tr["borde_1"]) + 6.0
+
+
 ## Roca maciza de la cantera que pisa el punto (a, l), o []
 func roca_en(tr: Dictionary, a: float, l: float, margen := 0.0) -> Array:
 	for bq: Array in tr["bloques"]:
@@ -719,6 +764,20 @@ func _choca_roca(x0: float, z0: float) -> bool:
 	var tr := b_tr
 	var a1 := b_a
 	var l1 := b_l
+	# pretiles de los puentes y de las repisas: al abismo no se cae
+	if abismo_cantera(tr, a1, l1):
+		evaluar(x0, z0)
+		var a_0 := b_a
+		var l_0 := b_l
+		if abismo_cantera(tr, a_0, l_0):
+			return false
+		var dir0 := ruta.direccion(a1)
+		var izq0 := Vector2(dir0.y, -dir0.x)
+		if not abismo_cantera(tr, a1, l_0):
+			normal_barrera = izq0 * signf(l_0 - l1)
+		else:
+			normal_barrera = dir0 * signf(a_0 - a1)
+		return true
 	var bq := roca_en(tr, a1, l1, 0.6)
 	if bq.is_empty():
 		return false
@@ -765,6 +824,15 @@ func cerca_de_puente(x: float, z: float) -> bool:
 	if _cajas_puente.is_empty() and not lista.is_empty():
 		_cajas_puente.append(Rect2())   # marca de "ya calculadas"
 		for tr: Dictionary in lista:
+			if int(tr["tipo"]) == OASIS:
+				for tramo_p in [[float(tr["P0"]), float(tr["R0"])], [float(tr["R1"]), float(tr["P1"])]]:
+					var rp := Rect2(ruta.punto(tramo_p[0], 0.0), Vector2.ZERO)
+					var ap: float = tramo_p[0] - 4.0
+					while ap <= tramo_p[1] + 4.0:
+						for la in [-9.0, 9.0]:
+							rp = rp.expand(ruta.punto(ap, la))
+						ap += 10.0
+					_cajas_puente.append(rp.grow(4.0))
 			if int(tr["tipo"]) == ACANTILADO:
 				var hw: float = tr["ancho"] * 0.5 + 8.0
 				var a_c: float = float(tr["ac"]) + float(tr["lp"]) * float(tr["sesgo"])
@@ -782,6 +850,8 @@ func cerca_de_puente(x: float, z: float) -> bool:
 ## Altura del puente de piedra (para la física), o -INF si (x, z) no está encima
 func puente(x: float, z: float) -> float:
 	evaluar(x, z)
+	if b_tipo == OASIS and b_peso >= 0.5:
+		return cubierta_cantera(b_tr, b_a, b_l)
 	if b_tipo != ACANTILADO or b_peso < 0.5:
 		return -INF
 	var tr := b_tr
@@ -849,7 +919,7 @@ func carril_ia(av: float, carril: float, pw: float, vmax: float) -> float:
 		AERODROMO:
 			return clampf(carril, -14.0, 14.0)
 		OASIS:
-			return clampf(carril, -5.0, 5.0)
+			return clampf(carril, -4.5, 4.5)
 		VIA_TREN, GASOLINERA:
 			return clampf(carril, -8.0, 8.0)
 		CORNISA:

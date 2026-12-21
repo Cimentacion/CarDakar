@@ -1307,6 +1307,19 @@ func _camaras(dt: float) -> void:
 	for v in vistas:
 		focos.append(v["cam"].global_position)
 	carrera.actualizar_terreno(focos)
+	if OS.get_environment("PYC_VISTA") != "" and estado == Estado.CARRERA:   # TODO-TESTEO: cámara fija "tipo:da:l:y:da_mira:l_mira:y_mira"
+		var pv := OS.get_environment("PYC_VISTA").split(":")
+		for tr: Dictionary in carrera.terreno.tramos.lista:
+			if int(tr["tipo"]) == int(pv[0]):
+				var base: float = float(tr.get("A0", tr["a0"]))
+				var q0: Vector2 = carrera.terreno.ruta.punto(base + float(pv[1]), float(pv[2]))
+				var q1: Vector2 = carrera.terreno.ruta.punto(base + float(pv[4]), float(pv[5]))
+				var p0 := Vector3(q0.x, float(pv[3]), q0.y)
+				var p1 := Vector3(q1.x, float(pv[6]), q1.y)
+				var cam0: Camera3D = vistas[0]["cam"]
+				cam0.global_transform = Transform3D(Basis.looking_at(p1 - p0), p0)
+				cam0.far = maxf(cam0.far, 2500.0)
+				return
 	for v in vistas:
 		var cam: Camera3D = v["cam"]
 		var c: CocheSim = v["coche"]
