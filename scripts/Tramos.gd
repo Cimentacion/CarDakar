@@ -277,13 +277,18 @@ func _extra(tr: Dictionary, rng: RandomNumberGenerator) -> void:
 					var l_b := e2 + 8.0 if media else e3
 					bloques.append([at, at + rng.randf_range(5.0, 8.0), minf(lado * l_a, lado * l_b), maxf(lado * l_a, lado * l_b)])
 					at += rng.randf_range(60.0, 110.0)
+			# solo hay un arco de entrada (y otro de salida): los primeros y los últimos 45 m son roca maciza salvo la nave central
+			for lado in [-1.0, 1.0]:
+				var e5b := absf(float(tr["borde_%d" % int(lado)]))
+				bloques.append([A0, A0 + 45.0, minf(lado * 13.0, lado * e5b), maxf(lado * 13.0, lado * e5b), true])
+				bloques.append([A1 - 45.0, A1, minf(lado * 13.0, lado * e5b), maxf(lado * 13.0, lado * e5b), true])
 			for fl in filas:
-				var a := A0
-				while a < A1 - 1.0:
+				var a := A0 + 45.0
+				while a < A1 - 46.0:
 					var largo := rng.randf_range(26.0, 48.0)
-					var fin := minf(a + largo, A1)
-					if A1 - fin < 20.0:
-						fin = A1
+					var fin := minf(a + largo, A1 - 45.0)
+					if A1 - 45.0 - fin < 20.0:
+						fin = A1 - 45.0
 					bloques.append([a, fin, fl[0], fl[1]])
 					a = fin + rng.randf_range(9.0, 14.0)
 			tr["bloques"] = bloques
@@ -626,8 +631,10 @@ func altura(x: float, z: float, h: float) -> float:
 			var bi: float = tr["borde_-1"]
 			var bd: float = tr["borde_1"]
 			var solido := false
-			if (a >= float(tr["R0"]) and a < float(tr["A0"])) or (a > float(tr["A1"]) and a <= float(tr["R1"])):
-				solido = l >= bi - 6.0 and l <= bd + 6.0
+			if (a >= float(tr["R0"]) and a < float(tr["A0"]) + 8.0) or (a > float(tr["A1"]) - 8.0 and a <= float(tr["R1"])):
+				solido = absf(l) <= 22.0
+			elif a < float(tr["A0"]) + 45.0 or a > float(tr["A1"]) - 45.0:
+				solido = absf(l) <= 13.0
 			elif a >= float(tr["A0"]) and a <= float(tr["A1"]):
 				solido = l >= bi - 3.5 and l <= bd + 3.5
 			if solido:
@@ -748,6 +755,8 @@ func abismo_cantera(tr: Dictionary, a: float, l: float) -> bool:
 		return false
 	if a < float(tr["R0"]) or a > float(tr["R1"]):
 		return absf(l) > 6.2
+	if a < float(tr["A0"]) or a > float(tr["A1"]):
+		return absf(l) > 22.0
 	return l < float(tr["borde_-1"]) - 6.0 or l > float(tr["borde_1"]) + 6.0
 
 

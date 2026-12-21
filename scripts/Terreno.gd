@@ -1726,7 +1726,7 @@ func _construir_oasis(tr: Dictionary) -> void:
 		if exterior_izq or exterior_der:
 			var lf := bi if exterior_izq else bd
 			var dl := -lean if exterior_izq else lean
-			var cut := [A0, A0 + 15.0, A1 - 15.0, A1]
+			var cut := [A0 + 45.0, A0 + 60.0, A1 - 60.0, A1 - 45.0]
 			var off := [0.0, 1.0, 1.0, 0.0]
 			for k in 3:
 				paredes.append([Vector2(cut[k], lf), Vector2(cut[k + 1], lf), Vector2(0, dl * off[k]), Vector2(0, dl * off[k + 1]),
@@ -1755,10 +1755,14 @@ func _construir_oasis(tr: Dictionary) -> void:
 					offs.append(Vector2.ZERO)
 				else:
 					offs.append(Vector2(-signf(pc.x - cen.x) * ma, -signf(pc.y - cen.y) * ml))
+			var cierre := bq.size() > 4
 			for k in poli.size():
 				var pa: Vector2 = poli[k]
 				var pb: Vector2 = poli[(k + 1) % poli.size()]
 				var en_fachada := (absf(pa.x - A0) < 0.01 and absf(pb.x - A0) < 0.01) or (absf(pa.x - A1) < 0.01 and absf(pb.x - A1) < 0.01)
+				# roca maciza de la entrada: solo la cara de la nave central y la del fondo (lo demás queda dentro de la cúpula)
+				if cierre and not (absf(absf(pa.y) - 13.0) < 1.0 and absf(absf(pb.y) - 13.0) < 1.0) and not (absf(pa.x - pb.x) < 0.01 and absf(pa.x - A0) > 1.0 and absf(pa.x - A1) > 1.0):
+					continue
 				if not en_fachada:
 					paredes.append([pa, pb, offs[k], offs[(k + 1) % poli.size()], cen])
 		for pd: Array in paredes:
@@ -1841,8 +1845,8 @@ func _construir_oasis(tr: Dictionary) -> void:
 	# ---- sillares cortados apilados contra los muros de fuera
 	for lado in [-1.0, 1.0]:
 		var lf2: float = bi if lado < 0.0 else bd
-		var ab := A0 + r.randf_range(20.0, 40.0)
-		while ab < A1 - 20.0:
+		var ab := A0 + r.randf_range(55.0, 75.0)
+		while ab < A1 - 55.0:
 			var filas_s := r.randi_range(1, 3)
 			for fy in filas_s:
 				for k in r.randi_range(2, 4) - fy:
@@ -1865,6 +1869,10 @@ func _construir_oasis(tr: Dictionary) -> void:
 			var l1c: float = cortes_l[j + 1]
 			if _en_pozo(pozos, (a0c + a1c) * 0.5, (l0c + l1c) * 0.5, 5.5):
 				continue
+			var amc := (a0c + a1c) * 0.5
+			var lmc := absf((l0c + l1c) * 0.5)
+			if amc < A0 + 14.0 or amc > A1 - 14.0 or ((amc < A0 + 45.0 or amc > A1 - 45.0) and lmc > 13.0):
+				continue
 			var vs: Array = []
 			for pa in [[a0c, l0c], [a1c, l0c], [a1c, l1c], [a0c, l1c]]:
 				var w := ruta.punto(pa[0], pa[1])
@@ -1880,6 +1888,9 @@ func _construir_oasis(tr: Dictionary) -> void:
 	var cl2 := _cortes(bi, bd, 6.0, [], 1, 0.0)
 	for i in ca2.size() - 1:
 		for j in cl2.size() - 1:
+			var amf := (float(ca2[i]) + float(ca2[i + 1])) * 0.5
+			if (amf < A0 + 45.0 or amf > A1 - 45.0) and absf((float(cl2[j]) + float(cl2[j + 1])) * 0.5) > 13.0:
+				continue
 			var vs2: Array = []
 			for pa in [[ca2[i], cl2[j]], [ca2[i + 1], cl2[j]], [ca2[i + 1], cl2[j + 1]], [ca2[i], cl2[j + 1]]]:
 				var w2 := ruta.punto(pa[0], pa[1])
@@ -1895,8 +1906,8 @@ func _construir_oasis(tr: Dictionary) -> void:
 	var Hd := 165.0                      # altura de la cúpula desde su base
 	var Y0 := -55.0
 	var D := 62.0                        # largo de los casquetes de delante y detrás
-	var Ac0 := A0 + 61.0                 # centro del casquete delantero
-	var Ac1 := A1 - 61.0
+	var Ac0 := A0 + 58.0                 # centro del casquete delantero
+	var Ac1 := A1 - 58.0
 	var nm := FastNoiseLite.new()
 	nm.seed = semilla + 133
 	nm.frequency = 0.02
@@ -1908,7 +1919,7 @@ func _construir_oasis(tr: Dictionary) -> void:
 			s = sqrt(maxf(0.0, 1.0 - pow((Ac0 - a) / D, 2.0)))
 		elif a > Ac1:
 			s = sqrt(maxf(0.0, 1.0 - pow((a - Ac1) / D, 2.0)))
-		var bulto := 1.0 + nm.get_noise_2d(a * 0.6, th * 60.0) * 0.05 + nm.get_noise_2d(a * 6.0 + 900.0, th * 520.0) * 0.018
+		var bulto := 1.0 + nm.get_noise_2d(a * 0.6, th * 60.0) * 0.06 + nm.get_noise_2d(a * 2.5 + 400.0, th * 230.0) * 0.03 + nm.get_noise_2d(a * 8.0 + 900.0, th * 700.0) * 0.012
 		var l := cos(th) * Wd * s * bulto
 		var y := Y0 + sin(th) * Hd * s * bulto
 		var w := ruta.punto(a, l)
@@ -1927,7 +1938,7 @@ func _construir_oasis(tr: Dictionary) -> void:
 	var ac := Ac0 - D
 	while ac < Ac0:
 		cortes_c.append(ac)
-		ac += 4.0
+		ac += 3.0
 	ac = Ac0
 	while ac < Ac1:
 		cortes_c.append(ac)
@@ -1936,7 +1947,7 @@ func _construir_oasis(tr: Dictionary) -> void:
 	while ac <= Ac1 + D + 0.01:
 		cortes_c.append(ac)
 		ac += 4.0
-	var NT := 34
+	var NT := 64
 	for i in cortes_c.size() - 1:
 		for j in NT:
 			var a0c: float = cortes_c[i]
@@ -1948,17 +1959,18 @@ func _construir_oasis(tr: Dictionary) -> void:
 			var lm := cos((t0 + t1) * 0.5) * Wd
 			if _en_pozo(pozos, am, lm, 6.5) and sin((t0 + t1) * 0.5) > 0.6:
 				continue
-			# dentro del volumen de las naves (detrás del bloque tallado) la cúpula no se dibuja: las tapan el bloque y los muros
+			# hueco del arco (con margen; las dovelas tapan el borde)
 			var pmid: Vector3 = punto_cupula.call(am, (t0 + t1) * 0.5)
-			if am > A0 - 3.0 and am < A1 + 3.0 and absf(lm * (1.0 if am > Ac0 and am < Ac1 else 1.0)) < bd + 8.0 and pmid.y < YF + 1.0 and absf(cos((t0 + t1) * 0.5) * Wd) < 400.0:
-				var lreal: float = cos((t0 + t1) * 0.5) * Wd * (sqrt(maxf(0.0, 1.0 - pow((Ac0 - am) / D, 2.0))) if am < Ac0 else (sqrt(maxf(0.0, 1.0 - pow((am - Ac1) / D, 2.0))) if am > Ac1 else 1.0))
-				if absf(lreal) < bd + 8.0:
+			if am < A0 + 18.0 or am > A1 - 18.0:
+				var sc2 := sqrt(maxf(0.0, 1.0 - pow((Ac0 - am) / D, 2.0))) if am < Ac0 else (sqrt(maxf(0.0, 1.0 - pow((am - Ac1) / D, 2.0))) if am > Ac1 else 1.0)
+				var lreal := cos((t0 + t1) * 0.5) * Wd * sc2
+				if absf(lreal) < 15.0 and (pmid.y < 9.0 or pow(lreal / 15.0, 2.0) + pow((pmid.y - 9.0) / 12.0, 2.0) < 1.0):
 					continue
 			var vs6: Array = []
 			for pa in [[a0c, t0], [a1c, t0], [a1c, t1], [a0c, t1]]:
 				var pp: Vector3 = punto_cupula.call(pa[0], pa[1])
 				var vet := nm.get_noise_2d(pa[0] * 3.0 + 77.0, pa[1] * 200.0)
-				var col6 := Color(0.72, 0.58, 0.44) * (0.85 + 0.25 * vet) * (0.8 + 0.2 * sin(pp.y * 0.35 + vet * 4.0))
+				var col6 := Color(0.82, 0.72, 0.6) * (0.85 + 0.25 * vet) * (0.8 + 0.2 * sin(pp.y * 0.35 + vet * 4.0))
 				vs6.append([pp, col6])
 			var cen6: Vector3 = punto_cupula.call((a0c + a1c) * 0.5, PI * 0.5)
 			cen6.y = Y0
@@ -1981,94 +1993,74 @@ func _construir_oasis(tr: Dictionary) -> void:
 		var pb: Vector3 = punto_cupula.call(ax, th)
 		var tam := r.randf_range(1.2, 3.0)
 		ModeloCoche._tubo(sv, pb - Vector3(0, 0.5, 0), pb + Vector3(0, tam, 0), tam, tam * 0.35, Color(0.26, 0.34, 0.16) * r.randf_range(0.8, 1.15))
-	# bloque de la fachada: techo plano y costados que se meten en la cúpula
+	# ---- un arco de piedra en cada extremo: dovelas con clave, jambas de sillares y túnel hasta la nave
+	var sk := SurfaceTool.new()
+	sk.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for af in [A0, A1]:
-		var out := -1.0 if af == A0 else 1.0
-		var fondo_b: float = af - out * 44.0
-		var l_a := bi - 6.0
-		var l_b := bd + 6.0
-		var dr3 := ruta.direccion(af)
-		var lat3 := Vector3(dr3.y, 0, -dr3.x)
-		var ct := _cortes(minf(af, fondo_b), maxf(af, fondo_b), 6.0, [], 0, 0.0)
-		for i in ct.size() - 1:
-			var q0 := ruta.punto(ct[i], l_a)
-			var q1 := ruta.punto(ct[i + 1], l_a)
-			var q2 := ruta.punto(ct[i + 1], l_b)
-			var q3 := ruta.punto(ct[i], l_b)
-			_quad_col(sf, [[Vector3(q0.x, YF, q0.y), Color(0.62, 0.52, 0.4)], [Vector3(q1.x, YF, q1.y), Color(0.62, 0.52, 0.4)], [Vector3(q2.x, YF, q2.y), Color(0.62, 0.52, 0.4)], [Vector3(q3.x, YF, q3.y), Color(0.62, 0.52, 0.4)]], Vector3.UP)
-			for lado in [-1.0, 1.0]:
-				var ll: float = l_a if lado < 0.0 else l_b
-				var e0 := ruta.punto(ct[i], ll)
-				var e1 := ruta.punto(ct[i + 1], ll)
-				_quad_col(sf, [[Vector3(e0.x, -4.0, e0.y), Color(0.72, 0.6, 0.45)], [Vector3(e1.x, -4.0, e1.y), Color(0.72, 0.6, 0.45)], [Vector3(e1.x, YF, e1.y), Color(0.85, 0.72, 0.54)], [Vector3(e0.x, YF, e0.y), Color(0.85, 0.72, 0.54)]], lat3 * lado)
-		# marco saliente alrededor del bloque y tabla tallada encima del arco grande
-		var marco := Color(0.7, 0.6, 0.46)
-		_caja_ruta(sf, minf(af, af + out * 1.0), maxf(af, af + out * 1.0), l_a - 0.5, l_b + 0.5, YF - 2.2, YF + 0.4, marco)
-		_caja_ruta(sf, minf(af, af + out * 1.0), maxf(af, af + out * 1.0), l_a - 0.5, l_a + 2.0, -0.5, YF, marco)
-		_caja_ruta(sf, minf(af, af + out * 1.0), maxf(af, af + out * 1.0), l_b - 2.0, l_b + 0.5, -0.5, YF, marco)
-		for e in [[-11.0, 11.0, 21.0, 26.8]]:
-			_caja_ruta(sf, minf(af, af + out * 0.5), maxf(af, af + out * 0.5), e[0], e[1], e[2], e[2] + 0.5, marco)
-			_caja_ruta(sf, minf(af, af + out * 0.5), maxf(af, af + out * 0.5), e[0], e[1], e[3] - 0.5, e[3], marco)
-			_caja_ruta(sf, minf(af, af + out * 0.5), maxf(af, af + out * 0.5), e[0], e[0] + 0.5, e[2], e[3], marco)
-			_caja_ruta(sf, minf(af, af + out * 0.5), maxf(af, af + out * 0.5), e[1] - 0.5, e[1], e[2], e[3], marco)
-			_caja_ruta(sf, minf(af, af + out * 0.05), maxf(af, af + out * 0.05), e[0] + 0.5, e[1] - 0.5, e[2] + 0.5, e[3] - 0.5, marco * 0.82)
-
-	# ---- fachadas con los huecos en arco y relieves tallados en los pilares
-	for af in [A0, A1]:
-		var out := -1.0 if af == A0 else 1.0
-		var _df := ruta.direccion(af)
-		var _fuera_f := Vector3(_df.x, 0, _df.y) * out
-		var macizos: Array = []
-		for bq: Array in tr["bloques"]:
-			if (af == A0 and absf(float(bq[0]) - A0) < 0.01) or (af == A1 and absf(float(bq[1]) - A1) < 0.01):
-				macizos.append([float(bq[2]), float(bq[3])])
-		macizos.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
-		macizos[0][0] = bi - 6.0
-		macizos[macizos.size() - 1][1] = bd + 6.0
-		# sin relieve ni seto en los dos extremos (ahí empieza la roca natural)
-		var arenisca := Color(0.74, 0.63, 0.48)
-		for k in macizos.size():
-			var m0: float = macizos[k][0]
-			var m1: float = macizos[k][1]
-			var q0 := ruta.punto(af, m0)
-			var q1 := ruta.punto(af, m1)
-			_quad_col(sf, [[Vector3(q0.x, -4.0, q0.y), arenisca * 0.8], [Vector3(q1.x, -4.0, q1.y), arenisca * 0.8],
-				[Vector3(q1.x, YF, q1.y), arenisca], [Vector3(q0.x, YF, q0.y), arenisca]], _fuera_f)
-			if m1 - m0 >= 5.0:
-				_relieve(sf, af, out, m0, m1)
-			if k == macizos.size() - 1:
-				break
-			# arco hacia la nave siguiente
-			var g0 := m1
-			var g1: float = macizos[k + 1][0]
-			var ancho := g1 - g0
-			var ys := 15.5 if ancho > 20.0 else 13.5
-			var yt := 19.2 if ancho > 20.0 else 17.0
-			var n := 14
-			for s in n:
-				var t0 := float(s) / n
-				var t1 := float(s + 1) / n
-				var y0 := ys + (yt - ys) * pow(1.0 - absf(2.0 * t0 - 1.0), 0.55)
-				var y1 := ys + (yt - ys) * pow(1.0 - absf(2.0 * t1 - 1.0), 0.55)
-				var la := lerpf(g0, g1, t0)
-				var lb := lerpf(g0, g1, t1)
-				var w0 := ruta.punto(af, la)
-				var w1 := ruta.punto(af, lb)
-				var i0 := ruta.punto(af - out * 1.6, la)
-				var i1 := ruta.punto(af - out * 1.6, lb)
-				_quad_col(sf, [[Vector3(w0.x, y0, w0.y), arenisca * 0.95], [Vector3(w1.x, y1, w1.y), arenisca * 0.95], [Vector3(w1.x, YF, w1.y), arenisca], [Vector3(w0.x, YF, w0.y), arenisca]], _fuera_f)
-				_quad_col(sf, [[Vector3(w0.x, y0, w0.y), arenisca * 0.7], [Vector3(w1.x, y1, w1.y), arenisca * 0.7], [Vector3(i1.x, y1, i1.y), arenisca * 0.55], [Vector3(i0.x, y0, i0.y), arenisca * 0.55]], Vector3.DOWN)
-				_quad_col(si, [[Vector3(i0.x, y0, i0.y), _luz_cantera(y0)], [Vector3(i1.x, y1, i1.y), _luz_cantera(y1)], [Vector3(i1.x, 22.8, i1.y), _luz_cantera(21.0)], [Vector3(i0.x, 22.8, i0.y), _luz_cantera(21.0)]])
-		# palmeras y sillares caídos en la explanada, a los lados de la entrada
+		var out: float = -1.0 if af == A0 else 1.0
+		var pw := func(a: float, l: float, y: float) -> Vector3:
+			var w := ruta.punto(a, l)
+			return Vector3(w.x, y, w.y)
+		var ys := 9.0
+		var n_d := 19
+		var piedra := Color(0.78, 0.68, 0.55)
+		for k in n_d:
+			var f0 := PI * float(k) / n_d
+			var f1 := PI * float(k + 1) / n_d
+			var fm := (f0 + f1) * 0.5
+			var clave := k == n_d / 2
+			var rr := 2.6 if clave else 2.0
+			var dd := 1.5 if clave else 1.0
+			var cin := Vector2(cos(fm) * 13.0, ys + sin(fm) * 10.0)
+			var cout := Vector2(cos(fm) * (17.0 + (1.0 if clave else 0.0)), ys + sin(fm) * (14.0 + (1.0 if clave else 0.0)))
+			var cm := (cin + cout) * 0.5
+			var c3: Vector3 = pw.call(af + out * 1.5, cm.x, cm.y)
+			var t0: Vector3 = pw.call(af + out * 1.5, cos(f0) * 15.0, ys + sin(f0) * 12.0)
+			var t1: Vector3 = pw.call(af + out * 1.5, cos(f1) * 15.0, ys + sin(f1) * 12.0)
+			var ex := (t1 - t0) * 0.5 * 0.96
+			var rad3: Vector3 = (pw.call(af + out * 1.5, cout.x, cout.y) - pw.call(af + out * 1.5, cin.x, cin.y)).normalized() * rr
+			var fondo3: Vector3 = (pw.call(af + out * 2.5, 0.0, 0.0) - pw.call(af + out * 0.5, 0.0, 0.0)).normalized() * dd
+			ModeloCoche._caja_orientada(sk, c3, ex, rad3, fondo3, piedra * (0.9 + 0.1 * float(k % 3)))
+		# jambas: sillares alternos de las dos patas
 		for lado in [-1.0, 1.0]:
-			var qs := ruta.punto(af + out * r.randf_range(5.0, 14.0), (bi - 2.0) if lado < 0.0 else (bd + 2.0))
-			var tb := r.randf_range(1.2, 2.2)
-			ModeloCoche._caja_orientada(sf, Vector3(qs.x, altura(qs.x, qs.y) + tb * 0.45, qs.y), Vector3(tb, 0, 0).rotated(Vector3.UP, r.randf() * TAU),
-				Vector3(0, tb * 0.5, 0), Vector3(0, 0, tb * 0.8).rotated(Vector3.UP, r.randf() * TAU), arenisca * 0.85)
+			var yj := -0.5
+			var kk := 0
+			while yj < ys - 0.01:
+				var hj := minf(1.8 if kk % 2 == 0 else 1.3, ys - yj)
+				var anch := 4.6 if kk % 2 == 0 else 3.6
+				var la: float = lado * 13.0
+				var lb: float = lado * (13.0 + anch)
+				_caja_ruta(sk, minf(af + out * 0.4, af + out * 2.6), maxf(af + out * 0.4, af + out * 2.6), minf(la, lb), maxf(la, lb), yj, yj + hj - 0.06, piedra * (0.88 + 0.08 * float(kk % 2)))
+				yj += hj
+				kk += 1
+		# túnel de la boca hasta la nave (paredes y bóveda con la luz de dentro)
+		var a_f: float = af + out * 2.6
+		var a_i: float = af - out * 14.0
+		for lado in [-1.0, 1.0]:
+			var q0: Vector3 = pw.call(a_f, lado * 13.0, -0.3)
+			var q1: Vector3 = pw.call(a_i, lado * 13.0, -0.3)
+			var q2: Vector3 = pw.call(a_i, lado * 13.0, ys)
+			var q3: Vector3 = pw.call(a_f, lado * 13.0, ys)
+			_quad_col(si, [[q0, _luz_cantera(0.0)], [q1, _luz_cantera(0.0)], [q2, _luz_cantera(ys)], [q3, _luz_cantera(ys)]])
+		for k in 16:
+			var f0 := PI * float(k) / 16.0
+			var f1 := PI * float(k + 1) / 16.0
+			var y0 := ys + sin(f0) * 10.0
+			var y1 := ys + sin(f1) * 10.0
+			var v0: Vector3 = pw.call(a_f, cos(f0) * 13.0, y0)
+			var v1: Vector3 = pw.call(a_f, cos(f1) * 13.0, y1)
+			var v2: Vector3 = pw.call(a_i, cos(f1) * 13.0, y1)
+			var v3: Vector3 = pw.call(a_i, cos(f0) * 13.0, y0)
+			_quad_col(si, [[v0, _luz_cantera(y0)], [v1, _luz_cantera(y1)], [v2, _luz_cantera(y1)], [v3, _luz_cantera(y0)]])
+			# pared del fondo del túnel: de la bóveda al techo de la nave
+			var b0: Vector3 = pw.call(a_i, cos(f0) * 13.0, y0)
+			var b1: Vector3 = pw.call(a_i, cos(f1) * 13.0, y1)
+			_quad_col(si, [[b0, _luz_cantera(y0)], [b1, _luz_cantera(y1)], [Vector3(b1.x, 23.0, b1.z), _luz_cantera(21.0)], [Vector3(b0.x, 23.0, b0.z), _luz_cantera(21.0)]])
+	_malla(sk, _mat_tex("sillares", 3.0, 0.95))
 
 	# ---- lengua de roca natural que cruza el abismo, piedras en los bordes, agujas de roca y mar de niebla
 	_calzadas_cantera(tr, sd, sf, r)
-	_malla(sd, _mat_tex("roca_cupula", 55.0, 0.95))
+	_malla(sd, _mat_tex("adobe", 11.0, 0.95))
 	for k in 34:
 		var ax := lerpf(float(tr["P0"]) - 150.0, float(tr["P1"]) + 150.0, r.randf())
 		var lx := (1.0 if r.randf() < 0.5 else -1.0) * r.randf_range(Wd + 40.0, 520.0)
@@ -2164,7 +2156,7 @@ func _construir_oasis(tr: Dictionary) -> void:
 	_malla(sp, mp, false)
 	_malla(sg, _mat_brillo("brillo_pared"), false)
 	_malla(ss, _mat_brillo("brillo"), false)
-	_malla(sf, _mat_tex("cantera", 4.0, 0.95))
+	_malla(sf, _mat_tex("sillares", 3.0, 0.95))
 	_malla(st, _mat_tex("adobe", 8.0, 0.95))
 	var mv := StandardMaterial3D.new()
 	mv.vertex_color_use_as_albedo = true
@@ -2219,22 +2211,22 @@ func _calzadas_cantera(tr: Dictionary, st: SurfaceTool, sf: SurfaceTool, r: Rand
 	# caras de roca del abismo: bajo cada repisa, sus costados y el borde de tierra firme
 	var R0: float = tr["R0"]
 	var R1: float = tr["R1"]
-	_cara_abismo(st, R0, bi - 6.0, -7.2, -1.0, true, nz)
-	_cara_abismo(st, R0, 7.2, bd + 6.0, -1.0, true, nz)
-	_cara_abismo(st, R1, bi - 6.0, -7.2, 1.0, true, nz)
-	_cara_abismo(st, R1, 7.2, bd + 6.0, 1.0, true, nz)
+	_cara_abismo(st, R0, -22.0, -7.2, -1.0, true, nz)
+	_cara_abismo(st, R0, 7.2, 22.0, -1.0, true, nz)
+	_cara_abismo(st, R1, -22.0, -7.2, 1.0, true, nz)
+	_cara_abismo(st, R1, 7.2, 22.0, 1.0, true, nz)
 	for lado in [-1.0, 1.0]:
-		var ls: float = (bi - 6.0) if lado < 0.0 else (bd + 6.0)
-		_cara_abismo(st, ls, R0, float(tr["A0"]) + 30.0, lado, false, nz)
-		_cara_abismo(st, ls, float(tr["A1"]) - 30.0, R1, lado, false, nz)
+		var ls: float = 22.0 * lado
+		_cara_abismo(st, ls, R0, float(tr["A0"]) + 8.0, lado, false, nz)
+		_cara_abismo(st, ls, float(tr["A1"]) - 8.0, R1, lado, false, nz)
 	_cara_abismo(st, float(tr["P0"]), -320.0, -7.2, 1.0, true, nz)
 	_cara_abismo(st, float(tr["P0"]), 7.2, 320.0, 1.0, true, nz)
 	_cara_abismo(st, float(tr["P1"]), -320.0, -7.2, -1.0, true, nz)
 	_cara_abismo(st, float(tr["P1"]), 7.2, 320.0, -1.0, true, nz)
 	# piedras en los bordes de las repisas
 	for rp in [[float(tr["R0"]), float(tr["A0"]), float(tr["R0"])], [float(tr["A1"]), float(tr["R1"]), float(tr["R1"])]]:
-		var lp := bi - 6.0
-		while lp < bd + 6.0:
+		var lp := -22.0
+		while lp < 22.0:
 			if absf(lp) > 8.0 and r.randf() < 0.7:
 				var q := ruta.punto(float(rp[2]) + (0.8 if rp[2] == rp[0] else -0.8), lp)
 				var tb := r.randf_range(0.5, 1.3)
@@ -2242,7 +2234,7 @@ func _calzadas_cantera(tr: Dictionary, st: SurfaceTool, sf: SurfaceTool, r: Rand
 					Vector3(0, tb * 0.55, 0), Vector3(0, 0, tb * 0.8).rotated(Vector3.UP, r.randf() * TAU), Color(0.58, 0.47, 0.36))
 			lp += r.randf_range(2.5, 6.0)
 		for lado in [-1.0, 1.0]:
-			var ls: float = (bi - 5.4) if lado < 0.0 else (bd + 5.4)
+			var ls: float = 21.4 * lado
 			var ar: float = rp[0]
 			while ar < float(rp[1]):
 				var q2 := ruta.punto(ar, ls)
