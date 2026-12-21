@@ -741,7 +741,7 @@ func _choca_nave(x0: float, z0: float) -> bool:
 
 ## Cubierta de los puentes de las canteras (algo abombada; en los extremos al nivel de la repisa), o -INF
 func cubierta_cantera(tr: Dictionary, a: float, l: float) -> float:
-	if absf(l) > 6.6:
+	if absf(l) > 14.0:
 		return -INF
 	for tp in [[float(tr["P0"]), float(tr["R0"])], [float(tr["R1"]), float(tr["P1"])]]:
 		if a >= tp[0] - 1.5 and a <= tp[1] + 1.5:
@@ -754,7 +754,7 @@ func abismo_cantera(tr: Dictionary, a: float, l: float) -> bool:
 	if a < float(tr["P0"]) or a > float(tr["P1"]):
 		return false
 	if a < float(tr["R0"]) or a > float(tr["R1"]):
-		return absf(l) > 6.2
+		return absf(l) > 13.6
 	if a < float(tr["A0"]) or a > float(tr["A1"]):
 		return absf(l) > 22.0
 	return l < float(tr["borde_-1"]) - 6.0 or l > float(tr["borde_1"]) + 6.0
@@ -838,7 +838,7 @@ func cerca_de_puente(x: float, z: float) -> bool:
 					var rp := Rect2(ruta.punto(tramo_p[0], 0.0), Vector2.ZERO)
 					var ap: float = tramo_p[0] - 4.0
 					while ap <= tramo_p[1] + 4.0:
-						for la in [-9.0, 9.0]:
+						for la in [-16.0, 16.0]:
 							rp = rp.expand(ruta.punto(ap, la))
 						ap += 10.0
 					_cajas_puente.append(rp.grow(4.0))
