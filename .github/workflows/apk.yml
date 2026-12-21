@@ -78,6 +78,11 @@ jobs:
           "$BT/apksigner" verify --min-sdk-version 21 --verbose build/PolvoYChatarra.apk | head -5
           test -s build/win/PolvoYChatarra.exe
           (cd build/win && zip -q ../PolvoYChatarra_Windows.zip *)
+          # ficha de la versión en una descarga normal (la API de GitHub solo deja 60 consultas por hora a cada wifi)
+          B="https://github.com/${{ github.repository }}/releases/download/latest"
+          printf '{"name": "Polvo y Chatarra v%s", "body": "firma: %s", "html_url": "https://github.com/%s/releases/latest", "assets": [{"name": "polvo.pck", "browser_download_url": "%s/polvo.pck"}, {"name": "PolvoYChatarra.apk", "browser_download_url": "%s/PolvoYChatarra.apk"}, {"name": "PolvoYChatarra_Windows.zip", "browser_download_url": "%s/PolvoYChatarra_Windows.zip"}]}' \
+            "$V" "$FIRMA" "${{ github.repository }}" "$B" "$B" "$B" > build/version.json
+          cat build/version.json
           ls -la build
       - name: Quitar la versión anterior
         env:
@@ -96,4 +101,5 @@ jobs:
             build/PolvoYChatarra.apk
             build/PolvoYChatarra_Windows.zip
             build/polvo.pck
+            build/version.json
           make_latest: true

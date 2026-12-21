@@ -7,7 +7,8 @@ enum Estado {MENU, LOBBY, CARGANDO, GARAJE, CARRERA, RESULTADOS}
 
 const VERSION := 3
 ## Se mira primero CarDakar; si no existe o no tiene releases, la release "polvo" de cartografo
-const URLS_RELEASE := ["https://api.github.com/repos/Cimentacion/CarDakar/releases/latest",
+const URLS_RELEASE := ["https://github.com/Cimentacion/CarDakar/releases/download/latest/version.json",
+	"https://api.github.com/repos/Cimentacion/CarDakar/releases/latest",
 	"https://api.github.com/repos/Cimentacion/cartografo/releases/tags/polvo"]
 
 var estado := Estado.MENU
@@ -415,7 +416,7 @@ func _comprobar_actualizacion(n := 0) -> void:
 		return
 	if n >= URLS_RELEASE.size():
 		if menu_ui and menu_ui.update_estado == "buscando":
-			menu_ui.update_estado = "error"
+			menu_ui.update_estado = "limite" if _cod_update == 403 or _cod_update == 429 else "error"
 		return
 	if n == 0 and menu_ui and menu_ui.update_estado != "nueva":
 		menu_ui.update_estado = "buscando"
@@ -425,6 +426,8 @@ func _comprobar_actualizacion(n := 0) -> void:
 	h.request_completed.connect(func(res: int, cod: int, _cab, cuerpo: PackedByteArray):
 		h.queue_free()
 		if res != HTTPRequest.RESULT_SUCCESS or cod != 200:
+			if res == HTTPRequest.RESULT_SUCCESS:
+				_cod_update = cod
 			_comprobar_actualizacion(n + 1)
 			return
 		var d = JSON.parse_string(cuerpo.get_string_from_utf8())
@@ -464,6 +467,7 @@ func _comprobar_actualizacion(n := 0) -> void:
 
 
 var _parche_http: HTTPRequest
+var _cod_update := 0
 
 
 func _bajar_parche(url: String, version: int, firma: String) -> void:

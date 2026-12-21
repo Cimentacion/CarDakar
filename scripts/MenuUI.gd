@@ -168,7 +168,7 @@ func _draw() -> void:
 		_boton("actualizar", r_v, VERDE.lerp(Color(0.5, 1, 0.5), pul * 0.3), Color(0.1, 0.45, 0.2), update_txt, ("se aplica al volver a abrir el juego" if update_txt.contains("LISTA") else "toca para descargar · la partida se guarda"), 18)
 	else:
 		_panel(r_v)
-		var vt: String = {"buscando": "buscando actualizaciones…", "aldia": "estás en la última versión", "error": "sin conexión para buscar versiones"}.get(update_estado, "")
+		var vt: String = {"buscando": "buscando actualizaciones…", "aldia": "estás en la última versión", "error": "sin conexión para buscar versiones", "limite": "GitHub no deja consultar ahora: prueba en un rato"}.get(update_estado, "")
 		_txt("v%d" % version, r_v.position + Vector2(14, 37) * e, 24, AMBAR, -1, fuente_b)
 		_txt(str(vt), r_v.position + Vector2(78, 34) * e, 12, Color(1, 1, 1, 0.55), r_v.size.x - 90.0 * e, fuente)
 
