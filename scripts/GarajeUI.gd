@@ -323,6 +323,8 @@ func _construir_items() -> void:
 						"desc": "Se vacía en el depósito con el MOTOR apagado (manteniendo GARRAFA). ATRÁS vende la más pequeña."}))
 		"CHATARRERÍA":
 			for o in Datos.chatarra:
+				if not Datos.ve_chatarra(r, o):
+					continue
 				var tipo_txt: String = {"motor": "Motor raro", "pieza": "Pieza rara de motor", "carroceria": "Carrocería rara",
 					"ruedas": "Ruedas raras", "tecnico": "Desbloquea el DESGUACE", "arma": "¡¡ARMA!! (menú secreto)",
 					"nivel": "Pieza rara · %s" % str(Datos.nivel_def(str(o["ref"])).get("sec", ""))}.get(o["tipo"], "")
@@ -1106,7 +1108,7 @@ func _aviso_seccion(sec: String) -> Array:
 		"CHATARRERÍA":
 			var libres := 0
 			for o in Datos.chatarra:
-				if str(o["vendido"]) == "":
+				if str(o["vendido"]) == "" and Datos.ve_chatarra(Datos.ranuras[ranura_idx], o):
 					libres += 1
 			if libres > 0:
 				return [1, str(libres)]
@@ -1145,7 +1147,7 @@ func _pintar_centro(c: Rect2, cfg: Dictionary, previa: Dictionary) -> void:
 		if slot_abierto >= 0:
 			tit = "SLOT %d · ELIGE PIEZA" % (slot_abierto + 1)
 		elif seccion == "CHATARRERÍA":
-			tit = "CHATARRERÍA · 4 RAREZAS POR CARRERA"
+			tit = "CHATARRERÍA · %d RAREZAS POR CARRERA" % (4 + Datos.eco_nivel(Datos.ranuras[ranura_idx], "surtido"))
 		elif seccion == "DESGUACE":
 			tit = "DESGUACE · QUITAR ALIGERA"
 		elif seccion == "NEGOCIO":

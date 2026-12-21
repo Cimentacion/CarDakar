@@ -1396,6 +1396,8 @@ func premio_de(puesto: int, total: int) -> int:
 
 # ------------------------------------------------------------------ negocio: mejoras que hacen ganar más dinero
 
+const MAX_SURTIDO := 5          # rarezas extra de la chatarrería (mejora "Chatarrero de confianza")
+
 const ECONOMIA := [
 	{"id": "patrocinio", "nombre": "Patrocinadores", "max": 8, "base": 900,
 		"desc": "Pegatinas de marcas en el coche. Cada nivel cobras un 30 % más del premio por puesto."},
@@ -1407,6 +1409,8 @@ const ECONOMIA := [
 		"desc": "Apuestas por ti a quedar entre los 10 primeros. Si lo consigues, cada nivel +400 €; si no, nada."},
 	{"id": "contactos", "nombre": "Contactos en la chatarrería", "max": 5, "base": 1300,
 		"desc": "Conoces al chatarrero. Cada nivel un 7 % de descuento en todo lo de la chatarrería."},
+	{"id": "surtido", "nombre": "Chatarrero de confianza", "max": MAX_SURTIDO, "base": 1500,
+		"desc": "Te guarda género aparte: cada nivel 1 rareza más en la chatarrería. Esas solo las ves tú."},
 ]
 
 
@@ -1433,6 +1437,7 @@ func texto_eco(e: Dictionary, nivel: int) -> String:
 			"kilometraje": return "+%d € por km" % (90 * n)
 			"apuestas": return "+%d € si quedas top 10" % (400 * n)
 			"contactos": return "-%d %% chatarrería" % (7 * n)
+			"surtido": return "%d rarezas en la chatarrería" % (4 + n)
 		return ""
 	if nivel >= int(e["max"]):
 		return "Ahora: " + str(f.call(nivel)) + " (al máximo)"
@@ -1449,6 +1454,19 @@ func cobro(ranura: Dictionary, puesto: int, total: int, metros: float, premio_k:
 		"apuestas": 400 * eco_nivel(ranura, "apuestas") if puesto <= 10 else 0}
 	d["total"] = int(d["base"]) + int(d["patrocinio"]) + int(d["prima"]) + int(d["kilometraje"]) + int(d["apuestas"])
 	return d
+
+
+## ¿Ve esta ranura la oferta? Las 4 primeras las ve todo el mundo; las extra, según su "Chatarrero de confianza"
+func ve_chatarra(ranura: Dictionary, o: Dictionary) -> bool:
+	return int(o.get("extra", 0)) <= eco_nivel(ranura, "surtido")
+
+
+func rarezas_visibles(ranura: Dictionary) -> int:
+	var n := 0
+	for o in chatarra:
+		if ve_chatarra(ranura, o):
+			n += 1
+	return n
 
 
 func precio_chatarra(ranura: Dictionary, precio: int) -> int:
@@ -1517,6 +1535,14 @@ func cargar() -> void:
 	nueva_partida()
 
 
+func _dict_i(v) -> Dictionary:
+	var out := {}
+	if typeof(v) == TYPE_DICTIONARY:
+		for k in v.keys():
+			out[str(k)] = int(v[k])
+	return out
+
+
 func _cargar_v4(d: Dictionary) -> void:
 	carrera_num = int(d.get("carrera_num", 0))
 	mercado = d.get("mercado", [])
@@ -1531,7 +1557,8 @@ func _cargar_v4(d: Dictionary) -> void:
 			"inventario": inv, "motores": _strs(r.get("motores", ["mono50"])),
 			"carrocerias": _strs(r.get("carrocerias", ["utilitario"])), "desbloqueos": _strs(r.get("desbloqueos", [])),
 			"armas": _strs(r.get("armas", [])), "tecnico": bool(r.get("tecnico", false)),
-			"ruedas_propias": _dict_f(r.get("ruedas_propias", {})), "niv_propios": _strs(r.get("niv_propios", []))})
+			"ruedas_propias": _dict_f(r.get("ruedas_propias", {})), "niv_propios": _strs(r.get("niv_propios", [])),
+			"eco": _dict_i(r.get("eco", {}))})
 	rivales.clear()
 	for r in d["rivales"]:
 		var inv2 := {}
@@ -1629,11 +1656,14 @@ func generar_chatarra() -> void:
 	pool.append({"tipo": "tecnico", "ref": "tecnico", "nombre": "Técnico sin licencia", "precio": 350})
 	pool.shuffle()
 	chatarra.clear()
-	for i in 4:
+	# 4 para todos y hasta MAX_SURTIDO más, numeradas: la extra k solo la ve quien tenga el nivel k o más
+	for i in mini(4 + MAX_SURTIDO, pool.size()):
 		var o: Dictionary = pool[i].duplicate()
 		o["precio"] = int(round(float(o["precio"]) * rng.randf_range(0.55, 1.1) / 5.0) * 5.0)
 		o["id"] = "%d_%d" % [Time.get_ticks_msec(), i]
 		o["vendido"] = ""
+		if i >= 4:
+			o["extra"] = i - 3
 		chatarra.append(o)
 	# lo rarísimo (sin ruedas, trenes, avión…): cada cosa con su probabilidad (1-2 %)
 	var muy_raros: Array = []
