@@ -1923,10 +1923,15 @@ func _construir_oasis(tr: Dictionary) -> void:
 			s = sqrt(maxf(0.0, 1.0 - pow((Ac0 - a) / D, 2.0)))
 		elif a > Ac1:
 			s = sqrt(maxf(0.0, 1.0 - pow((a - Ac1) / D, 2.0)))
-		var liso := smoothstep(Ac0 - D + 6.0, Ac0 - D + 34.0, a) * smoothstep(Ac1 + D - 6.0, Ac1 + D - 34.0, a)
-		var bulto := 1.0 + (nm.get_noise_2d(a * 0.6, th * 60.0) * 0.04 + nm.get_noise_2d(a * 2.5 + 400.0, th * 230.0) * 0.01) * liso
-		var l := cos(th) * Wd * s * bulto
-		var y := Y0 + sin(th) * Hd * s * bulto
+		# natural salvo cerca del arco: bultos grandes, cima más plana y altura que sube y baja a lo largo
+		var liso_a := smoothstep(Ac0 - D + 6.0, Ac0 - D + 34.0, a) * smoothstep(Ac1 + D - 6.0, Ac1 + D - 34.0, a)
+		var lsurf := cos(th) * Wd * s
+		var liso := maxf(liso_a, smoothstep(26.0, 58.0, absf(lsurf)))
+		var bulto := (nm.get_noise_2d(a * 0.35, th * 40.0) * 0.16 + nm.get_noise_2d(a * 1.2 + 200.0, th * 120.0) * 0.06 + nm.get_noise_2d(a * 3.0 + 400.0, th * 300.0) * 0.018) * liso
+		var alto := 1.0 + nm.get_noise_1d(a * 0.22 + 50.0) * 0.22 * liso
+		var sy := pow(sin(th), lerpf(1.0, 0.7, liso))
+		var l := cos(th) * Wd * s * (1.0 + bulto)
+		var y := Y0 + sy * Hd * s * (1.0 + bulto) * alto
 		var w := ruta.punto(a, l)
 		return Vector3(w.x, y, w.y)
 	var frente_cupula := func(l: float, y: float, delante: bool) -> float:
@@ -1966,8 +1971,6 @@ func _construir_oasis(tr: Dictionary) -> void:
 			# hueco de los pozos de luz en lo alto
 			var am := (a0c + a1c) * 0.5
 			var lm := cos((t0 + t1) * 0.5) * Wd
-			if _en_pozo(pozos, am, lm, 6.5) and sin((t0 + t1) * 0.5) > 0.6:
-				continue
 			# hueco del arco (con margen; las dovelas tapan el borde)
 			var pmid: Vector3 = punto_cupula.call(am, (t0 + t1) * 0.5)
 			if am < A0 + 18.0 or am > A1 - 18.0:
@@ -1979,7 +1982,7 @@ func _construir_oasis(tr: Dictionary) -> void:
 			for pa in [[a0c, t0], [a1c, t0], [a1c, t1], [a0c, t1]]:
 				var pp: Vector3 = punto_cupula.call(pa[0], pa[1])
 				var vet := nm.get_noise_2d(pa[0] * 3.0 + 77.0, pa[1] * 200.0)
-				var col6 := Color(0.72, 0.64, 0.56) * (0.95 + 0.08 * vet)
+				var col6 := Color(0.72, 0.6, 0.48) * (0.85 + 0.2 * vet) * lerpf(0.6, 1.05, clampf((pp.y + 40.0) / 120.0, 0.0, 1.0))
 				vs6.append([pp, col6])
 			var cen6: Vector3 = punto_cupula.call((a0c + a1c) * 0.5, PI * 0.5)
 			cen6.y = Y0
@@ -2102,7 +2105,7 @@ func _construir_oasis(tr: Dictionary) -> void:
 
 	# ---- lengua de roca natural que cruza el abismo, piedras en los bordes, agujas de roca y mar de niebla
 	_calzadas_cantera(tr, sd, sf, r)
-	var m_cup := _mat_tex("sillares", 9.0, 0.95).duplicate() as StandardMaterial3D
+	var m_cup := _mat_tex("adobe_roca", 10.0, 0.95).duplicate() as StandardMaterial3D
 	m_cup.uv1_triplanar_sharpness = 12.0
 	m_cup.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_malla(sd, m_cup)
@@ -2164,8 +2167,8 @@ func _construir_oasis(tr: Dictionary) -> void:
 				var u1 := lerp(pa2, pb2, (sub + 1) / 3.0) as Vector2
 				var w0 := ruta.punto(u0.x, u0.y)
 				var w1 := ruta.punto(u1.x, u1.y)
-				var h0: float = alto_lomo.call(u0.x, u0.y)
-				var h1: float = alto_lomo.call(u1.x, u1.y)
+				var h0 := 27.0
+				var h1 := 27.0
 				_quad_col(si, [[Vector3(w0.x, 19.2, w0.y), Color(0.6, 0.52, 0.4)], [Vector3(w1.x, 19.2, w1.y), Color(0.6, 0.52, 0.4)],
 					[Vector3(w1.x, h1, w1.y), Color(0.95, 0.85, 0.68)], [Vector3(w0.x, h0, w0.y), Color(0.95, 0.85, 0.68)]])
 				for m in 2:
@@ -2174,11 +2177,16 @@ func _construir_oasis(tr: Dictionary) -> void:
 					var cen3 := Vector2(ap, lp2)
 					var adentro := (cen3 - pv2).normalized() * 0.15
 					var wv := ruta.punto(pv2.x + adentro.x, pv2.y + adentro.y)
-					var hv: float = alto_lomo.call(pv2.x, pv2.y)
+					var hv := 27.0
 					var cae := r.randf_range(1.5, 5.0)
 					ModeloCoche._tubo(sp, Vector3(wv.x, hv + 0.2, wv.y), Vector3(wv.x, hv - cae, wv.y), 0.35, 0.08, Color(0.25, 0.38, 0.14) * r.randf_range(0.8, 1.2))
 		var cz := ruta.punto(ap, lp2)
-		var top: float = alto_lomo.call(ap, lp2)
+		var top := 27.0
+		var bq0 := ruta.punto(ap - h, lp2 - h)
+		var bq1 := ruta.punto(ap + h, lp2 - h)
+		var bq2 := ruta.punto(ap + h, lp2 + h)
+		var bq3 := ruta.punto(ap - h, lp2 + h)
+		_quad_col(sp, [[Vector3(bq0.x, top, bq0.y), Color(1.0, 0.97, 0.9)], [Vector3(bq1.x, top, bq1.y), Color(1.0, 0.97, 0.9)], [Vector3(bq2.x, top, bq2.y), Color(1.0, 0.97, 0.9)], [Vector3(bq3.x, top, bq3.y), Color(1.0, 0.97, 0.9)]])
 		for ang in [0.35, 0.35 + PI * 0.5]:
 			var dx := Vector3(cos(ang), 0, sin(ang)) * h
 			var c3 := Vector3(cz.x, 0.4, cz.y)
