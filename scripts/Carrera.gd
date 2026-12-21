@@ -490,6 +490,9 @@ func _physics_process(dt: float) -> void:
 			continue
 		if corriendo:
 			_ia_decidir(c, dt)
+			if c.confuso_t > 0.0:
+				c.giro = clampf(c.giro + sin(tiempo * 6.0 + c.id) * 0.8, -1.0, 1.0)
+				c.gas *= 0.8
 			# nitro de los rivales: en recta y a fondo, de vez en cuando
 			if c.nitro_cargas > 0 and c.gas > 0.9 and absf(c.giro) < 0.15 and randf() < dt * 0.1:
 				c.usar_nitro()
@@ -558,6 +561,9 @@ func _physics_process(dt: float) -> void:
 			_ruta(c)
 	_choques()
 	_arrastrar_ganchos(dt)
+	_despistes()
+	_ataudes()
+	_biomas_dinamicos(dt)
 	if _test_gancho and not jugadores_coches.is_empty():   # TODO-TESTEO
 		var jg: CocheSim = jugadores_coches[0]
 		if absf(tiempo - 4.0) < dt * 0.6:
@@ -876,6 +882,174 @@ func _caida_cornisa(c: CocheSim) -> void:
 	if dentro and not bool(c.get_meta("en_barranco", false)):
 		c.avisar("¡AL BARRANCO!  sigue por abajo: sube al final", 2.5)
 	c.set_meta("en_barranco", dentro)
+
+
+## Altavoces y furgonetas de helados: cada medio segundo despistan a los rivales que tienen cerca delante
+func _despistes() -> void:
+	if _tick % 30 != 0:
+		return
+	for c: CocheSim in coches:
+		if not bool(c.st.get("distrae", false)) or c.remoto:
+			continue
+		var f := c.adelante()
+		for o: CocheSim in ia:
+			if o == c:
+				continue
+			var d := o.pos - c.pos
+			if d.length_squared() < 900.0 and d.normalized().dot(f) > 0.3:
+				o.confuso_t = maxf(o.confuso_t, 1.2)
+
+
+## Coche fúnebre: en un aterrizaje de un salto largo se le cae el ataúd por detrás (y pesa 80 kg menos)
+func _ataudes() -> void:
+	for c: CocheSim in coches:
+		if not bool(c.st.get("ataud", false)) or not c.aterrizaje_largo or c.has_meta("sin_ataud"):
+			continue
+		c.aterrizaje_largo = false
+		c.set_meta("sin_ataud", true)
+		c.st["masa_kg"] = float(c.st["masa_kg"]) - 80.0
+		if c.es_jugador:
+			c.avisar("¡SE TE HA CAÍDO EL ATAÚD!", 2.0)
+		var at := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.7, 0.5, 2.1)
+		var mm := StandardMaterial3D.new()
+		mm.albedo_color = Color(0.35, 0.2, 0.1)
+		bm.material = mm
+		at.mesh = bm
+		add_child(at)
+		var detras := c.pos - c.adelante() * 4.0
+		at.global_position = c.pos + Vector3(0, 1.2, 0)
+		at.rotation.y = c.yaw
+		var tw := create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(at, "global_position", Vector3(detras.x, terreno.altura(detras.x, detras.z) + 0.25, detras.z), 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(at, "rotation", Vector3(0.0, c.yaw + 1.2, 0.25), 0.7)
+
+
+## Gasolinera, tren, puestos del oasis, rachas del parque eólico y tormenta de arena móvil
+func _biomas_dinamicos(dt: float) -> void:
+	var tm := terreno.tramos
+	for tr: Dictionary in tm.lista:
+		match int(tr["tipo"]):
+			Tramos.GASOLINERA:
+				for c: CocheSim in coches:
+					if c.remoto:
+						continue
+					var a: float = c.avance
+					if absf(a - float(tr["ac"])) > 14.0:
+						continue
+					tm.evaluar(c.pos.x, c.pos.z)
+					var dentro := absf(tm.b_a - float(tr["ac"])) < 11.0 and absf(tm.b_l - float(tr["lc"])) < 6.0
+					var parado := Vector2(c.vel.x, c.vel.z).length() < 1.5
+					var t_s: float = (float(c.get_meta("surtidor", 0.0)) + dt) if (dentro and parado) else 0.0
+					c.set_meta("surtidor", t_s)
+					if t_s > 1.5 and t_s - dt <= 1.5:
+						c.combustible = float(c.st["deposito"])
+						if c.es_jugador:
+							c.avisar("¡DEPÓSITO LLENO!", 1.5)
+			Tramos.VIA_TREN:
+				var largo_t := (float(tr["vagones"]) + 1.0) * 13.0
+				var ciclo := 680.0 + largo_t
+				var recorrido := fmod((tiempo + float(tr["fase"])) * float(tr["vel"]), ciclo + float(tr["periodo"]) * float(tr["vel"]))
+				var cabeza := -340.0 + recorrido
+				var activo := recorrido < ciclo
+				var sentido: float = tr["sentido"]
+				var tren: Node3D = tr["tren"]
+				tren.visible = activo
+				if activo:
+					var l_cab := cabeza * sentido
+					var q := terreno.ruta.punto(float(tr["ac"]), l_cab)
+					var q2 := terreno.ruta.punto(float(tr["ac"]), l_cab + sentido)
+					tren.global_position = Vector3(q.x, terreno.altura(q.x, q.y) + 0.25, q.y)
+					tren.look_at(Vector3(q2.x, tren.global_position.y, q2.y), Vector3.UP)
+					# choque: coches entre la cola y la cabeza, sobre la vía
+					for c: CocheSim in coches:
+						if c.remoto or c.volcado_t > 0.0 or absf(c.avance - float(tr["ac"])) > 12.0:
+							continue
+						tm.evaluar(c.pos.x, c.pos.z)
+						if absf(tm.b_a - float(tr["ac"])) < 2.6:
+							var l_rel := (tm.b_l * sentido) - cabeza
+							if l_rel < 1.0 and l_rel > -largo_t - 1.0:
+								var dir_t := Vector3(q2.x - q.x, 0, q2.y - q.y).normalized()
+								c.danar(2.0)
+								c.lanzar(dir_t * float(tr["vel"]) * 0.7 + Vector3(0, 9.0, 0), Vector3(randf_range(-4, 4), randf_range(-2, 2), randf_range(-4, 4)), "¡EL TREN!")
+				var cerca := activo and absf(cabeza) < 160.0
+				for luz: MeshInstance3D in tr["luces"]:
+					luz.visible = cerca and fmod(tiempo, 0.8) < 0.4
+			Tramos.OASIS:
+				for nodo: MeshInstance3D in tr["puestos"]:
+					if nodo.has_meta("caido"):
+						continue
+					for c: CocheSim in coches:
+						if c.remoto:
+							continue
+						var d := c.pos - nodo.global_position
+						if absf(d.x) < 2.6 and absf(d.z) < 2.6 and Vector2(c.vel.x, c.vel.z).length() > 4.0:
+							nodo.set_meta("caido", true)
+							c.vel *= 0.9
+							if c.es_jugador:
+								c.avisar("¡PUESTO ARRASADO!", 0.8)
+							var tw := create_tween()
+							tw.set_parallel(true)
+							var hacia := Vector3(c.vel.x, 0, c.vel.z).normalized() * 9.0 + Vector3(randf_range(-3, 3), 0, randf_range(-3, 3))
+							tw.tween_property(nodo, "global_position", nodo.global_position + hacia + Vector3(0, 4.0, 0), 0.5).set_ease(Tween.EASE_OUT)
+							tw.tween_property(nodo, "rotation", nodo.rotation + Vector3(randf_range(2, 5), randf_range(-3, 3), randf_range(2, 5)), 0.9)
+							tw.chain().tween_property(nodo, "global_position", nodo.global_position + hacia * 1.6 + Vector3(0, -0.5, 0), 0.5).set_ease(Tween.EASE_IN)
+							break
+			Tramos.EOLICO:
+				for rot: MeshInstance3D in tr["rotores"]:
+					rot.rotate_object_local(Vector3(0, 0, 1), dt * 1.4)
+				# rachas laterales que empujan a los coches dentro del parque
+				var racha := sin(tiempo * 0.6 + float(tr["fase"])) * 0.6 + sin(tiempo * 1.7) * 0.4
+				for c: CocheSim in coches:
+					if c.remoto or c.avance < float(tr["a0"]) + float(tr["f"]) or c.avance > float(tr["a1"]) - float(tr["f"]):
+						continue
+					var dir := terreno.ruta.direccion(c.avance)
+					var izq := Vector3(dir.y, 0, -dir.x)
+					if c.en_suelo:
+						c.vel += izq * racha * 2.6 * dt / clampf(float(c.st["masa_kg"]) / 1200.0, 0.6, 6.0)
+					if c.es_jugador and absf(racha) > 0.75 and c.aviso_t <= 0.0:
+						c.avisar("¡VIENTO LATERAL!", 0.8)
+			Tramos.TORMENTA:
+				var lt := float(tr["amp"]) * sin(tiempo * TAU / float(tr["periodo"]) + float(tr["fase"]))
+				var vl := float(tr["amp"]) * cos(tiempo * TAU / float(tr["periodo"]) + float(tr["fase"])) * TAU / float(tr["periodo"])
+				var qc := terreno.ruta.punto(float(tr["ac"]), lt)
+				var centro := Vector3(qc.x, terreno.altura(qc.x, qc.y) + 6.0, qc.y)
+				var polvo: GPUParticles3D = tr["polvo"]
+				polvo.global_position = centro
+				# el polvo gira: cada capa a su ritmo
+				var km := 0
+				for mp: StandardMaterial3D in tr["polvo_mats"]:
+					km += 1
+					mp.uv1_offset.x = fmod(tiempo * 0.04 * km, 1.0)
+					mp.uv1_offset.y = sin(tiempo * 0.3 + km) * 0.03
+				var dir2 := terreno.ruta.direccion(float(tr["ac"]))
+				var izq2 := Vector3(dir2.y, 0, -dir2.x)
+				var radio: float = tr["radio"]
+				for c: CocheSim in coches:
+					if c.remoto:
+						continue
+					var dd := Vector2(c.pos.x - centro.x, c.pos.z - centro.z).length()
+					if dd < radio:
+						var k := 1.0 - dd / radio
+						c.vel += izq2 * signf(vl) * 9.0 * k * dt
+						c.vel.x *= 1.0 - 0.5 * k * dt
+						c.vel.z *= 1.0 - 0.5 * k * dt
+						if c.es_jugador and c.aviso_t <= 0.0:
+							c.avisar("¡TORMENTA DE ARENA!", 0.8)
+	# niebla de polvo si la cámara del primer jugador está dentro de una tormenta
+	var dentro_p := 0.0
+	for c: CocheSim in jugadores_coches:
+		if c.remoto:
+			continue
+		for tr: Dictionary in tm.lista:
+			if int(tr["tipo"]) == Tramos.TORMENTA:
+				var pol: GPUParticles3D = tr["polvo"]
+				var dd2 := Vector2(c.pos.x - pol.global_position.x, c.pos.z - pol.global_position.z).length()
+				dentro_p = maxf(dentro_p, clampf(1.2 - dd2 / float(tr["radio"]), 0.0, 1.0))
+		break
+	clima.polvo = move_toward(clima.polvo, dentro_p, dt * 1.5)
 
 
 func _luz_cueva(dt: float) -> void:

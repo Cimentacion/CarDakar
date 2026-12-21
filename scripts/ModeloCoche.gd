@@ -802,6 +802,70 @@ static func _cuerpo_base(s: SurfaceTool, cfg: Dictionary, detalle: bool) -> Dict
 			info["ancho_rueda"] = 0.26
 			info["largo"] = 7.2
 			info["ancho"] = 2.1
+		"cosechadora":
+			# cosechadora: barra de corte ancha con molinete delante, cabina acristalada alta, tolva y tubo de descarga
+			r = 0.8
+			var y0 := r + 0.3
+			var verde2 := Color(0.15, 0.45, 0.18)
+			_pinta(s, Vector3(0, y0 + 1.1, -0.6), Vector3(3.0, 2.4, 5.2), 0.2, 0.3, 0.2)
+			bloque(s, Vector3(0, y0 + 2.75, 0.9), Vector3(1.9, 1.5, 1.6), CRISTAL)
+			bloque(s, Vector3(0, y0 + 3.55, 0.9), Vector3(2.0, 0.12, 1.7), verde2)
+			bloque(s, Vector3(0, y0 + 2.75, -1.6), Vector3(2.6, 1.3, 2.2), Color(0.85, 0.75, 0.2))      # tolva de grano
+			_tubo(s, Vector3(1.4, y0 + 3.0, -1.0), Vector3(3.8, y0 + 3.2, -0.4), 0.22, 0.22, verde2)      # tubo de descarga
+			bloque(s, Vector3(0, y0 - 0.1, 3.3), Vector3(6.0, 0.4, 1.2), Color(0.6, 0.6, 0.62), 0.4, 0.0, 0.0)   # barra de corte
+			for xx in [-3.0, 3.0]:
+				bloque(s, Vector3(xx, y0 + 0.3, 3.2), Vector3(0.1, 1.1, 1.3), Color(0.8, 0.15, 0.1))
+			_tubo(s, Vector3(-2.9, y0 + 0.75, 3.4), Vector3(2.9, y0 + 0.75, 3.4), 0.45, 0.45, Color(0.85, 0.2, 0.12))   # molinete
+			for k in 6:
+				var ang := k * TAU / 6.0
+				bloque(s, Vector3(0, y0 + 0.75 + cos(ang) * 0.48, 3.4 + sin(ang) * 0.48), Vector3(5.8, 0.06, 0.06), Color(0.9, 0.85, 0.8))
+			info["techo"] = y0 + 3.6
+			info["ruedas"] = [Vector3(1.35, r, 1.3), Vector3(-1.35, r, 1.3), Vector3(1.3, 0.55, -2.6), Vector3(-1.3, 0.55, -2.6)]
+			info["escapes"] = [Vector3(-1.0, y0 + 3.3, -0.2)]
+			info["ancho_rueda"] = 0.55
+			info["largo"] = 7.6
+			info["ancho"] = 3.0
+		"furgoneta_helados":
+			# furgoneta con escaparate lateral, toldo a rayas y un cucurucho gigante en el techo
+			r = 0.38
+			var y0 := r + 0.18 + 0.04 * su
+			_pinta(s, Vector3(0, y0 + 0.95, -0.25), Vector3(1.95, 1.9, 4.0), 0.25, 0.1, 0.15)
+			bloque(s, Vector3(0, y0 + 0.75, 2.05), Vector3(1.85, 1.0, 0.7), Color(0.95, 0.95, 0.95), 0.4, 0.0, 0.1)
+			bloque(s, Vector3(0, y0 + 1.35, 1.75), Vector3(1.6, 0.6, 0.04), CRISTAL)
+			bloque(s, Vector3(0.99, y0 + 1.15, -0.4), Vector3(0.04, 0.8, 2.2), CRISTAL)
+			for k in 6:
+				bloque(s, Vector3(1.25, y0 + 1.7, -1.4 + k * 0.4), Vector3(0.5, 0.06, 0.4), Color(1, 0.4, 0.6) if k % 2 == 0 else Color.WHITE)
+			info["techo"] = y0 + 1.9
+			_tubo(s, Vector3(0, y0 + 1.9, -0.6), Vector3(0, y0 + 3.0, -0.6), 0.08, 0.55, Color(0.85, 0.6, 0.3))   # cucurucho
+			_tubo(s, Vector3(0, y0 + 3.0, -0.6), Vector3(0, y0 + 3.55, -0.6), 0.6, 0.35, Color(1.0, 0.75, 0.85))   # bola de fresa
+			_tubo(s, Vector3(0, y0 + 3.55, -0.6), Vector3(0, y0 + 3.85, -0.6), 0.35, 0.05, Color(0.98, 0.95, 0.85))
+			info["ruedas"] = [Vector3(0.85, r, 1.45), Vector3(-0.85, r, 1.45), Vector3(0.85, r, -1.6), Vector3(-0.85, r, -1.6)]
+			info["escapes"] = [Vector3(-0.6, y0 + 0.05, -2.3)]
+			info["ancho_rueda"] = 0.24
+			info["largo"] = 4.6
+			info["ancho"] = 1.95
+		"camion_minero":
+			# dumper de mina: ruedas de 3 m, caja basculante enorme y cabina subida a un lado con escalera
+			r = 1.5
+			var y0 := r * 2.0 + 0.2
+			var amarillo := Color(0.92, 0.72, 0.1)
+			bloque(s, Vector3(0, r + 0.2, 0), Vector3(2.6, 1.0, 8.0), Color(0.15, 0.15, 0.16))
+			_pinta(s, Vector3(0, y0 + 1.5, -1.0), Vector3(5.6, 2.6, 7.0), 0.0, 0.0, 0.1)        # caja
+			bloque(s, Vector3(0, y0 + 2.9, 3.6), Vector3(5.6, 0.25, 1.6), amarillo)                # visera de la caja
+			bloque(s, Vector3(0, y0 + 0.2, 3.4), Vector3(5.0, 1.0, 1.6), amarillo)                 # morro
+			bloque(s, Vector3(0, y0 + 0.2, 4.22), Vector3(3.0, 0.8, 0.05), CROMO)
+			bloque(s, Vector3(-1.6, y0 + 1.6, 3.6), Vector3(1.6, 1.5, 1.4), amarillo)              # cabina a la izquierda
+			bloque(s, Vector3(-1.6, y0 + 1.75, 4.31), Vector3(1.3, 0.8, 0.04), CRISTAL)
+			for k in 5:
+				bloque(s, Vector3(2.0, 0.6 + k * 0.6, 4.25), Vector3(0.8, 0.06, 0.25), Color(0.2, 0.2, 0.2))   # escalera
+			for xx in [-1.9, 1.9]:
+				bloque(s, Vector3(xx, y0 + 0.4, 4.25), Vector3(0.4, 0.25, 0.04), FARO)
+			info["techo"] = y0 + 3.0
+			info["ruedas"] = [Vector3(2.0, r, 2.9), Vector3(-2.0, r, 2.9), Vector3(2.0, r, -2.6), Vector3(-2.0, r, -2.6)]
+			info["escapes"] = [Vector3(1.0, y0 + 2.6, 2.4)]
+			info["ancho_rueda"] = 1.1
+			info["largo"] = 9.0
+			info["ancho"] = 5.8
 		"cisterna":
 			# cabeza tractora y cisterna de 3000 L
 			r = 0.5
@@ -1125,7 +1189,7 @@ static func _firma_locuras(niv: Dictionary) -> String:
 	return f
 
 
-const LOCURAS_VISIBLES := ["alas_propulsor", "canon_propulsor", "gancho", "alas_avion", "kit_avioneta", "pack_electrico", "monster", "chimenea", "turbo_gigante", "cohete_feria", "helice", "butano", "pala", "alas", "sofa", "nitro_lejia", "cuernos",
+const LOCURAS_VISIBLES := ["pala_excavadora", "placa_dinamo", "cabrestante", "alas_propulsor", "canon_propulsor", "gancho", "alas_avion", "kit_avioneta", "pack_electrico", "monster", "chimenea", "turbo_gigante", "cohete_feria", "helice", "butano", "pala", "alas", "sofa", "nitro_lejia", "cuernos",
 	"vela", "altavoces", "jacuzzi", "reaccion", "pinchos", "trampolin", "cabra", "lavadora", "muelle_gigante", "defensa", "faros_rally", "blindado",
 	"pack_carbon", "pack_vapor", "remolque_gasolina", "remolcador", "bola_demolicion", "ventilador", "ancla", "globo", "antena", "gatito",
 	"organo", "rodillo", "dinosaurio", "confeti", "rueda_gigante", "nevera", "escoba", "radar_rally"]
@@ -1345,6 +1409,25 @@ static func _locuras4(s: SurfaceTool, cfg: Dictionary, info: Dictionary) -> void
 		bloque(s, Vector3(0, techo - 0.15, zc), Vector3(2.2, 0.08, 0.7), alu, 0.25, 0.0, 0.0)
 		bloque(s, Vector3(0, techo + 0.4, zc), Vector3(0.08, 1.1, 0.8), alu, 0.45, 0.0, 0.0)
 		bloque(s, Vector3(0, techo + 0.4, zc - 0.25), Vector3(0.1, 0.9, 0.2), Color(0.7, 0.15, 0.1))
+	if int(niv.get("pala_excavadora", 0)) > 0:
+		# cazo de excavadora con dientes, sobre dos brazos
+		var zp2 := largo * 0.5 + 0.9
+		var amar := Color(0.92, 0.7, 0.1)
+		bloque(s, Vector3(0, base + 0.25, zp2), Vector3(ancho + 0.5, 0.9, 0.5), amar, 0.0, 0.35, 0.0)
+		bloque(s, Vector3(0, base - 0.15, zp2 + 0.25), Vector3(ancho + 0.5, 0.12, 0.5), amar * 0.8)
+		for k in 7:
+			bloque(s, Vector3(-ancho * 0.5 + k * (ancho / 6.0), base - 0.18, zp2 + 0.6), Vector3(0.14, 0.1, 0.3), Color(0.35, 0.35, 0.37))
+		for lado in [-1.0, 1.0]:
+			_tubo(s, Vector3(lado * ancho * 0.35, base + 0.5, largo * 0.3), Vector3(lado * ancho * 0.35, base + 0.3, zp2 - 0.2), 0.12, 0.12, amar * 0.9)
+	if int(niv.get("placa_dinamo", 0)) > 0:
+		# placas solares sobre el techo (si no hay nada arriba) y dinamo en una rueda
+		bloque(s, Vector3(0, techo + 0.12, -0.1), Vector3(ancho * 0.85, 0.05, largo * 0.35), Color(0.1, 0.15, 0.35))
+		for k in 3:
+			bloque(s, Vector3(-ancho * 0.28 + k * ancho * 0.28, techo + 0.15, -0.1), Vector3(0.02, 0.02, largo * 0.35), Color(0.7, 0.7, 0.72))
+	if int(niv.get("cabrestante", 0)) > 0 and int(niv.get("gancho", 0)) == 0:
+		var zg2 := largo * 0.5 + 0.1
+		bloque(s, Vector3(0, base + 0.15, zg2), Vector3(0.7, 0.35, 0.35), Color(0.2, 0.2, 0.22))
+		_tubo(s, Vector3(-0.3, base + 0.15, zg2 + 0.1), Vector3(0.3, base + 0.15, zg2 + 0.1), 0.16, 0.16, Color(0.6, 0.6, 0.62))
 	if int(niv.get("canon_propulsor", 0)) > 0:
 		# cañón de bronce montado detrás, apuntando hacia atrás, sobre una cureña
 		var yc := base + 0.75

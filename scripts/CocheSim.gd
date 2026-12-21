@@ -61,9 +61,13 @@ var nitro_t := 0.0          # segundos de nitro activo
 var enganchado = null        # coche al que vas enganchado con el gancho (CocheSim) o null
 var gancho_t := 0.0          # segundos que quedan enganchado
 var gancho_cd := 0.0         # espera hasta poder volver a lanzarlo
-var barro := 0.0            # 0..1 cuánto te está chupando el barro del pantano
+var barro := 0.0
+var confuso_t := 0.0         # despistado (música, humo): da bandazos
+var flota_t := 0.0           # segundos de globo que quedan en este salto
+var aire_t := 0.0            # tiempo en el aire del salto actual (para el ataúd)            # 0..1 cuánto te está chupando el barro del pantano
 var vuelo_t := 0.0          # segundos de vuelo que quedan en este salto (kit de avioneta)
 var volando := false
+var aterrizaje_largo := false   # el último aterrizaje venía de un salto largo (lo usa el ataúd)
 var caldera_rota := false   # el vapor reventó al volcar (lo pinta Carrera)
 var aviso_grieta := false
 
@@ -396,6 +400,19 @@ func paso(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> void:
 	var sol := float(st.get("solar", 0.0))
 	if sol > 0.0 and motor_on:
 		combustible = minf(float(st["deposito"]), combustible + sol * dt)
+	# dinamo: a buena velocidad recupera un cuarto de lo que gasta el motor
+	if bool(st.get("dinamo", false)) and motor_on:
+		var vh := Vector2(vel.x, vel.z).length()
+		combustible = minf(float(st["deposito"]), combustible + float(st["consumo"]) * 0.25 * clampf(vh / maxf(10.0, float(st["top"])), 0.0, 1.0) * dt)
+	confuso_t = maxf(0.0, confuso_t - dt)
+	# cabrestante: si te atascas, tira de ti
+	if bool(st.get("cabrestante", false)) and atasco > 0.35:
+		atasco = maxf(0.0, atasco - dt * 2.5)
+		var fw := adelante()
+		vel.x += fw.x * 6.0 * dt
+		vel.z += fw.z * 6.0 * dt
+		if aviso_t <= 0.0 and es_jugador:
+			avisar("CABRESTANTE", 0.6)
 	_temperatura(dt)
 	_combustible(dt)
 	if volcado_t > 0.0:
@@ -535,6 +552,11 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	var max_rate := 1.6 / (1.0 + v / 16.0)
 	var sentido_mov := 1.0 if vf >= 0.0 else -1.0
 	var objetivo := -giro_ef * max_rate * clampf(v / 2.0, 0.0, 1.0) * sentido_mov
+	# ancla de arena: frenando a fondo y girando, el coche pivota en seco
+	if bool(st.get("ancla_giro", false)) and freno > 0.6 and absf(giro) > 0.3 and v > 4.0:
+		objetivo *= 2.4
+		vel.x *= 1.0 - 0.6 * dt
+		vel.z *= 1.0 - 0.6 * dt
 	yaw_rate = lerpf(yaw_rate, objetivo, minf(1.0, float(st["giro_resp"]) * dt))
 	if cambiando_t > 0.0:
 		yaw_rate = 0.0
@@ -621,6 +643,11 @@ func _paso_aire(dt: float, t: Terreno, viento: Vector2) -> void:
 	vel.z += viento.y * k * dt
 	# alas / hélice: planea (cae más despacio mientras baja)
 	vel.y -= G * dt * (1.0 - (clampf(float(st.get("planeo", 0.0)), 0.0, 0.8) if vel.y < 0.0 else 0.0))
+	aire_t += dt
+	# globo: con el freno pisado flota unos segundos en el salto
+	if flota_t > 0.0 and freno > 0.5 and volcado_t <= 0.0:
+		flota_t -= dt
+		vel.y = maxf(vel.y, -0.6)
 	# kit de avioneta: con gas pisado vuela unos segundos por salto (sustentación + empuje de la hélice)
 	volando = false
 	var libre := bool(st.get("vuelo_libre", false)) and combustible > 0.0
@@ -678,6 +705,9 @@ func _aterrizar(t: Terreno, impacto: float) -> void:
 	giro_aire = Vector3.ZERO
 	vuelo_t = float(st.get("vuelo", 0.0))
 	volando = false
+	flota_t = float(st.get("flota_globo", 0.0))
+	aterrizaje_largo = aire_t > 0.7
+	aire_t = 0.0
 	normal_suelo = n
 	if base.y.dot(n) < 0.35:
 		volcar()
@@ -738,6 +768,14 @@ func volcar() -> void:
 		danar(2.5)
 		vel *= 0.3
 		lanzar(Vector3(randf_range(-4, 4), 17.0, randf_range(-4, 4)), Vector3(randf_range(-4, 4), randf_range(-3, 3), randf_range(-4, 4)), "¡LA CALDERA HA REVENTADO!")
+		return
+	if bool(st.get("eyectable", false)):
+		# asiento eyectable: sales disparado con el coche y caes de pie
+		vueltas_dadas += 1
+		vuelco = 0.0
+		atasco = 0.0
+		vel *= 0.5
+		lanzar(Vector3(0, 11.0, 0), Vector3.ZERO, "¡ASIENTO EYECTABLE!")
 		return
 	volcado_t = 2.8 * float(st.get("vuelco_k", 1.0))
 	vueltas_dadas += 1
@@ -809,6 +847,19 @@ func recibir(efecto: String, extra := Vector3.ZERO) -> void:
 			vel.z *= 0.45
 			lento_t = 2.0
 			avisar("¡ARPONEADO!", 1.2)
+		"pinchos":
+			vel.x *= 0.7
+			vel.z *= 0.7
+			lento_t = 1.5
+			var p1 := randi() % 4
+			ruedas_dano[p1] = 1.0
+			ruedas_dano[(p1 + 2) % 4] = 1.0
+			avisar("¡ALFOMBRA DE PINCHOS!", 1.2)
+		"humo":
+			confuso_t = maxf(confuso_t, 2.5)
+			lento_t = maxf(lento_t, 0.8)
+			if aviso_t <= 0.0:
+				avisar("¡NO VES NADA!", 1.0)
 		"aceite":
 			yaw_rate += 3.5 * (1.0 if randf() < 0.5 else -1.0)
 			vel *= 0.8

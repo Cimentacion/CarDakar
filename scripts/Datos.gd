@@ -46,7 +46,7 @@ const CARROCERIAS := [
 	{"id": "furgo", "nombre": "Furgoneta de reparto", "precio": 300, "peso": 1500, "cda": 1.2, "estab": 0.1,
 		"arena": 1.0, "viento": 0.9, "raro": true, "desc": "Con el logo de una mercería. Pesa, pero aguanta lo que le eches."},
 	{"id": "funebre", "nombre": "Coche fúnebre", "precio": 700, "peso": 1600, "cda": 0.7, "estab": 0.8,
-		"arena": 0.95, "viento": 0.8, "raro": true, "desc": "Larguísimo y estable. Da mal rollo adelantarlo."},
+		"arena": 0.95, "viento": 0.8, "raro": true, "desc": "Larguísimo y estable. En los saltos se le puede caer el ataúd por detrás… y pesa menos sin él."},
 	{"id": "ocho_ruedas", "nombre": "Blindado 8x8 de rally", "precio": 7500, "peso": 1700, "cda": 0.62, "estab": 1.8,
 		"arena": 0.7, "viento": 0.55, "agarre_x": 1.15,
 		"desc": "Ocho ruedas: +15 % de agarre en todo, bajo y aerodinámico. Peso medio para lo grande que es: corre mucho."},
@@ -69,6 +69,12 @@ const CARROCERIAS := [
 	{"id": "transformer", "nombre": "Robot transformable (10 m)", "precio": 60000, "peso": 14000, "cda": 2.0, "estab": 2.5, "arena": 0.5, "viento": 0.2,
 		"camina": true, "hp_x": 3.0, "top_x": 0.12, "consumo_x": 6.0, "umbral_k": 1.6,
 		"desc": "Un robot de 10 metros que va andando: no gasta ruedas ni se atasca, pero es lento y se bebe el combustible a lo loco."},
+	{"id": "cosechadora", "nombre": "Cosechadora", "precio": 11000, "peso": 6500, "cda": 1.5, "estab": 2.0, "arena": 0.8, "viento": 0.9,
+		"hp_x": 1.3, "top_x": 0.6, "desc": "Una cosechadora con su barra de corte de 6 m delante. Lenta, enorme y nadie quiere ponerse delante."},
+	{"id": "furgoneta_helados", "nombre": "Furgoneta de helados", "precio": 2400, "peso": 1500, "cda": 0.85, "estab": 1.0, "arena": 1.05, "viento": 1.1,
+		"distrae": true, "desc": "Con su cucurucho gigante y la musiquita: los rivales que llevas cerca se despistan y dan bandazos."},
+	{"id": "camion_minero", "nombre": "Camión minero", "precio": 45000, "peso": 30000, "cda": 2.2, "estab": 3.2, "arena": 0.45, "viento": 0.15,
+		"hp_x": 2.6, "top_x": 0.5, "umbral_k": 1.7, "desc": "Un camión de mina del tamaño de una casa, con ruedas de 3 m. Pasa por encima de todo; lento y tragón."},
 	# trenes: rarísimos en la chatarrería. De lo más rápido que hay, pero beben muchísimo
 	{"id": "locomotora", "nombre": "Locomotora de vapor", "precio": 8000, "peso": 3800, "cda": 0.65, "hp_x": 1.6, "estab": 2.6,
 		"arena": 1.15, "viento": 0.3, "raro": true, "muy_raro": true, "prob": 0.015, "top_x": 1.25, "consumo_x": 2.2,
@@ -426,7 +432,7 @@ const NIVELES := [
 		"fx": {"viento_x": 2.5, "top_x": 1.05, "planeo": 0.2},
 		"desc": "Con viento a favor eres un velero. Con viento en contra, un drama."},
 	{"id": "altavoces", "sec": "LOCURAS", "nombre": "Altavoces de feria", "icono": "carroceria", "max": 1, "base": 210, "peso": 30, "ia": 0.06, "raro": true,
-		"fx": {"premio_x": 1.2},
+		"fx": {"premio_x": 1.2, "distrae": 1.0},
 		"desc": "Paquito el chocolatero a todo volumen. El público te da propinas: +20 %."},
 	{"id": "cabra", "sec": "LOCURAS", "nombre": "Cabra de copiloto", "icono": "carroceria", "max": 1, "base": 66, "peso": 40, "ia": 0.06, "raro": true,
 		"fx": {"baile_x": 0.5, "giro": 0.3},
@@ -475,7 +481,7 @@ const NIVELES := [
 		"fx": {"rampa": 1.0}, "desc": "Una cuña delante: si alcanzas a uno corriendo, lo levantas y sale despedido hacia atrás o a un lado."},
 	# ---- RAREZAS DEL CHATARRERO
 	{"id": "asiento_eyectable", "sec": "CHASIS", "nombre": "Asiento eyectable", "icono": "jaula", "max": 1, "base": 400, "peso": 15, "ia": 0.04, "raro": true,
-		"fx": {"vuelco_x": 0.25}, "desc": "Si vuelcas, sales disparado, te recolocas y vuelves al coche en un momento."},
+		"fx": {"vuelco_x": 0.25, "eyectable": 1.0}, "desc": "Si vuelcas, sales disparado hacia arriba con el coche y caes ya de pie: sin perder tiempo volcado."},
 	{"id": "bola_demolicion", "sec": "LOCURAS", "nombre": "Bola de demolición", "icono": "lastre", "max": 1, "base": 700, "peso": 400, "ia": 0.04, "raro": true,
 		"fx": {"choque": 3.0, "umbral": 1.0, "cda_x": 1.1}, "desc": "Una grúa con su bola colgando. Al que tocas lo mandas lejos."},
 	{"id": "radar_rally", "sec": "CHASIS", "nombre": "Radar de copiloto", "icono": "volante", "max": 1, "base": 300, "peso": 4, "ia": 0.04, "raro": true,
@@ -493,7 +499,8 @@ const NIVELES := [
 	{"id": "ancla", "sec": "CHASIS", "nombre": "Ancla de barco", "icono": "lastre", "max": 1, "base": 180, "peso": 150, "ia": 0.04, "raro": true,
 		"fx": {"freno_x": 3.0, "umbral": 0.8}, "desc": "Frenas como si tiraras el ancla. Porque la tiras."},
 	{"id": "globo", "sec": "LOCURAS", "nombre": "Globo aerostático", "icono": "aleron", "max": 1, "base": 600, "peso": 50, "ia": 0.03, "raro": true,
-		"fx": {"planeo": 0.6, "viento_x": 2.0, "salto": 0.3}, "desc": "Atado al techo: en los saltos flotas como una pluma. Con viento, a ver dónde acabas."},
+		"fx": {"planeo": 0.6, "viento_x": 2.0, "salto": 0.3, "flota_globo": 4.0},
+		"desc": "Atado al techo: en un salto, mantén el FRENO y flotas hasta 4 segundos. Con viento, a ver dónde acabas."},
 	{"id": "confeti", "sec": "LOCURAS", "nombre": "Cañón de confeti", "icono": "torreta", "max": 1, "base": 250, "peso": 20, "ia": 0.04, "raro": true,
 		"fx": {"premio_x": 1.25}, "desc": "Cada vez que adelantas, confeti. El público te adora: +25 % de premio."},
 	{"id": "nevera", "sec": "CARROCERÍA", "nombre": "Mini nevera conectada al motor", "icono": "deposito", "max": 1, "base": 140, "peso": 25, "ia": 0.04, "raro": true,
@@ -549,6 +556,15 @@ const NIVELES := [
 	{"id": "alas_propulsor", "sec": "AERO", "nombre": "Alas con reactores", "icono": "aleron", "max": 1, "base": 12000, "peso": 260, "ia": 0.0, "raro": true,
 		"muy_raro": true, "prob": 0.02, "excluye": ["alas_avion", "kit_avioneta"], "fx": {"planeo": 1.6, "aire_giro": 2.2, "vuelo_libre": 1.0, "cda_x": 1.15},
 		"desc": "Alas con dos reactores: tras cualquier salto VUELAS sin límite mientras pises el gas y giras en el aire. En el aire gasta 10 veces más combustible."},
+	{"id": "cabrestante", "sec": "CHASIS", "nombre": "Cabrestante", "icono": "tecnico", "max": 1, "base": 1400, "peso": 70, "ia": 0.06,
+		"fx": {"cabrestante": 1.0}, "desc": "Si te atascas en arena, barro o una cuesta, el cabrestante tira de ti: te saca casi en el acto."},
+	{"id": "pala_excavadora", "sec": "CARROCERÍA", "nombre": "Pala excavadora delantera", "icono": "bajos", "max": 1, "base": 2200, "peso": 420, "ia": 0.04,
+		"excluye": ["pala"], "fx": {"choque": 3.5, "dano": 1.5, "cda_x": 1.3},
+		"desc": "Una pala de excavadora en el morro: apartas rivales y público como si fueran cajas. Pesa y frena con el aire."},
+	{"id": "placa_dinamo", "sec": "GASOLINA", "nombre": "Placa solar con dinamo", "icono": "deposito", "max": 1, "base": 2600, "peso": 45, "ia": 0.04,
+		"fx": {"solar": 0.05, "dinamo": 1.0}, "desc": "Placas en el techo y una dinamo en las ruedas: al sol y a buena velocidad recuperas parte de lo que gastas (gasolina o batería)."},
+	{"id": "ancla_arena", "sec": "CHASIS", "nombre": "Ancla de arena", "icono": "lastre", "max": 1, "base": 900, "peso": 60, "ia": 0.03,
+		"fx": {"ancla_giro": 1.0}, "desc": "Frenando a fondo, clava un ancla en la arena por dentro de la curva: el coche pivota en seco. Ideal al borde del precipicio."},
 	# eléctrico: baterías en vez de gasolina
 	{"id": "pack_electrico", "sec": "GASOLINA", "nombre": "Pack Eléctrico", "icono": "deposito", "max": 1, "base": 1500, "peso": 90, "ia": 0.05, "raro": true,
 		"excluye": ["pack_carbon", "pack_vapor"], "fx": {"electrico": 1.0},
@@ -559,7 +575,7 @@ const NIVELES := [
 ## Suma de los efectos de todas las piezas con "fx" (mejoras de una pieza y piezas de motor)
 const FX_SUMA := ["hp", "susp", "umbral", "dep_l", "carga", "planeo", "giro", "bajos", "salto", "rebufo", "salida",
 	"regen", "fiab", "solar", "aire_giro", "luz_gasto", "luz_ancha", "carbon", "vapor", "rampa",
-	"nitro", "nitro_cargas", "vuelo", "electrico", "gancho", "vuelo_libre"]
+	"nitro", "nitro_cargas", "vuelo", "electrico", "gancho", "vuelo_libre", "cabrestante", "dinamo", "ancla_giro", "flota_globo", "distrae", "eyectable"]
 
 
 func locuras_fx(cfg: Dictionary) -> Dictionary:
@@ -669,6 +685,10 @@ const QUITABLES := [
 ]
 
 const ARMAS := [
+	{"id": "alfombra_pinchos", "nombre": "Alfombra de pinchos", "icono": "torreta", "municion": 5, "peso": 20, "precio": 1800,
+		"desc": "Pulsa ARMA: sueltas detrás una tira de pinchos. Al que la pisa se le revientan dos ruedas."},
+	{"id": "cortina_humo", "nombre": "Cortina de humo", "icono": "torreta", "municion": 4, "peso": 25, "precio": 1500,
+		"desc": "Pulsa ARMA: sueltas una nube negra enorme detrás. El que entra no ve nada y da bandazos unos segundos."},
 	{"id": "clavos", "nombre": "Torreta de clavos", "icono": "torreta", "municion": 20, "peso": 25, "precio": 1500,
 		"desc": "Mantén el botón ARMA: dispara al de delante. Al que le da pierde velocidad."},
 	{"id": "perfora", "nombre": "Torreta perforadepósitos", "icono": "torreta", "municion": 20, "peso": 25,
@@ -703,16 +723,16 @@ const PROB_ARMA := 0.025
 const MAPAS := [
 	{"id": "erg", "nombre": "Gran Erg", "erg": Color(0.76, 0.53, 0.3), "cara": Color(0.62, 0.41, 0.21), "ham": Color(0.66, 0.52, 0.38),
 		"fesh": Color(0.86, 0.74, 0.56), "chott": Color(0.8, 0.74, 0.64), "mancha1": Color(0.86, 0.42, 0.2), "mancha2": Color(0.93, 0.8, 0.52),
-		"roca": Color(1, 1, 1), "bruma": Color(0.85, 0.75, 0.62), "fondo": Color(0.78, 0.5, 0.26), "zonas": [1, 2, 3, 10, 4, 5, 6, 11, 8, 9]},
+		"roca": Color(1, 1, 1), "bruma": Color(0.85, 0.75, 0.62), "fondo": Color(0.78, 0.5, 0.26), "zonas": [1, 12, 2, 3, 13, 10, 4, 15, 5, 6, 17, 11, 8, 14, 9, 16]},
 	{"id": "salinas", "nombre": "Salinas Blancas", "erg": Color(0.74, 0.7, 0.63), "cara": Color(0.62, 0.57, 0.5), "ham": Color(0.68, 0.66, 0.62),
 		"fesh": Color(0.8, 0.78, 0.73), "chott": Color(0.82, 0.81, 0.78), "mancha1": Color(0.72, 0.6, 0.52), "mancha2": Color(0.84, 0.83, 0.8),
-		"roca": Color(1.05, 0.95, 0.95), "bruma": Color(0.9, 0.9, 0.92), "fondo": Color(0.72, 0.62, 0.6), "zonas": [2, 3, 11, 5, 6, 8, 10, 9]},
+		"roca": Color(1.05, 0.95, 0.95), "bruma": Color(0.9, 0.9, 0.92), "fondo": Color(0.72, 0.62, 0.6), "zonas": [2, 12, 3, 11, 14, 5, 16, 6, 13, 8, 10, 9]},
 	{"id": "canon_rojo", "nombre": "Cañón Rojo", "erg": Color(0.72, 0.36, 0.2), "cara": Color(0.58, 0.26, 0.13), "ham": Color(0.62, 0.38, 0.25),
 		"fesh": Color(0.8, 0.5, 0.32), "chott": Color(0.74, 0.5, 0.4), "mancha1": Color(0.7, 0.24, 0.12), "mancha2": Color(0.86, 0.56, 0.34),
-		"roca": Color(1.1, 0.8, 0.7), "bruma": Color(0.88, 0.62, 0.48), "fondo": Color(0.62, 0.28, 0.15), "zonas": [4, 10, 3, 6, 2, 11, 8, 5]},
+		"roca": Color(1.1, 0.8, 0.7), "bruma": Color(0.88, 0.62, 0.48), "fondo": Color(0.62, 0.28, 0.15), "zonas": [4, 10, 17, 3, 13, 6, 2, 15, 11, 8, 14, 5]},
 	{"id": "negro", "nombre": "Desierto Negro", "erg": Color(0.3, 0.28, 0.27), "cara": Color(0.2, 0.19, 0.19), "ham": Color(0.36, 0.33, 0.31),
 		"fesh": Color(0.42, 0.4, 0.38), "chott": Color(0.55, 0.52, 0.48), "mancha1": Color(0.4, 0.22, 0.16), "mancha2": Color(0.5, 0.48, 0.45),
-		"roca": Color(0.55, 0.52, 0.52), "bruma": Color(0.62, 0.6, 0.6), "fondo": Color(0.25, 0.23, 0.23), "zonas": [1, 11, 3, 5, 10, 6, 9, 2, 8]},
+		"roca": Color(0.55, 0.52, 0.52), "bruma": Color(0.62, 0.6, 0.6), "fondo": Color(0.25, 0.23, 0.23), "zonas": [1, 11, 16, 3, 5, 12, 10, 6, 14, 9, 17, 2, 8, 15]},
 ]
 
 
@@ -1151,6 +1171,9 @@ func stats(cfg: Dictionary) -> Dictionary:
 		"nitro": float(lx["nitro"]), "nitro_cargas": int(lx["nitro_cargas"]), "vuelo": float(lx["vuelo"]),
 		"flota": bool(r.get("flota", false)), "autorep": int(niv.get("autorreparacion", 0)), "barro_k": float(r.get("barro", 1.0)), "gancho": float(lx["gancho"]) > 0.0,
 		"trepa": bool(r.get("trepa", false)), "vuelo_libre": float(lx["vuelo_libre"]) > 0.0,
+		"cabrestante": float(lx["cabrestante"]) > 0.0, "dinamo": float(lx["dinamo"]) > 0.0, "ancla_giro": float(lx["ancla_giro"]) > 0.0,
+		"flota_globo": float(lx["flota_globo"]), "distrae": float(lx["distrae"]) > 0.0 or bool(car.get("distrae", false)),
+		"eyectable": float(lx["eyectable"]) > 0.0, "ataud": str(cfg["carroceria"]) == "funebre",
 		"pincha": bool(r.get("pincha", false)), "sin_ruedas": str(r.get("visual", "")) == "ninguna" or bool(car.get("orugas_propias", false)) or bool(car.get("camina", false)),
 		"pend_k": 0.35 if bool(r.get("trepa", false)) else float(car.get("pend_k", 1.0)), "rampa": float(lx["rampa"]) > 0.0,
 		"humo": (0.5 + 1.0 / (1.0 + hp / 40.0)) * float(pot["humo_k"]),

@@ -42,6 +42,14 @@ func intentar(c: CocheSim, dt: float) -> Dictionary:
 			_cd[c.id] = 0.8
 			c.municion -= 1
 			return {"tipo": "aceite", "pos": c.pos - fwd * 3.5, "vel": Vector3.ZERO, "dueno": c.id}
+		"alfombra_pinchos":
+			_cd[c.id] = 0.9
+			c.municion -= 1
+			return {"tipo": "pinchos", "pos": c.pos - fwd * 3.5, "vel": fwd, "dueno": c.id}
+		"cortina_humo":
+			_cd[c.id] = 1.5
+			c.municion -= 1
+			return {"tipo": "humo", "pos": c.pos - fwd * 4.0, "vel": Vector3.ZERO, "dueno": c.id}
 		"cohetes":
 			_cd[c.id] = 1.0
 			c.municion -= 1
@@ -78,6 +86,8 @@ func crear(d: Dictionary) -> void:
 	var nodo := _visual(d["tipo"])
 	add_child(nodo)
 	nodo.global_position = d["pos"]
+	if d["tipo"] == "pinchos":
+		nodo.rotation.y = atan2(d["vel"].x, d["vel"].z)
 	objetos[oid] = {"tipo": d["tipo"], "pos": d["pos"], "vel": d["vel"], "dueno": d["dueno"], "nodo": nodo, "t": 0.0}
 	if autoridad:
 		evento.emit({"t": "arma_fx", "op": "crear", "d": d})
@@ -140,6 +150,31 @@ func _physics_process(dt: float) -> void:
 				if o["t"] > 25.0:
 					o["nodo"].queue_free()
 					objetos.erase(oid)
+			"pinchos":
+				o["pos"].y = t.altura(o["pos"].x, o["pos"].z) + 0.05
+				o["nodo"].global_position = o["pos"]
+				if o["t"] > 0.6 and autoridad:
+					var c4 := _coche_cerca(o["pos"], 2.6, -1)
+					if c4 != null:
+						_aplicar(c4, "pinchos", Vector3.ZERO)
+						o["nodo"].queue_free()
+						objetos.erase(oid)
+						continue
+				if o["t"] > 30.0:
+					o["nodo"].queue_free()
+					objetos.erase(oid)
+			"humo":
+				o["pos"].y = t.altura(o["pos"].x, o["pos"].z) + 1.5
+				o["nodo"].global_position = o["pos"]
+				if o["t"] > 0.4 and autoridad and int(o["t"] * 4.0) != int((o["t"] - dt) * 4.0):
+					for c5: CocheSim in carrera.coches:
+						if c5.id != o["dueno"] and c5.pos.distance_squared_to(o["pos"]) < 81.0:
+							_aplicar(c5, "humo", Vector3.ZERO)
+				if o["t"] > 9.0:
+					(o["nodo"].get_child(0) as GPUParticles3D).emitting = false
+				if o["t"] > 12.0:
+					o["nodo"].queue_free()
+					objetos.erase(oid)
 			"cohete":
 				o["pos"] += o["vel"] * dt
 				o["nodo"].global_position = o["pos"]
@@ -197,6 +232,40 @@ func _visual(tipo: String) -> Node3D:
 			mi.mesh = b
 			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			mat.albedo_color = {"clavos": Color(1, 0.85, 0.3), "perfora": Color(0.4, 1, 0.5), "escopeta": Color(1, 1, 1), "arpon": Color(0.7, 0.7, 0.75)}[tipo]
+		"pinchos":
+			# tira de clavos sobre una alfombra
+			var b3 := BoxMesh.new()
+			b3.size = Vector3(4.5, 0.06, 0.8)
+			mi.mesh = b3
+			mat.albedo_color = Color(0.2, 0.18, 0.16)
+			for k in 12:
+				var pin := MeshInstance3D.new()
+				var pc := CylinderMesh.new()
+				pc.top_radius = 0.0
+				pc.bottom_radius = 0.07
+				pc.height = 0.25
+				pin.mesh = pc
+				var mp := StandardMaterial3D.new()
+				mp.albedo_color = Color(0.8, 0.8, 0.82)
+				mp.metallic = 0.8
+				pc.material = mp
+				pin.position = Vector3(-2.1 + k * 0.38, 0.15, -0.2 + (k % 2) * 0.4)
+				n.add_child(pin)
+		"humo":
+			var hm := Efectos.humo(90)
+			var pm: ParticleProcessMaterial = hm.process_material.duplicate()
+			pm.scale_min = 5.0
+			pm.scale_max = 9.0
+			pm.initial_velocity_min = 0.5
+			pm.initial_velocity_max = 2.5
+			pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+			pm.emission_sphere_radius = 4.0
+			pm.color_ramp = Efectos._rampa(Color(0.12, 0.12, 0.12, 0.85), Color(0.25, 0.25, 0.25, 0.0))
+			hm.process_material = pm
+			hm.lifetime = 3.0
+			hm.emitting = true
+			n.add_child(hm)
+			return n
 		"aceite":
 			var cm2 := CylinderMesh.new()
 			cm2.top_radius = 2.6

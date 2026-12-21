@@ -4,11 +4,13 @@ extends RefCounted
 ## montañas con varios caminos, desfiladero y río verde. Todo se calcula en coordenadas de carrera
 ## (avance por la ruta, lateral), así las paredes y los caminos siguen las curvas de la ruta.
 
-enum { NINGUNO, MEGADUNAS, ACANTILADO, MONTANAS, DESFILADERO, RIO, CUEVA, CRATER, SALTOS, PANTANO, CORNISA, FABRICAS }
+enum { NINGUNO, MEGADUNAS, ACANTILADO, MONTANAS, DESFILADERO, RIO, CUEVA, CRATER, SALTOS, PANTANO, CORNISA, FABRICAS,
+	AERODROMO, GASOLINERA, VIA_TREN, OASIS, EOLICO, TORMENTA }
 const NOMBRES := ["", "DUNAS GIGANTES", "ACANTILADO", "MONTAÑAS", "DESFILADERO", "RÍO VERDE", "CUEVAS", "CRÁTER", "ZONA DE SALTOS", "PANTANO",
-	"CORNISA DEL PRECIPICIO", "FÁBRICAS ABANDONADAS"]
-const LARGOS := [0.0, 680.0, 430.0, 760.0, 660.0, 640.0, 640.0, 0.0, 580.0, 620.0, 720.0, 1250.0]
-const FUNDIDO := [0.0, 120.0, 90.0, 170.0, 150.0, 130.0, 110.0, 160.0, 90.0, 120.0, 130.0, 90.0]
+	"CORNISA DEL PRECIPICIO", "FÁBRICAS ABANDONADAS", "AERÓDROMO ABANDONADO", "GASOLINERA", "PASO A NIVEL", "PUEBLO DEL OASIS", "PARQUE EÓLICO",
+	"TORMENTA DE ARENA"]
+const LARGOS := [0.0, 680.0, 430.0, 760.0, 660.0, 640.0, 640.0, 0.0, 580.0, 620.0, 720.0, 1250.0, 760.0, 380.0, 420.0, 650.0, 720.0, 600.0]
+const FUNDIDO := [0.0, 120.0, 90.0, 170.0, 150.0, 130.0, 110.0, 160.0, 90.0, 120.0, 130.0, 90.0, 100.0, 70.0, 80.0, 100.0, 120.0, 90.0]
 var normal_barrera := Vector2.ZERO    # normal del último quitamiedos contra el que se ha chocado
 const NIVEL_AGUA := -3.6
 const CELDA := 100.0          # rejilla gorda para buscar el punto de ruta más cercano
@@ -224,6 +226,39 @@ func _extra(tr: Dictionary, rng: RandomNumberGenerator) -> void:
 						cubos[k] = []
 					cubos[k].append(k2)
 			tr["cubos"] = cubos
+		AERODROMO:
+			tr["lado"] = 1.0 if rng.randf() < 0.5 else -1.0
+			tr["rampa"] = float(tr["a1"]) - FUNDIDO[AERODROMO] - 70.0     # rampa gigante al final de la pista
+		GASOLINERA:
+			tr["lado"] = 1.0 if rng.randf() < 0.5 else -1.0
+			tr["ac"] = (float(tr["a0"]) + float(tr["a1"])) * 0.5
+			tr["lc"] = float(tr["lado"]) * 19.0                            # centro de los surtidores
+		VIA_TREN:
+			tr["ac"] = (float(tr["a0"]) + float(tr["a1"])) * 0.5
+			tr["periodo"] = rng.randf_range(18.0, 26.0)
+			tr["vel"] = rng.randf_range(28.0, 36.0)
+			tr["vagones"] = rng.randi_range(4, 8)
+			tr["fase"] = rng.randf() * 30.0
+			tr["sentido"] = 1.0 if rng.randf() < 0.5 else -1.0
+		OASIS:
+			tr["lado"] = 1.0 if rng.randf() < 0.5 else -1.0
+			tr["charca"] = [(float(tr["a0"]) + float(tr["a1"])) * 0.5 + rng.randf_range(-60.0, 60.0), float(tr["lado"]) * rng.randf_range(38.0, 50.0), rng.randf_range(16.0, 24.0)]
+		EOLICO:
+			var molinos: Array = []
+			var am: float = float(tr["a0"]) + FUNDIDO[EOLICO]
+			while am < float(tr["a1"]) - FUNDIDO[EOLICO]:
+				for lado in [-1.0, 1.0]:
+					if rng.randf() < 0.8:
+						molinos.append([am + rng.randf_range(-15.0, 15.0), lado * rng.randf_range(38.0, 120.0), rng.randf_range(0.0, TAU), rng.randf_range(0.8, 1.3)])
+				am += rng.randf_range(55.0, 90.0)
+			tr["molinos"] = molinos
+			tr["fase"] = rng.randf() * TAU
+		TORMENTA:
+			tr["ac"] = (float(tr["a0"]) + float(tr["a1"])) * 0.5
+			tr["amp"] = rng.randf_range(90.0, 130.0)
+			tr["periodo"] = rng.randf_range(14.0, 22.0)
+			tr["fase"] = rng.randf() * TAU
+			tr["radio"] = rng.randf_range(32.0, 42.0)
 		SALTOS:
 			tr["periodo"] = rng.randf_range(44.0, 56.0)
 			tr["rampa"] = rng.randf_range(3.2, 4.4)
@@ -503,6 +538,42 @@ func altura(x: float, z: float, h: float) -> float:
 			var wf := smoothstep(0.0, 40.0, minf(a - float(tr["a0"]), float(tr["a1"]) - a))
 			wf *= 1.0 - smoothstep(160.0, 210.0, absf(l))
 			return lerpf(h, hf, wf)
+		AERODROMO:
+			# llano para la pista y, al final, una rampa enorme de 10 m para saltar
+			var ha := 0.3 + n_det.get_noise_2d(x * 0.3, z * 0.3) * 0.05
+			var ra: float = tr["rampa"]
+			if a > ra - 70.0 and a < ra and absf(l) < 26.0:
+				var kr := (a - (ra - 70.0)) / 70.0
+				ha += 10.0 * kr * kr * (1.0 - smoothstep(20.0, 26.0, absf(l)))
+			b_roca = 0.0
+			b_blanda = 0.05
+			var wa := smoothstep(0.0, 35.0, minf(a - float(tr["a0"]), float(tr["a1"]) - a)) * (1.0 - smoothstep(140.0, 190.0, absf(l)))
+			return lerpf(h, ha, wa)
+		GASOLINERA, VIA_TREN:
+			var hg := 0.3 + n_det.get_noise_2d(x * 0.3, z * 0.3) * 0.05
+			if int(tr["tipo"]) == VIA_TREN:
+				hg += 0.5 * (1.0 - smoothstep(3.0, 8.0, absf(a - float(tr["ac"]))))    # terraplén de la vía
+			b_roca = 0.0
+			b_blanda = 0.1
+			return lerpf(h, hg, w * (1.0 - smoothstep(90.0, 150.0, absf(l))))
+		OASIS:
+			var ch: Array = tr["charca"]
+			var dch := Vector2(a - float(ch[0]), l - float(ch[1])).length()
+			var ho := 0.4 + n_det.get_noise_2d(x * 0.4, z * 0.4) * 0.15
+			ho -= 1.6 * (1.0 - smoothstep(float(ch[2]) * 0.7, float(ch[2]), dch))
+			b_verde = clampf(1.0 - (dch - float(ch[2])) / 30.0, 0.0, 1.0) * 0.8
+			b_roca = 0.0
+			b_blanda = 0.4
+			return lerpf(h, ho, w * (1.0 - smoothstep(110.0, 170.0, absf(l))))
+		EOLICO:
+			# lomas suaves con hierba seca
+			var he := h * 0.35 + n_monte.get_noise_2d(x * 0.5, z * 0.5) * 3.0 + 1.0
+			b_verde = 0.25
+			b_roca = 0.0
+			b_blanda = 0.2
+			return lerpf(h, he, w)
+		TORMENTA:
+			return h
 		PANTANO:
 			# llano encharcado: barro, charcos y matas (el agua es una lámina al nivel del agua)
 			var charco := n_monte.get_noise_2d(x * 1.8, z * 1.8) * 1.4 + n_borde.get_noise_2d(x * 4.0, z * 4.0) * 0.4
@@ -698,6 +769,12 @@ func carril_ia(av: float, carril: float, pw: float, vmax: float) -> float:
 			return clampf(carril, -9.0, 9.0)
 		SALTOS:
 			return clampf(carril, -25.0, 25.0)
+		AERODROMO:
+			return clampf(carril, -14.0, 14.0)
+		OASIS:
+			return clampf(carril, -5.0, 5.0)
+		VIA_TREN, GASOLINERA:
+			return clampf(carril, -8.0, 8.0)
 		CORNISA:
 			# por el centro de la repisa, algo pegado a la montaña
 			return centro_cornisa(tr, av) - float(tr["lado"]) * 1.5 + clampf(carril, -2.0, 2.0)
@@ -709,7 +786,7 @@ func carril_ia(av: float, carril: float, pw: float, vmax: float) -> float:
 ## Sin banderas en la grieta
 func hueco(av: float, la: float) -> bool:
 	var tr := tramo_en(av)
-	if not tr.is_empty() and int(tr["tipo"]) in [CUEVA, CORNISA, FABRICAS]:
+	if not tr.is_empty() and int(tr["tipo"]) in [CUEVA, CORNISA, FABRICAS, AERODROMO, GASOLINERA, OASIS, VIA_TREN]:
 		return true
 	if tr.is_empty() or int(tr["tipo"]) != ACANTILADO:
 		return false
