@@ -1162,9 +1162,45 @@ func _caja_ruta(s: SurfaceTool, a0: float, a1: float, l0: float, l1: float, y0: 
 		ModeloCoche._quad(s, b[i], b[j], t[j], t[i], col * (0.8 + 0.1 * i), cen)
 
 
+## Cuadrilátero con color distinto abajo y arriba (suciedad que sube desde el suelo)
+func _quad_grad(s: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, abajo: Color, arriba: Color, fuera: Vector3) -> void:
+	var n := (b - a).cross(d - a).normalized()
+	if n.dot(fuera) < 0.0:
+		var t := b
+		b = d
+		d = t
+		n = -n
+	for v in [[a, abajo], [b, abajo], [c, arriba], [a, abajo], [c, arriba], [d, arriba]]:
+		s.set_color(v[1])
+		s.set_normal(n)
+		s.add_vertex(v[0])
+
+
+## Paredes de una nave en paneles verticales de 2,5-4 m, cada uno con su tono, y más sucias abajo
+func _paredes_nave(s: SurfaceTool, r: RandomNumberGenerator, a0: float, a1: float, l0: float, l1: float, y0: float, y1: float, tinte: Color, centro_l: float) -> void:
+	var ac := (a0 + a1) * 0.5
+	var lados := [[a0, l0, a1, l0], [a1, l0, a1, l1], [a1, l1, a0, l1], [a0, l1, a0, l0]]
+	for ld in lados:
+		var largo := Vector2(ld[2] - ld[0], ld[3] - ld[1]).length()
+		var n := maxi(1, int(largo / r.randf_range(2.5, 4.0)))
+		for i in n:
+			var k0 := float(i) / n
+			var k1 := float(i + 1) / n
+			var pa := ruta.punto(lerpf(ld[0], ld[2], k0), lerpf(ld[1], ld[3], k0))
+			var pb := ruta.punto(lerpf(ld[0], ld[2], k1), lerpf(ld[1], ld[3], k1))
+			var tono := tinte * r.randf_range(0.85, 1.08)
+			if r.randf() < 0.12:
+				tono = tinte.lerp(Color(0.95, 0.95, 0.95), 0.4)      # chapa cambiada, más nueva
+			var sucio := tono * Color(0.55, 0.5, 0.45)
+			var cen := ruta.punto(ac, centro_l)
+			var mid := Vector3((pa.x + pb.x) * 0.5, (y0 + y1) * 0.5, (pa.y + pb.y) * 0.5)
+			_quad_grad(s, Vector3(pa.x, y0, pa.y), Vector3(pb.x, y0, pb.y), Vector3(pb.x, y1, pb.y), Vector3(pa.x, y1, pa.y),
+				sucio, tono, mid - Vector3(cen.x, mid.y, cen.y))
+
+
 ## Material con textura proyectada en coordenadas del mundo (sin UV): color de vértice × textura
-func _mat_tex(nombre: String, metros: float, rugoso := 0.9, metal := 0.0) -> StandardMaterial3D:
-	var k := "%s_%.1f" % [nombre, metros]
+func _mat_tex(nombre: String, metros: float, rugoso := 0.9, metal := 0.0, desplaza := 0.0) -> StandardMaterial3D:
+	var k := "%s_%.1f_%.2f" % [nombre, metros, desplaza]
 	if _mats.has(k):
 		return _mats[k]
 	var m := StandardMaterial3D.new()
@@ -1173,6 +1209,7 @@ func _mat_tex(nombre: String, metros: float, rugoso := 0.9, metal := 0.0) -> Sta
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3.ONE / metros
+	m.uv1_offset = Vector3(desplaza, desplaza * 0.61, desplaza * 0.37)
 	m.roughness = rugoso
 	m.metallic = metal
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -1379,11 +1416,12 @@ func _construir_fabricas(tr: Dictionary) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = int(float(tr["a0"])) * 31 + semilla
 	var suelo := 0.25
-	var sw := SurfaceTool.new()      # chapa (paredes, tejados, contenedores)
+	var sws: Array = [SurfaceTool.new(), SurfaceTool.new(), SurfaceTool.new()]   # chapa en 3 variantes
+	var sw: SurfaceTool = sws[0]
 	var sh := SurfaceTool.new()      # hormigón (zócalos, aceras, explanadas)
 	var sa := SurfaceTool.new()      # asfalto
 	var sl := SurfaceTool.new()      # liso (cristales, marcos, puertas, carteles, postes, tuberías, ladrillo)
-	for st in [sw, sh, sa, sl]:
+	for st in [sws[0], sws[1], sws[2], sh, sa, sl]:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var f: float = tr["f"]
 	var z0: float = float(tr["a0"]) + f * 0.6
@@ -1438,6 +1476,7 @@ func _construir_fabricas(tr: Dictionary) -> void:
 		var alto: float = nv["alto"]
 		var tinte: Color = tintes[int(float(nv["tono"]) * 997.0) % tintes.size()]
 		var cruza: bool = nv["cruza"]
+		sw = sws[int(float(nv["tono"]) * 7919.0) % 3]
 		var calle := l0 if float(nv["l"]) > 0.0 else l1          # pared que da a la calle
 		var hacia_calle := -1.0 if float(nv["l"]) > 0.0 else 1.0
 		var mejor_d := INF
@@ -1454,8 +1493,8 @@ func _construir_fabricas(tr: Dictionary) -> void:
 		if cruza:
 			_caja_ruta(sh, a0, a1, l0, -11.0, suelo - 0.3, suelo + 1.2, Color(0.8, 0.78, 0.74))
 			_caja_ruta(sh, a0, a1, 11.0, l1, suelo - 0.3, suelo + 1.2, Color(0.8, 0.78, 0.74))
-			_caja_ruta(sw, a0, a1, l0, -11.0, suelo + 1.2, suelo + alto, tinte)
-			_caja_ruta(sw, a0, a1, 11.0, l1, suelo + 1.2, suelo + alto, tinte)
+			_paredes_nave(sw, r, a0, a1, l0, -11.0, suelo + 1.2, suelo + alto, tinte, (l0 - 11.0) * 0.5)
+			_paredes_nave(sw, r, a0, a1, 11.0, l1, suelo + 1.2, suelo + alto, tinte, (l1 + 11.0) * 0.5)
 			for ab in [a0, a1 - 0.4]:
 				_caja_ruta(sw, ab, ab + 0.4, -11.0, 11.0, suelo + 7.0, suelo + alto, tinte * 0.95)
 				# marco amarillo y negro del portón por el que se pasa
@@ -1468,7 +1507,25 @@ func _construir_fabricas(tr: Dictionary) -> void:
 				ModeloCoche._tubo(sl, Vector3(ql.x, suelo + alto - 2.0, ql.y), Vector3(ql.x, suelo + alto - 2.05, ql.y), 0.5, 0.5, Color(1.0, 0.95, 0.7))
 		else:
 			_caja_ruta(sh, a0 - 0.05, a1 + 0.05, l0 - 0.05, l1 + 0.05, suelo - 0.3, suelo + 1.2, Color(0.8, 0.78, 0.74))
-			_caja_ruta(sw, a0, a1, l0, l1, suelo + 1.2, suelo + alto, tinte)
+			_paredes_nave(sw, r, a0, a1, l0, l1, suelo + 1.2, suelo + alto, tinte, float(nv["l"]))
+			# escalera metálica exterior en zigzag en los almacenes altos
+			if alto > 16.0 and r.randf() < 0.6:
+				var ae0 := a0 + r.randf_range(2.0, maxf(2.5, float(nv["la"]) - 8.0))
+				var le := calle + hacia_calle * 0.9
+				var tramos_e := int(alto / 3.2)
+				for k in tramos_e:
+					var y_e := suelo + 0.4 + k * 3.2
+					var d_e := 3.6 if k % 2 == 0 else -3.6
+					var qe0 := ruta.punto(ae0 + (0.0 if k % 2 == 0 else 3.6), le)
+					var qe1 := ruta.punto(ae0 + (0.0 if k % 2 == 0 else 3.6) + d_e, le)
+					ModeloCoche._caja_orientada(sl, Vector3((qe0.x + qe1.x) * 0.5, y_e + 1.6, (qe0.y + qe1.y) * 0.5),
+						Vector3(qe1.x - qe0.x, 3.2, qe1.y - qe0.y) * 0.5, Vector3(0, 0.06, 0), Vector3(0.45, 0, 0.45).normalized() * 0.0 + Vector3((qe1.y - qe0.y), 0, -(qe1.x - qe0.x)).normalized() * 0.5,
+						Color(0.16, 0.17, 0.18))
+					var qr0 := ruta.punto(ae0 - 0.5, le)
+					var qr1 := ruta.punto(ae0 + 4.1, le)
+					_caja_ruta(sl, ae0 - 0.6, ae0 + 4.2, le - hacia_calle * 0.0, le + hacia_calle * 1.0, y_e + 3.15, y_e + 3.25, Color(0.15, 0.15, 0.16))
+					ModeloCoche._tubo(sl, Vector3(qr0.x, y_e + 3.25, qr0.y), Vector3(qr1.x, y_e + 3.25, qr1.y), 0.04, 0.04, Color(0.85, 0.7, 0.15))
+					ModeloCoche._tubo(sl, Vector3(qr0.x, y_e + 4.25, qr0.y), Vector3(qr1.x, y_e + 4.25, qr1.y), 0.04, 0.04, Color(0.85, 0.7, 0.15))
 			# ventanales con marco (algunos rotos) en las dos paredes largas
 			for lw in [l0 - 0.06, l1 + 0.06]:
 				var fv := a0 + 1.5
@@ -1625,6 +1682,23 @@ func _construir_fabricas(tr: Dictionary) -> void:
 					ModeloCoche._tubo(sl, med, p_b, 0.025, 0.025, Color(0.1, 0.1, 0.1))
 			postes[lado].append(top)
 		a6 += 30.0
+	# ---- puentes de tuberías que cruzan las calles (entre naves), a 7-9 m de altura
+	var a7 := z0 + 30.0
+	while a7 < z1 - 30.0:
+		var cl7: Array = calles[r.randi() % calles.size()]
+		var lc0: float = float(cl7[0]) - 2.0
+		var lc1: float = float(cl7[1]) + 2.0
+		var y7 := suelo + r.randf_range(7.0, 9.0)
+		var colp: Color = [Color(0.7, 0.62, 0.2), Color(0.55, 0.56, 0.58), Color(0.6, 0.3, 0.15)][r.randi() % 3]
+		for k in 3:
+			var qa7 := ruta.punto(a7 + k * 0.55, lc0)
+			var qb7 := ruta.punto(a7 + k * 0.55, lc1)
+			ModeloCoche._tubo(sl, Vector3(qa7.x, y7 + (k % 2) * 0.3, qa7.y), Vector3(qb7.x, y7 + (k % 2) * 0.3, qb7.y), 0.22 - k * 0.04, 0.22 - k * 0.04, colp * (1.0 - k * 0.1))
+		for lp in [lc0, lc1]:
+			var qp7 := ruta.punto(a7 + 0.55, lp)
+			ModeloCoche._tubo(sl, Vector3(qp7.x, suelo, qp7.y), Vector3(qp7.x, y7 + 0.4, qp7.y), 0.18, 0.18, Color(0.4, 0.4, 0.42))
+			_caja_ruta(sl, a7 - 0.4, a7 + 1.5, lp - 0.4, lp + 0.4, y7 - 0.3, y7 - 0.15, Color(0.35, 0.35, 0.37))
+		a7 += r.randf_range(60.0, 110.0)
 	# ---- depósito de agua sobre patas
 	var at := lerpf(z0, z1, r.randf_range(0.3, 0.7))
 	var lt := (1.0 if r.randf() < 0.5 else -1.0) * r.randf_range(18.0, 26.0)
@@ -1650,7 +1724,9 @@ func _construir_fabricas(tr: Dictionary) -> void:
 		else:
 			ModeloCoche.bloque(sl, Vector3(q3.x, suelo + 0.45, q3.y), Vector3(1.2, 0.5, 1.0), Color(0.55, 0.42, 0.25))
 		a3 += r.randf_range(8.0, 18.0)
-	_malla(sw, _mat_tex("chapa", 4.0, 0.6, 0.3))
+	_malla(sws[0], _mat_tex("chapa", 8.0, 0.6, 0.3, 0.0))
+	_malla(sws[1], _mat_tex("chapa", 6.5, 0.6, 0.3, 0.43))
+	_malla(sws[2], _mat_tex("chapa", 9.5, 0.6, 0.3, 0.71))
 	_malla(sh, _mat_tex("hormigon", 12.0), false)
 	_malla(sa, _mat_tex("asfalto", 8.0), false)
 	var ml := StandardMaterial3D.new()

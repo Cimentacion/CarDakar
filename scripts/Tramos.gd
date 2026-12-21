@@ -499,7 +499,10 @@ func altura(x: float, z: float, h: float) -> float:
 			var hf := 0.25 + n_det.get_noise_2d(x * 0.4, z * 0.4) * 0.05
 			b_roca = 0.0
 			b_blanda = 0.02
-			return lerpf(h, hf, w)
+			# llano del todo 40 m antes de la primera nave, y en todo el ancho del polígono (las dunas no asoman)
+			var wf := smoothstep(0.0, 40.0, minf(a - float(tr["a0"]), float(tr["a1"]) - a))
+			wf *= 1.0 - smoothstep(160.0, 210.0, absf(l))
+			return lerpf(h, hf, wf)
 		PANTANO:
 			# llano encharcado: barro, charcos y matas (el agua es una lámina al nivel del agua)
 			var charco := n_monte.get_noise_2d(x * 1.8, z * 1.8) * 1.4 + n_borde.get_noise_2d(x * 4.0, z * 4.0) * 0.4
