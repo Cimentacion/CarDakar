@@ -978,25 +978,7 @@ func _biomas_dinamicos(dt: float) -> void:
 				for luz: MeshInstance3D in tr["luces"]:
 					luz.visible = cerca and fmod(tiempo, 0.8) < 0.4
 			Tramos.OASIS:
-				for nodo: MeshInstance3D in tr["puestos"]:
-					if nodo.has_meta("caido"):
-						continue
-					for c: CocheSim in coches:
-						if c.remoto:
-							continue
-						var d := c.pos - nodo.global_position
-						if absf(d.x) < 2.6 and absf(d.z) < 2.6 and Vector2(c.vel.x, c.vel.z).length() > 4.0:
-							nodo.set_meta("caido", true)
-							c.vel *= 0.9
-							if c.es_jugador:
-								c.avisar("¡PUESTO ARRASADO!", 0.8)
-							var tw := create_tween()
-							tw.set_parallel(true)
-							var hacia := Vector3(c.vel.x, 0, c.vel.z).normalized() * 9.0 + Vector3(randf_range(-3, 3), 0, randf_range(-3, 3))
-							tw.tween_property(nodo, "global_position", nodo.global_position + hacia + Vector3(0, 4.0, 0), 0.5).set_ease(Tween.EASE_OUT)
-							tw.tween_property(nodo, "rotation", nodo.rotation + Vector3(randf_range(2, 5), randf_range(-3, 3), randf_range(2, 5)), 0.9)
-							tw.chain().tween_property(nodo, "global_position", nodo.global_position + hacia * 1.6 + Vector3(0, -0.5, 0), 0.5).set_ease(Tween.EASE_IN)
-							break
+				pass
 			Tramos.EOLICO:
 				for rot: MeshInstance3D in tr["rotores"]:
 					rot.rotate_object_local(Vector3(0, 0, 1), dt * 1.4)
@@ -1054,11 +1036,17 @@ func _biomas_dinamicos(dt: float) -> void:
 
 func _luz_cueva(dt: float) -> void:
 	var dentro := 0.0
+	var calido := 0.0
 	for c: CocheSim in jugadores_coches:
 		if c.remoto:
 			continue
 		var tm := terreno.tramos
 		tm.evaluar(c.pos.x, c.pos.z)
+		if tm.b_tipo == Tramos.OASIS:
+			var tq := tm.b_tr
+			if tm.b_a > float(tq["A0"]) - 2.0 and tm.b_a < float(tq["A1"]) + 2.0 and tm.b_l > float(tq["borde_-1"]) - 1.0 and tm.b_l < float(tq["borde_1"]) + 1.0:
+				dentro = 1.0
+				calido = 1.0
 		if tm.b_tipo == Tramos.CUEVA:
 			var tr := tm.b_tr
 			var f: float = tr["f"]
@@ -1066,6 +1054,8 @@ func _luz_cueva(dt: float) -> void:
 				dentro = 1.0
 		break
 	clima.interior = move_toward(clima.interior, dentro, dt * 1.5)
+	if dentro > 0.5:
+		clima.calido = calido
 
 
 func _process(dt: float) -> void:

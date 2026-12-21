@@ -803,46 +803,194 @@ static func _cuerpo_base(s: SurfaceTool, cfg: Dictionary, detalle: bool) -> Dict
 			info["largo"] = 7.2
 			info["ancho"] = 2.1
 		"cosechadora":
-			# cosechadora: barra de corte ancha con molinete delante, cabina acristalada alta, tolva y tubo de descarga
+			# cosechadora: cabezal ancho con molinete, sinfín y dedos de corte, embocador inclinado, cabina con
+			# escalera y plataforma, tolva de grano con alzas, sinfín de descarga plegado y motor detrás con criba giratoria
 			r = 0.8
 			var y0 := r + 0.3
-			var verde2 := Color(0.15, 0.45, 0.18)
-			_pinta(s, Vector3(0, y0 + 1.1, -0.6), Vector3(3.0, 2.4, 5.2), 0.2, 0.3, 0.2)
-			bloque(s, Vector3(0, y0 + 2.75, 0.9), Vector3(1.9, 1.5, 1.6), CRISTAL)
-			bloque(s, Vector3(0, y0 + 3.55, 0.9), Vector3(2.0, 0.12, 1.7), verde2)
-			bloque(s, Vector3(0, y0 + 2.75, -1.6), Vector3(2.6, 1.3, 2.2), Color(0.85, 0.75, 0.2))      # tolva de grano
-			_tubo(s, Vector3(1.4, y0 + 3.0, -1.0), Vector3(3.8, y0 + 3.2, -0.4), 0.22, 0.22, verde2)      # tubo de descarga
-			bloque(s, Vector3(0, y0 - 0.1, 3.3), Vector3(6.0, 0.4, 1.2), Color(0.6, 0.6, 0.62), 0.4, 0.0, 0.0)   # barra de corte
-			for xx in [-3.0, 3.0]:
-				bloque(s, Vector3(xx, y0 + 0.3, 3.2), Vector3(0.1, 1.1, 1.3), Color(0.8, 0.15, 0.1))
-			_tubo(s, Vector3(-2.9, y0 + 0.75, 3.4), Vector3(2.9, y0 + 0.75, 3.4), 0.45, 0.45, Color(0.85, 0.2, 0.12))   # molinete
+			var verde2 := Color(0.15, 0.42, 0.17)
+			var oscuro := Color(0.08, 0.08, 0.09)
+			var acero := Color(0.55, 0.56, 0.58)
+			var amarillo2 := Color(0.95, 0.78, 0.12)
+			# cuerpo principal (pintable) con rejillas, puertas de servicio y franjas
+			_pinta(s, Vector3(0, y0 + 1.2, -0.9), Vector3(3.0, 2.4, 4.6), 0.15, 0.25, 0.1)
+			bloque(s, Vector3(0, y0 + 0.02, -0.9), Vector3(2.4, 0.3, 4.4), oscuro)
+			for xx in [-1.51, 1.51]:
+				for k in 7:
+					bloque(s, Vector3(xx, y0 + 1.6, -2.7 + k * 0.17), Vector3(0.04, 0.9, 0.06), oscuro)      # rejilla del motor
+				bloque(s, Vector3(xx, y0 + 0.9, -0.4), Vector3(0.035, 1.5, 0.03), oscuro * 2.0)            # puertas de servicio
+				bloque(s, Vector3(xx, y0 + 0.9, 0.6), Vector3(0.035, 1.5, 0.03), oscuro * 2.0)
+				bloque(s, Vector3(xx, y0 + 1.66, 0.1), Vector3(0.035, 0.03, 1.0), oscuro * 2.0)
+				bloque(s, Vector3(xx, y0 + 0.3, -0.9), Vector3(0.04, 0.12, 4.4), amarillo2)               # franja
+				bloque(s, Vector3(xx * 1.01, y0 + 1.2, 0.1), Vector3(0.03, 0.08, 0.22), acero)            # tirador
+			# motor detrás: criba giratoria redonda, esparcidor de paja y pilotos
+			_tubo(s, Vector3(1.52, y0 + 1.7, -2.3), Vector3(1.62, y0 + 1.7, -2.3), 0.5, 0.5, oscuro)
 			for k in 6:
 				var ang := k * TAU / 6.0
-				bloque(s, Vector3(0, y0 + 0.75 + cos(ang) * 0.48, 3.4 + sin(ang) * 0.48), Vector3(5.8, 0.06, 0.06), Color(0.9, 0.85, 0.8))
-			info["techo"] = y0 + 3.6
+				bloque(s, Vector3(1.63, y0 + 1.7 + sin(ang) * 0.25, -2.3 + cos(ang) * 0.25), Vector3(0.02, 0.06, 0.06), acero)
+			bloque(s, Vector3(0, y0 - 0.15, -3.45), Vector3(2.2, 0.35, 0.9), acero, 0.0, 0.5, 0.0)
+			for k in 5:
+				bloque(s, Vector3(-0.8 + k * 0.4, y0 - 0.32, -3.6), Vector3(0.05, 0.05, 0.7), oscuro)
+			for xx in [-1.2, 1.2]:
+				bloque(s, Vector3(xx, y0 + 1.9, -3.22), Vector3(0.25, 0.18, 0.05), Color(0.9, 0.08, 0.05))
+				bloque(s, Vector3(xx, y0 + 1.6, -3.22), Vector3(0.25, 0.1, 0.05), Color(1.0, 0.55, 0.05))
+			for k in 8:
+				bloque(s, Vector3(-1.05 + k * 0.3, y0 + 0.75, -3.22), Vector3(0.15, 0.6, 0.04), Color(0.9, 0.1, 0.05) if k % 2 == 0 else Color(0.95, 0.95, 0.95))
+			# tolva de grano con alzas inclinadas y el grano asomando
+			bloque(s, Vector3(0, y0 + 2.75, -1.4), Vector3(2.7, 0.7, 2.6), verde2)
+			for xx in [-1.0, 1.0]:
+				bloque(s, Vector3(xx * 1.55, y0 + 3.4, -1.4), Vector3(0.08, 0.6, 2.6), verde2 * 1.1)
+			bloque(s, Vector3(0, y0 + 3.4, -0.08), Vector3(3.1, 0.6, 0.08), verde2 * 1.1)
+			bloque(s, Vector3(0, y0 + 3.4, -2.72), Vector3(3.1, 0.6, 0.08), verde2 * 1.1)
+			bloque(s, Vector3(0, y0 + 3.3, -1.4), Vector3(2.9, 0.25, 2.5), Color(0.86, 0.7, 0.3), 0.0, 0.0, 0.6)
+			# sinfín de descarga plegado por el lado izquierdo, con su codo y su boca
+			_tubo(s, Vector3(-1.6, y0 + 2.3, -2.6), Vector3(-1.6, y0 + 3.2, -2.6), 0.2, 0.2, verde2)
+			_tubo(s, Vector3(-1.6, y0 + 3.2, -2.6), Vector3(-1.75, y0 + 3.3, 1.9), 0.2, 0.2, verde2)
+			_tubo(s, Vector3(-1.75, y0 + 3.3, 1.9), Vector3(-1.75, y0 + 2.9, 2.2), 0.2, 0.14, oscuro)
+			for zz in [-1.4, 0.0, 1.2]:
+				bloque(s, Vector3(-1.66, y0 + 2.9, zz), Vector3(0.12, 0.6, 0.12), acero)
+			# escape con sombrerete
+			_tubo(s, Vector3(1.0, y0 + 2.4, -2.5), Vector3(1.0, y0 + 3.8, -2.5), 0.11, 0.11, Color(0.2, 0.2, 0.2))
+			bloque(s, Vector3(1.0, y0 + 3.85, -2.5), Vector3(0.28, 0.04, 0.28), Color(0.15, 0.15, 0.15))
+			# cabina: cristal con montantes, techo volado, faros de trabajo, rotativo y retrovisores
+			bloque(s, Vector3(0, y0 + 2.45, 1.25), Vector3(2.4, 0.15, 2.1), oscuro)                     # plataforma
+			bloque(s, Vector3(0, y0 + 3.2, 1.2), Vector3(1.9, 1.35, 1.6), CRISTAL, 0.25, 0.0, 0.0)
+			for xx in [-0.95, 0.95]:
+				for zz in [0.42, 1.98]:
+					bloque(s, Vector3(xx, y0 + 3.2, zz), Vector3(0.07, 1.4, 0.07), oscuro)
+			bloque(s, Vector3(0, y0 + 2.6, 1.2), Vector3(1.95, 0.18, 1.65), verde2)
+			bloque(s, Vector3(0, y0 + 3.95, 1.3), Vector3(2.2, 0.16, 2.0), Color(0.92, 0.92, 0.9))
+			for xx in [-0.8, -0.3, 0.3, 0.8]:
+				bloque(s, Vector3(xx, y0 + 3.92, 2.32), Vector3(0.28, 0.14, 0.06), FARO)
+			bloque(s, Vector3(0.75, y0 + 4.12, 0.6), Vector3(0.2, 0.2, 0.2), Color(1.0, 0.55, 0.05))
+			for xx in [-1.0, 1.0]:
+				_tubo(s, Vector3(xx * 0.95, y0 + 3.6, 2.0), Vector3(xx * 1.45, y0 + 3.5, 2.2), 0.025, 0.025, oscuro)
+				bloque(s, Vector3(xx * 1.5, y0 + 3.4, 2.2), Vector3(0.05, 0.4, 0.22), oscuro)
+				bloque(s, Vector3(xx * 1.52, y0 + 3.4, 2.2), Vector3(0.02, 0.33, 0.17), CRISTAL)
+			# escalera de subida a la cabina con pasamanos
+			for k in 5:
+				bloque(s, Vector3(-1.3, 0.55 + k * 0.42, 2.25), Vector3(0.5, 0.05, 0.22), acero)
+			for zz in [2.13, 2.37]:
+				bloque(s, Vector3(-1.56, 1.4, zz), Vector3(0.04, 2.3, 0.04), acero)
+			_tubo(s, Vector3(-1.2, y0 + 2.55, 2.3), Vector3(-1.2, y0 + 3.4, 2.3), 0.025, 0.025, amarillo2)
+			_tubo(s, Vector3(-1.2, y0 + 3.4, 2.3), Vector3(-1.2, y0 + 3.4, 0.5), 0.025, 0.025, amarillo2)
+			# guardabarros de las ruedas motrices
+			for xx in [-1.35, 1.35]:
+				bloque(s, Vector3(xx, r * 2.0 + 0.12, 1.3), Vector3(0.65, 0.08, 1.9), verde2, 0.3, 0.3, 0.0)
+			# embocador inclinado del cabezal al cuerpo
+			var d_emb := Vector3(0, 1.0, -1.5).normalized()
+			_caja_orientada(s, Vector3(0, y0 + 0.45, 2.15), Vector3(0.62, 0, 0), Vector3(0, d_emb.z, -d_emb.y) * -0.38, d_emb * 0.95, verde2 * 0.9)
+			for k in 3:
+				_caja_orientada(s, Vector3(0, y0 + 0.45, 2.15) + d_emb * (-0.6 + k * 0.6), Vector3(0.64, 0, 0), Vector3(0, d_emb.z, -d_emb.y) * -0.4, d_emb * 0.04, oscuro)
+			# cabezal: pared trasera, bandeja, dedos de corte, puntas divisoras, sinfín con espiras
+			bloque(s, Vector3(0, y0 + 0.25, 2.75), Vector3(6.0, 1.2, 0.12), verde2 * 0.95)
+			bloque(s, Vector3(0, y0 - 0.38, 3.35), Vector3(6.0, 0.08, 1.25), acero * 0.8)
+			for k in 40:
+				bloque(s, Vector3(-2.92 + k * 0.15, y0 - 0.4, 4.06), Vector3(0.05, 0.05, 0.28), acero * 1.2)
+			bloque(s, Vector3(0, y0 - 0.38, 3.96), Vector3(6.0, 0.06, 0.08), oscuro)
+			for xx in [-3.05, 3.05]:
+				bloque(s, Vector3(xx, y0 + 0.05, 3.3), Vector3(0.1, 0.95, 1.3), verde2)
+				_tubo(s, Vector3(xx, y0 - 0.3, 3.9), Vector3(xx, y0 - 0.45, 4.7), 0.22, 0.02, amarillo2)
+			_tubo(s, Vector3(-2.9, y0 - 0.05, 3.1), Vector3(2.9, y0 - 0.05, 3.1), 0.22, 0.22, acero)
+			for k in 22:
+				var xs := -2.7 + k * 0.26
+				var ang2 := k * 1.1
+				bloque(s, Vector3(xs, y0 - 0.05 + sin(ang2) * 0.2, 3.1 + cos(ang2) * 0.2), Vector3(0.04, 0.16, 0.16), acero * 1.2)
+			# molinete: brazos, tubo central y seis palas con púas
+			for xx in [-2.9, 2.9]:
+				_tubo(s, Vector3(xx, y0 + 0.9, 2.8), Vector3(xx, y0 + 0.75, 3.55), 0.05, 0.05, verde2)
+				_tubo(s, Vector3(xx, y0 + 0.75, 3.55), Vector3(xx * 1.01, y0 + 0.75, 3.55), 0.5, 0.5, Color(0.85, 0.2, 0.12))
+			_tubo(s, Vector3(-2.9, y0 + 0.75, 3.55), Vector3(2.9, y0 + 0.75, 3.55), 0.07, 0.07, acero)
+			for k in 6:
+				var ang := k * TAU / 6.0
+				var cy := y0 + 0.75 + cos(ang) * 0.5
+				var cz := 3.55 + sin(ang) * 0.5
+				bloque(s, Vector3(0, cy, cz), Vector3(5.8, 0.06, 0.06), Color(0.9, 0.2, 0.12))
+				for m in 10:
+					bloque(s, Vector3(-2.6 + m * 0.58, cy - 0.12, cz), Vector3(0.02, 0.24, 0.02), oscuro)
+			info["techo"] = y0 + 4.0
 			info["ruedas"] = [Vector3(1.35, r, 1.3), Vector3(-1.35, r, 1.3), Vector3(1.3, 0.55, -2.6), Vector3(-1.3, 0.55, -2.6)]
-			info["escapes"] = [Vector3(-1.0, y0 + 3.3, -0.2)]
+			info["escapes"] = [Vector3(1.0, y0 + 3.9, -2.5)]
 			info["ancho_rueda"] = 0.55
 			info["largo"] = 7.6
 			info["ancho"] = 3.0
 		"furgoneta_helados":
-			# furgoneta con escaparate lateral, toldo a rayas y un cucurucho gigante en el techo
+			# furgoneta de helados clásica: cabina con parabrisas y ventanillas, puertas marcadas, escaparate lateral abierto
+			# con mostrador y toldo, portón trasero con cristales, pegatinas de helados, altavoz de la musiquilla y el cucurucho
 			r = 0.38
 			var y0 := r + 0.18 + 0.04 * su
-			_pinta(s, Vector3(0, y0 + 0.95, -0.25), Vector3(1.95, 1.9, 4.0), 0.25, 0.1, 0.15)
-			bloque(s, Vector3(0, y0 + 0.75, 2.05), Vector3(1.85, 1.0, 0.7), Color(0.95, 0.95, 0.95), 0.4, 0.0, 0.1)
-			bloque(s, Vector3(0, y0 + 1.35, 1.75), Vector3(1.6, 0.6, 0.04), CRISTAL)
-			bloque(s, Vector3(0.99, y0 + 1.15, -0.4), Vector3(0.04, 0.8, 2.2), CRISTAL)
+			var crema := Color(0.97, 0.95, 0.9)
+			var rosa := Color(1.0, 0.45, 0.65)
+			var oscuro2 := Color(0.07, 0.07, 0.08)
+			# caja de venta (pintable) y cabina
+			_pinta(s, Vector3(0, y0 + 1.05, -0.55), Vector3(1.95, 2.1, 3.4), 0.12, 0.08, 0.08)
+			_pinta(s, Vector3(0, y0 + 0.5, 1.55), Vector3(1.9, 1.0, 1.4), 0.5, 0.0, 0.06)              # morro y puertas
+			bloque(s, Vector3(0, y0 + 1.32, 1.25), Vector3(1.86, 0.65, 0.9), crema, 0.3, 0.0, 0.08)     # techo de la cabina
+			var d_pb := Vector3(0, 0.56, -0.3).normalized()
+			_caja_orientada(s, Vector3(0, y0 + 1.3, 1.62), Vector3(0.8, 0, 0), d_pb * 0.29, Vector3(0, d_pb.z, -d_pb.y) * -0.025, CRISTAL)   # parabrisas inclinado
+			for xx in [-0.94, 0.94]:
+				bloque(s, Vector3(xx * 1.005, y0 + 1.3, 1.2), Vector3(0.03, 0.45, 0.55), CRISTAL) # ventanillas
+				bloque(s, Vector3(xx * 1.01, y0 + 0.62, 1.6), Vector3(0.02, 0.9, 0.02), oscuro2)           # junta de la puerta
+				bloque(s, Vector3(xx * 1.01, y0 + 0.62, 0.88), Vector3(0.02, 1.3, 0.02), oscuro2)
+				bloque(s, Vector3(xx * 1.015, y0 + 0.95, 1.05), Vector3(0.03, 0.04, 0.14), CROMO)        # tirador
+				bloque(s, Vector3(xx * 1.12, y0 + 1.25, 1.65), Vector3(0.06, 0.22, 0.15), oscuro2)        # retrovisor
+				bloque(s, Vector3(xx * 1.05, y0 + 1.25, 1.62), Vector3(0.14, 0.03, 0.03), oscuro2)
+			# frontal: calandra, faros redondos, intermitentes, parachoques cromados y matrícula
+			bloque(s, Vector3(0, y0 + 0.42, 2.26), Vector3(0.9, 0.32, 0.04), oscuro2)
+			for k in 4:
+				bloque(s, Vector3(0, y0 + 0.31 + k * 0.075, 2.28), Vector3(0.86, 0.02, 0.02), CROMO)
+			for xx in [-0.68, 0.68]:
+				_tubo(s, Vector3(xx, y0 + 0.45, 2.24), Vector3(xx, y0 + 0.45, 2.3), 0.13, 0.13, FARO)
+				bloque(s, Vector3(xx * 1.2, y0 + 0.22, 2.25), Vector3(0.14, 0.07, 0.05), Color(1.0, 0.6, 0.1))
+			bloque(s, Vector3(0, y0 + 0.08, 2.32), Vector3(2.0, 0.16, 0.14), CROMO)
+			bloque(s, Vector3(0, y0 + 0.1, 2.4), Vector3(0.5, 0.11, 0.02), crema)
+			bloque(s, Vector3(0, y0 + 0.08, -2.3), Vector3(2.0, 0.16, 0.14), CROMO)
+			# pasos de rueda oscuros y faldón con la banda de colores
+			for xx in [-0.99, 0.99]:
+				for zz in [1.45, -1.6]:
+					bloque(s, Vector3(xx, r + 0.15, zz), Vector3(0.03, 0.35, 0.95), oscuro2)
+				for k in 12:
+					bloque(s, Vector3(xx * 1.005, y0 + 0.22, -2.1 + k * 0.29), Vector3(0.02, 0.18, 0.27), rosa if k % 2 == 0 else crema)
+			# escaparate de la derecha: hueco oscuro, mostrador, vitrina de helados, toldo a rayas y portón levantado
+			bloque(s, Vector3(0.98, y0 + 1.25, -0.55), Vector3(0.04, 0.85, 2.0), oscuro2)
+			bloque(s, Vector3(1.08, y0 + 0.82, -0.55), Vector3(0.22, 0.06, 2.1), CROMO)
 			for k in 6:
-				bloque(s, Vector3(1.25, y0 + 1.7, -1.4 + k * 0.4), Vector3(0.5, 0.06, 0.4), Color(1, 0.4, 0.6) if k % 2 == 0 else Color.WHITE)
-			info["techo"] = y0 + 1.9
-			_tubo(s, Vector3(0, y0 + 1.9, -0.6), Vector3(0, y0 + 3.0, -0.6), 0.08, 0.55, Color(0.85, 0.6, 0.3))   # cucurucho
-			_tubo(s, Vector3(0, y0 + 3.0, -0.6), Vector3(0, y0 + 3.55, -0.6), 0.6, 0.35, Color(1.0, 0.75, 0.85))   # bola de fresa
-			_tubo(s, Vector3(0, y0 + 3.55, -0.6), Vector3(0, y0 + 3.85, -0.6), 0.35, 0.05, Color(0.98, 0.95, 0.85))
+				bloque(s, Vector3(0.88, y0 + 0.9, -1.35 + k * 0.32), Vector3(0.16, 0.1, 0.26),
+					[Color(1.0, 0.75, 0.85), Color(0.95, 0.9, 0.6), Color(0.55, 0.35, 0.2), Color(0.7, 0.95, 0.75), Color(1.0, 0.95, 0.95), Color(0.75, 0.55, 0.95)][k])
+			bloque(s, Vector3(0.75, y0 + 1.25, -0.55), Vector3(0.03, 0.7, 1.9), CRISTAL)
+			for k in 7:
+				bloque(s, Vector3(1.32, y0 + 1.78, -1.45 + k * 0.3), Vector3(0.62, 0.05, 0.3), rosa if k % 2 == 0 else crema)
+				bloque(s, Vector3(1.62, y0 + 1.68, -1.45 + k * 0.3), Vector3(0.05, 0.18, 0.3), rosa if k % 2 == 0 else crema)
+			for zz in [-1.55, 0.45]:
+				_tubo(s, Vector3(0.99, y0 + 1.7, zz), Vector3(1.6, y0 + 1.75, zz), 0.02, 0.02, CROMO)
+			# ventanita de la izquierda y pegatinas con helados y polos
+			bloque(s, Vector3(-0.99, y0 + 1.3, -0.3), Vector3(0.03, 0.55, 0.9), CRISTAL)
+			for k in 3:
+				var zp := -1.6 + k * 0.45
+				_tubo(s, Vector3(-0.99, y0 + 0.75, zp), Vector3(-1.0, y0 + 0.75, zp), 0.14, 0.14, [rosa, Color(0.6, 0.85, 1.0), Color(1.0, 0.85, 0.3)][k])
+				bloque(s, Vector3(-0.995, y0 + 0.52, zp), Vector3(0.02, 0.22, 0.05), Color(0.85, 0.65, 0.4))
+			bloque(s, Vector3(-0.995, y0 + 1.75, -0.55), Vector3(0.02, 0.16, 2.6), rosa)
+			# portón trasero de dos hojas con cristales y pilotos
+			bloque(s, Vector3(0, y0 + 1.05, -2.27), Vector3(0.02, 1.8, 0.03), oscuro2)
+			for xx in [-0.45, 0.45]:
+				bloque(s, Vector3(xx, y0 + 1.45, -2.27), Vector3(0.6, 0.5, 0.03), CRISTAL)
+				bloque(s, Vector3(xx * 1.95, y0 + 0.55, -2.27), Vector3(0.12, 0.4, 0.04), Color(0.9, 0.08, 0.06))
+			bloque(s, Vector3(0.22, y0 + 1.0, -2.29), Vector3(0.1, 0.04, 0.03), CROMO)
+			# techo: baca, altavoz de la musiquilla y el cucurucho gigante
+			info["techo"] = y0 + 2.12
+			for xx in [-0.8, 0.8]:
+				bloque(s, Vector3(xx, y0 + 2.16, -0.55), Vector3(0.05, 0.06, 3.0), CROMO)
+			bloque(s, Vector3(0, y0 + 2.2, 0.75), Vector3(0.4, 0.25, 0.3), oscuro2)
+			_tubo(s, Vector3(0, y0 + 2.3, 0.85), Vector3(0, y0 + 2.4, 1.35), 0.1, 0.3, Color(0.9, 0.9, 0.92))
+			_tubo(s, Vector3(0, y0 + 2.1, -0.8), Vector3(0, y0 + 3.2, -0.8), 0.08, 0.55, Color(0.85, 0.6, 0.3))
+			for k in 4:
+				_tubo(s, Vector3(0, y0 + 2.35 + k * 0.22, -0.8), Vector3(0, y0 + 2.37 + k * 0.22, -0.8), 0.15 + k * 0.1, 0.16 + k * 0.1, Color(0.7, 0.45, 0.2))
+			_tubo(s, Vector3(0, y0 + 3.2, -0.8), Vector3(0, y0 + 3.75, -0.8), 0.6, 0.35, Color(1.0, 0.75, 0.85))
+			_tubo(s, Vector3(0, y0 + 3.75, -0.8), Vector3(0, y0 + 4.05, -0.8), 0.35, 0.05, crema)
+			bloque(s, Vector3(0.12, y0 + 4.1, -0.8), Vector3(0.12, 0.12, 0.12), Color(0.85, 0.05, 0.1))
 			info["ruedas"] = [Vector3(0.85, r, 1.45), Vector3(-0.85, r, 1.45), Vector3(0.85, r, -1.6), Vector3(-0.85, r, -1.6)]
 			info["escapes"] = [Vector3(-0.6, y0 + 0.05, -2.3)]
 			info["ancho_rueda"] = 0.24
-			info["largo"] = 4.6
+			info["largo"] = 4.7
 			info["ancho"] = 1.95
 		"camion_minero":
 			# dumper de mina: ruedas de 3 m, caja basculante enorme y cabina subida a un lado con escalera

@@ -7,9 +7,9 @@ extends RefCounted
 enum { NINGUNO, MEGADUNAS, ACANTILADO, MONTANAS, DESFILADERO, RIO, CUEVA, CRATER, SALTOS, PANTANO, CORNISA, FABRICAS,
 	AERODROMO, GASOLINERA, VIA_TREN, OASIS, EOLICO, TORMENTA }
 const NOMBRES := ["", "DUNAS GIGANTES", "ACANTILADO", "MONTAÑAS", "DESFILADERO", "RÍO VERDE", "CUEVAS", "CRÁTER", "ZONA DE SALTOS", "PANTANO",
-	"CORNISA DEL PRECIPICIO", "FÁBRICAS ABANDONADAS", "AERÓDROMO ABANDONADO", "GASOLINERA", "PASO A NIVEL", "PUEBLO DEL OASIS", "PARQUE EÓLICO",
+	"CORNISA DEL PRECIPICIO", "FÁBRICAS ABANDONADAS", "AERÓDROMO ABANDONADO", "GASOLINERA", "PASO A NIVEL", "CANTERAS SUBTERRÁNEAS", "PARQUE EÓLICO",
 	"TORMENTA DE ARENA"]
-const LARGOS := [0.0, 680.0, 430.0, 760.0, 660.0, 640.0, 640.0, 0.0, 580.0, 620.0, 720.0, 1250.0, 760.0, 380.0, 420.0, 650.0, 720.0, 600.0]
+const LARGOS := [0.0, 680.0, 430.0, 760.0, 660.0, 640.0, 640.0, 0.0, 580.0, 620.0, 720.0, 1250.0, 760.0, 380.0, 420.0, 700.0, 720.0, 600.0]
 const FUNDIDO := [0.0, 120.0, 90.0, 170.0, 150.0, 130.0, 110.0, 160.0, 90.0, 120.0, 130.0, 90.0, 100.0, 70.0, 80.0, 100.0, 120.0, 90.0]
 var normal_barrera := Vector2.ZERO    # normal del último quitamiedos contra el que se ha chocado
 const NIVEL_AGUA := -3.6
@@ -241,8 +241,53 @@ func _extra(tr: Dictionary, rng: RandomNumberGenerator) -> void:
 			tr["fase"] = rng.randf() * 30.0
 			tr["sentido"] = 1.0 if rng.randf() < 0.5 else -1.0
 		OASIS:
-			tr["lado"] = 1.0 if rng.randf() < 0.5 else -1.0
-			tr["charca"] = [(float(tr["a0"]) + float(tr["a1"])) * 0.5 + rng.randf_range(-60.0, 60.0), float(tr["lado"]) * rng.randf_range(38.0, 50.0), rng.randf_range(16.0, 24.0)]
+			# canteras subterráneas: naves de 20 m excavadas en arenisca, separadas por muros con huecos
+			var A0: float = float(tr["a0"]) + FUNDIDO[OASIS]
+			var A1: float = float(tr["a1"]) - FUNDIDO[OASIS]
+			var bloques: Array = []        # [a0, a1, l0, l1] rocas macizas (huella en el suelo)
+			# filas de muros: [l0, l1]; la nave central va de -13 a 13
+			var filas: Array = []
+			for lado in [-1.0, 1.0]:
+				var e1 := 13.0
+				var e2 := e1 + rng.randf_range(5.0, 7.0)
+				var e3 := e2 + rng.randf_range(14.0, 18.0)
+				var e4 := e3 + rng.randf_range(5.0, 7.0)
+				var e5 := e4 + rng.randf_range(13.0, 17.0)
+				filas.append([minf(lado * e1, lado * e2), maxf(lado * e1, lado * e2), lado, 0])
+				filas.append([minf(lado * e3, lado * e4), maxf(lado * e3, lado * e4), lado, 1])
+				tr["borde_%d" % int(lado)] = lado * e5
+				bloques.append([A0, A1, minf(lado * e5, lado * (e5 + 6.0)), maxf(lado * e5, lado * (e5 + 6.0))])
+				# muros transversales a medias en la nave lateral (rompen la línea recta)
+				var at := A0 + rng.randf_range(40.0, 80.0)
+				while at < A1 - 40.0:
+					var media := rng.randf() < 0.5
+					var l_a := e2 if media else e3 - 9.0
+					var l_b := e2 + 8.0 if media else e3
+					bloques.append([at, at + rng.randf_range(5.0, 8.0), minf(lado * l_a, lado * l_b), maxf(lado * l_a, lado * l_b)])
+					at += rng.randf_range(60.0, 110.0)
+			for fl in filas:
+				var a := A0
+				while a < A1 - 1.0:
+					var largo := rng.randf_range(26.0, 48.0)
+					var fin := minf(a + largo, A1)
+					if A1 - fin < 20.0:
+						fin = A1
+					bloques.append([a, fin, fl[0], fl[1]])
+					a = fin + rng.randf_range(9.0, 14.0)
+			tr["bloques"] = bloques
+			tr["A0"] = A0
+			tr["A1"] = A1
+			# pozos de luz en las naves laterales (agujero en el techo)
+			var pozos: Array = []
+			for k in 2:
+				var lado2 := -1.0 if k == 0 else 1.0
+				var ap := lerpf(A0, A1, rng.randf_range(0.25, 0.75))
+				# en medio de la nave lateral (entre la primera y la segunda fila de muros)
+				var f1: Array = filas[0 if k == 0 else 2]
+				var f2: Array = filas[1 if k == 0 else 3]
+				var lc := (absf(float(f1[0] if lado2 < 0 else f1[1])) + absf(float(f2[1] if lado2 < 0 else f2[0]))) * 0.5
+				pozos.append([ap, lado2 * lc])
+			tr["pozos"] = pozos
 		EOLICO:
 			var molinos: Array = []
 			var am: float = float(tr["a0"]) + FUNDIDO[EOLICO]
@@ -557,14 +602,12 @@ func altura(x: float, z: float, h: float) -> float:
 			b_blanda = 0.1
 			return lerpf(h, hg, w * (1.0 - smoothstep(90.0, 150.0, absf(l))))
 		OASIS:
-			var ch: Array = tr["charca"]
-			var dch := Vector2(a - float(ch[0]), l - float(ch[1])).length()
-			var ho := 0.4 + n_det.get_noise_2d(x * 0.4, z * 0.4) * 0.15
-			ho -= 1.6 * (1.0 - smoothstep(float(ch[2]) * 0.7, float(ch[2]), dch))
-			b_verde = clampf(1.0 - (dch - float(ch[2])) / 30.0, 0.0, 1.0) * 0.8
+			# suelo llano en toda la cantera y la explanada de la entrada
 			b_roca = 0.0
-			b_blanda = 0.4
-			return lerpf(h, ho, w * (1.0 - smoothstep(110.0, 170.0, absf(l))))
+			b_blanda = 0.15
+			b_verde = 0.0
+			var borde := maxf(absf(float(tr["borde_-1"])), absf(float(tr["borde_1"])))
+			return lerpf(h, 0.3, w * (1.0 - smoothstep(borde + 10.0, borde + 45.0, absf(l))))
 		EOLICO:
 			# lomas suaves con hierba seca
 			var he := h * 0.35 + n_monte.get_noise_2d(x * 0.5, z * 0.5) * 3.0 + 1.0
@@ -613,6 +656,8 @@ func choca_barrera(x0: float, z0: float, x1: float, z1: float) -> bool:
 	evaluar(x1, z1)
 	if b_tipo == FABRICAS and b_peso > 0.5:
 		return _choca_nave(x0, z0)
+	if b_tipo == OASIS and b_peso > 0.3:
+		return _choca_roca(x0, z0)
 	if b_tipo != CORNISA or b_peso < 0.5:
 		return false
 	var tr := b_tr
@@ -658,6 +703,38 @@ func _choca_nave(x0: float, z0: float) -> bool:
 		normal_barrera = izq * signf(l0 - float(nv["l"]))
 	else:
 		normal_barrera = dir * signf(a0 - float(nv["a"]))
+	return true
+
+
+## Roca maciza de la cantera que pisa el punto (a, l), o []
+func roca_en(tr: Dictionary, a: float, l: float, margen := 0.0) -> Array:
+	for bq: Array in tr["bloques"]:
+		if a > float(bq[0]) - margen and a < float(bq[1]) + margen and l > float(bq[2]) - margen and l < float(bq[3]) + margen:
+			return bq
+	return []
+
+
+## Muros de la cantera: rebota contra la cara de la roca por la que se entra
+func _choca_roca(x0: float, z0: float) -> bool:
+	var tr := b_tr
+	var a1 := b_a
+	var l1 := b_l
+	var bq := roca_en(tr, a1, l1, 0.6)
+	if bq.is_empty():
+		return false
+	evaluar(x0, z0)
+	var a0 := b_a
+	var l0 := b_l
+	if not roca_en(tr, a0, l0, 0.6).is_empty():
+		return false
+	var dir := ruta.direccion(a1)
+	var izq := Vector2(dir.y, -dir.x)
+	var da := minf(absf(a0 - float(bq[0])), absf(a0 - float(bq[1])))
+	var dl := minf(absf(l0 - float(bq[2])), absf(l0 - float(bq[3])))
+	if (l0 < float(bq[2]) or l0 > float(bq[3])) and (dl < da or (a0 > float(bq[0]) and a0 < float(bq[1]))):
+		normal_barrera = izq * (-1.0 if l0 < float(bq[2]) else 1.0)
+	else:
+		normal_barrera = dir * (-1.0 if a0 < float(bq[0]) else 1.0)
 	return true
 
 

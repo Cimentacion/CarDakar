@@ -19,6 +19,7 @@ var sol: DirectionalLight3D
 var cielo: ShaderMaterial
 var cielo_simple: ProceduralSkyMaterial
 var interior := 0.0            # 0..1 dentro de la cueva (luz azul y oscura)
+var calido := 0.0             # 1 = el interior es la cantera (luz de lámparas, ámbar)
 var polvo := 0.0
 var _densidad_base := 0.0016               # 0..1 dentro de la tormenta de arena móvil
 var _amb_base := [Environment.AMBIENT_SOURCE_SKY, Color.WHITE, 0.4]
@@ -259,13 +260,13 @@ func _process(dt: float) -> void:
 	if destello > 0.0:
 		destello = maxf(0.0, destello - dt * 5.0)
 	sol.light_energy = (_energia_sol + destello * 3.5) * (1.0 - 0.9 * interior)
-	entorno.fog_light_color = color_niebla.lerp(Color(0.8, 0.85, 1.0), destello * 0.6).lerp(Color(0.05, 0.1, 0.22), interior).lerp(Color(0.72, 0.55, 0.35), polvo)
+	entorno.fog_light_color = color_niebla.lerp(Color(0.8, 0.85, 1.0), destello * 0.6).lerp(Color(0.05, 0.1, 0.22).lerp(Color(0.22, 0.14, 0.07), calido), interior).lerp(Color(0.72, 0.55, 0.35), polvo)
 	if polvo > 0.01 or entorno.fog_density > _densidad_base + 0.0001:
 		entorno.fog_density = _densidad_base + polvo * 0.035
 	if interior > 0.01:
 		# bajo el techo de la cueva: luz ambiente azul y tenue
 		entorno.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		entorno.ambient_light_color = Color(0.55, 0.62, 0.75).lerp(Color(0.18, 0.32, 0.75), interior)
+		entorno.ambient_light_color = Color(0.55, 0.62, 0.75).lerp(Color(0.18, 0.32, 0.75).lerp(Color(1.0, 0.7, 0.42), calido), interior)
 		entorno.ambient_light_energy = lerpf(float(_amb_base[2]), 0.55, interior)
 	elif entorno.ambient_light_source != _amb_base[0] or entorno.ambient_light_energy != _amb_base[2]:
 		entorno.ambient_light_source = _amb_base[0]

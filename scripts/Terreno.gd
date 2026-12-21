@@ -1672,101 +1672,546 @@ func _construir_via(tr: Dictionary) -> void:
 	tr["tren"] = tren
 
 
-## Pueblo del oasis: charca con palmeras, casas de adobe con cúpulas y puestos de mercado que se pueden arrasar
+## Canteras subterráneas: naves de 20 m excavadas a pico en la arenisca, muros que se estrechan hacia arriba,
+## techo de roca, pozos de luz y una fachada con relieves tallados. Dentro la luz va horneada (sin sombreado)
 func _construir_oasis(tr: Dictionary) -> void:
 	var r := RandomNumberGenerator.new()
-	r.seed = int(float(tr["a0"])) * 23 + semilla
-	var s := SurfaceTool.new()
-	s.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var ch: Array = tr["charca"]
-	var f: float = tr["f"]
-	var a0: float = float(tr["a0"]) + f
-	var a1: float = float(tr["a1"]) - f
-	# agua de la charca
-	var sa := SurfaceTool.new()
-	sa.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var cq := ruta.punto(float(ch[0]), float(ch[1]))
-	var rad: float = float(ch[2]) * 0.92
-	var yc := 0.4 - 0.9
-	for k in 24:
-		var t0 := k * TAU / 24.0
-		var t1 := (k + 1) * TAU / 24.0
-		ModeloCoche._tri(sa, Vector3(cq.x, yc, cq.y), Vector3(cq.x + cos(t0) * rad, yc, cq.y + sin(t0) * rad), Vector3(cq.x + cos(t1) * rad, yc, cq.y + sin(t1) * rad), Color(0.15, 0.4, 0.45), Vector3(cq.x, yc - 5, cq.y))
-	var mag := StandardMaterial3D.new()
-	mag.vertex_color_use_as_albedo = true
-	mag.roughness = 0.05
-	mag.metallic = 0.3
-	mag.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_malla(sa, mag, false)
-	for k in 14:
-		var ang := r.randf() * TAU
-		var dd := float(ch[2]) * r.randf_range(1.0, 1.6)
-		var px := cq.x + cos(ang) * dd
-		var pz := cq.y + sin(ang) * dd
-		_palmera(s, r, px, pz, altura(px, pz) - 0.2, r.randf_range(7.0, 11.0))
-	# casas de adobe a los dos lados de la calle (algunas con cúpula)
-	var adobe := Color(0.82, 0.66, 0.46)
-	var a := a0
-	while a < a1:
+	r.seed = int(float(tr["a0"])) * 29 + semilla
+	var A0: float = tr["A0"]
+	var A1: float = tr["A1"]
+	var bi: float = float(tr["borde_-1"])
+	var bd: float = float(tr["borde_1"])
+	var YT := 21.6
+	var YL := 21.5
+	var lean := 1.2
+	var nz := FastNoiseLite.new()
+	nz.seed = semilla + 91
+	nz.frequency = 0.05
+	nz.fractal_octaves = 3
+	var pozos: Array = tr["pozos"]
+	var si := SurfaceTool.new()     # muros de dentro
+	si.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sc := SurfaceTool.new()     # techo
+	sc.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sl := SurfaceTool.new()     # suelo pulido
+	sl.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sp := SurfaceTool.new()     # piezas de dentro sin textura
+	sp.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sg := SurfaceTool.new()     # brillos en las paredes y haces de luz
+	sg.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ss := SurfaceTool.new()     # brillos en el suelo
+	ss.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sf := SurfaceTool.new()     # fachadas talladas (con luz del sol)
+	sf.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st := SurfaceTool.new()     # roca de fuera: costados, lomo y visera
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sv := SurfaceTool.new()     # setos, palmeras
+	sv.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sb := SurfaceTool.new()     # sillares apilados (dentro)
+	sb.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sw := SurfaceTool.new()     # madera: carros de cantero y andamios
+	sw.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var luz_lampara := Color(1.0, 0.68, 0.36, 0.62)
+
+	# ---- muros de dentro (pilares con las esquinas achaflanadas y muros exteriores)
+	for bq: Array in tr["bloques"]:
+		var ba0: float = bq[0]
+		var ba1: float = bq[1]
+		var bl0: float = bq[2]
+		var bl1: float = bq[3]
+		var tono := r.randf_range(0.9, 1.06)
+		var exterior_izq := absf(bl1 - bi) < 0.01 and bl0 < bi
+		var exterior_der := absf(bl0 - bd) < 0.01 and bl1 > bd
+		var paredes: Array = []       # [pa, pb, oa, ob, centro]
+		if exterior_izq or exterior_der:
+			var lf := bi if exterior_izq else bd
+			var dl := -lean if exterior_izq else lean
+			var cut := [A0, A0 + 15.0, A1 - 15.0, A1]
+			var off := [0.0, 1.0, 1.0, 0.0]
+			for k in 3:
+				paredes.append([Vector2(cut[k], lf), Vector2(cut[k + 1], lf), Vector2(0, dl * off[k]), Vector2(0, dl * off[k + 1]),
+					Vector2((cut[k] + cut[k + 1]) * 0.5, lf + (-10.0 if exterior_izq else 10.0))])
+		else:
+			var cen := Vector2((ba0 + ba1) * 0.5, (bl0 + bl1) * 0.5)
+			var esq := [Vector2(ba0, bl0), Vector2(ba1, bl0), Vector2(ba1, bl1), Vector2(ba0, bl1)]
+			var poli: Array = []
+			var cf := 0.9
+			for k in 4:
+				var pc: Vector2 = esq[k]
+				var fach := absf(pc.x - A0) < 0.01 or absf(pc.x - A1) < 0.01
+				if fach:
+					poli.append(pc)
+				else:
+					var prev: Vector2 = esq[(k + 3) % 4]
+					var sig: Vector2 = esq[(k + 1) % 4]
+					poli.append(pc + (prev - pc).normalized() * cf)
+					poli.append(pc + (sig - pc).normalized() * cf)
+			var ml := minf(lean, (bl1 - bl0) * 0.5 - 0.6)
+			var ma := minf(lean, (ba1 - ba0) * 0.5 - 0.6)
+			var offs: Array = []
+			for pc: Vector2 in poli:
+				var fach2 := absf(pc.x - A0) < 0.01 or absf(pc.x - A1) < 0.01
+				if fach2:
+					offs.append(Vector2.ZERO)
+				else:
+					offs.append(Vector2(-signf(pc.x - cen.x) * ma, -signf(pc.y - cen.y) * ml))
+			for k in poli.size():
+				var pa: Vector2 = poli[k]
+				var pb: Vector2 = poli[(k + 1) % poli.size()]
+				var en_fachada := (absf(pa.x - A0) < 0.01 and absf(pb.x - A0) < 0.01) or (absf(pa.x - A1) < 0.01 and absf(pb.x - A1) < 0.01)
+				if not en_fachada:
+					paredes.append([pa, pb, offs[k], offs[(k + 1) % poli.size()], cen])
+		for pd: Array in paredes:
+			var pa: Vector2 = pd[0]
+			var pb: Vector2 = pd[1]
+			var oa: Vector2 = pd[2]
+			var ob: Vector2 = pd[3]
+			var cen2: Vector2 = pd[4]
+			_muro_cantera(si, pa, pb, oa, ob, YT, tono)
+			var largo := pa.distance_to(pb)
+			if largo < 8.0:
+				continue
+			var e := (pb - pa).normalized()
+			var perp := Vector2(-e.y, e.x)
+			if perp.dot((pa + pb) * 0.5 - cen2) < 0.0:
+				perp = -perp
+			# lámparas cada ~12 m con su abanico de luz en la pared y su reflejo en el suelo
+			var nl := maxi(1, int(largo / 12.0))
+			for k in nl:
+				var tl := (k + 0.5) / nl
+				var hw := 2.6 / largo
+				var cl := _punto_muro(pa, pb, oa, ob, tl, 3.0, YT, perp, 0.12)
+				var ex3 := _punto_muro(pa, pb, oa, ob, tl + 0.12 / largo, 3.0, YT, perp, 0.12) - cl
+				var nx := _punto_muro(pa, pb, oa, ob, tl, 3.0, YT, perp, 0.4) - cl
+				ModeloCoche._caja_orientada(sp, cl + nx * 0.5, ex3.normalized() * 0.22, Vector3(0, 0.14, 0), nx.normalized() * 0.08, Color(1.0, 0.96, 0.85))
+				_quad_uv(sg, _punto_muro(pa, pb, oa, ob, tl - hw, -0.3, YT, perp, 0.08), _punto_muro(pa, pb, oa, ob, tl + hw, -0.3, YT, perp, 0.08),
+					_punto_muro(pa, pb, oa, ob, tl + hw, 9.7, YT, perp, 0.08), _punto_muro(pa, pb, oa, ob, tl - hw, 9.7, YT, perp, 0.08), luz_lampara)
+				var f0 := _punto_muro(pa, pb, oa, ob, tl - hw, 0.0, YT, perp, 0.3)
+				var f1 := _punto_muro(pa, pb, oa, ob, tl + hw, 0.0, YT, perp, 0.3)
+				var fo := _punto_muro(pa, pb, oa, ob, tl, 0.0, YT, perp, 4.3) - _punto_muro(pa, pb, oa, ob, tl, 0.0, YT, perp, 0.3)
+				f0.y = 0.39
+				f1.y = 0.39
+				fo.y = 0.0
+				_quad_uv(ss, f0, f1, f1 + fo, f0 + fo, Color(1.0, 0.72, 0.42, 0.32))
+			# carros de cantero de madera y andamios en las naves laterales
+			if not (absf(absf(pa.y) - 13.0) < 0.05 and absf(absf(pb.y) - 13.0) < 0.05) and r.randf() < 0.5:
+				var tc := r.randf_range(0.25, 0.75)
+				var bc := _punto_muro(pa, pb, oa, ob, tc, 0.0, YT, perp, 1.6)
+				var ed := Vector3(e.x, 0, e.y).normalized()
+				var pf := Vector3(perp.x, 0, perp.y).normalized()
+				var mad := Color(0.62, 0.55, 0.5)
+				if r.randf() < 0.6:
+					ModeloCoche._caja_orientada(sw, bc + Vector3(0, 1.05, 0), ed * 1.4, Vector3(0, 0.08, 0), pf * 0.8, mad)
+					for sx in [-1.0, 1.0]:
+						ModeloCoche._caja_orientada(sw, bc + Vector3(0, 1.35, 0) + pf * 0.75 * sx, ed * 1.4, Vector3(0, 0.25, 0), pf * 0.05, mad * 0.9)
+						ModeloCoche._tubo(sw, bc + Vector3(0, 0.62, 0) + pf * 0.95 * sx, bc + Vector3(0, 0.62, 0) + pf * 1.12 * sx, 0.62, 0.62, mad * 0.75)
+					ModeloCoche._caja_orientada(sw, bc + Vector3(0, 1.0, 0) + ed * 2.3, ed * 0.9, Vector3(0, 0.05, 0), pf * 0.06, mad * 0.85)
+					ModeloCoche._caja_orientada(sb, bc + Vector3(0, 1.55, 0), ed * 0.7, Vector3(0, 0.42, 0), pf * 0.5, _luz_cantera(2.0))
+				else:
+					var b0 := _punto_muro(pa, pb, oa, ob, tc, 0.0, YT, perp, 0.6)
+					for hx in [-2.0, 2.0]:
+						for hz in [0.0, 1.3]:
+							var pie: Vector3 = b0 + ed * hx + pf * hz
+							ModeloCoche._tubo(sw, pie, pie + Vector3(0, 7.5, 0), 0.09, 0.09, mad)
+					for hy in [2.5, 5.0, 7.3]:
+						ModeloCoche._caja_orientada(sw, b0 + pf * 0.65 + Vector3(0, hy, 0), ed * 2.2, Vector3(0, 0.05, 0), pf * 0.75, mad * 0.95)
+						ModeloCoche._caja_orientada(sw, b0 + pf * 1.3 + Vector3(0, hy + 1.0, 0), ed * 2.1, Vector3(0, 0.04, 0), pf * 0.04, mad * 0.8)
+			# ruedas de molino y ánforas apoyadas en los muros de la nave central
+			if absf(absf(pa.y) - 13.0) < 0.05 and absf(absf(pb.y) - 13.0) < 0.05:
+				var u := 6.0
+				while u < largo - 6.0:
+					var tt := u / largo
+					var base := _punto_muro(pa, pb, oa, ob, tt, 0.0, YT, perp, 0.45)
+					var fuera3 := _punto_muro(pa, pb, oa, ob, tt, 0.0, YT, perp, 1.45) - base
+					fuera3.y = 0.0
+					fuera3 = fuera3.normalized()
+					if r.randf() < 0.55:
+						var cm := base + Vector3(0, 0.78, 0)
+						ModeloCoche._tubo(sp, cm - fuera3 * 0.1, cm + fuera3 * 0.1, 0.78, 0.78, Color(0.24, 0.23, 0.22))
+						ModeloCoche._tubo(sp, cm + fuera3 * 0.1, cm + fuera3 * 0.13, 0.16, 0.16, Color(0.1, 0.09, 0.08))
+					else:
+						for q in r.randi_range(1, 3):
+							var ce := base + fuera3 * 0.2 + Vector3(e.x, 0, e.y).normalized() * (q * 0.95)
+							var barro := Color(0.55, 0.32, 0.2) * r.randf_range(0.8, 1.05)
+							ModeloCoche._tubo(sp, ce, ce + Vector3(0, 0.55, 0), 0.22, 0.42, barro)
+							ModeloCoche._tubo(sp, ce + Vector3(0, 0.55, 0), ce + Vector3(0, 1.05, 0), 0.42, 0.14, barro * 1.08)
+							ModeloCoche._tubo(sp, ce + Vector3(0, 1.05, 0), ce + Vector3(0, 1.3, 0), 0.12, 0.15, barro)
+					u += r.randf_range(9.0, 18.0)
+
+	# ---- sillares cortados apilados contra los muros de fuera
+	for lado in [-1.0, 1.0]:
+		var lf2: float = bi if lado < 0.0 else bd
+		var ab := A0 + r.randf_range(20.0, 40.0)
+		while ab < A1 - 20.0:
+			var filas_s := r.randi_range(1, 3)
+			for fy in filas_s:
+				for k in r.randi_range(2, 4) - fy:
+					var a_s := ab + k * 1.5 + fy * 0.7
+					var dentro: float = -lado * (0.4 + lean * (fy * 0.9) / YT)
+					var l_a: float = lf2 + dentro
+					var l_b: float = l_a - lado * 1.0
+					_caja_ruta(sb, a_s, a_s + 1.35, minf(l_a, l_b), maxf(l_a, l_b), 0.37 + fy * 0.9, 0.37 + fy * 0.9 + 0.88,
+						_luz_cantera(1.5 + fy) * r.randf_range(0.95, 1.12))
+			ab += r.randf_range(35.0, 70.0)
+
+	# ---- techo de roca (con los agujeros de los pozos de luz)
+	var cortes_a := _cortes(A0, A1, 5.0, pozos, 0, 5.5)
+	var cortes_l := _cortes(bi - 1.6, bd + 1.6, 5.0, pozos, 1, 5.5)
+	for i in cortes_a.size() - 1:
+		for j in cortes_l.size() - 1:
+			var a0c: float = cortes_a[i]
+			var a1c: float = cortes_a[i + 1]
+			var l0c: float = cortes_l[j]
+			var l1c: float = cortes_l[j + 1]
+			if _en_pozo(pozos, (a0c + a1c) * 0.5, (l0c + l1c) * 0.5, 5.5):
+				continue
+			var vs: Array = []
+			for pa in [[a0c, l0c], [a1c, l0c], [a1c, l1c], [a0c, l1c]]:
+				var w := ruta.punto(pa[0], pa[1])
+				var hy := 20.3 + nz.get_noise_2d(pa[0] * 1.3, pa[1] * 1.3) * 1.1
+				var k := 0.34 + 0.05 * nz.get_noise_2d(pa[1] * 3.0, pa[0] * 3.0)
+				for pz: Array in pozos:
+					k += 0.45 * exp(-(pow(pa[0] - float(pz[0]), 2.0) + pow(pa[1] - float(pz[1]), 2.0)) / 140.0)
+				vs.append([Vector3(w.x, hy, w.y), Color(k * 1.05, k, k * 0.9)])
+			_quad_col(sc, vs)
+
+	# ---- suelo pulido
+	var ca2 := _cortes(A0, A1, 6.0, [], 0, 0.0)
+	var cl2 := _cortes(bi, bd, 6.0, [], 1, 0.0)
+	for i in ca2.size() - 1:
+		for j in cl2.size() - 1:
+			var vs2: Array = []
+			for pa in [[ca2[i], cl2[j]], [ca2[i + 1], cl2[j]], [ca2[i + 1], cl2[j + 1]], [ca2[i], cl2[j + 1]]]:
+				var w2 := ruta.punto(pa[0], pa[1])
+				var k2 := 0.84 + 0.08 * nz.get_noise_2d(pa[0] * 2.0, pa[1] * 2.0)
+				for pz: Array in pozos:
+					k2 += 0.5 * exp(-(pow(pa[0] - float(pz[0]), 2.0) + pow(pa[1] - float(pz[1]), 2.0)) / 60.0)
+				vs2.append([Vector3(w2.x, 0.37, w2.y), Color(k2, k2 * 0.93, k2 * 0.82)])
+			_quad_col(sl, vs2)
+
+	# ---- lomo de la roca por encima, con la visera que sobresale de las fachadas
+	var alto_lomo := func(a: float, l: float) -> float:
+		var e := minf(minf(a - (A0 - 4.0), (A1 + 4.0) - a), minf(l - (bi - 7.0), (bd + 7.0) - l))
+		return YL + (3.4 + nz.get_noise_2d(a * 0.8, l * 0.8) * 2.4) * smoothstep(0.0, 7.0, e)
+	var ta := _cortes(A0 - 4.0, A1 + 4.0, 6.0, pozos, 0, 5.5)
+	var tl2 := _cortes(bi - 7.0, bd + 7.0, 6.0, pozos, 1, 5.5)
+	for i in ta.size() - 1:
+		for j in tl2.size() - 1:
+			if _en_pozo(pozos, (float(ta[i]) + float(ta[i + 1])) * 0.5, (float(tl2[j]) + float(tl2[j + 1])) * 0.5, 5.5):
+				continue
+			var vs3: Array = []
+			for pa in [[ta[i], tl2[j]], [ta[i + 1], tl2[j]], [ta[i + 1], tl2[j + 1]], [ta[i], tl2[j + 1]]]:
+				var w3 := ruta.punto(pa[0], pa[1])
+				var musgo := clampf((nz.get_noise_2d(pa[0] * 2.5 + 40.0, pa[1] * 2.5) - 0.15) * 3.0, 0.0, 1.0)
+				var col3 := Color(0.86, 0.72, 0.52).lerp(Color(0.42, 0.45, 0.24), musgo * 0.8) * (0.9 + 0.12 * nz.get_noise_2d(pa[1] * 5.0, pa[0] * 5.0))
+				vs3.append([Vector3(w3.x, alto_lomo.call(pa[0], pa[1]), w3.y), col3])
+			_quad_col(st, vs3, Vector3.UP)
+	# arbustos sobre el lomo
+	for k in 70:
+		var ax := r.randf_range(A0, A1)
+		var lx := r.randf_range(bi - 3.0, bd + 3.0)
+		if _en_pozo(pozos, ax, lx, 7.0):
+			continue
+		var w4 := ruta.punto(ax, lx)
+		var hy4: float = alto_lomo.call(ax, lx)
+		var tam := r.randf_range(0.8, 2.2)
+		ModeloCoche._tubo(sv, Vector3(w4.x, hy4 - 0.3, w4.y), Vector3(w4.x, hy4 + tam, w4.y), tam * 0.9, tam * 0.3, Color(0.3, 0.4, 0.18) * r.randf_range(0.8, 1.15))
+	# visera por debajo (de la fachada al borde) y costados de la roca
+	for af in [A0, A1]:
+		var out := -1.0 if af == A0 else 1.0
+		var pv := [ruta.punto(af, bi - 7.0), ruta.punto(af, bd + 7.0), ruta.punto(af + out * 4.0, bd + 7.0), ruta.punto(af + out * 4.0, bi - 7.0)]
+		_quad_col(st, [[Vector3(pv[0].x, YL, pv[0].y), Color(0.5, 0.42, 0.32)], [Vector3(pv[1].x, YL, pv[1].y), Color(0.5, 0.42, 0.32)],
+			[Vector3(pv[2].x, YL, pv[2].y), Color(0.6, 0.5, 0.38)], [Vector3(pv[3].x, YL, pv[3].y), Color(0.6, 0.5, 0.38)]], Vector3.DOWN)
+	for lado in [-1.0, 1.0]:
+		var lc: float = (bi - 6.0) if lado < 0.0 else (bd + 6.0)
+		var cortes_s := _cortes(A0, A1, 8.0, [], 0, 0.0)
+		for i in cortes_s.size() - 1:
+			var a0s: float = cortes_s[i]
+			var a1s: float = cortes_s[i + 1]
+			var _dr := ruta.direccion((a0s + a1s) * 0.5)
+			var _lat := Vector2(_dr.y, -_dr.x)
+			var p0 := ruta.punto(a0s, lc + lado * 1.0)
+			var p1 := ruta.punto(a1s, lc + lado * 1.0)
+			var p2 := ruta.punto(a1s, lc - lado * 2.0)
+			var p3 := ruta.punto(a0s, lc - lado * 2.0)
+			_quad_col(st, [[Vector3(p0.x, YL, p0.y), Color(0.55, 0.45, 0.34)], [Vector3(p1.x, YL, p1.y), Color(0.55, 0.45, 0.34)],
+				[Vector3(p2.x, YL, p2.y), Color(0.5, 0.42, 0.32)], [Vector3(p3.x, YL, p3.y), Color(0.5, 0.42, 0.32)]], Vector3.DOWN)
+			var yy := -4.0
+			while yy < YL - 0.01:
+				var y1s := minf(yy + 3.0, YL)
+				var vs4: Array = []
+				for pa in [[a0s, yy], [a1s, yy], [a1s, y1s], [a0s, y1s]]:
+					var fin := smoothstep(0.0, 6.0, minf(pa[0] - A0, A1 - pa[0]))
+					var hund := absf(nz.get_noise_2d(pa[0] * 0.9, pa[1] * 1.4)) * 1.8 * fin
+					var w5 := ruta.punto(pa[0], lc - lado * hund)
+					var capa := 0.84 + 0.16 * sin(pa[1] * 2.3 + nz.get_noise_2d(pa[0] * 0.3, 0.0) * 3.0)
+					vs4.append([Vector3(w5.x, pa[1], w5.y), Color(0.86, 0.72, 0.52) * capa])
+				_quad_col(st, vs4, Vector3(_lat.x, 0, _lat.y) * lado)
+				yy = y1s
+
+	# ---- fachadas con los huecos en arco y relieves tallados en los pilares
+	for af in [A0, A1]:
+		var out := -1.0 if af == A0 else 1.0
+		var _df := ruta.direccion(af)
+		var _fuera_f := Vector3(_df.x, 0, _df.y) * out
+		var macizos: Array = []
+		for bq: Array in tr["bloques"]:
+			if (af == A0 and absf(float(bq[0]) - A0) < 0.01) or (af == A1 and absf(float(bq[1]) - A1) < 0.01):
+				macizos.append([float(bq[2]), float(bq[3])])
+		macizos.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+		macizos[0][0] = bi - 6.0
+		macizos[macizos.size() - 1][1] = bd + 6.0
+		var arenisca := Color(0.9, 0.78, 0.6)
+		for k in macizos.size():
+			var m0: float = macizos[k][0]
+			var m1: float = macizos[k][1]
+			var q0 := ruta.punto(af, m0)
+			var q1 := ruta.punto(af, m1)
+			_quad_col(sf, [[Vector3(q0.x, -4.0, q0.y), arenisca * 0.8], [Vector3(q1.x, -4.0, q1.y), arenisca * 0.8],
+				[Vector3(q1.x, YL, q1.y), arenisca], [Vector3(q0.x, YL, q0.y), arenisca]], _fuera_f)
+			if m1 - m0 >= 5.0:
+				_relieve(sf, af, out, m0, m1)
+			# seto delante de cada pilar
+			_caja_ruta(sv, minf(af + out * 1.0, af + out * 2.6), maxf(af + out * 1.0, af + out * 2.6), m0 + 0.4, m1 - 0.4, 0.2, 1.3, Color(0.22, 0.36, 0.14))
+			if k == macizos.size() - 1:
+				break
+			# arco hacia la nave siguiente
+			var g0 := m1
+			var g1: float = macizos[k + 1][0]
+			var ancho := g1 - g0
+			var ys := 15.5 if ancho > 20.0 else 13.5
+			var yt := 19.2 if ancho > 20.0 else 17.0
+			var n := 14
+			for s in n:
+				var t0 := float(s) / n
+				var t1 := float(s + 1) / n
+				var y0 := ys + (yt - ys) * pow(sin(PI * t0), 0.45)
+				var y1 := ys + (yt - ys) * pow(sin(PI * t1), 0.45)
+				var la := lerpf(g0, g1, t0)
+				var lb := lerpf(g0, g1, t1)
+				var w0 := ruta.punto(af, la)
+				var w1 := ruta.punto(af, lb)
+				var i0 := ruta.punto(af - out * 1.6, la)
+				var i1 := ruta.punto(af - out * 1.6, lb)
+				_quad_col(sf, [[Vector3(w0.x, y0, w0.y), arenisca * 0.95], [Vector3(w1.x, y1, w1.y), arenisca * 0.95], [Vector3(w1.x, YL, w1.y), arenisca], [Vector3(w0.x, YL, w0.y), arenisca]], _fuera_f)
+				_quad_col(sf, [[Vector3(w0.x, y0, w0.y), arenisca * 0.7], [Vector3(w1.x, y1, w1.y), arenisca * 0.7], [Vector3(i1.x, y1, i1.y), arenisca * 0.55], [Vector3(i0.x, y0, i0.y), arenisca * 0.55]], Vector3.DOWN)
+				_quad_col(si, [[Vector3(i0.x, y0, i0.y), _luz_cantera(y0)], [Vector3(i1.x, y1, i1.y), _luz_cantera(y1)], [Vector3(i1.x, 22.8, i1.y), _luz_cantera(21.0)], [Vector3(i0.x, 22.8, i0.y), _luz_cantera(21.0)]])
+		# palmeras y sillares caídos en la explanada, a los lados de la entrada
 		for lado in [-1.0, 1.0]:
-			if r.randf() < 0.75:
-				var l0: float = lado * r.randf_range(19.0, 24.0)
-				var anch := r.randf_range(8.0, 13.0)
-				var la := r.randf_range(8.0, 14.0)
-				var alt := r.randf_range(3.5, 6.5)
-				var lmin := minf(l0, l0 + lado * anch)
-				var lmax := maxf(l0, l0 + lado * anch)
-				var tono := adobe * r.randf_range(0.88, 1.08)
-				_caja_ruta(s, a, a + la, lmin, lmax, 0.0, alt, tono)
-				_caja_ruta(s, a - 0.15, a + la + 0.15, lmin - 0.15, lmax + 0.15, alt, alt + 0.4, tono * 0.92)
-				# puerta y ventanitas hacia la calle
-				var lp: float = l0 - lado * 0.05
-				var am := a + la * 0.5
-				var q0 := ruta.punto(am - 0.7, lp)
-				var q1 := ruta.punto(am + 0.7, lp)
-				var cen := ruta.punto(am, (lmin + lmax) * 0.5)
-				ModeloCoche._quad(s, Vector3(q0.x, 0.1, q0.y), Vector3(q1.x, 0.1, q1.y), Vector3(q1.x, 2.2, q1.y), Vector3(q0.x, 2.2, q0.y), Color(0.35, 0.22, 0.12), Vector3(cen.x, 1, cen.y))
-				for wv in [a + 1.5, a + la - 2.5]:
-					var w0 := ruta.punto(wv, lp)
-					var w1 := ruta.punto(wv + 1.0, lp)
-					ModeloCoche._quad(s, Vector3(w0.x, alt - 2.0, w0.y), Vector3(w1.x, alt - 2.0, w1.y), Vector3(w1.x, alt - 1.2, w1.y), Vector3(w0.x, alt - 1.2, w0.y), Color(0.1, 0.08, 0.06), Vector3(cen.x, 1, cen.y))
-				if r.randf() < 0.3:
-					var qd := ruta.punto(a + la * 0.5, (lmin + lmax) * 0.5)
-					ModeloCoche._tubo(s, Vector3(qd.x, alt + 0.4, qd.y), Vector3(qd.x, alt + 2.2, qd.y), minf(anch, la) * 0.35, 0.2, Color(0.95, 0.95, 0.92))
-		a += r.randf_range(14.0, 20.0)
-	var ml := StandardMaterial3D.new()
-	ml.vertex_color_use_as_albedo = true
-	ml.roughness = 0.95
-	ml.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_malla(s, ml)
-	# puestos de mercado sueltos (cada uno su nodo: la carrera los hace volar si los atropellas)
-	var puestos: Array = []
-	var ap := a0 + 10.0
-	while ap < a1 - 10.0:
-		var lado2 := 1.0 if r.randf() < 0.5 else -1.0
-		var q := ruta.punto(ap, lado2 * r.randf_range(9.0, 15.0))
-		var sp := SurfaceTool.new()
-		sp.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var tela: Color = [Color(0.85, 0.2, 0.15), Color(0.2, 0.4, 0.75), Color(0.95, 0.7, 0.15), Color(0.2, 0.6, 0.35)][r.randi() % 4]
-		for px in [-1.3, 1.3]:
-			for pz in [-0.9, 0.9]:
-				ModeloCoche._tubo(sp, Vector3(px, 0, pz), Vector3(px, 2.3, pz), 0.05, 0.05, Color(0.45, 0.3, 0.15))
-		ModeloCoche.bloque(sp, Vector3(0, 0.9, 0.5), Vector3(2.6, 0.15, 0.9), Color(0.55, 0.38, 0.2))
+			for k in 3:
+				var lp: float = (bi - 10.0 - k * 7.0) if lado < 0.0 else (bd + 10.0 + k * 7.0)
+				var q := ruta.punto(af + out * r.randf_range(6.0, 16.0), lp)
+				_palmera(sv, r, q.x, q.y, altura(q.x, q.y) - 0.2, r.randf_range(7.0, 10.0))
+			var qs := ruta.punto(af + out * r.randf_range(4.0, 10.0), (bi - 4.0) if lado < 0.0 else (bd + 4.0))
+			var tb := r.randf_range(1.2, 2.2)
+			ModeloCoche._caja_orientada(sf, Vector3(qs.x, altura(qs.x, qs.y) + tb * 0.45, qs.y), Vector3(tb, 0, 0).rotated(Vector3.UP, r.randf() * TAU),
+				Vector3(0, tb * 0.5, 0), Vector3(0, 0, tb * 0.8).rotated(Vector3.UP, r.randf() * TAU), arenisca * 0.85)
+
+	# ---- pozos de luz: chimenea abierta al cielo, haz de luz y matojos colgando
+	for pz: Array in pozos:
+		var ap: float = pz[0]
+		var lp2: float = pz[1]
+		var h := 5.5
+		var esq2 := [Vector2(ap - h, lp2 - h), Vector2(ap + h, lp2 - h), Vector2(ap + h, lp2 + h), Vector2(ap - h, lp2 + h)]
 		for k in 4:
-			ModeloCoche.bloque(sp, Vector3(-0.9 + k * 0.6, 1.15, 0.5), Vector3(0.45, 0.35, 0.45), [Color(0.9, 0.5, 0.1), Color(0.7, 0.15, 0.1), Color(0.5, 0.7, 0.2), Color(0.95, 0.85, 0.3)][k])
-		ModeloCoche.bloque(sp, Vector3(0, 2.4, 0), Vector3(3.0, 0.08, 2.2), tela, 0.0, 0.0, 0.3)
-		var mp := sp.commit()
-		var mpm := StandardMaterial3D.new()
-		mpm.vertex_color_use_as_albedo = true
-		mp.surface_set_material(0, mpm)
-		var nodo := MeshInstance3D.new()
-		nodo.mesh = mp
-		add_child(nodo)
-		nodo.position = Vector3(q.x, altura(q.x, q.y), q.y)
-		nodo.rotation.y = r.randf() * TAU
-		puestos.append(nodo)
-		ap += r.randf_range(9.0, 16.0)
-	tr["puestos"] = puestos
+			var pa2: Vector2 = esq2[k]
+			var pb2: Vector2 = esq2[(k + 1) % 4]
+			for sub in 3:
+				var u0 := lerp(pa2, pb2, sub / 3.0) as Vector2
+				var u1 := lerp(pa2, pb2, (sub + 1) / 3.0) as Vector2
+				var w0 := ruta.punto(u0.x, u0.y)
+				var w1 := ruta.punto(u1.x, u1.y)
+				var h0: float = alto_lomo.call(u0.x, u0.y)
+				var h1: float = alto_lomo.call(u1.x, u1.y)
+				_quad_col(si, [[Vector3(w0.x, 19.2, w0.y), Color(0.6, 0.52, 0.4)], [Vector3(w1.x, 19.2, w1.y), Color(0.6, 0.52, 0.4)],
+					[Vector3(w1.x, h1, w1.y), Color(0.95, 0.85, 0.68)], [Vector3(w0.x, h0, w0.y), Color(0.95, 0.85, 0.68)]])
+				for m in 2:
+					var tv := r.randf()
+					var pv2: Vector2 = u0.lerp(u1, tv)
+					var cen3 := Vector2(ap, lp2)
+					var adentro := (cen3 - pv2).normalized() * 0.15
+					var wv := ruta.punto(pv2.x + adentro.x, pv2.y + adentro.y)
+					var hv: float = alto_lomo.call(pv2.x, pv2.y)
+					var cae := r.randf_range(1.5, 5.0)
+					ModeloCoche._tubo(sp, Vector3(wv.x, hv + 0.2, wv.y), Vector3(wv.x, hv - cae, wv.y), 0.35, 0.08, Color(0.25, 0.38, 0.14) * r.randf_range(0.8, 1.2))
+		var cz := ruta.punto(ap, lp2)
+		var top: float = alto_lomo.call(ap, lp2)
+		for ang in [0.35, 0.35 + PI * 0.5]:
+			var dx := Vector3(cos(ang), 0, sin(ang)) * h
+			var c3 := Vector3(cz.x, 0.4, cz.y)
+			_quad_uv(sg, c3 - dx, c3 + dx, c3 + dx + Vector3(0, top - 0.4, 0), c3 - dx + Vector3(0, top - 0.4, 0), Color(1.0, 0.93, 0.78, 0.3))
+		var dir := ruta.direccion(ap)
+		var d3 := Vector3(dir.x, 0, dir.y) * (h + 1.5)
+		var i3 := Vector3(dir.y, 0, -dir.x) * (h + 1.5)
+		var c4 := Vector3(cz.x, 0.4, cz.y)
+		_quad_uv(ss, c4 - d3 - i3, c4 + d3 - i3, c4 + d3 + i3, c4 - d3 + i3, Color(1.0, 0.92, 0.75, 0.55))
+
+	_malla(si, _mat_sin_luz("enlucido", 5.0), false)
+	_malla(sc, _mat_sin_luz("adobe", 7.0), false)
+	_malla(sb, _mat_sin_luz("sillares", 3.0), false)
+	_malla(sw, _mat_sin_luz("madera", 2.0), false)
+	_malla(sl, _mat_sin_luz("suelo_cantera", 9.0), false)
+	var mp := StandardMaterial3D.new()
+	mp.vertex_color_use_as_albedo = true
+	mp.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mp.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_malla(sp, mp, false)
+	_malla(sg, _mat_brillo("brillo_pared"), false)
+	_malla(ss, _mat_brillo("brillo"), false)
+	_malla(sf, _mat_tex("sillares", 3.0, 0.95))
+	_malla(st, _mat_tex("adobe", 8.0, 0.95))
+	var mv := StandardMaterial3D.new()
+	mv.vertex_color_use_as_albedo = true
+	mv.roughness = 0.95
+	mv.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_malla(sv, mv)
+
+
+## Luz horneada de las paredes de la cantera según la altura: el pie algo sucio, la zona de las lámparas clara, arriba en penumbra
+func _luz_cantera(y: float) -> Color:
+	var k := 0.46 + 0.36 * smoothstep(0.0, 3.5, y) - 0.44 * smoothstep(7.0, 21.0, y)
+	return Color(k * 1.04, k, k * 0.9)
+
+
+## Punto de un muro de la cantera: t a lo largo (0..1), y en metros, y separado d metros de la pared
+func _punto_muro(pa: Vector2, pb: Vector2, oa: Vector2, ob: Vector2, t: float, y: float, alto: float, perp: Vector2, d: float) -> Vector3:
+	var v := clampf(y / alto, -0.05, 1.0)
+	var q := pa.lerp(pb, t) + oa.lerp(ob, t) * v + perp * d
+	var w := ruta.punto(q.x, q.y)
+	return Vector3(w.x, y, w.y)
+
+
+## Muro de la cantera en rejilla (4 m de largo × 2,4 m de alto) con su luz horneada
+func _muro_cantera(s: SurfaceTool, pa: Vector2, pb: Vector2, oa: Vector2, ob: Vector2, alto: float, tono: float) -> void:
+	var largo := pa.distance_to(pb)
+	var nu := maxi(1, int(largo / 4.0))
+	var nv := 9
+	for i in nu:
+		var t0 := float(i) / nu
+		var t1 := float(i + 1) / nu
+		for j in nv:
+			var y0 := lerpf(-0.2, alto, float(j) / nv)
+			var y1 := lerpf(-0.2, alto, float(j + 1) / nv)
+			var c0 := _luz_cantera(y0) * tono
+			var c1 := _luz_cantera(y1) * tono
+			_quad_col(s, [[_punto_muro(pa, pb, oa, ob, t0, y0, alto, Vector2.ZERO, 0.0), c0], [_punto_muro(pa, pb, oa, ob, t1, y0, alto, Vector2.ZERO, 0.0), c0],
+				[_punto_muro(pa, pb, oa, ob, t1, y1, alto, Vector2.ZERO, 0.0), c1], [_punto_muro(pa, pb, oa, ob, t0, y1, alto, Vector2.ZERO, 0.0), c1]])
+
+
+## Cuadrilátero con color por vértice: vs = [[pos, color] × 4]; si se da hacia dónde mira, calcula la normal (lo que recibe sol)
+func _quad_col(s: SurfaceTool, vs: Array, fuera := Vector3.ZERO) -> void:
+	# la normal hace falta siempre: el triplanar elige la proyección con ella
+	var p0: Vector3 = vs[0][0]
+	var p1: Vector3 = vs[1][0]
+	var p3: Vector3 = vs[3][0]
+	var n := (p1 - p0).cross(p3 - p0).normalized()
+	if n == Vector3.ZERO:
+		n = Vector3.UP
+	if fuera != Vector3.ZERO and n.dot(fuera) < 0.0:
+		n = -n
+	for k in [0, 2, 1, 0, 3, 2]:
+		s.set_normal(n)
+		s.set_color(vs[k][1])
+		s.add_vertex(vs[k][0])
+
+
+## Cuadrilátero texturado de 0..1 (p0 abajo izq, p1 abajo der, p2 arriba der, p3 arriba izq)
+func _quad_uv(s: SurfaceTool, p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, col: Color) -> void:
+	for v in [[p0, Vector2(0, 1)], [p2, Vector2(1, 0)], [p1, Vector2(1, 1)], [p0, Vector2(0, 1)], [p3, Vector2(0, 0)], [p2, Vector2(1, 0)]]:
+		s.set_color(col)
+		s.set_uv(v[1])
+		s.add_vertex(v[0])
+
+
+## Cortes regulares de v0 a v1 cada paso, más los bordes de los pozos (eje 0 = avance, 1 = lateral)
+func _cortes(v0: float, v1: float, paso: float, pozos: Array, eje: int, h: float) -> Array:
+	var n := maxi(1, int((v1 - v0) / paso))
+	var c: Array = []
+	for i in n + 1:
+		c.append(lerpf(v0, v1, float(i) / n))
+	for pz: Array in pozos:
+		for d in [-h, h]:
+			var x: float = float(pz[eje]) + d
+			if x > v0 and x < v1:
+				c.append(x)
+	c.sort()
+	return c
+
+
+func _en_pozo(pozos: Array, a: float, l: float, h: float) -> bool:
+	for pz: Array in pozos:
+		if absf(a - float(pz[0])) < h and absf(l - float(pz[1])) < h:
+			return true
+	return false
+
+
+## Relieve tallado en el frente de un pilar: pilastras con capitel y un guerrero con escudo y espada
+func _relieve(s: SurfaceTool, af: float, out: float, l0: float, l1: float) -> void:
+	var piedra := Color(0.92, 0.8, 0.62)
+	var claro := Color(0.98, 0.88, 0.7)
+	var caja := func(la: float, lb: float, y0: float, y1: float, d0: float, d1: float, col: Color) -> void:
+		_caja_ruta(s, minf(af + out * d0, af + out * d1), maxf(af + out * d0, af + out * d1), la, lb, y0, y1, col)
+	for lado in [0, 1]:
+		var p0 := l0 + 0.25 if lado == 0 else l1 - 0.85
+		caja.call(p0, p0 + 0.6, 0.3, 12.5, 0.0, 0.3, piedra)
+		caja.call(p0 - 0.15, p0 + 0.75, 12.5, 13.2, 0.0, 0.45, claro)
+		caja.call(p0 - 0.15, p0 + 0.75, 0.3, 0.9, 0.0, 0.45, piedra * 0.95)
+		for k in 3:
+			caja.call(p0 + 0.12 + k * 0.15, p0 + 0.2 + k * 0.15, 1.0, 12.4, 0.0, 0.33, piedra * 0.85)
+	var lp0 := l0 + 1.15
+	var lp1 := l1 - 1.15
+	if lp1 - lp0 < 2.6:
+		return
+	caja.call(lp0, lp1, 2.3, 2.6, 0.0, 0.14, claro)
+	caja.call(lp0, lp1, 11.0, 11.3, 0.0, 0.14, claro)
+	caja.call(lp0, lp0 + 0.3, 2.3, 11.3, 0.0, 0.14, claro)
+	caja.call(lp1 - 0.3, lp1, 2.3, 11.3, 0.0, 0.14, claro)
+	caja.call(lp0 + 0.3, lp1 - 0.3, 2.6, 11.0, 0.0, 0.03, piedra * 0.78)
+	var lc := (lp0 + lp1) * 0.5
+	var fig := Color(0.95, 0.84, 0.66)
+	caja.call(lc - 0.55, lc - 0.15, 3.0, 5.6, 0.03, 0.24, fig)
+	caja.call(lc + 0.2, lc + 0.6, 3.0, 5.3, 0.03, 0.24, fig)
+	caja.call(lc - 0.7, lc + 0.75, 5.3, 6.5, 0.03, 0.3, fig * 0.96)
+	caja.call(lc - 0.6, lc + 0.62, 6.4, 8.3, 0.03, 0.32, fig)
+	caja.call(lc - 0.14, lc + 0.14, 8.25, 8.6, 0.03, 0.26, fig)
+	caja.call(lc - 0.32, lc + 0.32, 8.55, 9.35, 0.03, 0.3, fig)
+	caja.call(lc - 0.45, lc + 0.3, 9.3, 9.6, 0.03, 0.28, fig * 1.03)
+	caja.call(lc + 0.6, lc + 0.88, 7.5, 9.5, 0.03, 0.26, fig)
+	caja.call(lc + 0.68, lc + 0.8, 9.5, 11.0, 0.03, 0.2, claro)
+	caja.call(lc + 0.5, lc + 1.0, 9.45, 9.6, 0.03, 0.22, claro)
+	var c0 := ruta.punto(af + out * 0.05, lc - 0.85)
+	var c1 := ruta.punto(af + out * 0.4, lc - 0.85)
+	ModeloCoche._tubo(s, Vector3(c0.x, 7.1, c0.y), Vector3(c1.x, 7.1, c1.y), 0.95, 0.9, fig * 0.98)
+	var c2 := ruta.punto(af + out * 0.48, lc - 0.85)
+	ModeloCoche._tubo(s, Vector3(c1.x, 7.1, c1.y), Vector3(c2.x, 7.1, c2.y), 0.25, 0.18, claro)
+
+
+func _mat_sin_luz(nombre: String, metros: float) -> StandardMaterial3D:
+	var k := "sinluz_%s_%.1f" % [nombre, metros]
+	if _mats.has(k):
+		return _mats[k]
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = load("res://texturas/%s.png" % nombre)
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE / metros
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mats[k] = m
+	return m
+
+
+func _mat_brillo(nombre: String) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = load("res://texturas/%s.png" % nombre)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
 
 
 ## Parque eólico: aerogeneradores con el rotor girando (la carrera mueve los rotores y empuja con rachas)

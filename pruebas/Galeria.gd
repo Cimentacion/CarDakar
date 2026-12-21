@@ -3,12 +3,8 @@ extends Node3D
 ## Uso: godot --path . res://pruebas/Galeria.tscn   (PYC_GALERIA=carpeta de salida)
 
 const EJEMPLOS := [
-	["Cosechadora", "cosechadora", "tractor", [], "humo"],
+	["Cosechadora", "cosechadora", "tractor", [], ""],
 	["Furgoneta de helados", "furgoneta_helados", "mixtas", [], ""],
-	["Camión minero", "camion_minero", "tractor", [], "humo"],
-	["Pala excavadora + cabrestante", "todoterreno", "taco", ["pala_excavadora", "cabrestante"], ""],
-	["Placa solar con dinamo", "ranchera", "mixtas", ["placa_dinamo"], ""],
-	["Coche fúnebre", "funebre", "serie", [], ""],
 ]
 const COLS := [Color(0.85, 0.2, 0.15), Color(0.15, 0.45, 0.85), Color(0.95, 0.75, 0.15), Color(0.2, 0.65, 0.3),
 	Color(0.55, 0.3, 0.7), Color(0.9, 0.45, 0.1), Color(0.85, 0.85, 0.88), Color(0.2, 0.2, 0.22)]
