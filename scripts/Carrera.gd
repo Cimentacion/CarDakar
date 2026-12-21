@@ -1042,6 +1042,11 @@ func _luz_cueva(dt: float) -> void:
 			continue
 		var tm := terreno.tramos
 		tm.evaluar(c.pos.x, c.pos.z)
+		var desp := 0.0
+		for tq2: Dictionary in tm.lista:
+			if int(tq2["tipo"]) == Tramos.OASIS and c.avance > float(tq2["P0"]) - 450.0 and c.avance < float(tq2["P1"]) + 200.0:
+				desp = 1.0
+		clima.despeje = move_toward(clima.despeje, desp, dt * 0.5)
 		if tm.b_tipo == Tramos.OASIS:
 			var tq := tm.b_tr
 			if tm.b_a > float(tq["A0"]) - 2.0 and tm.b_a < float(tq["A1"]) + 2.0 and tm.b_l > float(tq["borde_-1"]) - 1.0 and tm.b_l < float(tq["borde_1"]) + 1.0:

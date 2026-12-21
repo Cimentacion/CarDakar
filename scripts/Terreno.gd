@@ -1732,6 +1732,10 @@ func _construir_oasis(tr: Dictionary) -> void:
 				paredes.append([Vector2(cut[k], lf), Vector2(cut[k + 1], lf), Vector2(0, dl * off[k]), Vector2(0, dl * off[k + 1]),
 					Vector2((cut[k] + cut[k + 1]) * 0.5, lf + (-10.0 if exterior_izq else 10.0))])
 		else:
+			if bq.size() > 4:
+				# roca de la entrada: sus muros empiezan donde acaba el túnel del arco (si no, asoman por delante de la cúpula)
+				ba0 = maxf(ba0, A0 + 14.0) if absf(ba0 - A0) < 0.01 else ba0
+				ba1 = minf(ba1, A1 - 14.0) if absf(ba1 - A1) < 0.01 else ba1
 			var cen := Vector2((ba0 + ba1) * 0.5, (bl0 + bl1) * 0.5)
 			var esq := [Vector2(ba0, bl0), Vector2(ba1, bl0), Vector2(ba1, bl1), Vector2(ba0, bl1)]
 			var poli: Array = []
@@ -1919,11 +1923,16 @@ func _construir_oasis(tr: Dictionary) -> void:
 			s = sqrt(maxf(0.0, 1.0 - pow((Ac0 - a) / D, 2.0)))
 		elif a > Ac1:
 			s = sqrt(maxf(0.0, 1.0 - pow((a - Ac1) / D, 2.0)))
-		var bulto := 1.0 + nm.get_noise_2d(a * 0.6, th * 60.0) * 0.04 + nm.get_noise_2d(a * 2.5 + 400.0, th * 230.0) * 0.01
+		var liso := smoothstep(Ac0 - D + 6.0, Ac0 - D + 34.0, a) * smoothstep(Ac1 + D - 6.0, Ac1 + D - 34.0, a)
+		var bulto := 1.0 + (nm.get_noise_2d(a * 0.6, th * 60.0) * 0.04 + nm.get_noise_2d(a * 2.5 + 400.0, th * 230.0) * 0.01) * liso
 		var l := cos(th) * Wd * s * bulto
 		var y := Y0 + sin(th) * Hd * s * bulto
 		var w := ruta.punto(a, l)
 		return Vector3(w.x, y, w.y)
+	var frente_cupula := func(l: float, y: float, delante: bool) -> float:
+		var s2 := pow(l / Wd, 2.0) + pow((y - Y0) / Hd, 2.0)
+		var dd := D * sqrt(maxf(0.0, 1.0 - minf(s2, 1.0)))
+		return (Ac0 - dd) if delante else (Ac1 + dd)
 	var alto_lomo := func(a: float, l: float) -> float:
 		var s := 1.0
 		if a < Ac0:
@@ -1938,7 +1947,7 @@ func _construir_oasis(tr: Dictionary) -> void:
 	var ac := Ac0 - D
 	while ac < Ac0:
 		cortes_c.append(ac)
-		ac += 3.0
+		ac += 0.5 if ac < Ac0 - D + 14.0 else 3.0
 	ac = Ac0
 	while ac < Ac1:
 		cortes_c.append(ac)
@@ -1964,13 +1973,13 @@ func _construir_oasis(tr: Dictionary) -> void:
 			if am < A0 + 18.0 or am > A1 - 18.0:
 				var sc2 := sqrt(maxf(0.0, 1.0 - pow((Ac0 - am) / D, 2.0))) if am < Ac0 else (sqrt(maxf(0.0, 1.0 - pow((am - Ac1) / D, 2.0))) if am > Ac1 else 1.0)
 				var lreal := cos((t0 + t1) * 0.5) * Wd * sc2
-				if absf(lreal) < 15.6 and (pmid.y < 8.0 or pow(lreal, 2.0) + pow(pmid.y - 8.0, 2.0) < 15.6 * 15.6):
+				if absf(lreal) < 13.6 and (pmid.y < 8.0 or pow(lreal, 2.0) + pow(pmid.y - 8.0, 2.0) < 13.6 * 13.6):
 					continue
 			var vs6: Array = []
 			for pa in [[a0c, t0], [a1c, t0], [a1c, t1], [a0c, t1]]:
 				var pp: Vector3 = punto_cupula.call(pa[0], pa[1])
 				var vet := nm.get_noise_2d(pa[0] * 3.0 + 77.0, pa[1] * 200.0)
-				var col6 := Color(0.72, 0.64, 0.56) * (0.85 + 0.25 * vet) * (0.8 + 0.2 * sin(pp.y * 0.35 + vet * 4.0))
+				var col6 := Color(0.72, 0.64, 0.56) * (0.95 + 0.08 * vet)
 				vs6.append([pp, col6])
 			var cen6: Vector3 = punto_cupula.call((a0c + a1c) * 0.5, PI * 0.5)
 			cen6.y = Y0
@@ -2006,7 +2015,11 @@ func _construir_oasis(tr: Dictionary) -> void:
 		var pw := func(a: float, l: float, y: float) -> Vector3:
 			var w := ruta.punto(a, l)
 			return Vector3(w.x, y, w.y)
-		var a_fr: float = af + out * 2.6        # cara de delante del arco (asoma de la cúpula)
+		var delante: bool = af == A0
+		# la cara del arco sigue la pendiente de la cúpula: asoma 0,7 m y se mete 3 m en la roca
+		var a_en := func(l: float, y: float, d: float) -> float:
+			return float(frente_cupula.call(l, y, delante)) + out * d
+		var a_fr: float = af + out * 2.6
 		var a_tr: float = af - out * 1.2
 		var n_d := 15
 		var junta := 0.012
@@ -2022,35 +2035,50 @@ func _construir_oasis(tr: Dictionary) -> void:
 			for s in pasos:
 				var g0 := lerpf(f0, f1, float(s) / pasos)
 				var g1 := lerpf(f0, f1, float(s + 1) / pasos)
-				var i0f: Vector3 = pw.call(a_f2, cos(g0) * r_in, YS + sin(g0) * r_in)
-				var i1f: Vector3 = pw.call(a_f2, cos(g1) * r_in, YS + sin(g1) * r_in)
-				var o0f: Vector3 = pw.call(a_f2, cos(g0) * r_out, YS + sin(g0) * r_out)
-				var o1f: Vector3 = pw.call(a_f2, cos(g1) * r_out, YS + sin(g1) * r_out)
-				var i0b: Vector3 = pw.call(a_tr, cos(g0) * r_in, YS + sin(g0) * r_in)
-				var i1b: Vector3 = pw.call(a_tr, cos(g1) * r_in, YS + sin(g1) * r_in)
-				var o0b: Vector3 = pw.call(a_tr, cos(g0) * r_out, YS + sin(g0) * r_out)
-				var o1b: Vector3 = pw.call(a_tr, cos(g1) * r_out, YS + sin(g1) * r_out)
-				var cen: Vector3 = pw.call((a_f2 + a_tr) * 0.5, cos((g0 + g1) * 0.5) * (r_in + r_out) * 0.5, YS + sin((g0 + g1) * 0.5) * (r_in + r_out) * 0.5)
+				var sale := 1.1 if clave else 0.7
+				var pv := func(g: float, rr: float, d: float) -> Vector3:
+					var lq := cos(g) * rr
+					var yq := YS + sin(g) * rr
+					return pw.call(a_en.call(lq, yq, d), lq, yq)
+				var i0f: Vector3 = pv.call(g0, r_in, sale)
+				var i1f: Vector3 = pv.call(g1, r_in, sale)
+				var o0f: Vector3 = pv.call(g0, r_out, sale)
+				var o1f: Vector3 = pv.call(g1, r_out, sale)
+				var i0b: Vector3 = pv.call(g0, r_in, -3.0)
+				var i1b: Vector3 = pv.call(g1, r_in, -3.0)
+				var o0b: Vector3 = pv.call(g0, r_out, -3.0)
+				var o1b: Vector3 = pv.call(g1, r_out, -3.0)
+				var cen: Vector3 = (i0f + o1f + i1b + o0b) * 0.25
 				ModeloCoche._quad(sk, i0f, i1f, o1f, o0f, tono, cen)          # cara
 				ModeloCoche._quad(sk, o0f, o1f, o1b, o0b, tono * 0.92, cen)   # trasdós
 				ModeloCoche._quad(sk, i0f, i1f, i1b, i0b, tono * 0.8, cen)    # intradós
 			# caras de las juntas (los lados de la cuña)
+			var sale2 := 1.1 if clave else 0.7
 			for g in [f0, f1]:
-				var cj: Vector3 = pw.call((a_f2 + a_tr) * 0.5, cos((f0 + f1) * 0.5) * (r_in + r_out) * 0.5, YS + sin((f0 + f1) * 0.5) * (r_in + r_out) * 0.5)
-				ModeloCoche._quad(sk, pw.call(a_f2, cos(g) * r_in, YS + sin(g) * r_in), pw.call(a_f2, cos(g) * r_out, YS + sin(g) * r_out),
-					pw.call(a_tr, cos(g) * r_out, YS + sin(g) * r_out), pw.call(a_tr, cos(g) * r_in, YS + sin(g) * r_in), tono * 0.55, cj)
+				var gm := (f0 + f1) * 0.5
+				var lc := cos(gm) * (r_in + r_out) * 0.5
+				var yc := YS + sin(gm) * (r_in + r_out) * 0.5
+				var cj: Vector3 = pw.call(a_en.call(lc, yc, -1.0), lc, yc)
+				var pj := []
+				for q in [[r_in, sale2], [r_out, sale2], [r_out, -3.0], [r_in, -3.0]]:
+					var lq: float = cos(g) * q[0]
+					var yq: float = YS + sin(g) * q[0]
+					pj.append(pw.call(a_en.call(lq, yq, q[1]), lq, yq))
+				ModeloCoche._quad(sk, pj[0], pj[1], pj[2], pj[3], tono * 0.55, cj)
 		# jambas de sillares, imposta moldurada en el arranque y basa abajo
 		for lado in [-1.0, 1.0]:
 			var la: float = lado * RA
 			var lb: float = lado * (RA + GR)
-			_caja_ruta(sj, minf(a_fr, a_tr), maxf(a_fr, a_tr), minf(la, lb), maxf(la, lb), 1.2, YS - 0.6, Color(0.84, 0.76, 0.64))
+			var a_j: float = a_en.call(lado * (RA + GR), YS, 0.7)
+			var a_jb: float = a_en.call(lado * RA, 0.0, -3.0)
+			_caja_ruta(sj, minf(a_j, a_jb), maxf(a_j, a_jb), minf(la, lb), maxf(la, lb), 1.2, YS - 0.6, Color(0.84, 0.76, 0.64))
 			var la2: float = lado * (RA - 0.3)
 			var lb2: float = lado * (RA + GR + 0.4)
-			_caja_ruta(sj, minf(a_fr + out * 0.45, a_tr), maxf(a_fr + out * 0.45, a_tr), minf(la2, lb2), maxf(la2, lb2), YS - 0.6, YS, Color(0.9, 0.82, 0.7))
-			_caja_ruta(sj, minf(a_fr + out * 0.25, a_tr), maxf(a_fr + out * 0.25, a_tr), minf(la2, lb2), maxf(la2, lb2), YS - 0.9, YS - 0.6, Color(0.8, 0.72, 0.6))
-			_caja_ruta(sj, minf(a_fr + out * 0.45, a_tr), maxf(a_fr + out * 0.45, a_tr), minf(la2, lb2), maxf(la2, lb2), -0.5, 1.2, Color(0.78, 0.7, 0.58))
+			_caja_ruta(sj, minf(a_j + out * 0.45, a_jb), maxf(a_j + out * 0.45, a_jb), minf(la2, lb2), maxf(la2, lb2), YS - 0.6, YS, Color(0.9, 0.82, 0.7))
+			_caja_ruta(sj, minf(a_j + out * 0.25, a_jb), maxf(a_j + out * 0.25, a_jb), minf(la2, lb2), maxf(la2, lb2), YS - 0.9, YS - 0.6, Color(0.8, 0.72, 0.6))
+			_caja_ruta(sj, minf(a_j + out * 0.45, a_jb), maxf(a_j + out * 0.45, a_jb), minf(la2, lb2), maxf(la2, lb2), -0.5, 1.2, Color(0.78, 0.7, 0.58))
 		# túnel de la boca hasta la nave (paredes y bóveda de medio punto, con la luz de dentro)
-		var a_f: float = a_tr
+		var a_f: float = a_en.call(0.0, 0.0, -1.0)
 		var a_i: float = af - out * 14.0
 		for lado in [-1.0, 1.0]:
 			var q0: Vector3 = pw.call(a_f, lado * RA, -0.3)
@@ -2074,7 +2102,7 @@ func _construir_oasis(tr: Dictionary) -> void:
 
 	# ---- lengua de roca natural que cruza el abismo, piedras en los bordes, agujas de roca y mar de niebla
 	_calzadas_cantera(tr, sd, sf, r)
-	var m_cup := _mat_tex("sillares", 4.0, 0.95).duplicate() as StandardMaterial3D
+	var m_cup := _mat_tex("sillares", 9.0, 0.95).duplicate() as StandardMaterial3D
 	m_cup.uv1_triplanar_sharpness = 12.0
 	m_cup.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_malla(sd, m_cup)
@@ -2214,6 +2242,15 @@ func _calzadas_cantera(tr: Dictionary, st: SurfaceTool, sf: SurfaceTool, r: Rand
 			var c2 := ruta.punto(ab, 14.4)
 			var c3 := ruta.punto(aa, 14.4)
 			_quad_col(st, [[Vector3(c0.x, 0.32, c0.y), Color(0.72, 0.6, 0.47)], [Vector3(c1.x, 0.32, c1.y), Color(0.72, 0.6, 0.47)], [Vector3(c2.x, 0.32, c2.y), Color(0.72, 0.6, 0.47)], [Vector3(c3.x, 0.32, c3.y), Color(0.72, 0.6, 0.47)]], Vector3.UP)
+	# suelo de las repisas igual que el del puente (tapa el terreno del desierto)
+	for rp2 in [[float(tr["R0"]) - 0.5, float(tr["A0"]) + 2.0], [float(tr["A1"]) - 2.0, float(tr["R1"]) + 0.5]]:
+		var cr := _cortes(rp2[0], rp2[1], 5.0, [], 0, 0.0)
+		for i in cr.size() - 1:
+			var c0 := ruta.punto(cr[i], -22.0)
+			var c1 := ruta.punto(cr[i + 1], -22.0)
+			var c2 := ruta.punto(cr[i + 1], 22.0)
+			var c3 := ruta.punto(cr[i], 22.0)
+			_quad_col(st, [[Vector3(c0.x, 0.34, c0.y), Color(0.72, 0.6, 0.47)], [Vector3(c1.x, 0.34, c1.y), Color(0.72, 0.6, 0.47)], [Vector3(c2.x, 0.34, c2.y), Color(0.72, 0.6, 0.47)], [Vector3(c3.x, 0.34, c3.y), Color(0.72, 0.6, 0.47)]], Vector3.UP)
 	# caras de roca del abismo: bajo cada repisa, sus costados y el borde de tierra firme
 	var R0: float = tr["R0"]
 	var R1: float = tr["R1"]
@@ -2242,7 +2279,7 @@ func _cara_abismo(s: SurfaceTool, fijo: float, v0: float, v1: float, hacia: floa
 			var y1 := minf(yy + (3.0 if yy > -15.0 else 15.0), 0.3)
 			var vs: Array = []
 			for pa in [[cv[i], yy], [cv[i + 1], yy], [cv[i + 1], y1], [cv[i], y1]]:
-				var sale := (absf(nz.get_noise_2d(float(pa[0]) * 0.8 + fijo, float(pa[1]) * 1.1)) * 3.5 + 0.4) * (0.0 if pa[1] > 0.2 else 1.0)
+				var sale := 0.05
 				var w := ruta.punto(fijo + hacia * sale, pa[0]) if frente else ruta.punto(pa[0], fijo + hacia * sale)
 				var capa := 0.78 + 0.22 * sin(float(pa[1]) * 1.7 + nz.get_noise_2d(float(pa[0]) * 0.2, 3.0) * 3.0)
 				vs.append([Vector3(w.x, pa[1], w.y), Color(0.6, 0.48, 0.36) * capa * (0.7 if pa[1] < -30.0 else 1.0)])
