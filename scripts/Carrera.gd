@@ -213,6 +213,7 @@ func _crear_multimesh() -> void:
 		mi.layers = CAPA_RIVALES
 		add_child(mi)
 		g["mm"] = mm
+		g["mi"] = mi
 		var visibles: bool = g["info"].get("ruedas_visibles", true)
 		var mmr := MultiMesh.new()
 		mmr.transform_format = MultiMesh.TRANSFORM_3D
@@ -227,6 +228,7 @@ func _crear_multimesh() -> void:
 		mir.layers = CAPA_RIVALES
 		add_child(mir)
 		g["mm_r"] = mmr
+		g["mir"] = mir
 	# de lejos (a más de 90 m de las cámaras) cada rival se pinta con la carrocería sola, sin ruedas ni piezas
 	for c: CocheSim in ia:
 		var tc: String = str(c.cfg.get("carroceria", "utilitario"))
@@ -241,7 +243,7 @@ func _crear_multimesh() -> void:
 			mil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mil.layers = CAPA_RIVALES
 			add_child(mil)
-			grupos_lejos[tc] = {"mm": mml, "n": 0}
+			grupos_lejos[tc] = {"mm": mml, "n": 0, "mi": mil}
 		grupos_lejos[tc]["n"] = int(grupos_lejos[tc]["n"]) + 1
 	for tc in grupos_lejos.keys():
 		var gl: Dictionary = grupos_lejos[tc]
@@ -439,10 +441,24 @@ func restante() -> float:
 func actualizar_terreno(focos: Array) -> void:
 	_focos_cam = focos
 	if terreno:
+		var _qa := Time.get_ticks_usec()
 		terreno.actualizar(focos, 2)
+		if _perf:
+			_pz["terreno_frame"] = int(_pz.get("terreno_frame", 0)) + Time.get_ticks_usec() - _qa
+
+
+var _duracion := float(OS.get_environment("PYC_DURACION")) if OS.get_environment("PYC_DURACION") != "" else DURACION   # TODO-TESTEO: carreras más cortas
+var _pz := {}
+func _pt(k: String, t0: int) -> int:
+	if not _perf:
+		return 0
+	var t1 := Time.get_ticks_usec()
+	_pz[k] = int(_pz.get(k, 0)) + t1 - t0
+	return t1
 
 
 func _physics_process(dt: float) -> void:
+	var _q := Time.get_ticks_usec()
 	var corriendo := estado == "corriendo"
 	if estado == "cuenta":
 		cuenta -= dt
@@ -450,7 +466,7 @@ func _physics_process(dt: float) -> void:
 			estado = "corriendo"
 	if corriendo and not demo:
 		tiempo += dt
-		if tiempo >= (float(OS.get_environment("PYC_DURACION")) if OS.get_environment("PYC_DURACION") != "" else DURACION) and rol != "cliente":   # TODO-TESTEO: carreras más cortas
+		if tiempo >= _duracion and rol != "cliente":
 			_terminar()
 			return
 
@@ -485,11 +501,31 @@ func _physics_process(dt: float) -> void:
 				c.usar_nitro()
 			if Entrada.pulsado(dev, "gancho"):
 				_gancho(c)
+	_q = _pt("entrada", _q)
+	# cada cuántos pasos se simula cada rival (los lejos de todas las cámaras, menos)
+	var focos_lod: Array = []
+	for hc: CocheSim in jugadores_coches:
+		focos_lod.append(hc.pos)
+	for c: CocheSim in ia:
+		var cada_c := 3
+		if not focos_lod.is_empty():
+			var dmin := INF
+			for f: Vector3 in focos_lod:
+				dmin = minf(dmin, c.pos.distance_squared_to(f))
+			if dmin > 450.0 * 450.0:
+				cada_c = 12
+			elif dmin > 160.0 * 160.0:
+				cada_c = 7
+			elif dmin > 60.0 * 60.0:
+				cada_c = 4
+		c.cada_lod = cada_c
 	for c: CocheSim in ia:
 		if c.remoto:
 			continue
+		if corriendo and (_tick + 1 + c.id) % c.cada_lod != 0:
+			continue
 		if corriendo:
-			_ia_decidir(c, dt)
+			_ia_decidir(c, dt * c.cada_lod)
 			if c.confuso_t > 0.0:
 				c.giro = clampf(c.giro + sin(tiempo * 6.0 + c.id) * 0.8, -1.0, 1.0)
 				c.gas *= 0.8
@@ -504,6 +540,7 @@ func _physics_process(dt: float) -> void:
 	# en el garaje (espera) la parrilla está congelada: nadie se mueve hasta la cuenta atrás
 	if estado == "espera":
 		return
+	_q = _pt("ia", _q)
 	var _t0 := Time.get_ticks_usec()
 	var v := clima.viento
 	var locales: Array = []
@@ -519,19 +556,7 @@ func _physics_process(dt: float) -> void:
 			c.seguir_red(dt)
 		else:
 			c.calor_ext = calor
-			var cada := 1
-			if not c.es_jugador:
-				cada = 2
-				if not focos_h.is_empty():
-					var dmin := INF
-					for f: Vector3 in focos_h:
-						dmin = minf(dmin, c.pos.distance_squared_to(f))
-					if dmin > 450.0 * 450.0:
-						cada = 8
-					elif dmin > 160.0 * 160.0:
-						cada = 5
-					elif dmin > 60.0 * 60.0:
-						cada = 3
+			var cada := 1 if c.es_jugador else c.cada_lod
 			c.dt_acum += dt
 			if cada == 1 or (_tick + c.id) % cada == 0:
 				var antes := c.pos
@@ -559,11 +584,14 @@ func _physics_process(dt: float) -> void:
 						pide_disparo.emit(d)
 		if c.remoto or c.es_jugador or movido:
 			_ruta(c)
+	_q = _pt("paso+ruta", _q)
 	_choques()
+	_q = _pt("choques", _q)
 	_arrastrar_ganchos(dt)
 	_despistes()
 	_ataudes()
 	_biomas_dinamicos(dt)
+	_q = _pt("biomas", _q)
 	if _test_gancho and not jugadores_coches.is_empty():   # TODO-TESTEO
 		var jg: CocheSim = jugadores_coches[0]
 		if absf(tiempo - 4.0) < dt * 0.6:
@@ -577,12 +605,15 @@ func _physics_process(dt: float) -> void:
 	if demo and jugadores_coches.is_empty():
 		lider = clasificacion[0].avance if not clasificacion.is_empty() else 0.0
 	clima.aplicar(locales, dt, lider, corriendo)
+	_q = _pt("clima", _q)
 	if _perf:   # TODO-TESTEO
-		_perf_acc += Time.get_ticks_usec() - _t0
 		_perf_n += 1
 		if _perf_n >= 120:
-			printerr("PERF fisica %.2f ms/fotograma" % (_perf_acc / 120000.0))
-			_perf_acc = 0
+			var s := "PERF"
+			for k in _pz.keys():
+				s += " %s=%.2f" % [k, _pz[k] / 120000.0]
+			printerr(s)
+			_pz.clear()
 			_perf_n = 0
 
 	_orden_t -= dt
@@ -652,6 +683,8 @@ func _choques() -> void:
 					continue
 				for o: CocheSim in lista:
 					if o.id <= c.id:
+						continue
+					if _tick % 2 == 1 and not c.es_jugador and not o.es_jugador and c.cada_lod > 3:
 						continue
 					var dx := o.pos.x - c.pos.x
 					var dz := o.pos.z - c.pos.z
@@ -930,7 +963,14 @@ func _ataudes() -> void:
 ## Gasolinera, tren, puestos del oasis, rachas del parque eólico y tormenta de arena móvil
 func _biomas_dinamicos(dt: float) -> void:
 	var tm := terreno.tramos
+	var a_min := INF
+	var a_max := -INF
+	for c: CocheSim in coches:
+		a_min = minf(a_min, c.avance)
+		a_max = maxf(a_max, c.avance)
 	for tr: Dictionary in tm.lista:
+		if float(tr["a1"]) < a_min - 60.0 or float(tr["a0"]) > a_max + 400.0:
+			continue
 		match int(tr["tipo"]):
 			Tramos.GASOLINERA:
 				for c: CocheSim in coches:
@@ -1064,6 +1104,13 @@ func _luz_cueva(dt: float) -> void:
 
 
 func _process(dt: float) -> void:
+	var _qp := Time.get_ticks_usec()
+	_process_real(dt)
+	if _perf:
+		_pz["proc_frame"] = int(_pz.get("proc_frame", 0)) + Time.get_ticks_usec() - _qp
+
+
+func _process_real(dt: float) -> void:
 	_luz_cueva(dt)
 	var k_rueda := 0
 	var cero := Transform3D(Basis().scaled(Vector3.ZERO), Vector3(0, -500, 0))
@@ -1080,9 +1127,11 @@ func _process(dt: float) -> void:
 		var mmr: MultiMesh = g["mm_r"]
 		var con_ruedas := mmr.instance_count > 0
 		k_rueda = 0
+		var cerca_g := 0
 		for i in g["coches"].size():
 			var c: CocheSim = g["coches"][i]
 			var tr := c.transformacion()
+			tr.origin += c.vel * c.dt_acum      # se adelanta lo que ha avanzado desde su último paso: se mueve fluido aunque se simule menos
 			var lejos := not _focos_cam.is_empty()
 			for f: Vector3 in _focos_cam:
 				if c.pos.distance_squared_to(f) < 90.0 * 90.0:
@@ -1105,13 +1154,17 @@ func _process(dt: float) -> void:
 				mml.set_instance_custom_data(j, mm.get_instance_custom_data(i))
 				mml.set_instance_color(j, Color.WHITE)
 				continue
+			cerca_g += 1
 			mm.set_instance_transform(i, tr)
 			if con_ruedas:
 				for p in info["ruedas"]:
 					mmr.set_instance_transform(k_rueda, tr * Transform3D(b, p))
 					k_rueda += 1
+		(g["mi"] as MultiMeshInstance3D).visible = cerca_g > 0
+		(g["mir"] as MultiMeshInstance3D).visible = cerca_g > 0 and con_ruedas
 	for tc in grupos_lejos.keys():
 		(grupos_lejos[tc]["mm"] as MultiMesh).visible_instance_count = int(usados[tc])
+		(grupos_lejos[tc]["mi"] as MultiMeshInstance3D).visible = int(usados[tc]) > 0
 
 	for c: CocheSim in jugadores_coches:
 		var v: Dictionary = visuales[c.jugador]

@@ -30,6 +30,9 @@ var gas_fondo: ColorRect
 var gas_barra: ColorRect
 var _escala := 1.0
 var panel: PanelEstado
+var _sv_panel: SubViewport
+var _tr_panel: TextureRect
+var _panel_t := 0.0
 var con_tactil := false
 
 
@@ -164,9 +167,23 @@ func mostrar_carrera(v: bool) -> void:
 			flecha_viento, caja_ruedas, l_ruedas, l_estado, l_gasolina, gas_fondo, gas_barra]:
 		n.visible = false
 	if panel == null:
+		# el panel de rally se pinta en su propia capa 15 veces por segundo y aquí se ve como una sola imagen
+		# (antes eran ~150 llamadas de dibujo en cada fotograma)
+		_sv_panel = SubViewport.new()
+		_sv_panel.transparent_bg = true
+		_sv_panel.disable_3d = true
+		_sv_panel.gui_disable_input = true
+		_sv_panel.render_target_update_mode = SubViewport.UPDATE_ONCE
+		add_child(_sv_panel)
 		panel = PanelEstado.new()
-		add_child(panel)
+		_sv_panel.add_child(panel)
+		_tr_panel = TextureRect.new()
+		_tr_panel.texture = _sv_panel.get_texture()
+		_tr_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_tr_panel.stretch_mode = TextureRect.STRETCH_SCALE
+		add_child(_tr_panel)
 	panel.visible = v
+	_tr_panel.visible = v
 
 
 func _process(_dt: float) -> void:
@@ -310,6 +327,16 @@ func _process(_dt: float) -> void:
 		panel.con_tactil = con_tactil
 		panel.size = s
 		panel.position = Vector2.ZERO
+		var tam_sv := Vector2i(int(s.x), int(s.y))
+		if _sv_panel.size != tam_sv:
+			_sv_panel.size = tam_sv
+		_tr_panel.position = Vector2.ZERO
+		_tr_panel.size = s
+		_panel_t -= get_process_delta_time()
+		if _panel_t <= 0.0:
+			_panel_t = 1.0 / 15.0
+			panel.queue_redraw()
+			_sv_panel.render_target_update_mode = SubViewport.UPDATE_ONCE
 		rect_ruedas = panel.rect_ruedas
 
 	# avisos y cuenta atrás

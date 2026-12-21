@@ -53,6 +53,11 @@ var vueltas_dadas := 0
 var tramo_visto := -1
 var t_vivo := 0.0
 var dt_acum := 0.0
+var cada_lod := 1
+var _suelo := Vector4.ZERO
+var _suelo_pos := Vector3(1e9, 0, 0)
+var _suelo_tipo := 0
+var _suelo_peso := 0.0          # cada cuántos pasos de física se simula (los rivales lejos, menos)
 var en_rebufo := false
 var luces_on := false
 var vapor_t := 0.0          # parado soltando vapor (sobrepresión)
@@ -427,15 +432,24 @@ func paso(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> void:
 func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> void:
 	var fwd := adelante()
 	var lat := izquierda()
-	var m4 := t.muestra(pos.x, pos.z)
+	# el tipo de suelo cambia poco en un metro y medio: se reutiliza (la altura sí se mira siempre)
+	var m4: Vector4
+	if pos.distance_squared_to(_suelo_pos) < 2.25:
+		m4 = Vector4(t.altura(pos.x, pos.z), _suelo.y, _suelo.z, _suelo.w)
+	else:
+		m4 = t.muestra(pos.x, pos.z)
+		_suelo = m4
+		_suelo_pos = pos
+		_suelo_tipo = t.tramos.b_tipo
+		_suelo_peso = t.tramos.b_peso
 	var h := m4.x
 	var s := m4.y
 	var mu_suelo := m4.z * mult_agarre
 	# pantano: el barro atrapa (las cadenas, orugas y ruedas de tractor se libran bastante)
 	barro = 0.0
-	if t.tramos.b_tipo == Tramos.PANTANO and t.tramos.b_peso > 0.0:
-		barro = t.tramos.b_peso * float(st.get("barro_k", 1.0))
-		s = lerpf(s, 0.97, t.tramos.b_peso)
+	if _suelo_tipo == Tramos.PANTANO and _suelo_peso > 0.0:
+		barro = _suelo_peso * float(st.get("barro_k", 1.0))
+		s = lerpf(s, 0.97, _suelo_peso)
 	if bool(st.get("flota", false)):
 		# aerodeslizador: el colchón de aire pasa por encima de la arena blanda y del agua
 		s *= 0.25

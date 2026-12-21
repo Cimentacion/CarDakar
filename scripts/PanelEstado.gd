@@ -44,8 +44,7 @@ func _ready() -> void:
 
 
 func _process(dt: float) -> void:
-	_t += dt
-	queue_redraw()
+	_t += dt   # se redibuja desde el HUD, 15 veces por segundo
 
 
 # ------------------------------------------------------------------ utilidades

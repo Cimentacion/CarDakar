@@ -85,6 +85,12 @@ var _captura_n := 0
 
 func _ready() -> void:
 	randomize()
+	# rendimiento: si un fotograma va lento, la física no se pone a recuperar pasos sin fin (eso hunde aún más los fps)
+	Engine.max_physics_steps_per_frame = 3
+	if OS.has_feature("mobile"):
+		# sombras del sol más ligeras en el móvil: mapa más pequeño y borde duro (sin filtrado suave)
+		RenderingServer.directional_shadow_atlas_set_size(2048, false)
+		RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
 	capa_vistas = CanvasLayer.new()
 	capa_vistas.layer = -1
 	add_child(capa_vistas)
@@ -1224,8 +1230,18 @@ func _colocar_vistas() -> void:
 
 # ------------------------------------------------------------------ bucle
 
+var _perf_t := 0.0
+
 func _process(dt: float) -> void:
 	_lan_menu(dt)
+	if OS.get_environment("PYC_PERF") != "" and estado == Estado.CARRERA:   # TODO-TESTEO
+		_perf_t += dt
+		if _perf_t > 2.0:
+			_perf_t = 0.0
+			printerr("RENDER fps=%d draws=%d prims=%d objs=%d" % [Engine.get_frames_per_second(),
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)])
 	_maquetar()
 	if menu_ui and _parche_http and _parche_http.get_body_size() > 0:
 		menu_ui.descarga = float(_parche_http.get_downloaded_bytes()) / float(_parche_http.get_body_size())

@@ -662,6 +662,7 @@ func _props(raiz: Node3D, k: Vector2i, x0: float, z0: float) -> void:
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm2
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_end = 160.0      # piedras y matas pequeñas: de lejos ni se distinguen
 		raiz.add_child(mmi)
 	# cactus, huesos, neumáticos viejos y coches abandonados (fuera de la pista)
 	if _mallas_extra.is_empty():
@@ -696,7 +697,7 @@ func _props(raiz: Node3D, k: Vector2i, x0: float, z0: float) -> void:
 		var mmi3 := MultiMeshInstance3D.new()
 		mmi3.multimesh = mm3
 		mmi3.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if tipo in [0, 3] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mmi3.visibility_range_end = 380.0
+		mmi3.visibility_range_end = 260.0
 		raiz.add_child(mmi3)
 
 
@@ -887,6 +888,7 @@ func poner_mojado(v: float) -> void:
 # ------------------------------------------------------------------ tramos: agua, puente y vegetación
 
 func _construir_tramos() -> void:
+	es_tramo = true
 	for tr: Dictionary in tramos.lista:
 		match int(tr["tipo"]):
 			Tramos.RIO:
@@ -915,6 +917,7 @@ func _construir_tramos() -> void:
 				_construir_tormenta(tr)
 			Tramos.FABRICAS:
 				_construir_fabricas(tr)
+	es_tramo = false
 
 
 func _construir_rio(tr: Dictionary) -> void:
@@ -1281,12 +1284,88 @@ func _malla(s: SurfaceTool, mat: Material, sombra := true) -> void:
 	var m := s.commit()
 	if m.get_surface_count() == 0:
 		return
+	# las mallas grandes (biomas enteros) se trocean: así solo se dibuja lo que está delante y cerca
+	if es_tramo:
+		_trocear(m.surface_get_arrays(0), mat, sombra)
+		return
 	m.surface_set_material(0, mat)
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	if not sombra:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+
+
+const CELDA_TROZO := 300.0
+var es_tramo := false        # mientras se construyen los biomas: sus mallas se trocean y no se dibujan de lejos
+const VISTA_TROZO := 800.0
+
+
+## Reparte los triángulos de una malla grande en bloques de 160 m (cada uno su nodo, con distancia máxima de dibujo)
+func _trocear(arr: Array, mat: Material, sombra: bool) -> void:
+	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var norms: PackedVector3Array = arr[Mesh.ARRAY_NORMAL] if arr[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
+	var cols: PackedColorArray = arr[Mesh.ARRAY_COLOR] if arr[Mesh.ARRAY_COLOR] != null else PackedColorArray()
+	var uvs: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV] if arr[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+	var n_tri := (idx.size() if not idx.is_empty() else verts.size()) / 3
+	var cubos := {}
+	for tri in n_tri:
+		var i0 := idx[tri * 3] if not idx.is_empty() else tri * 3
+		var i1 := idx[tri * 3 + 1] if not idx.is_empty() else tri * 3 + 1
+		var i2 := idx[tri * 3 + 2] if not idx.is_empty() else tri * 3 + 2
+		var cen := (verts[i0] + verts[i1] + verts[i2]) / 3.0
+		var k := Vector2i(int(floor(cen.x / CELDA_TROZO)), int(floor(cen.z / CELDA_TROZO)))
+		if not cubos.has(k):
+			cubos[k] = PackedInt32Array()
+		var lst: PackedInt32Array = cubos[k]
+		lst.append(i0)
+		lst.append(i1)
+		lst.append(i2)
+		cubos[k] = lst
+	for k: Vector2i in cubos.keys():
+		var lst: PackedInt32Array = cubos[k]
+		var origen := Vector3((k.x + 0.5) * CELDA_TROZO, 0.0, (k.y + 0.5) * CELDA_TROZO)
+		var v2 := PackedVector3Array()
+		var n2 := PackedVector3Array()
+		var c2 := PackedColorArray()
+		var u2 := PackedVector2Array()
+		v2.resize(lst.size())
+		if not norms.is_empty():
+			n2.resize(lst.size())
+		if not cols.is_empty():
+			c2.resize(lst.size())
+		if not uvs.is_empty():
+			u2.resize(lst.size())
+		for j in lst.size():
+			var iv := lst[j]
+			v2[j] = verts[iv] - origen
+			if not norms.is_empty():
+				n2[j] = norms[iv]
+			if not cols.is_empty():
+				c2[j] = cols[iv]
+			if not uvs.is_empty():
+				u2[j] = uvs[iv]
+		var a2 := []
+		a2.resize(Mesh.ARRAY_MAX)
+		a2[Mesh.ARRAY_VERTEX] = v2
+		if not norms.is_empty():
+			a2[Mesh.ARRAY_NORMAL] = n2
+		if not cols.is_empty():
+			a2[Mesh.ARRAY_COLOR] = c2
+		if not uvs.is_empty():
+			a2[Mesh.ARRAY_TEX_UV] = u2
+		var am := ArrayMesh.new()
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a2)
+		am.surface_set_material(0, mat)
+		var mi := MeshInstance3D.new()
+		mi.mesh = am
+		mi.position = origen
+		mi.visibility_range_end = VISTA_TROZO
+		mi.visibility_range_end_margin = 60.0
+		if not sombra:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
 
 
 ## Cono/pincho de roca (estalactita o estalagmita) de base a punta
@@ -2128,10 +2207,10 @@ func _construir_oasis(tr: Dictionary) -> void:
 		var an := float(tr["P0"]) - 260.0
 		while an < float(tr["P1"]) + 260.0:
 			var bn := an + 40.0
-			var q0 := ruta.punto(an, -700.0)
-			var q1 := ruta.punto(bn, -700.0)
-			var q2 := ruta.punto(bn, 700.0)
-			var q3 := ruta.punto(an, 700.0)
+			var q0 := ruta.punto(an, -520.0)
+			var q1 := ruta.punto(bn, -520.0)
+			var q2 := ruta.punto(bn, 520.0)
+			var q3 := ruta.punto(an, 520.0)
 			var cn := Color(0.86, 0.84, 0.82, capa[1])
 			_quad_uv(sn, Vector3(q0.x, capa[0], q0.y), Vector3(q1.x, capa[0], q1.y), Vector3(q2.x, capa[0], q2.y), Vector3(q3.x, capa[0], q3.y), cn)
 			an = bn
@@ -2145,11 +2224,7 @@ func _construir_oasis(tr: Dictionary) -> void:
 	mn.uv1_scale = Vector3.ONE / 220.0
 	mn.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mn.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	var mi_n := MeshInstance3D.new()
-	mi_n.mesh = sn.commit()
-	mi_n.mesh.surface_set_material(0, mn)
-	mi_n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi_n)
+	_trocear(sn.commit().surface_get_arrays(0), mn, false)
 
 	# ---- pozos de luz: chimenea abierta al cielo, haz de luz y matojos colgando
 	for pz: Array in pozos:
