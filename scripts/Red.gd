@@ -40,10 +40,20 @@ var _lan_tx := PacketPeerUDP.new()
 var _lan_escucha := false
 var _lan_t := 0.0
 var salas_lan := {}            # código → segundos desde el último aviso
+var disp := ""                 # identificador fijo de este móvil: si vuelve a entrar, el anfitrión quita su entrada vieja
+const ESPERA_CONEXION := 25000 # ms: un intento de entrada que no conecta en este tiempo se borra (si no, ocupa hueco para siempre)
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	var f := FileAccess.open("user://red_disp.txt", FileAccess.READ)
+	if f:
+		disp = f.get_as_text().strip_edges()
+	if disp.length() < 8:
+		disp = "%x%x" % [randi(), Time.get_ticks_usec()]
+		var g := FileAccess.open("user://red_disp.txt", FileAccess.WRITE)
+		if g:
+			g.store_string(disp)
 	var s := OS.get_environment("PYC_SENAL")
 	if s != "":
 		servidor = s
@@ -153,10 +163,16 @@ func _lan(dt: float) -> void:
 			salas_lan.erase(cod)
 
 
+var _limpia_t := 0.0
 func _process(dt: float) -> void:
 	_lan(dt)
 	if not activo:
 		return
+	if es_host:
+		_limpia_t -= dt
+		if _limpia_t <= 0.0:
+			_limpia_t = 2.0
+			_limpiar_pendientes()
 	ws.poll()
 	var st := ws.get_ready_state()
 	if st == WebSocketPeer.STATE_OPEN:
@@ -204,7 +220,7 @@ func _senal(d: Dictionary) -> void:
 				estado.emit("Sala abierta: %s" % codigo)
 			else:
 				_nueva_conexion(1, PREFIJO + codigo)
-				_enviar_senal(PREFIJO + codigo, {"k": "join", "id": mi_id})
+				_enviar_senal(PREFIJO + codigo, {"k": "join", "id": mi_id, "disp": disp})
 				_join_t = 12.0
 				estado.emit("Llamando a la sala %s…" % codigo)
 		"ID-TAKEN":
@@ -228,12 +244,20 @@ func _senal(d: Dictionary) -> void:
 			var k: String = str(pl.get("k", ""))
 			if k == "join" and es_host:
 				var id := int(pl.get("id", 0))
-				if id < 2:
+				if id < 2 or conexiones.has(id):
 					return
+				# el mismo móvil otra vez (reintento, entrada por la wifi, volvió a abrir el juego): fuera su entrada vieja
+				var dsp := str(pl.get("disp", ""))
+				if dsp != "":
+					for viejo in conexiones.keys():
+						if str(conexiones[viejo].get("disp", "")) == dsp:
+							_quitar(viejo)
+				_limpiar_pendientes()
 				if conexiones.size() >= 3:
 					_enviar_senal(src, {"k": "llena"})
 					return
 				var rtc := _nueva_conexion(id, src)
+				conexiones[id]["disp"] = dsp
 				rtc.create_offer()
 			elif k == "llena":
 				estado.emit("La sala está llena (máximo 4)")
@@ -256,8 +280,28 @@ func _nueva_conexion(id: int, pj: String) -> WebRTCPeerConnection:
 	rtc.ice_candidate_created.connect(func(m: String, i: int, n: String):
 		_enviar_senal(pj, {"k": "ice", "m": m, "i": i, "n": n, "id": mi_id}))
 	mp.add_peer(rtc, id)
-	conexiones[id] = {"rtc": rtc, "pj": pj}
+	conexiones[id] = {"rtc": rtc, "pj": pj, "t": Time.get_ticks_msec()}
 	return rtc
+
+
+## Quita una conexión (y avisa al juego para que lo saque de la sala)
+func _quitar(id: int) -> void:
+	if not conexiones.has(id):
+		return
+	(conexiones[id]["rtc"] as WebRTCPeerConnection).close()
+	conexiones.erase(id)
+	if mp and mp.has_peer(id):
+		mp.remove_peer(id)
+	desconectado.emit(id)
+
+
+## Anfitrión: borra los intentos de entrada que no han llegado a conectar
+func _limpiar_pendientes() -> void:
+	var ahora := Time.get_ticks_msec()
+	for id in conexiones.keys():
+		var rtc: WebRTCPeerConnection = conexiones[id]["rtc"]
+		if rtc.get_connection_state() != WebRTCPeerConnection.STATE_CONNECTED and ahora - int(conexiones[id].get("t", ahora)) > ESPERA_CONEXION:
+			_quitar(id)
 
 
 # ------------------------------------------------------------------ mensajes de juego

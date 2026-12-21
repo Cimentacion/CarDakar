@@ -820,6 +820,10 @@ func _online_unirse(cod: String) -> void:
 	if not Red.disponible() or cod.strip_edges().length() < 4:
 		l_online.text = "Escribe el código de 4 letras"
 		return
+	# ya estás entrando en esa misma sala: no se vuelve a pedir (si no, el anfitrión te ve dos veces)
+	if Red.activo and not Red.es_host and Red.codigo == cod.strip_edges().to_upper() and modo == "cliente":
+		_abrir_lobby()
+		return
 	modo = "cliente"
 	orden = []
 	Red.unirse(cod)
@@ -835,6 +839,8 @@ func _abrir_lobby() -> void:
 
 
 func _texto_lobby() -> void:
+	if _prueba_online != "" and modo == "host":   # TODO-TESTEO
+		printerr("LOBBY orden=", orden)
 	if not lobby or not lobby.visible:
 		return
 	var t := ""
@@ -1259,7 +1265,7 @@ func _process(dt: float) -> void:
 				if vistas.size() > 0:
 					vistas[0]["nueva"] = true
 		Estado.LOBBY:
-			if modo == "host" and _prueba_online != "" and orden.size() >= 2:   # TODO-TESTEO
+			if modo == "host" and _prueba_online != "" and orden.size() >= int(OS.get_environment("PYC_JUGADORES") if OS.get_environment("PYC_JUGADORES") != "" else "2"):   # TODO-TESTEO
 				_host_empezar()
 		Estado.GARAJE:
 			if modo == "local":
