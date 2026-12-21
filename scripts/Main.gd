@@ -639,6 +639,20 @@ func _entrar_garaje() -> void:
 			v["garaje"].visible = true
 			v["garaje"].listo = false
 		v["hud"].mostrar_carrera(false)
+	if OS.get_environment("PYC_DONAR") != "":   # TODO-TESTEO: "J:cantidad" dona al entrar al taller; "ver[:J]" abre la pantalla
+		var pd := OS.get_environment("PYC_DONAR").split(":")
+		get_tree().create_timer(2.0).timeout.connect(func():
+			if vistas.is_empty() or vistas[0]["garaje"] == null or estado != Estado.GARAJE:
+				return
+			var gd: GarajeUI = vistas[0]["garaje"]
+			if pd[0] == "ver":
+				gd.abrir_donar()
+				if pd.size() > 1:
+					gd.donar_a = int(pd[1])
+				return
+			var antes := int(Datos.ranuras[gd.ranura_idx]["dinero"])
+			_donar(gd, int(pd[0]), int(pd[1]))
+			printerr("DONACION antes=%d despues=%d" % [antes, int(Datos.ranuras[gd.ranura_idx]["dinero"])]))
 	var ps := OS.get_environment("PYC_SECCION")   # TODO-TESTEO
 	if ps != "":
 		for v in vistas:
@@ -649,6 +663,9 @@ func _entrar_garaje() -> void:
 					v["garaje"].slot_abierto = int(q[1])
 				if q.size() > 2:
 					v["garaje"].sel = int(q[2])
+	if _aviso_donacion != "":
+		_avisar_garajes(_aviso_donacion)
+		_aviso_donacion = ""
 	# en el garaje se toca directamente en las pestañas y piezas
 	tactil.modo = "oculto"
 
@@ -958,6 +975,18 @@ func _on_red_mensaje(de: int, d: Dictionary) -> void:
 				Datos.chatarra = d["lista"]
 		"chatarra_ok":
 			_cobrar_chatarra(Datos.ranuras[0], str(d["id"]), "")
+		"donar":
+			if modo == "host":
+				_repartir_donacion(de, d)
+		"donacion":
+			if modo == "cliente" and de == 1:
+				_recibir_dinero(int(d["de"]), int(d["n"]))
+				Red.enviar({"t": "dona_fin", "id": d["id"], "ok": true, "para": d["para"]}, 1)
+		"dona_fin":
+			if modo == "host" and int(d["para"]) != Red.mi_id:
+				Red.enviar(d, int(d["para"]))
+			else:
+				_cerrar_donacion(str(d["id"]), bool(d["ok"]))
 		"chatarra_no":
 			_avisar_garajes("¡Se te han adelantado! Ya está vendido")
 		"rayo":
@@ -1078,6 +1107,104 @@ func _cobrar_chatarra(ranura: Dictionary, oid: String, quien: String) -> void:
 			v["garaje"]._hecho("¡Comprado! " + txt)
 
 
+# ------------------------------------------------------------------ donar dinero a otro jugador
+
+const ESPERA_DONACION := 10.0   # s sin confirmación (se fue, o tiene una versión vieja): se devuelve el dinero
+var _donaciones := {}           # id → {"n": euros, "a": índice, "t": segundos que quedan}
+var _aviso_donacion := ""       # donación recibida fuera del taller: se avisa al entrar
+
+
+func _donar(g: GarajeUI, a: int, cant: int) -> void:
+	var r: Dictionary = Datos.ranuras[g.ranura_idx]
+	if cant <= 0 or a == g.jugador or int(r["dinero"]) < cant:
+		g._avisar("No te llega la pasta")
+		return
+	if modo == "local":
+		if a < 0 or a >= Datos.jugadores.size():
+			return
+		r["dinero"] = int(r["dinero"]) - cant
+		var otro: int = Datos.jugadores[a]["ranura"]
+		Datos.ranuras[otro]["dinero"] = int(Datos.ranuras[otro]["dinero"]) + cant
+		Datos.guardar()
+		g._avisar("Has dado %d € a J%d" % [cant, a + 1])
+		for v in vistas:
+			if v["garaje"] and v["garaje"].jugador == a:
+				v["garaje"]._avisar("¡J%d te ha dado %d €!" % [g.jugador + 1, cant])
+		return
+	r["dinero"] = int(r["dinero"]) - cant
+	Datos.guardar()
+	var id := "%d_%d" % [Red.mi_id, Time.get_ticks_usec()]
+	_donaciones[id] = {"n": cant, "a": a, "t": ESPERA_DONACION}
+	g._avisar("Mandando %d € a J%d…" % [cant, a + 1])
+	var d := {"t": "donar", "id": id, "a": a, "n": cant}
+	if modo == "host":
+		_repartir_donacion(Red.mi_id, d)
+	else:
+		Red.enviar(d, 1)
+
+
+## Anfitrión: hace de cartero (los móviles solo están conectados con él)
+func _repartir_donacion(de: int, d: Dictionary) -> void:
+	var a := int(d.get("a", -1))
+	var i_de := orden.find(de)
+	var cant := int(d.get("n", 0))
+	if a < 0 or a >= orden.size() or i_de < 0 or a == i_de or cant <= 0 or info_red.get(orden[a], {}).get("fuera", false):
+		_responder_donacion(de, str(d.get("id", "")), false)
+	elif int(orden[a]) == Red.mi_id:
+		_recibir_dinero(i_de, cant)
+		_responder_donacion(de, str(d["id"]), true)
+	else:
+		Red.enviar({"t": "donacion", "id": d["id"], "de": i_de, "para": de, "n": cant}, int(orden[a]))
+
+
+func _responder_donacion(a: int, id: String, bien: bool) -> void:
+	if a == Red.mi_id:
+		_cerrar_donacion(id, bien)
+	else:
+		Red.enviar({"t": "dona_fin", "id": id, "ok": bien, "para": a}, a)
+
+
+func _recibir_dinero(de_i: int, cant: int) -> void:
+	Datos.ranuras[0]["dinero"] = int(Datos.ranuras[0]["dinero"]) + cant
+	Datos.guardar()
+	var txt := "¡J%d te ha dado %d €!" % [de_i + 1, cant]
+	if _prueba_online != "":   # TODO-TESTEO
+		printerr("DONACION recibida: ", txt)
+	if estado == Estado.GARAJE:
+		_avisar_garajes(txt)
+	else:
+		_aviso_donacion = txt
+		if resultados.visible:
+			for tj in resultados.tarjetas:
+				tj["saldo"] = int(Datos.ranuras[0]["dinero"])
+
+
+## Mi donación ha llegado (bien) o no (se devuelve)
+func _cerrar_donacion(id: String, bien: bool) -> void:
+	if not _donaciones.has(id):
+		return
+	var dn: Dictionary = _donaciones[id]
+	_donaciones.erase(id)
+	var txt := "J%d ha recibido tus %d €" % [int(dn["a"]) + 1, int(dn["n"])]
+	if not bien:
+		Datos.ranuras[0]["dinero"] = int(Datos.ranuras[0]["dinero"]) + int(dn["n"])
+		Datos.guardar()
+		txt = "No le ha llegado a J%d: te devuelvo %d €" % [int(dn["a"]) + 1, int(dn["n"])]
+	if _prueba_online != "":   # TODO-TESTEO
+		printerr("DONACION cerrada: ", txt)
+	if estado == Estado.GARAJE:
+		_avisar_garajes(txt)
+	elif not bien:
+		_aviso_donacion = txt
+
+
+func _donaciones_pendientes(dt: float) -> void:
+	for id in _donaciones.keys():
+		_donaciones[id]["t"] = float(_donaciones[id]["t"]) - dt
+		if float(_donaciones[id]["t"]) <= 0.0:
+			_cerrar_donacion(id, false)
+
+
 func _avisar_garajes(t: String) -> void:
 	for v in vistas:
 		if v["garaje"]:
@@ -1183,6 +1310,10 @@ func _crear_vistas(indices: Array, n: int) -> void:
 			garaje.comprado.connect(func(j):
 				carrera.actualizar_jugador(j, Datos.ranuras[garaje.ranura_idx]["coche"]))
 			garaje.pide_chatarra.connect(func(oid): _pedir_chatarra(garaje, oid))
+			garaje.dona.connect(func(a, cant): _donar(garaje, a, cant))
+			for k in carrera.jugadores_coches.size():
+				if k != idx:
+					garaje.destinos.append(k)
 		hud.coche = coche
 		sv.add_child(hud)
 		if garaje:
@@ -1244,6 +1375,7 @@ var _perf_t := 0.0
 
 func _process(dt: float) -> void:
 	_lan_menu(dt)
+	_donaciones_pendientes(dt)
 	if OS.get_environment("PYC_PERF") != "" and estado == Estado.CARRERA:   # TODO-TESTEO
 		_perf_t += dt
 		if _perf_t > 2.0:
@@ -1282,7 +1414,7 @@ func _process(dt: float) -> void:
 			elif not vistas.is_empty() and vistas[0]["garaje"]:
 				var g: GarajeUI = vistas[0]["garaje"]
 				if _prueba_online != "":   # TODO-TESTEO
-					g.listo = true
+					g.listo = OS.get_environment("PYC_DONAR") == ""
 				if g.listo != _listo_previo:
 					_listo_previo = g.listo
 					_enviar_listo(g.listo)

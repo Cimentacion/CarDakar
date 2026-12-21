@@ -9,6 +9,7 @@ extends Control
 
 signal comprado(jugador: int)
 signal pide_chatarra(oferta_id: String)
+signal dona(a: int, cantidad: int)      # donar dinero al jugador de índice a
 
 const SHADER_FONDO := """
 shader_type canvas_item;
@@ -79,6 +80,10 @@ var listo := false
 var seccion := "MOTOR"
 var sel := 0
 var slot_abierto := -1
+var destinos: Array = []        # índices de los otros jugadores humanos (a los que se puede donar)
+var donando := false            # dentro de NEGOCIO: lista de a quién donar / cuánto
+var donar_a := -1
+var _r_donar := Rect2()
 var _scroll := 0
 var _mensaje := ""
 var _mensaje_t := 0.0
@@ -348,7 +353,12 @@ func _construir_items() -> void:
 							pide_chatarra.emit(oid),
 					{"puede": vendido == "" and not ya_tuyo and dinero >= p_tuyo, "col_icono": Color(1, 0.4, 0.3) if o["tipo"] == "arma" else Color(0.85, 0.7, 0.5),
 						"desc": Datos.describir_oferta(o)}))
+		"NEGOCIO" when donando:
+			_items_donar(dinero)
 		"NEGOCIO":
+			if not destinos.is_empty():
+				_items.append(_item("dinero", "Donar dinero", "Pásale pasta a otro jugador de la partida", "abrir", abrir_donar,
+					{"nav": true, "col_icono": Color(0.62, 1.0, 0.6)}))
 			for e in Datos.ECONOMIA:
 				var eid: String = e["id"]
 				var lv := Datos.eco_nivel(r, eid)
@@ -566,7 +576,59 @@ func _items_slot(r: Dictionary, cfg: Dictionary) -> void:
 				"previa": _previa(func(pp): pp["slots"][k] = pid)}))
 
 
+const CANTIDADES_DONAR := [100, 500, 1000, 5000, 10000]
+
+
+func abrir_donar() -> void:
+	if destinos.is_empty():
+		return
+	_cambiar_seccion("NEGOCIO")
+	donando = true
+	donar_a = int(destinos[0]) if destinos.size() == 1 else -1
+	sel = 1
+
+
+func _volver_donar() -> void:
+	if donar_a >= 0 and destinos.size() > 1:
+		donar_a = -1
+	else:
+		donando = false
+		donar_a = -1
+	sel = 0
+	_scroll = 0
+	_seguir_sel = true
+
+
+func _items_donar(dinero: int) -> void:
+	_items.append(_item("volver", "◀ Volver", "Elige a quién" if donar_a < 0 else "Donar a J%d" % (donar_a + 1), "", _volver_donar, {"col_icono": Color.WHITE}))
+	if donar_a < 0:
+		for d in destinos:
+			var a := int(d)
+			_items.append(_item("dinero", "Donar a J%d" % (a + 1), "Elige cuánto dinero le mandas", "elegir",
+				func():
+					donar_a = a
+					sel = 1,
+				{"nav": true, "col_icono": Datos.COLORES[a % Datos.COLORES.size()]}))
+		return
+	var lista: Array = CANTIDADES_DONAR.duplicate()
+	if dinero > 0 and not lista.has(dinero):
+		lista.append(dinero)
+	for c in lista:
+		var cant := int(c)
+		_items.append(_item("dinero", "Todo lo que tienes" if cant == dinero and not CANTIDADES_DONAR.has(cant) else "%s €" % _miles(cant),
+			"Se lo das a J%d y se te resta a ti" % (donar_a + 1), "%d €" % cant,
+			func():
+				if int(_ranura()["dinero"]) < cant:
+					_avisar("No te llega la pasta")
+				else:
+					dona.emit(donar_a, cant),
+			{"puede": dinero >= cant, "verbo": "DONAR", "col_icono": Color(1.0, 0.82, 0.25),
+				"desc": "El dinero pasa de tu bolsillo al de J%d. No se puede deshacer." % (donar_a + 1)}))
+
+
 func _cambiar_seccion(s: String) -> void:
+	donando = false
+	donar_a = -1
 	seccion = s
 	sel = 0
 	slot_abierto = -1
@@ -632,6 +694,8 @@ func _process(dt: float) -> void:
 		elif slot_abierto >= 0:
 			slot_abierto = -1
 			sel = 0
+		elif donando:
+			_volver_donar()
 		elif listo:
 			listo = false
 		elif _items[sel].get("garrafa", false):
@@ -662,6 +726,9 @@ func pulsar(p: Vector2) -> void:
 		if (q[0] as Rect2).has_point(p):
 			_cambiar_seccion(q[1])
 			return
+	if _r_donar.has_point(p):
+		abrir_donar()
+		return
 	if _r_listo.has_point(p):
 		listo = not listo
 		return
@@ -680,7 +747,7 @@ func pulsar(p: Vector2) -> void:
 		if (q[0] as Rect2).has_point(p):
 			var idx := int(q[1])
 			var it: Dictionary = _items[idx]
-			var navegar: bool = it.has("slot") or it["icono"] == "volver"
+			var navegar: bool = it.has("slot") or it.has("nav") or it["icono"] == "volver"
 			if sel != idx:
 				_confirmar_t = 0.0
 			if navegar:
@@ -956,6 +1023,8 @@ func _pintar() -> void:
 	var ruta := ["GARAJE", seccion]
 	if slot_abierto >= 0:
 		ruta.append("SLOT %d" % (slot_abierto + 1))
+	if donando:
+		ruta.append("DONAR")
 	for k in ruta.size():
 		var trozo: String = ruta[k]
 		var col_t := Color(0.6, 0.62, 0.66) if k == 0 else (c_sec.lightened(0.45) if k == 1 else AMARILLO)
@@ -973,6 +1042,14 @@ func _pintar() -> void:
 	var rd := Rect2(xr - wd - 20.0 * e, hh * 0.5 - 15.0 * e, wd + 20.0 * e, 30.0 * e)
 	_caja(rd, Color(0.1, 0.25, 0.12, 0.9), Color(0.45, 0.9, 0.45, 0.5), 4.0)
 	_txt_en(rd, dinero, 22, Color(0.62, 1.0, 0.6), HORIZONTAL_ALIGNMENT_CENTER, false, 1)
+	# botón de donar, pegado al dinero (solo si hay más jugadores)
+	_r_donar = Rect2()
+	if not destinos.is_empty():
+		var wdo := _ancho("DONAR", 16) + 24.0 * e
+		_r_donar = Rect2(rd.position.x - wdo - 8.0 * e, rd.position.y, wdo, rd.size.y)
+		_caja(_r_donar, Color(0.95, 0.71, 0.2, 1.0 if donando else 0.9), Color(1, 1, 1, 0.5), 4.0)
+		_txt_en(_r_donar, "DONAR", 16, Color(0.12, 0.08, 0.02), HORIZONTAL_ALIGNMENT_CENTER, false)
+		rd = Rect2(_r_donar.position, Vector2(rd.end.x - _r_donar.position.x, rd.size.y))
 	if info != "" and rd.position.x - _ancho(info, 13, 1) - 16.0 * e > x:
 		_txt(info, Vector2(rd.position.x - _ancho(info, 13, 1) - 14.0 * e, hh * 0.5 + _fs(13) * 0.36), 13, GRIS, -1.0, HORIZONTAL_ALIGNMENT_LEFT, false, 1)
 	var y0 := hh + cinta + m
@@ -1150,6 +1227,8 @@ func _pintar_centro(c: Rect2, cfg: Dictionary, previa: Dictionary) -> void:
 			tit = "CHATARRERÍA · %d RAREZAS POR CARRERA" % (4 + Datos.eco_nivel(Datos.ranuras[ranura_idx], "surtido"))
 		elif seccion == "DESGUACE":
 			tit = "DESGUACE · QUITAR ALIGERA"
+		elif donando:
+			tit = "DONAR · ¿A QUIÉN?" if donar_a < 0 else "DONAR A J%d · ¿CUÁNTO?" % (donar_a + 1)
 		elif seccion == "NEGOCIO":
 			tit = "NEGOCIO · GANA MÁS PASTA EN CADA CARRERA"
 		elif seccion == "ARMAS":
@@ -1520,7 +1599,7 @@ func _pintar_telemetria(R: Rect2, cfg: Dictionary, it: Dictionary, t: Dictionary
 	# botón de comprar
 	_r_comprar = Rect2(x, P.end.y - 10.0 * e - alto_boton, w, alto_boton)
 	var precio: String = it["precio"]
-	var accion := ("QUITAR · " + precio.trim_prefix("quitar ")) if precio.begins_with("quitar") else "COMPRAR · " + precio
+	var accion := ("QUITAR · " + precio.trim_prefix("quitar ")) if precio.begins_with("quitar") else str(it.get("verbo", "COMPRAR")) + " · " + precio
 	var activo: bool = it["puede"]
 	if precio == "MONTADO" or precio == "MONTADA":
 		accion = precio
@@ -1543,6 +1622,8 @@ func _pintar_telemetria(R: Rect2, cfg: Dictionary, it: Dictionary, t: Dictionary
 		activo = false
 	elif precio == "":
 		accion = "ACEPTAR"
+	if it.has("nav"):
+		accion = "ELEGIR"
 	if it["icono"] == "listo":
 		accion = "ESPERANDO A LOS DEMÁS" if listo else "¡LISTO PARA CORRER!"
 		activo = true
