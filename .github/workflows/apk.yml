@@ -77,6 +77,20 @@ jobs:
             build/PolvoYChatarra.apk
           "$BT/apksigner" verify --min-sdk-version 21 --verbose build/PolvoYChatarra.apk | head -5
           test -s build/win/PolvoYChatarra.exe
+          # APK compatible: para móviles que rechazan el normal ("paquete no válido"). Sin modo depuración, firma v2 sola
+          # y con otro identificador: se instala como app aparte, sin chocar con la que ya haya ni tocar su partida
+          cp export_presets.cfg /tmp/presets.bak
+          sed -i 's/^package\/unique_name=.*/package\/unique_name="com.mark.polvoychatarra.compat"/; s/^package\/name=.*/package\/name="Polvo y Chatarra C"/' export_presets.cfg
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$PWD/firma/polvo.keystore"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android
+          $G --headless --path . --export-release "Android" "$PWD/build/PolvoYChatarra_compatible.apk"
+          cp /tmp/presets.bak export_presets.cfg
+          test -s build/PolvoYChatarra_compatible.apk
+          "$BT/apksigner" sign --ks firma/polvo.keystore --ks-pass pass:android --ks-key-alias androiddebugkey \
+            --key-pass pass:android --min-sdk-version 24 --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled false \
+            build/PolvoYChatarra_compatible.apk
+          "$BT/apksigner" verify --min-sdk-version 24 --verbose build/PolvoYChatarra_compatible.apk | head -5
           (cd build/win && zip -q ../PolvoYChatarra_Windows.zip *)
           # ficha de la versión en una descarga normal (la API de GitHub solo deja 60 consultas por hora a cada wifi)
           B="https://github.com/${{ github.repository }}/releases/download/latest"
@@ -99,6 +113,7 @@ jobs:
             firma: ${{ env.FIRMA }}
           files: |
             build/PolvoYChatarra.apk
+            build/PolvoYChatarra_compatible.apk
             build/PolvoYChatarra_Windows.zip
             build/polvo.pck
             build/version.json
