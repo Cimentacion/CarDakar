@@ -1212,9 +1212,10 @@ func _physics_process(dt: float) -> void:
 					var kq := int(cq.avance / 25.0) * 25
 					parados[kq] = int(parados.get(kq, 0)) + 1
 			for cq: CocheSim in coches:
-				if absf(cq.vf) < 2.0 and tiempo > 40.0 and not terreno.ruta.ciudad.is_empty():
-					var mm := float(terreno.ruta.ciudad["a0"]) + 112.0
-					printerr("  QUIETO x=%.1f z=%.1f giro=%.0f volc=%.1f gas=%.1f motor=%s sem=%.1f sd=%.1f atasc=%s" % [cq.lateral, cq.avance - mm, rad_to_deg(wrapf(cq.yaw - terreno.ruta.rumbo(mm), -PI, PI)), cq.volcado_t, cq.gas, cq.motor_on, cq.semi, Ciudad.pared(cq.lateral, cq.avance - mm).x, cq.atascado()])
+				if absf(cq.vf) < 2.0 and tiempo > 40.0 and not (terreno.ruta.ciudad.is_empty() and terreno.ruta.gruta.is_empty()):
+					var en_g := terreno.ruta.ciudad.is_empty()
+					var mm := float(terreno.ruta.gruta["a0"]) + 90.0 if en_g else float(terreno.ruta.ciudad["a0"]) + 112.0
+					printerr("  QUIETO x=%.1f z=%.1f giro=%.0f volc=%.1f gas=%.1f motor=%s sem=%.1f sd=%.1f atasc=%s" % [cq.lateral, cq.avance - mm, rad_to_deg(wrapf(cq.yaw - terreno.ruta.rumbo(mm), -PI, PI)), cq.volcado_t, cq.gas, cq.motor_on, cq.semi, (Gruta.pared(cq.lateral, cq.avance - mm) if en_g else Ciudad.pared(cq.lateral, cq.avance - mm)).x, cq.atascado()])
 			avs.sort()
 			printerr("PELOTON t=%.0f min=%d q25=%d med=%d q75=%d max=%d parados=%s" % [tiempo, avs[0], avs[avs.size() / 4], avs[avs.size() / 2], avs[avs.size() * 3 / 4], avs[-1], parados])
 		printerr("TRAZA t=%.1f v=%.1f alto=%.2f elev=%.2f y.y=%.2f volc=%.1f vueltas=%d comb=%.1f/%.0f av=%.0f puesto=%d reb=%.1f coh=%s zona=%d %s" % [tiempo, tz.vf, tz.pos.y - terreno.altura(tz.pos.x, tz.pos.z), tz.elev, tz.base.y.y, tz.volcado_t, tz.vueltas_dadas, tz.combustible, tz.st["deposito"], tz.avance, tz.puesto, tz.rebobina_t, tz.cohete_on, tz._suelo_tipo, tz.aviso])
@@ -1518,13 +1519,15 @@ func _rail_valle() -> void:
 
 var _t_chispa := 0.0
 const Ciudad := preload("res://scripts/Ciudad.gd")
+const Gruta := preload("res://scripts/Gruta.gd")
 
 
-## Casas, murallas, pilares y bordes del submundo: no se atraviesan ni saltando ni a 500 km/h
+## Casas, murallas, pilares, bordes del submundo y paredes de la gruta: no se atraviesan ni saltando ni a 500 km/h
 func _muros_ciudad() -> void:
 	for tr: Dictionary in terreno.tramos.lista:
-		if int(tr["tipo"]) != Tramos.CIUDAD:
+		if not int(tr["tipo"]) in [Tramos.CIUDAD, Tramos.CUEVA]:
 			continue
+		var G = Ciudad if int(tr["tipo"]) == Tramos.CIUDAD else Gruta
 		var a0 := float(tr["a0"])
 		var a1 := float(tr["a1"])
 		var o: Vector2 = tr["o"]
@@ -1534,9 +1537,9 @@ func _muros_ciudad() -> void:
 			if c.remoto or c.avance < a0 or c.avance > a1 or c.rebobina_t > 0.0:
 				continue
 			var zt := c.avance - float(tr["M"])
-			if zt > Ciudad.Z_CAT and zt < Ciudad.Z_BOCA:
+			if zt > float(Ciudad.Z_CAT if G == Ciudad else 0.0) and zt < float(G.Z_BOCA):
 				# techo: ni los robots con cohete lo atraviesan
-				var tope := terreno.altura(c.pos.x, c.pos.z) + maxf(0.3, Ciudad.techo(zt) - c.alto_total - c.elev)
+				var tope := terreno.altura(c.pos.x, c.pos.z) + maxf(0.3, float(G.techo(zt)) - c.alto_total - c.elev)
 				if c.pos.y > tope:
 					c.pos.y = tope
 					c.vel.y = minf(c.vel.y, 0.0)
@@ -1544,7 +1547,7 @@ func _muros_ciudad() -> void:
 				var q := Vector2(c.pos.x, c.pos.z) - o
 				var x := q.dot(ex)
 				var z := q.dot(ez)
-				var s := Ciudad.pared(x, z)
+				var s: Vector3 = G.pared(x, z)
 				if s.x < -7.0 or (s.y == 0.0 and s.z == 0.0):
 					break
 				var n := (ex * -s.y + ez * -s.z)
@@ -1557,7 +1560,7 @@ func _muros_ciudad() -> void:
 					break
 				if s.x > 7.0:
 					# metido en una pared (no debería pasar): vuelve a la calle
-					var xl := Ciudad.carril(Ciudad.camino_de(x), z)
+					var xl: float = G.carril(G.camino_de(x), z)
 					var p := o + ex * xl + ez * z
 					c.pos = Vector3(p.x, terreno.altura(p.x, p.y) + 0.5, p.y)
 					c.vel = Vector3.ZERO
@@ -1578,7 +1581,7 @@ func _muros_ciudad() -> void:
 					var a_lo_largo := c.vel.x * t.x + c.vel.z * t.y
 					if absf(a_lo_largo) < 2.0:
 						# de morro contra la pared: se va girando hacia donde sigue la calle
-						var hacia := Vector2(Ciudad.carril(Ciudad.camino_de(c.ia_carril if not c.es_jugador else x), z + 14.0) - x, 14.0)
+						var hacia := Vector2(float(G.carril(G.camino_de(c.ia_carril if not c.es_jugador else x), z + 14.0)) - x, 14.0)
 						if t.dot(ex * hacia.x + ez * hacia.y) < 0.0:
 							t = -t
 						if c.gas > 0.1 and c.vf > -0.5:
@@ -2137,19 +2140,23 @@ var _polvo_coches := Color.WHITE
 
 func _luz_cueva(dt: float) -> void:
 	var repartidos := false          # en pantalla partida, unos bajo techo y otros en la calle: manda la luz de fuera
+	var bajo := {}
 	for tc: Dictionary in terreno.tramos.lista:
-		if int(tc["tipo"]) == Tramos.CIUDAD:
+		if int(tc["tipo"]) in [Tramos.CIUDAD, Tramos.CUEVA]:
+			var G = Ciudad if int(tc["tipo"]) == Tramos.CIUDAD else Gruta
 			var zmin := INF
 			var zmax := -INF
 			for c: CocheSim in jugadores_coches:
 				if not c.remoto:
 					zmin = minf(zmin, c.avance - float(tc["M"]))
 					zmax = maxf(zmax, c.avance - float(tc["M"]))
-					if not Ciudad.bajo_techo(c.avance - float(tc["M"]), c.lateral):
-						repartidos = true
-			Ciudad.ver(tc, zmin, zmax)
-			if zmax > 0.0 and zmin < Ciudad.LARGO:
+					if bool(G.bajo_techo(c.avance - float(tc["M"]), c.lateral)):
+						bajo[c] = true
+			G.ver(tc, zmin, zmax)
+			if G == Ciudad and zmax > 0.0 and zmin < Ciudad.LARGO:
 				Ciudad.paso(tiempo)
+	for c: CocheSim in jugadores_coches:
+		repartidos = repartidos or (not c.remoto and not bajo.has(c))
 	var dentro := 0.0
 	var calido := 0.0
 	var vv := 0.0
@@ -2178,18 +2185,24 @@ func _luz_cueva(dt: float) -> void:
 						dentro = 1.0
 						calido = 1.0
 						clima.luz_ciudad = 1.0
+						clima.niebla_dentro = Color(0.22, 0.14, 0.07)
 						clima.color_ciudad = Color(1.0, 0.84, 0.68).lerp(Color(1.0, 0.62, 0.44), smoothstep(600.0, 740.0, zc))
+			if int(tq2["tipo"]) == Tramos.CUEVA:
+				var zg := c.avance - float(tq2["M"])
+				if zg > -400.0 and zg < 40.0:
+					desp = maxf(desp, 0.7)
+				if zg > 0.0 and zg < Gruta.LARGO and not repartidos and Gruta.bajo_techo(zg, c.lateral):
+					dentro = 1.0
+					calido = 1.0
+					clima.luz_ciudad = 1.0
+					clima.color_ciudad = Gruta.luz(zg)
+					clima.niebla_dentro = Gruta.luz(zg) * Color(0.10, 0.12, 0.26)
 		clima.despeje = move_toward(clima.despeje, desp, dt * 0.5)
 		if tm.b_tipo == Tramos.OASIS:
 			var tq := tm.b_tr
 			if tm.b_a > float(tq["A0"]) - 2.0 and tm.b_a < float(tq["A1"]) + 2.0 and tm.b_l > float(tq["borde_-1"]) - 1.0 and tm.b_l < float(tq["borde_1"]) + 1.0:
 				dentro = 1.0
 				calido = 1.0
-		if tm.b_tipo == Tramos.CUEVA:
-			var tr := tm.b_tr
-			var f: float = tr["f"]
-			if tm.b_a > float(tr["a0"]) + f - 6.0 and tm.b_a < float(tr["a1"]) - f + 6.0 and absf(tm.b_l) < float(tr["ancho"]) * 0.5 + 7.0:
-				dentro = 1.0
 		break
 	clima.interior = move_toward(clima.interior, dentro, dt * 1.5)
 	# dentro de la catedral hay luz aunque fuera sea de noche: los coches se ven igual
@@ -2203,6 +2216,7 @@ func _luz_cueva(dt: float) -> void:
 	elif clima.interior < 0.01:
 		clima.luz_ciudad = 0.0
 		clima.color_ciudad = Color(1.0, 0.7, 0.42)
+		clima.niebla_dentro = Color(0.22, 0.14, 0.07)
 
 
 ## Cuántos rivales se pintan con cada malla y sus triángulos (TODO-TESTEO, con PYC_PERF)
@@ -2371,7 +2385,7 @@ func _process_real(dt: float) -> void:
 			ms.set_shader_parameter("sol", Vector3(0.08, 1, 0.05) if dentro else clima.sol.global_basis.z.normalized())
 			ms.set_shader_parameter("tinte", Vector3(0.05, 0.03, 0.03) if dentro else Vector3(clima.color_sombra.r, clima.color_sombra.g, clima.color_sombra.b))
 			ms.set_shader_parameter("sube", 0.14 if dentro else 0.03)      # el suelo de la cantera va algo por encima del terreno
-		(_sombras.material_override as ShaderMaterial).set_shader_parameter("fuerza", (0.8 if dentro else clima.fuerza_sombra) * (1.0 - 0.75 * clampf(clima.polvo, 0.0, 1.0)))
+		(_sombras.material_override as ShaderMaterial).set_shader_parameter("fuerza", ((0.8 if clima.niebla_dentro.r > clima.niebla_dentro.b else 0.55) if dentro else clima.fuerza_sombra) * (1.0 - 0.75 * clampf(clima.polvo, 0.0, 1.0)))
 		if not clima.sol.shadow_enabled or dentro:
 			for c: CocheSim in jugadores_coches:
 				_poner_sombra(c, c.transformacion(), (visuales[c.jugador]["nodo"] as Node3D).get_meta("info"))

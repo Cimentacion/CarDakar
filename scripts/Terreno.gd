@@ -9,6 +9,7 @@ const Hitos := preload("res://scripts/Hitos.gd")
 const Ambiente := preload("res://scripts/Ambiente.gd")
 const Valle := preload("res://scripts/Valle.gd")
 const Ciudad := preload("res://scripts/Ciudad.gd")
+const Gruta := preload("res://scripts/Gruta.gd")
 const TAM_TROZO := 64.0
 const RADIO := 470.0
 const RADIO_LOD := 230.0
@@ -179,7 +180,11 @@ func muestra(x: float, z: float) -> Vector4:
 			# adoquín y losas: agarre bueno y un traqueteo leve
 			rug = lerpf(rug, 0.09, w)
 			mu = lerpf(mu, 1.12, w)
-		if (tramos.b_tipo == Tramos.RIO or tramos.b_tipo == Tramos.CUEVA or tramos.b_tipo == Tramos.PANTANO) and h < Tramos.NIVEL_AGUA:
+		if tramos.b_tipo == Tramos.CUEVA:
+			# losas de piedra mojada: agarre normal y traqueteo leve
+			rug = lerpf(rug, 0.12, w)
+			mu = lerpf(mu, 1.06, w)
+		if (tramos.b_tipo == Tramos.RIO or tramos.b_tipo == Tramos.PANTANO) and h < Tramos.NIVEL_AGUA:
 			s = 0.8
 			mu = 0.75
 			rug = 0.2
@@ -476,17 +481,25 @@ func _obras_valle(focos: Array) -> void:
 var _ciudades: Array = []
 
 
-## Va colocando la ciudad (primero lo de fuera, luego la catedral por dentro y el submundo) según se van leyendo los modelos
+func _tr_de(tipo: int) -> Dictionary:
+	for c: Dictionary in _ciudades:
+		if int(c["tr"]["tipo"]) == tipo:
+			return c["tr"]
+	return {}
+
+
+## Va colocando la ciudad o la gruta (primero lo de fuera, luego la catedral por dentro y el submundo) según se van leyendo los modelos
 func _obras_ciudad(focos: Array, todo := false) -> void:
 	for c: Dictionary in _ciudades:
 		var cola: Array = c["cola"]
+		var G = c["mod"]          # Ciudad o Gruta: se cargan igual
 		if cola.is_empty() and not (c["faltan"] as Array).is_empty():
 			var cerca := todo
 			for f: Vector3 in focos:
 				var av := tramos.rc(f.x, f.z).x
 				cerca = cerca or (av > float(c["tr"]["a0"]) - 900.0 and av < float(c["tr"]["a1"]) + 200.0)
-			if cerca and (todo or Ciudad.lista(c["faltan"][0])):
-				cola.append_array(Ciudad.obras(self, c["tr"], (c["faltan"] as Array).pop_front(), calidad_baja))
+			if cerca and (todo or bool(G.lista(c["faltan"][0]))):
+				cola.append_array(G.obras(self, c["tr"], (c["faltan"] as Array).pop_front(), calidad_baja))
 		for _k in (cola.size() if todo else mini(2, cola.size())):
 			(cola.pop_front() as Callable).call()
 
@@ -649,7 +662,7 @@ func _trozo(k: Vector2i, lod: int) -> Node3D:
 				elif tp == Tramos.ACANTILADO:
 					c_roca = Color(0.64, 0.42, 0.27)
 				elif tp == Tramos.CUEVA:
-					c_roca = Color(0.3, 0.31, 0.36).lerp(Color(0.2, 0.24, 0.32), clampf(h / 25.0, 0.0, 1.0))
+					c_roca = Color(0.62, 0.45, 0.33)
 				elif tp == Tramos.CRATER:
 					c_roca = Color(0.42, 0.34, 0.3)
 				elif tp == Tramos.SALTOS:
@@ -671,15 +684,18 @@ func _trozo(k: Vector2i, lod: int) -> Node3D:
 					c_horm = Color(0.24, 0.24, 0.25) * (1.0 + j1 * 0.1)
 				c = c.lerp(c_horm, pw)
 			if tp == Tramos.CIUDAD and pw > 0.0:
-				var zc := tramos.rc(x, z).x - float(_ciudades[0]["tr"]["M"]) if not _ciudades.is_empty() else -99.0
+				var zc := tramos.rc(x, z).x - float(_tr_de(Tramos.CIUDAD).get("M", 0.0))
 				if zc > 2.0 and zc < 642.0 and absf(lats[kk]) < 150.0:
 					c = c.lerp(Color(0.24, 0.19, 0.14) * (1.0 + j1 * 0.1), pw)          # tierra de los patios
 				if zc > 600.0 and zc < 1212.0 and h < 9.0 and absf(lats[kk]) < 112.0:
 					c = Color(0.11, 0.045, 0.035) * (1.0 + j1 * 0.2)          # roca quemada junto a la lava
 					roca = 0.0
 			if tp == Tramos.CUEVA and pw > 0.0:
-				# suelo de la galería: arena gris húmeda
-				c = c.lerp(Color(0.36, 0.34, 0.33) * (1.0 + j1 * 0.08), pw * (1.0 - roca) * 0.85)
+				# bajo la montaña, piedra a oscuras (casi todo lo tapa el modelo)
+				var zg := tramos.rc(x, z).x - float(_tr_de(Tramos.CUEVA).get("M", 0.0))
+				if Gruta.bajo_techo(zg, lats[kk]):
+					c = Color(0.045, 0.05, 0.085) * (1.0 + j1 * 0.2)
+					roca = 0.0
 			if tp == Tramos.RIO and pw > 0.0:
 				var humedo := (1.0 - smoothstep(Tramos.NIVEL_AGUA - 0.3, Tramos.NIVEL_AGUA + 1.2, h)) * pw
 				c = c.lerp(Color(0.42, 0.34, 0.24), humedo * 0.8)
@@ -756,7 +772,7 @@ func _props(raiz: Node3D, k: Vector2i, x0: float, z0: float) -> void:
 	var cz := zonas(x0 + 32.0, z0 + 32.0)
 	var bt := tramos.b_tipo
 	var bw := tramos.b_peso
-	if bt == Tramos.VALLE and bw > 0.3 or bt == Tramos.CIUDAD and bw > 0.5:
+	if bt == Tramos.VALLE and bw > 0.3 or (bt == Tramos.CIUDAD or bt == Tramos.CUEVA) and bw > 0.5:
 		return
 	var n_rocas := int(cz.y * 12.0 + cz.x * 2.0)
 	var n_matas := int(cz.x * 5.0 + cz.z * 2.0)
@@ -1205,8 +1221,6 @@ func _construir_tramos() -> void:
 				_construir_rio(tr)
 			Tramos.ACANTILADO:
 				_construir_puente(tr)
-			Tramos.CUEVA:
-				_construir_cueva(tr)
 			Tramos.PANTANO:
 				_construir_rio(tr)
 			Tramos.SALTOS:
@@ -1230,9 +1244,10 @@ func _construir_tramos() -> void:
 				_valles.append({"tr": tr, "obras": null})
 			Tramos.FABRICAS:
 				_construir_fabricas(tr)
-			Tramos.CIUDAD:
-				Ciudad.pedir()
-				_ciudades.append({"tr": tr, "faltan": Ciudad.PARTES.duplicate(), "cola": []})
+			Tramos.CIUDAD, Tramos.CUEVA:
+				var G = Ciudad if int(tr["tipo"]) == Tramos.CIUDAD else Gruta
+				G.pedir()
+				_ciudades.append({"tr": tr, "mod": G, "faltan": (G.PARTES as Array).duplicate(), "cola": []})
 				if float(tr["a0"]) < 700.0:
 					_obras_ciudad([Vector3.ZERO], true)          # se ve desde la salida: la muralla tiene que estar ya
 	es_tramo = false
@@ -1691,139 +1706,6 @@ func _pincho(s: SurfaceTool, base: Vector3, punta: Vector3, r: float, col: Color
 	var mitad := base.lerp(punta, 0.55)
 	ModeloCoche._tubo(s, base, mitad, r, r * 0.55, col)
 	ModeloCoche._tubo(s, mitad, punta, r * 0.55, 0.02, col * 1.08)
-
-
-## Túnel natural: un tubo de roca irregular de pared a pared, con boca abocinada que se mete en la montaña
-func _construir_cueva(tr: Dictionary) -> void:
-	var r := RandomNumberGenerator.new()
-	r.seed = int(float(tr["a0"])) * 13 + semilla
-	var f: float = tr["f"]
-	var p0: float = float(tr["a0"]) + f
-	var p1: float = float(tr["a1"]) - f
-	var media: float = tr["ancho"] * 0.5
-	var W := media + 5.0
-	var H := 15.0
-	var suelo := 0.3
-	var nz := FastNoiseLite.new()
-	nz.seed = semilla + 77
-	nz.frequency = 0.09
-	nz.fractal_octaves = 3
-	var tono := Color(0.62, 0.6, 0.62)
-	var s := SurfaceTool.new()
-	s.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var S := 26
-	var prev: Array = []
-	var a := p0 - 8.0
-	while a <= p1 + 8.1:
-		var abre := 1.0 + 0.75 * smoothstep(p0 + 4.0, p0 - 8.0, a) + 0.75 * smoothstep(p1 - 4.0, p1 + 8.0, a)
-		var c0 := ruta.punto(a, 0.0)
-		var centro := Vector3(c0.x, suelo + H * 0.35, c0.y)
-		var fila: Array = []
-		for k in S + 1:
-			var th := PI * float(k) / S
-			var l := cos(th) * W * abre
-			var y := suelo - 0.8 + sin(th) * H * (0.6 + 0.4 * abre)
-			var q := ruta.punto(a, l)
-			var p := Vector3(q.x, y, q.y)
-			var n := (p - centro).normalized()
-			var d := absf(nz.get_noise_3d(p.x, p.y, p.z)) * 3.2 + nz.get_noise_3d(p.x * 3.0, p.y * 3.0, p.z * 3.0) * 0.5
-			if k == 0 or k == S:
-				d = 0.4
-			fila.append(p + n * d)
-		if not prev.is_empty():
-			for k in S:
-				var pa: Vector3 = prev[k]
-				var pb: Vector3 = prev[k + 1]
-				var pc: Vector3 = fila[k + 1]
-				var pd: Vector3 = fila[k]
-				var cm := (pa + pc) * 0.5
-				var oscuro := clampf(0.55 + nz.get_noise_3d(cm.x * 0.7, cm.y * 0.7, cm.z * 0.7) * 0.6, 0.3, 1.1)
-				ModeloCoche._quad(s, pa, pb, pc, pd, tono * oscuro, cm + (cm - centro).normalized() * 4.0)
-		prev = fila
-		a += 3.0
-	_malla(s, _mat_tex("roca_cueva", 9.0, 0.55), false)
-	# estalactitas del techo, estalagmitas junto a las paredes, rocas sueltas y charcos
-	var sp := SurfaceTool.new()
-	sp.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var a2 := p0 + 3.0
-	while a2 < p1 - 3.0:
-		for _k in 4:
-			var u2 := r.randf_range(-0.8, 0.8)
-			var q2 := ruta.punto(a2 + r.randf_range(-2.0, 2.0), u2 * W * 0.8)
-			var y2 := suelo - 0.8 + sqrt(maxf(0.0, 1.0 - u2 * u2 * 0.64)) * H * 0.92
-			var largo := r.randf_range(1.0, 4.0) * (1.0 - absf(u2) * 0.4)
-			_pincho(sp, Vector3(q2.x, y2 + 0.8, q2.y), Vector3(q2.x, y2 - largo, q2.y), r.randf_range(0.25, 0.6), tono * r.randf_range(0.7, 1.0))
-		for lado in [-1.0, 1.0]:
-			if r.randf() < 0.6:
-				var q3 := ruta.punto(a2 + r.randf_range(-2.0, 2.0), lado * r.randf_range(media + 0.5, media + 2.0))
-				_pincho(sp, Vector3(q3.x, suelo - 0.2, q3.y), Vector3(q3.x, suelo + r.randf_range(1.0, 3.5), q3.y), r.randf_range(0.35, 0.8), tono * r.randf_range(0.75, 1.0))
-			if r.randf() < 0.3:
-				var q4 := ruta.punto(a2, lado * r.randf_range(media - 3.0, media + 1.0))
-				var tam := r.randf_range(0.8, 2.0)
-				ModeloCoche.bloque(sp, Vector3(q4.x, suelo + tam * 0.3, q4.y), Vector3(tam, tam * 0.7, tam * 1.2), tono * 0.8, tam * 0.25, tam * 0.25, tam * 0.25)
-		a2 += r.randf_range(4.0, 7.0)
-	_malla(sp, _mat_tex("roca_cueva", 6.0, 0.5), false)
-	# racimos de cristales azules y morados (brillan solos) y unas pocas luces
-	var sc := SurfaceTool.new()
-	sc.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var a3 := p0 + 6.0
-	var n_luz := 0
-	while a3 < p1 - 4.0:
-		var lado2 := 1.0 if r.randf() < 0.5 else -1.0
-		var u3 := r.randf_range(0.82, 0.95) * lado2
-		var q5 := ruta.punto(a3, u3 * W)
-		var y5 := suelo + r.randf_range(0.0, 3.5)
-		var col_c := Color(0.3, 0.75, 1.0).lerp(Color(0.65, 0.35, 1.0), r.randf())
-		var base5 := Vector3(q5.x, y5, q5.y)
-		var c5 := ruta.punto(a3, 0.0)
-		var hacia := (Vector3(c5.x, y5 + 2.0, c5.y) - base5).normalized()
-		for _j in r.randi_range(3, 6):
-			var dir := (hacia + Vector3(r.randf_range(-0.5, 0.5), r.randf_range(0.2, 0.9), r.randf_range(-0.5, 0.5))).normalized()
-			var lc2 := r.randf_range(0.6, 1.8)
-			var rc := r.randf_range(0.12, 0.25)
-			var b2 := base5 + Vector3(r.randf_range(-0.4, 0.4), 0, r.randf_range(-0.4, 0.4))
-			ModeloCoche._tubo(sc, b2, b2 + dir * lc2 * 0.75, rc, rc, col_c)
-			ModeloCoche._tubo(sc, b2 + dir * lc2 * 0.75, b2 + dir * lc2, rc, 0.01, col_c * 1.2)
-		if n_luz < 6 and fmod(a3 - p0, 70.0) < 11.0 and not Datos.graficos_bajos:
-			var luz := OmniLight3D.new()
-			luz.light_color = col_c
-			luz.omni_range = 24.0
-			luz.light_energy = 1.6
-			luz.shadow_enabled = false
-			luz.position = base5 + hacia * 2.0
-			add_child(luz)
-			n_luz += 1
-		a3 += r.randf_range(6.0, 12.0)
-	var mt := StandardMaterial3D.new()
-	mt.vertex_color_use_as_albedo = true
-	mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_malla(sc, mt, false)
-	# fila de rocas y derrubios a lo largo de la junta suelo-pared, a los dos lados, de boca a boca
-	var sj := SurfaceTool.new()
-	sj.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for lado in [-1.0, 1.0]:
-		var aj := p0 - 6.0
-		while aj < p1 + 6.0:
-			var tam3 := r.randf_range(1.4, 3.2)
-			var qj := ruta.punto(aj, lado * (W - r.randf_range(0.6, 2.2)))
-			ModeloCoche.bloque(sj, Vector3(qj.x, suelo + tam3 * 0.15, qj.y), Vector3(tam3 * 1.3, tam3 * 0.7, tam3 * 1.5), tono * r.randf_range(0.6, 0.85), tam3 * 0.3, tam3 * 0.3, tam3 * 0.35)
-			if r.randf() < 0.5:
-				var qk := ruta.punto(aj + r.randf_range(-1.0, 1.0), lado * (W - r.randf_range(2.0, 3.5)))
-				var t4 := r.randf_range(0.5, 1.1)
-				ModeloCoche.bloque(sj, Vector3(qk.x, suelo + t4 * 0.25, qk.y), Vector3(t4, t4 * 0.6, t4 * 1.2), tono * 0.7, t4 * 0.25, t4 * 0.25, t4 * 0.25)
-			aj += r.randf_range(1.6, 2.8)
-	_malla(sj, _mat_tex("roca_cueva", 5.0, 0.6), false)
-	# rocas caídas a los lados de cada boca
-	var sr := SurfaceTool.new()
-	sr.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for pb in [p0, p1]:
-		var dir2 := -1.0 if pb == p0 else 1.0
-		for _k in 7:
-			var lr := (1.0 if r.randf() < 0.5 else -1.0) * r.randf_range(media + 3.0, media + 18.0)
-			var tam2 := r.randf_range(1.5, 4.0)
-			var qr := ruta.punto(pb + dir2 * r.randf_range(8.0, 22.0), lr)
-			ModeloCoche.bloque(sr, Vector3(qr.x, altura(qr.x, qr.y) + tam2 * 0.3, qr.y), Vector3(tam2, tam2 * 0.75, tam2 * 1.1), Color(0.85, 0.75, 0.68), tam2 * 0.25, tam2 * 0.25, tam2 * 0.25)
-	_malla(sr, _mat_tex("roca", 6.0))
 
 
 ## Árbol de palmera: tronco curvado en tramos y hojas colgando

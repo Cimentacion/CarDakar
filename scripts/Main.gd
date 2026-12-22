@@ -1633,10 +1633,11 @@ func _camaras(dt: float) -> void:
 		cp2 += Vector3(c.vel.x, 0, c.vel.z) * dt * lerpf(0.5, 0.94, smoothstep(6.0, 40.0, vk))
 		cp2 = cp2.lerp(deseada, 1.0 - exp(-4.0 * dt))
 		var tr_c := carrera.terreno.tramos.tramo_en(c.avance)
-		if not tr_c.is_empty() and int(tr_c["tipo"]) == Tramos.CIUDAD and _test_cam.is_empty():
-			cp2 = Tramos.Ciudad.corrige_camara(tr_c, cp2)
+		if not tr_c.is_empty() and int(tr_c["tipo"]) in [Tramos.CIUDAD, Tramos.CUEVA] and _test_cam.is_empty():
+			var G = Tramos.Ciudad if int(tr_c["tipo"]) == Tramos.CIUDAD else Tramos.Gruta
+			cp2 = G.corrige_camara(tr_c, cp2)
 			# y que no salga por el techo
-			cp2.y = minf(cp2.y, carrera.terreno.altura(cp2.x, cp2.z) + Tramos.Ciudad.techo(c.avance - float(tr_c["M"])) - 0.8)
+			cp2.y = minf(cp2.y, carrera.terreno.altura(cp2.x, cp2.z) + float(G.techo(c.avance - float(tr_c["M"]))) - 0.8)
 		var suelo := carrera.terreno.altura(cp2.x, cp2.z) + 1.4
 		cp2.y = maxf(cp2.y, suelo)
 		v["cam_pos"] = cp2

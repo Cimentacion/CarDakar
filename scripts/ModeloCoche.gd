@@ -511,7 +511,8 @@ static func malla_rueda_tipo(tipo: String, lados := 16) -> ArrayMesh:
 					var a := TAU * i / 12.0
 					M.co(s, Vector3(lado * 0.52, cos(a) * 0.8, sin(a) * 0.8), Vector3(0.02, 0, 0), Vector3(0, cos(a), sin(a)) * 0.03, Vector3(0, -sin(a), cos(a)) * 0.19, M.C_CROMO)
 	var m: ArrayMesh = s.malla()
-	m.surface_set_material(0, material_rueda())
+	if m.get_surface_count() > 0:
+		m.surface_set_material(0, material_rueda())
 	_ruedas_tipo[tipo] = m
 	return m
 

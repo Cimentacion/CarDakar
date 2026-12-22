@@ -7,11 +7,12 @@ extends RefCounted
 enum { NINGUNO, MEGADUNAS, ACANTILADO, MONTANAS, DESFILADERO, RIO, CUEVA, CRATER, SALTOS, PANTANO, CORNISA, FABRICAS,
 	AERODROMO, GASOLINERA, VIA_TREN, OASIS, EOLICO, TORMENTA, VALLE, CIUDAD }
 const Ciudad := preload("res://scripts/Ciudad.gd")
-const NOMBRES := ["", "DUNAS GIGANTES", "ACANTILADO", "MONTAÑAS", "DESFILADERO", "RÍO VERDE", "CUEVAS", "CRÁTER", "ZONA DE SALTOS", "PANTANO",
+const Gruta := preload("res://scripts/Gruta.gd")
+const NOMBRES := ["", "DUNAS GIGANTES", "ACANTILADO", "MONTAÑAS", "DESFILADERO", "RÍO VERDE", "GRUTA DE CRISTAL", "CRÁTER", "ZONA DE SALTOS", "PANTANO",
 	"CORNISA DEL PRECIPICIO", "FÁBRICAS ABANDONADAS", "AERÓDROMO ABANDONADO", "GASOLINERA", "PASO A NIVEL", "CANTERAS SUBTERRÁNEAS", "PARQUE EÓLICO",
 	"TORMENTA DE ARENA", "VALLE VERDE", "CIUDAD AMURALLADA"]
-const LARGOS := [0.0, 680.0, 430.0, 760.0, 660.0, 640.0, 640.0, 0.0, 580.0, 620.0, 720.0, 1250.0, 760.0, 380.0, 420.0, 1980.0, 720.0, 600.0, 1500.0, 1384.0]
-const FUNDIDO := [0.0, 120.0, 90.0, 170.0, 150.0, 130.0, 110.0, 160.0, 90.0, 120.0, 130.0, 90.0, 100.0, 70.0, 80.0, 100.0, 120.0, 90.0, 150.0, 45.0]
+const LARGOS := [0.0, 680.0, 430.0, 760.0, 660.0, 640.0, 1010.0, 0.0, 580.0, 620.0, 720.0, 1250.0, 760.0, 380.0, 420.0, 1980.0, 720.0, 600.0, 1500.0, 1384.0]
+const FUNDIDO := [0.0, 120.0, 90.0, 170.0, 150.0, 130.0, 45.0, 160.0, 90.0, 120.0, 130.0, 90.0, 100.0, 70.0, 80.0, 100.0, 120.0, 90.0, 150.0, 45.0]
 const VIA_V := 8.6             # medio ancho del asfalto en el valle
 const RAIL_V := 9.9            # donde van los quitamiedos
 var normal_barrera := Vector2.ZERO    # normal del último quitamiedos contra el que se ha chocado
@@ -89,9 +90,17 @@ func construir(r: Ruta, semilla: int, zonas_mapa: Array = []) -> void:
 		Ciudad.preparar(trv, r)
 		lista.append(trv)
 		fijos.append([c0 - 40.0, c0 + LARGOS[CIUDAD] + 40.0])
-		fijos.sort_custom(func(p, q): return p[0] < q[0])
+	if not r.gruta.is_empty():
+		var g0 := float(r.gruta["a0"])
+		var trg := {"tipo": CUEVA, "a0": g0, "a1": g0 + LARGOS[CUEVA], "f": FUNDIDO[CUEVA]}
+		Gruta.preparar(trg, r)
+		lista.append(trg)
+		fijos.append([g0 - 40.0, g0 + LARGOS[CUEVA] + 40.0])
+	fijos.sort_custom(func(p, q): return p[0] < q[0])
 	while a < largo - 300.0:
-		var orden: Array = zonas_mapa.duplicate() if not zonas_mapa.is_empty() else [MEGADUNAS, ACANTILADO, MONTANAS, DESFILADERO, RIO, CUEVA, SALTOS, PANTANO]
+		var orden: Array = zonas_mapa.duplicate() if not zonas_mapa.is_empty() else [MEGADUNAS, ACANTILADO, MONTANAS, DESFILADERO, RIO, SALTOS, PANTANO]
+		while orden.has(CUEVA):
+			orden.erase(CUEVA)          # la gruta la coloca la ruta, en su recta
 		for i in range(orden.size() - 1, 0, -1):
 			var j := rng.randi_range(0, i)
 			var tmp = orden[i]
@@ -99,7 +108,7 @@ func construir(r: Ruta, semilla: int, zonas_mapa: Array = []) -> void:
 			orden[j] = tmp
 		if orden[0] == ultimo:
 			orden.push_back(orden.pop_front())
-		if OS.get_environment("PYC_ZONA1") != "" and OS.get_environment("PYC_ZONA1") != "19" and lista.size() < 2:   # TODO-TESTEO
+		if OS.get_environment("PYC_ZONA1") != "" and not OS.get_environment("PYC_ZONA1") in ["19", "6"] and lista.size() < 2:   # TODO-TESTEO
 			orden.push_front(int(OS.get_environment("PYC_ZONA1")))
 		var cabe := false
 		for t: int in orden:
@@ -163,10 +172,6 @@ func _extra(tr: Dictionary, rng: RandomNumberGenerator) -> void:
 		DESFILADERO:
 			tr["alto"] = rng.randf_range(85.0, 115.0)
 			tr["ancho"] = rng.randf_range(19.0, 25.0)
-		CUEVA:
-			tr["ancho"] = rng.randf_range(28.0, 32.0)      # suelo llano del túnel
-			tr["alto"] = rng.randf_range(32.0, 40.0)       # altura de la montaña que lo tapa todo
-			tr["lado"] = 1.0 if rng.randf() < 0.5 else -1.0      # pared por la que corre el arroyo
 		CORNISA:
 			tr["lado"] = 1.0 if rng.randf() < 0.5 else -1.0     # lado del precipicio
 			tr["amp"] = rng.randf_range(18.0, 28.0)
@@ -549,24 +554,12 @@ func altura(x: float, z: float, h: float) -> float:
 			k = k
 			return lerpf(h, hv, w)
 		CUEVA:
-			# una montaña de roca que corta la ruta de lado a lado; solo se pasa por el túnel (techo en Terreno)
-			var media: float = tr["ancho"] * 0.5
-			var f: float = tr["f"]
-			var p0: float = float(tr["a0"]) + f       # boca de entrada
-			var p1: float = float(tr["a1"]) - f       # boca de salida
-			var m := smoothstep(p0 - 34.0, p0 - 4.0, a) * (1.0 - smoothstep(p1 + 4.0, p1 + 34.0, a))
-			var al := absf(l)
-			var s := smoothstep(media + 5.0, media + 12.0, al)
-			var alto: float = tr["alto"] * (0.85 + 0.3 * absf(n_monte.get_noise_2d(x * 0.6, z * 0.6)))
-			alto += n_monte2.get_noise_2d(x * 1.5, z * 1.5) * 4.0
-			var extension := 1.0 - smoothstep(170.0, 250.0, al)
-			var suelo := 0.3 + n_det.get_noise_2d(x * 0.5, z * 0.5) * 0.08
-			var base := lerpf(h, suelo, w * (1.0 - smoothstep(80.0, 260.0, al)))
-			var monte: float = s * maxf(0.0, alto) * m * extension
+			var zg := a - float(tr["M"])
+			var bajo := Gruta.bajo_techo(zg, l)
+			b_roca = 0.95 if zg > -4.0 and zg < Gruta.Z_BOCA + 4.0 and not bajo else (0.0 if absf(l) < 60.0 else 0.4)
+			b_blanda = 0.02 if zg > -6.0 and zg < Gruta.Z_BOCA + 6.0 else 0.12
 			b_rio = 99.0
-			b_roca = clampf(s * m * 1.2, 0.0, 1.0) * 0.95 + 0.05
-			b_blanda = 0.05
-			return base + monte
+			return Gruta.altura(zg, l, h)
 		CRATER:
 			# cráter de 1000 m: fondo hundido, pared interior larga (por donde va la ruta) y borde que sobresale
 			var c: Vector2 = tr["c"]
@@ -889,8 +882,6 @@ func _choca_roca(x0: float, z0: float) -> bool:
 
 
 func rio_lateral(tr: Dictionary, a: float) -> float:
-	if int(tr["tipo"]) == CUEVA:
-		return float(tr["lado"]) * float(tr["ancho"]) * 0.5 * 0.62
 	if int(tr["tipo"]) == PANTANO:
 		return 0.0
 	var k := (a - float(tr["a0"])) / (float(tr["a1"]) - float(tr["a0"]))
@@ -974,6 +965,9 @@ func carril_ia(av: float, carril: float, pw: float, vmax: float) -> float:
 	carril_preciso = false
 	# el valle se ve venir: todos a la carretera antes del embudo
 	var sig := tramo_en(av + 190.0)
+	var ya := tramo_en(av)
+	if not ya.is_empty() and (int(ya["tipo"]) == CUEVA or int(ya["tipo"]) == CIUDAD):
+		sig = ya          # hasta salir por la otra boca se sigue el camino de dentro
 	if not sig.is_empty() and int(sig["tipo"]) == VALLE:
 		carril = clampf(carril, -5.8, 5.8)
 	elif not sig.is_empty() and int(sig["tipo"]) == CIUDAD:
@@ -982,6 +976,11 @@ func carril_ia(av: float, carril: float, pw: float, vmax: float) -> float:
 		var cual := Ciudad.camino_de(carril)
 		carril_preciso = zc > -70.0 and zc < 1215.0
 		return Ciudad.carril(cual, zc) + clampf(fmod(carril * 7.31, 7.0), -3.4, 3.4) * (1.0 if zc < 440.0 or zc > 730.0 else 0.6)
+	elif not sig.is_empty() and int(sig["tipo"]) == CUEVA:
+		# a la boca de la gruta y por el camino, cada uno por su lado de las columnas
+		var zg := av - float(sig["M"])
+		carril_preciso = zg > -60.0 and zg < Gruta.Z_BOCA + 6.0
+		return Gruta.carril(Gruta.camino_de(carril), zg) + clampf(fmod(carril * 7.31, 7.4), -3.7, 3.7)
 	var tr := tramo_en(av)
 	if tr.is_empty():
 		return carril
@@ -1010,9 +1009,6 @@ func carril_ia(av: float, carril: float, pw: float, vmax: float) -> float:
 							return izq if absf(izq) < absf(der) else der
 		RIO, DESFILADERO, MONTANAS:
 			return clampf(carril, -8.0, 8.0)
-		CUEVA:
-			# por el lado seco de la galería, lejos del arroyo
-			return clampf(carril, -float(tr["ancho"]) * 0.25, float(tr["ancho"]) * 0.25) - float(tr["lado"]) * 3.0
 		CRATER, PANTANO:
 			return clampf(carril, -9.0, 9.0)
 		SALTOS:

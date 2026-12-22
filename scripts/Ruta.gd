@@ -15,6 +15,8 @@ var curvas: Array = []                # [{"avance": a, "signo": +1 derecha / -1 
 var crater: Dictionary = {}           # curva enorme por dentro de un cráter: {a0, a1, c (centro), rr (radio de la ruta)}
 var ciudad: Dictionary = {}           # recta larguísima para la ciudad amurallada: {a0}
 const LARGO_CIUDAD := 1384.0
+var gruta: Dictionary = {}            # otra recta larga para la montaña de la gruta de cristal: {a0}
+const LARGO_GRUTA := 1010.0
 const RADIO_CRATER := 400.0           # la ruta va por la pared interior de un cráter de 1000 m
 
 
@@ -29,17 +31,26 @@ func construir(semilla: int, angulo0: float) -> void:
 	var plan: Array = [[250.0, 0.0]]
 	var total := 250.0
 	var crater_en := rng.randf_range(1700.0, 4200.0) if rng.randf() < 0.7 else -1.0
-	# la ciudad va en su propia recta: en casi la mitad de las carreras, nada más salir; en otras, después del primer bioma
+	# la ciudad y la gruta van en su propia recta: unas veces nada más salir y otras después del primer bioma
 	var az := posmod(semilla * 7919 + 13, 100)
-	var ciudad_en := 0.0 if az < 42 else (rng.randf_range(850.0, 1100.0) if az < 68 else -1.0)
+	var tarde := rng.randf_range(850.0, 1100.0)
+	var ciudad_en := 0.0 if az < 32 else (tarde if az >= 60 and az < 74 else -1.0)
+	var gruta_en := 0.0 if az >= 32 and az < 60 else (tarde if az >= 74 and az < 90 else (2300.0 if az < 14 else -1.0))
 	if OS.get_environment("PYC_ZONA1") != "":   # TODO-TESTEO
 		ciudad_en = 0.0 if OS.get_environment("PYC_ZONA1") == "19" else -1.0
+		gruta_en = 0.0 if OS.get_environment("PYC_ZONA1") == "6" else -1.0
 	while total < LARGO:
 		if ciudad_en >= 0.0 and total >= ciudad_en:
 			ciudad_en = -1.0
 			ciudad = {"a0": total + 24.0}
 			plan.append([LARGO_CIUDAD + 60.0, 0.0])
 			total += LARGO_CIUDAD + 60.0
+			continue
+		if gruta_en >= 0.0 and total >= gruta_en:
+			gruta_en = -1.0
+			gruta = {"a0": total + 24.0}
+			plan.append([LARGO_GRUTA + 60.0, 0.0])
+			total += LARGO_GRUTA + 60.0
 			continue
 		if crater_en > 0.0 and total >= crater_en:
 			# el cráter: una curva de 115° con radio 400 m por dentro de su pared

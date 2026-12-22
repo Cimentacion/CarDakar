@@ -28,6 +28,7 @@ var interior := 0.0            # 0..1 dentro de la cueva (luz azul y oscura)
 var calido := 0.0             # 1 = el interior es la cantera (luz de lámparas, ámbar)
 var luz_ciudad := 0.0         # más luz sobre los coches dentro de la catedral y del submundo
 var color_ciudad := Color(1.0, 0.7, 0.42)
+var niebla_dentro := Color(0.22, 0.14, 0.07)
 var valle := 0.0              # 0..1 en el valle verde (cielo azul lavado y bruma azulada)
 var _valle_puesto := 0.0
 var _cielo_base := {}
@@ -364,7 +365,7 @@ func _process(dt: float) -> void:
 		destello = maxf(0.0, destello - dt * 5.0)
 	_aplicar_tono()
 	sol.light_energy = (_energia_sol + destello * 3.5) * (1.0 - 0.9 * interior)
-	entorno.fog_light_color = color_niebla.lerp(Color(0.8, 0.85, 1.0), destello * 0.6).lerp(Color(0.05, 0.1, 0.22).lerp(Color(0.22, 0.14, 0.07), calido), interior).lerp(Color(0.72, 0.55, 0.35) if tipo != Tipo.NOCHE else Color(0.15, 0.13, 0.13), polvo)
+	entorno.fog_light_color = color_niebla.lerp(Color(0.8, 0.85, 1.0), destello * 0.6).lerp(Color(0.05, 0.1, 0.22).lerp(niebla_dentro, calido), interior).lerp(Color(0.72, 0.55, 0.35) if tipo != Tipo.NOCHE else Color(0.15, 0.13, 0.13), polvo)
 	_poner_valle()
 	if polvo > 0.01 or despeje > 0.001 or valle > 0.001 or absf(entorno.fog_density - _densidad_base) > 0.0001:
 		entorno.fog_density = _densidad_base * (1.0 - 0.75 * despeje) * (1.0 + 0.3 * valle) + polvo * 0.035
