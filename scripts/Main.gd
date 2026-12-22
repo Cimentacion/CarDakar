@@ -163,6 +163,15 @@ func _ready() -> void:
 					rv["coche"]["niv"]["antivuelco"] = rl.randi_range(0, 4)
 					rv["coche"]["niv"]["aleron"] = rl.randi_range(0, 4)
 			for r3 in Datos.ranuras:
+				for k2 in r3["coche"]["niv"].keys():
+					if Datos.nivel_def(k2).get("sec", "") in ["CASA", "LOCURAS", "AERO"]:
+						r3["coche"]["niv"][k2] = 0
+				if OS.get_environment("PYC_MOTOR") != "":
+					r3["coche"]["motor"] = OS.get_environment("PYC_MOTOR")
+					r3["coche"]["niv"]["caja"] = 6
+					r3["coche"]["niv"]["deposito"] = 3
+				if OS.get_environment("PYC_CARRO") != "":
+					r3["coche"]["carroceria"] = OS.get_environment("PYC_CARRO")
 				for k in pl.split(","):
 					if k != "ia":
 						r3["coche"]["niv"][k] = 1
@@ -622,12 +631,14 @@ func _iniciar_carrera() -> void:
 	tactil.con_arma = false
 	tactil.con_nitro = false
 	tactil.con_gancho = false
+	tactil.con_cacharro = false
 	for c: CocheSim in carrera.jugadores_coches:
 		if not c.remoto:
 			tactil.coche_arma = c
 			tactil.con_arma = c.arma != ""
 			tactil.con_nitro = int(c.st.get("nitro_cargas", 0)) > 0
 			tactil.con_gancho = bool(c.st.get("gancho", false))
+			tactil.con_cacharro = c.cacharro != ""
 			break
 
 
@@ -954,6 +965,8 @@ func _on_red_mensaje(de: int, d: Dictionary) -> void:
 			if modo == "cliente" and carrera:
 				if d["op"] == "crear":
 					carrera.armas.crear(d["d"])
+				elif d["op"] == "quita":
+					carrera.armas.quita_visual(int(d["oid"]))
 				else:
 					carrera.armas.boom_visual(int(d["oid"]), d["p"], bool(d["g"]))
 		"golpe":

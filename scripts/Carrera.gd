@@ -57,6 +57,9 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	clima = Clima.new()
 	add_child(clima)
 	clima.configurar(tipo_clima, semilla + 5, terreno, (jugadores.size() <= 2 or rol != "local") and not Datos.graficos_bajos)
+	# los faros brillan de noche y el polvo de los coches es de la arena de este mapa
+	ModeloCoche.ambiente({Clima.Tipo.NOCHE: 1.0, Clima.Tipo.TORMENTA: 0.6, Clima.Tipo.ARENA: 0.45}.get(clima.tipo, 0.0),
+		(terreno.mapa.get("fesh", Color(0.62, 0.48, 0.32)) as Color).lerp(terreno.mapa.get("erg", Color(0.62, 0.48, 0.32)), 0.5))
 	clima.remoto = rol == "cliente"
 	armas = Armas.new()
 	armas.carrera = self
@@ -190,7 +193,7 @@ func _crear_multimesh() -> void:
 		if not grupos_ia.has(tipo):
 			grupos_ia[tipo] = {"coches": [], "cfg": c.cfg}
 		grupos_ia[tipo]["coches"].append(c)
-	var n_ruedas := 0
+	var cuantas := {}
 	for tipo in grupos_ia.keys():
 		var g: Dictionary = grupos_ia[tipo]
 		var malla := ModeloCoche.malla_ia_cfg(g["cfg"])
@@ -214,12 +217,18 @@ func _crear_multimesh() -> void:
 		add_child(mi)
 		g["mm"] = mm
 		g["mi"] = mi
-		var visibles: bool = g["info"].get("ruedas_visibles", true)
+		if g["info"].get("ruedas_visibles", true):
+			var rt := str(g["info"].get("rueda_tipo", "normal"))
+			g["rt"] = rt
+			cuantas[rt] = int(cuantas.get(rt, 0)) + g["coches"].size() * (g["info"]["ruedas"] as Array).size()
+	# todas las ruedas del mismo tipo van juntas en un MultiMesh, sea del coche que sea (menos llamadas de dibujo)
+	for rt in cuantas.keys():
 		var mmr := MultiMesh.new()
 		mmr.transform_format = MultiMesh.TRANSFORM_3D
 		mmr.use_colors = true
-		mmr.mesh = ModeloCoche.malla_rueda_tipo(str(g["info"].get("rueda_tipo", "normal")))
-		mmr.instance_count = g["coches"].size() * (g["info"]["ruedas"] as Array).size() if visibles else 0
+		mmr.mesh = ModeloCoche.malla_rueda_tipo(rt, 12)
+		mmr.instance_count = cuantas[rt]
+		mmr.visible_instance_count = 0
 		for k in mmr.instance_count:
 			mmr.set_instance_color(k, Color.WHITE)
 		var mir := MultiMeshInstance3D.new()
@@ -227,9 +236,8 @@ func _crear_multimesh() -> void:
 		mir.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mir.layers = CAPA_RIVALES
 		add_child(mir)
-		g["mm_r"] = mmr
-		g["mir"] = mir
-	# de lejos (a más de 90 m de las cámaras) cada rival se pinta con la carrocería sola, sin ruedas ni piezas
+		grupos_ruedas[rt] = {"mm": mmr, "mi": mir}
+	# de lejos cada rival se pinta con la malla sencilla de su carrocería (ruedas incluidas, sin piezas)
 	for c: CocheSim in ia:
 		var tc: String = str(c.cfg.get("carroceria", "utilitario"))
 		if not grupos_lejos.has(tc):
@@ -249,6 +257,20 @@ func _crear_multimesh() -> void:
 		var gl: Dictionary = grupos_lejos[tc]
 		(gl["mm"] as MultiMesh).instance_count = int(gl["n"])
 		(gl["mm"] as MultiMesh).visible_instance_count = 0
+	# y los que son un punto en el horizonte (a más de 130 m), todos de una vez con una caja con cristales estirada a su tamaño
+	if not ia.is_empty():
+		mm_puntos = MultiMesh.new()
+		mm_puntos.transform_format = MultiMesh.TRANSFORM_3D
+		mm_puntos.use_custom_data = true
+		mm_puntos.use_colors = true
+		mm_puntos.mesh = ModeloCoche.malla_punto()
+		mm_puntos.instance_count = ia.size()
+		mm_puntos.visible_instance_count = 0
+		mi_puntos = MultiMeshInstance3D.new()
+		mi_puntos.multimesh = mm_puntos
+		mi_puntos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi_puntos.layers = CAPA_RIVALES
+		add_child(mi_puntos)
 
 
 func _crear_visual(c: CocheSim) -> void:
@@ -381,6 +403,10 @@ var publico: Publico
 var banderas: Banderas
 var _tick := 0
 var grupos_lejos := {}
+var mm_puntos: MultiMesh
+var _max_cerca := 10 if Datos.graficos_bajos else (16 if OS.has_feature("mobile") else 22)
+var mi_puntos: MultiMeshInstance3D
+var grupos_ruedas := {}           # tipo de rueda → MultiMesh compartido por todos los rivales cercanos
 var _focos_cam: Array = []
 var _perf := OS.get_environment("PYC_PERF") != ""   # TODO-TESTEO
 var _perf_acc := 0
@@ -390,6 +416,7 @@ var _perf_choq := 0
 var _perf_n := 0
 var _log_tramo := OS.get_environment("PYC_TRAMO") != ""   # TODO-TESTEO
 var _test_recto := OS.get_environment("PYC_ATROPELLO") != ""   # TODO-TESTEO
+var _test_usa := OS.get_environment("PYC_USA").split(",", false)   # TODO-TESTEO: segundos en los que el bot pulsa CACHARRO
 var _test_gancho := OS.get_environment("PYC_GANCHO") != ""   # TODO-TESTEO
 const CAPA_RIVALES := 2
 const CAPAS_HUMANOS := 0xF << 14
@@ -459,6 +486,10 @@ func _pt(k: String, t0: int) -> int:
 
 func _physics_process(dt: float) -> void:
 	var _q := Time.get_ticks_usec()
+	if _test_usa.size() > 0 and estado == "corriendo" and not jugadores_coches.is_empty() and int(tiempo * 2.0) != int((tiempo - dt) * 2.0):   # TODO-TESTEO
+		var ct: CocheSim = jugadores_coches[0]
+		printerr("CACH t=%.1f v=%.1f y=%.1f suelo=%s presion=%.2f bate=%.2f temp=%.2f cach_t=%.1f surf=%.1f alarma=%s comb=%.2f tapado=%s kg=%d hp=%d aviso=%s" % [tiempo, ct.vf, ct.pos.y - terreno.altura(ct.pos.x, ct.pos.z), ct.en_suelo,
+			ct.presion, ct.bate, ct.temp, ct.cach_t, ct.surf_t, ct.alarma, ct.combustible, ct.tapado if ct.tapado_t > 0.0 else "-", int(ct.masa_kg()), int(ct.potencia_w() / 745.7 / 0.85), ct.aviso])
 	var corriendo := estado == "corriendo"
 	if estado == "cuenta":
 		cuenta -= dt
@@ -483,6 +514,17 @@ func _physics_process(dt: float) -> void:
 		elif dev == "bot":   # TODO-TESTEO
 			_ia_decidir(c, dt)
 			c.disparar = c.arma != ""
+			_ia_cacharro(c, dt * 4.0)
+			if _test_usa.size() > 0:
+				c.usa_cacharro = false
+				for tr in OS.get_environment("PYC_RECIBE").split(",", false):      # "efecto:segundo:extra"
+					var q := tr.split(":")
+					if absf(tiempo - float(q[1])) < dt * 0.6:
+						c.recibir(q[0], Vector3(float(q[2]) if q.size() > 2 else 0.0, 0, 0))
+				for tu in _test_usa:
+					if absf(tiempo - float(tu)) < dt * 0.6:
+						c.usa_cacharro = true
+						printerr("USA %s t=%.1f usos=%d v=%.1f" % [c.cacharro, tiempo, c.cach_usos, c.vf])
 			if _test_recto:
 				c.giro = 0.0
 				c.gas = 1.0
@@ -501,6 +543,8 @@ func _physics_process(dt: float) -> void:
 				c.usar_nitro()
 			if Entrada.pulsado(dev, "gancho"):
 				_gancho(c)
+			if Entrada.pulsado(dev, "cacharro"):
+				c.usa_cacharro = true
 	_q = _pt("entrada", _q)
 	# cada cuántos pasos se simula cada rival (los lejos de todas las cámaras, menos)
 	var focos_lod: Array = []
@@ -532,6 +576,8 @@ func _physics_process(dt: float) -> void:
 			# nitro de los rivales: en recta y a fondo, de vez en cuando
 			if c.nitro_cargas > 0 and c.gas > 0.9 and absf(c.giro) < 0.15 and randf() < dt * 0.1:
 				c.usar_nitro()
+			if c.cacharro != "":
+				_ia_cacharro(c, dt * c.cada_lod)
 		else:
 			c.gas = 0.0
 			c.freno = 1.0
@@ -556,6 +602,7 @@ func _physics_process(dt: float) -> void:
 			c.seguir_red(dt)
 		else:
 			c.calor_ext = calor
+			c.resta = _duracion - tiempo if corriendo and not demo else 99.0
 			var cada := 1 if c.es_jugador else c.cada_lod
 			c.dt_acum += dt
 			if cada == 1 or (_tick + c.id) % cada == 0:
@@ -575,6 +622,12 @@ func _physics_process(dt: float) -> void:
 				if c.rotura_t <= 0.0:
 					c.rotura_t = -1.0
 					c.romper_motor()
+			if c.suelta != "":
+				for d2: Dictionary in armas.soltar(c):
+					if armas.autoridad:
+						armas.crear(d2)
+					else:
+						pide_disparo.emit(d2)
 			if corriendo and c.arma != "":
 				var d := armas.intentar(c, dt)
 				if not d.is_empty():
@@ -589,6 +642,7 @@ func _physics_process(dt: float) -> void:
 	_q = _pt("choques", _q)
 	_arrastrar_ganchos(dt)
 	_despistes()
+	_chupar(dt)
 	_ataudes()
 	_biomas_dinamicos(dt)
 	_q = _pt("biomas", _q)
@@ -613,6 +667,7 @@ func _physics_process(dt: float) -> void:
 			for k in _pz.keys():
 				s += " %s=%.2f" % [k, _pz[k] / 120000.0]
 			printerr(s)
+			_perf_mallas()
 			_pz.clear()
 			_perf_n = 0
 
@@ -733,6 +788,25 @@ func _choques() -> void:
 								var lado := a2.izquierda() * (1.0 if randf() < 0.5 else -1.0)
 								b3.lanzar(Vector3(0, 6.0 + rel_f * 0.35, 0) + lado * rel_f * 0.4 - a2.adelante() * rel_f * 0.3,
 									Vector3(randf_range(-3, 3), randf_range(-2, 2), randf_range(-3, 3)), "¡TE HAN LEVANTADO!")
+					# colchones: el que los lleva no pierde velocidad y al otro lo manda rebotado (o sale él disparado si le dan por detrás)
+					if rel < -1.2 and (bool(c.st.get("rebota", false)) or bool(o.st.get("rebota", false))):
+						for par3 in [[c, o, n], [o, c, -n]]:
+							var a3: CocheSim = par3[0]
+							var b4: CocheSim = par3[1]
+							var nn3: Vector3 = par3[2]
+							if not bool(a3.st.get("rebota", false)):
+								continue
+							var f3 := minf(26.0, -rel)
+							if nn3.dot(a3.adelante()) > 0.35:
+								if not b4.remoto:
+									b4.vel += nn3 * f3 * 0.9
+									if f3 > 9.0 and b4.en_suelo:
+										b4.lanzar(Vector3(0, 3.0 + f3 * 0.15, 0), Vector3.ZERO, "¡BOING!")
+							elif not a3.remoto:
+								a3.vel -= nn3 * f3 * 0.9
+							if not a3.remoto:
+								a3.boing()
+						continue
 					if rel < 0.0:
 						var mc: float = c.st["masa"]
 						var mo: float = o.st["masa"]
@@ -740,8 +814,83 @@ func _choques() -> void:
 						# pala quitanieves / cuernos: empujas más de lo que te empujan
 						var pc := float(c.st.get("choque", 1.0))
 						var po := float(o.st.get("choque", 1.0))
-						c.vel -= n * imp * mo * kc * 2.0 * po / pc
-						o.vel += n * imp * mc * ko * 2.0 * pc / po
+						# (con tope: dos piezas de empujar juntas mandaban al otro a 500 km/h)
+						c.vel -= n * minf(28.0, imp * mo * kc * 2.0 * clampf(po / pc, 0.2, 4.0))
+						o.vel += n * minf(28.0, imp * mc * ko * 2.0 * clampf(pc / po, 0.2, 4.0))
+
+
+## Aspirador de gasolina: pegado detrás de otro le va sacando el combustible
+var _chupa_t := 0.0
+func _chupar(dt: float) -> void:
+	_chupa_t += dt
+	var toca := _chupa_t >= 0.5
+	if toca:
+		_chupa_t = 0.0
+	for c: CocheSim in coches:
+		if c.remoto or not bool(c.st.get("aspira", false)):
+			continue
+		if not toca:
+			continue
+		c.chupando = false
+		if c.volcado_t > 0.0 or not en_carrera():
+			continue
+		var f := c.adelante()
+		for o: CocheSim in coches:
+			if o == c or o.combustible < 0.6:
+				continue
+			var d := o.pos - c.pos
+			var l := d.length()
+			if l < 9.0 and l > 0.5 and f.dot(d / l) > 0.6:
+				if o.remoto and o.es_jugador:
+					armas._aplicar(o, "chupa", Vector3.ZERO, c.id)
+				elif not o.remoto:
+					o.recibir("chupa")
+				c.combustible = minf(float(c.st["deposito"]), c.combustible + 0.3)
+				c.chupando = true
+				if c.aviso_t <= 0.0:
+					c.avisar("CHUPANDO GASOLINA  +0,6 L/s", 0.6)
+				c._son(240.0, 0.12, 0.0)
+				break
+
+
+func en_carrera() -> bool:
+	return estado == "corriendo"
+
+
+## Cuándo usan los rivales su cacharro: con cabeza y no todo el rato
+func _ia_cacharro(c: CocheSim, dt: float) -> void:
+	match c.cacharro:
+		"olla":
+			if c.presion > 0.9 and c.en_suelo and absf(c.giro) < 0.2 and randf() < dt * 0.8:
+				c.usa_cacharro = true
+		"batidora":
+			if c.gas > 0.9 and c.temp < 0.95 and randf() < dt * 3.0:
+				c.usa_cacharro = true
+		"extintor":
+			if c.temp > 0.98 or (c.gas > 0.9 and absf(c.giro) < 0.1 and randf() < dt * 0.05):
+				c.usa_cacharro = true
+		"tostadora", "roomba":
+			if c.cach_cd <= 0.0 and randf() < dt * 0.12 and armas._objetivo(c) != null:
+				c.usa_cacharro = true
+		"microondas":
+			if c.cach_cd <= 0.0 and randf() < dt * 0.05 and _vecinos(c, 25.0, 0) >= 3:
+				c.usa_cacharro = true
+		"vater", "tendedero", "piano":
+			if c.cach_cd <= 0.0 and randf() < dt * 0.14 and _vecinos(c, 26.0, -1) >= 1:
+				c.usa_cacharro = true
+
+
+## Cuántos coches tiene cerca (lado: 0 alrededor, -1 solo detrás)
+func _vecinos(c: CocheSim, radio: float, lado: int) -> int:
+	var n := 0
+	var f := c.adelante()
+	for o: CocheSim in coches:
+		if o == c:
+			continue
+		var d := o.pos - c.pos
+		if d.length_squared() < radio * radio and (lado == 0 or f.dot(d.normalized()) < -0.7):
+			n += 1
+	return n
 
 
 # ------------------------------------------------------------------ IA
@@ -1103,6 +1252,24 @@ func _luz_cueva(dt: float) -> void:
 		clima.calido = calido
 
 
+## Cuántos rivales se pintan con cada malla y sus triángulos (TODO-TESTEO, con PYC_PERF)
+func _perf_mallas() -> void:
+	var t := [0, 0, 0, 0]
+	var nn := [0, 0, 0, 0]
+	for tipo in grupos_ia.keys():
+		var g: Dictionary = grupos_ia[tipo]
+		if (g["mi"] as MultiMeshInstance3D).visible:
+			nn[0] += 1
+			t[0] += (g["mm"] as MultiMesh).instance_count * int((g["mm"] as MultiMesh).mesh.surface_get_array_index_len(0) / 3)
+	for d in [[grupos_ruedas, 1], [grupos_lejos, 2]]:
+		for k in d[0].keys():
+			var mm: MultiMesh = d[0][k]["mm"]
+			if mm.visible_instance_count > 0:
+				nn[d[1]] += mm.visible_instance_count
+				t[d[1]] += mm.visible_instance_count * int(mm.mesh.surface_get_array_index_len(0) / 3)
+	printerr("MALLAS grupos cerca=%d (%d tri) ruedas=%d (%d) lejos=%d (%d) puntos=%d" % [nn[0], t[0], nn[1], t[1], nn[2], t[2], mm_puntos.visible_instance_count if mm_puntos else 0])
+
+
 func _process(dt: float) -> void:
 	var _qp := Time.get_ticks_usec()
 	_process_real(dt)
@@ -1112,7 +1279,23 @@ func _process(dt: float) -> void:
 
 func _process_real(dt: float) -> void:
 	_luz_cueva(dt)
-	var k_rueda := 0
+	var n_rue := {}
+	for rt in grupos_ruedas.keys():
+		n_rue[rt] = 0
+	var dl := 28.0 if Datos.graficos_bajos else 42.0      # a partir de aquí, malla sencilla
+	dl *= dl
+	# como mucho los 22 (16 en el móvil) más cercanos a cada cámara llevan la malla buena (en la parrilla están todos juntos)
+	if ia.size() > _max_cerca and not _focos_cam.is_empty():
+		var tope := 0.0
+		for f: Vector3 in _focos_cam:
+			var ds := PackedFloat32Array()
+			for c: CocheSim in ia:
+				ds.push_back(c.pos.distance_squared_to(f))
+			ds.sort()
+			tope = maxf(tope, ds[mini(_max_cerca if _focos_cam.size() <= 2 else 10, ds.size() - 1)])
+		dl = minf(dl, tope)
+	var dp := 130.0 * 130.0
+	var n_pun := 0
 	var cero := Transform3D(Basis().scaled(Vector3.ZERO), Vector3(0, -500, 0))
 	var usados := {}
 	for tc in grupos_lejos.keys():
@@ -1124,27 +1307,29 @@ func _process_real(dt: float) -> void:
 		var r: float = info["radio"]
 		var w: float = info["ancho_rueda"]
 		var b := Basis().scaled(Vector3(w, r, r))
-		var mmr: MultiMesh = g["mm_r"]
-		var con_ruedas := mmr.instance_count > 0
-		k_rueda = 0
+		var con_ruedas: bool = g.has("rt")
+		var mmr: MultiMesh = grupos_ruedas[g["rt"]]["mm"] if con_ruedas else null
+		var k_rueda: int = n_rue[g["rt"]] if con_ruedas else 0
 		var cerca_g := 0
 		for i in g["coches"].size():
 			var c: CocheSim = g["coches"][i]
 			var tr := c.transformacion()
 			tr.origin += c.vel * c.dt_acum      # se adelanta lo que ha avanzado desde su último paso: se mueve fluido aunque se simule menos
-			var lejos := not _focos_cam.is_empty()
+			var d_cam := INF if not _focos_cam.is_empty() else 0.0
 			for f: Vector3 in _focos_cam:
-				if c.pos.distance_squared_to(f) < 90.0 * 90.0:
-					lejos = false
-					break
+				d_cam = minf(d_cam, c.pos.distance_squared_to(f))
+			var lejos := d_cam >= dl
 			if lejos and not grupos_lejos.has(str(c.cfg.get("carroceria", "utilitario"))):
 				lejos = false
 			if lejos:
 				mm.set_instance_transform(i, cero)
-				if con_ruedas:
-					for p in info["ruedas"]:
-						mmr.set_instance_transform(k_rueda, cero)
-						k_rueda += 1
+				if d_cam > dp:
+					var esc := Vector3(float(info["ancho"]), float(info["techo"]), float(info["largo"]))
+					mm_puntos.set_instance_transform(n_pun, Transform3D(tr.basis * Basis().scaled(esc), tr.origin))
+					mm_puntos.set_instance_custom_data(n_pun, mm.get_instance_custom_data(i))
+					mm_puntos.set_instance_color(n_pun, Color.WHITE)
+					n_pun += 1
+					continue
 				var tc: String = str(c.cfg.get("carroceria", "utilitario"))
 				var gl: Dictionary = grupos_lejos[tc]
 				var mml: MultiMesh = gl["mm"]
@@ -1161,7 +1346,14 @@ func _process_real(dt: float) -> void:
 					mmr.set_instance_transform(k_rueda, tr * Transform3D(b, p))
 					k_rueda += 1
 		(g["mi"] as MultiMeshInstance3D).visible = cerca_g > 0
-		(g["mir"] as MultiMeshInstance3D).visible = cerca_g > 0 and con_ruedas
+		if con_ruedas:
+			n_rue[g["rt"]] = k_rueda
+	if mm_puntos:
+		mm_puntos.visible_instance_count = n_pun
+		mi_puntos.visible = n_pun > 0
+	for rt in grupos_ruedas.keys():
+		(grupos_ruedas[rt]["mm"] as MultiMesh).visible_instance_count = n_rue[rt]
+		(grupos_ruedas[rt]["mi"] as MultiMeshInstance3D).visible = int(n_rue[rt]) > 0
 	for tc in grupos_lejos.keys():
 		(grupos_lejos[tc]["mm"] as MultiMesh).visible_instance_count = int(usados[tc])
 		(grupos_lejos[tc]["mi"] as MultiMeshInstance3D).visible = int(usados[tc]) > 0

@@ -242,13 +242,16 @@ func _construir_items() -> void:
 				_items_slot(r, cfg)
 			else:
 				_items_motor(r, cfg)
-		"TRANSMISIÓN", "CHASIS", "AERO", "LOCURAS", "NITRO":
+		"TRANSMISIÓN", "CHASIS", "AERO", "LOCURAS", "NITRO", "CASA":
 			for n in Datos.niveles_de(seccion):
 				if Datos.desbloqueado(r, n) or int(cfg["niv"][n["id"]]) > 0:
 					_items.append(_item_nivel(n, cfg, dinero))
 			if seccion == "NITRO" and _items.is_empty():
 				_items.append(_item("listo", "Aún no tienes nitro", "Las botellas salen en la CHATARRERÍA: cómprala allí y aparece aquí", "",
 					func(): pass, {"puede": false, "desc": "Con nitro aparece el botón NITRO en carrera: 3 s de +20-30 % por carga."}))
+			if seccion == "CASA" and _items.is_empty():
+				_items.append(_item("tostadora", "Aún no tienes nada de casa", "En la CHATARRERÍA sale siempre al menos una: cómprala y aparece aquí", "",
+					func(): pass, {"puede": false, "desc": "Tostadoras, ollas exprés, un piano… Las que se usan en carrera tienen su botón CACHARRO (en teclado V, en mando la cruceta)."}))
 			if seccion == "LOCURAS" and _items.is_empty():
 				_items.append(_item("listo", "Aún no tienes ninguna locura", "Salen en la CHATARRERÍA: cómprala allí y aparece aquí", "",
 					func(): pass, {"puede": false, "desc": "Cada carrera llegan 4 cosas raras a la chatarrería."}))
@@ -1195,7 +1198,7 @@ func _aviso_seccion(sec: String) -> Array:
 func _icono_seccion(sec: String) -> String:
 	return str({"CARROCERÍA": "carroceria", "MOTOR": "motor", "TRANSMISIÓN": "caja", "RUEDAS": "rueda",
 		"CHASIS": "muelle", "AERO": "aleron", "GASOLINA": "garrafa", "CHATARRERÍA": "tecnico",
-		"DESGUACE": "quitar", "ARMAS": "torreta", "LOCURAS": "cohete", "NEGOCIO": "dinero"}.get(sec, "listo"))
+		"DESGUACE": "quitar", "ARMAS": "torreta", "LOCURAS": "cohete", "NEGOCIO": "dinero", "CASA": "tostadora", "NITRO": "nitro"}.get(sec, "listo"))
 
 
 func _panel(r: Rect2) -> void:
@@ -1546,8 +1549,12 @@ func _pintar_telemetria(R: Rect2, cfg: Dictionary, it: Dictionary, t: Dictionary
 	var dsc := str(it.get("desc", ""))
 	if dsc == "":
 		dsc = str(it["linea"])
-	lienzo.draw_multiline_string(_font, Vector2(ir.end.x + 10.0 * e, y + 34.0 * e), dsc, HORIZONTAL_ALIGNMENT_LEFT, w - ics - 10.0 * e, _fs(12), 2, Color(0.72, 0.78, 0.84))
-	y += ics + 10.0 * e
+	# la explicación entera (hasta 6 líneas): la gráfica de abajo se encoge lo que haga falta
+	var fs_d := _fs(12)
+	var alto_l := _font.get_height(fs_d)
+	var lin := clampi(int(ceil(_font.get_multiline_string_size(dsc, HORIZONTAL_ALIGNMENT_LEFT, w - ics - 10.0 * e, fs_d).y / alto_l - 0.1)), 1, 6)
+	lienzo.draw_multiline_string(_font, Vector2(ir.end.x + 10.0 * e, y + 34.0 * e), dsc, HORIZONTAL_ALIGNMENT_LEFT, w - ics - 10.0 * e, fs_d, lin, Color(0.78, 0.84, 0.9))
+	y += maxf(ics + 10.0 * e, 34.0 * e + (lin - 1) * alto_l + 12.0 * e)
 
 	# cuatro datos
 	var datos := [["PUNTA km/h", float(t["top_kmh"]), float(tn.get("top_kmh", 0.0)), true, 0],
@@ -1600,6 +1607,8 @@ func _pintar_telemetria(R: Rect2, cfg: Dictionary, it: Dictionary, t: Dictionary
 	_r_comprar = Rect2(x, P.end.y - 10.0 * e - alto_boton, w, alto_boton)
 	var precio: String = it["precio"]
 	var accion := ("QUITAR · " + precio.trim_prefix("quitar ")) if precio.begins_with("quitar") else str(it.get("verbo", "COMPRAR")) + " · " + precio
+	if precio in ["QUITAR", "MONTAR"]:
+		accion = precio
 	var activo: bool = it["puede"]
 	if precio == "MONTADO" or precio == "MONTADA":
 		accion = precio

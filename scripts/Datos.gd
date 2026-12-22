@@ -569,13 +569,55 @@ const NIVELES := [
 	{"id": "pack_electrico", "sec": "GASOLINA", "nombre": "Pack Eléctrico", "icono": "deposito", "max": 1, "base": 1500, "peso": 90, "ia": 0.05, "raro": true,
 		"excluye": ["pack_carbon", "pack_vapor"], "fx": {"electrico": 1.0},
 		"desc": "Baterías en vez de gasolina: pesan la mitad y duran bastante más, pero el motor sufre y se rompe antes."},
+	# ---- COSAS DE CASA (chatarrería). Las que llevan "cacharro" se usan con el botón CACHARRO y solo cabe una montada:
+	# usos = veces por carrera (-1 = las que quieras), espera = segundos entre usos
+	{"id": "tostadora", "sec": "CASA", "nombre": "Tostadora catapulta", "icono": "tostadora", "max": 1, "base": 900, "peso": 12, "ia": 0.02, "raro": true,
+		"cacharro": {"usos": -1, "espera": 4.5}, "fx": {"calor": 1.05},
+		"desc": "Botón CACHARRO: dispara dos tostadas quemadas al de delante. Al que le dan se le pegan en el parabrisas: pierde velocidad y no ve. Se vuelve a cargar sola."},
+	{"id": "olla", "sec": "CASA", "nombre": "Olla exprés", "icono": "olla", "max": 1, "base": 1100, "peso": 18, "ia": 0.02, "raro": true,
+		"cacharro": {"usos": -1, "espera": 0.5}, "fx": {"bajos": 1.0},
+		"desc": "Mientras aceleras coge presión. Botón CACHARRO: la sueltas toda y SALTAS (cuanta más presión, más alto y más lejos). Si la dejas pitando al rojo 3 segundos, revienta y a ver dónde caes."},
+	{"id": "microondas", "sec": "CASA", "nombre": "Microondas sin puerta", "icono": "microondas", "max": 1, "base": 1600, "peso": 25, "ia": 0.02, "raro": true,
+		"cacharro": {"usos": 3, "espera": 8.0}, "fx": {},
+		"desc": "Botón CACHARRO: ¡DING! Todos los motores a 30 m se apagan 2 segundos y medio. El tuyo aguanta, pero se calienta. 3 usos por carrera."},
+	{"id": "roomba", "sec": "CASA", "nombre": "Robot aspirador asesino", "icono": "roomba", "max": 1, "base": 1500, "peso": 15, "ia": 0.02, "raro": true,
+		"cacharro": {"usos": 3, "espera": 5.0}, "fx": {},
+		"desc": "Botón CACHARRO: sueltas el robot, persigue él solito al de delante y le muerde una rueda hasta reventarla. 3 robots por carrera."},
+	{"id": "vater", "sec": "CASA", "nombre": "Váter con cisterna a presión", "icono": "vater", "max": 1, "base": 1300, "peso": 40, "ia": 0.02, "raro": true,
+		"cacharro": {"usos": 5, "espera": 5.0}, "fx": {"umbral": 0.3},
+		"desc": "Botón CACHARRO: tiras de la cadena. El chorro te empuja hacia delante y deja un charco detrás donde patinan los que vienen. 5 tirones por carrera."},
+	{"id": "tendedero", "sec": "CASA", "nombre": "Tendedero de la abuela", "icono": "tendedero", "max": 1, "base": 800, "peso": 10, "ia": 0.02, "raro": true,
+		"cacharro": {"usos": 5, "espera": 3.5}, "fx": {"viento_x": 1.1},
+		"desc": "Botón CACHARRO: sueltas la colada. A los que llevas detrás les tapa el parabrisas una braga gigante y van a ciegas 3 segundos. 5 prendas por carrera."},
+	{"id": "piano", "sec": "CASA", "nombre": "Piano de pared", "icono": "piano", "max": 1, "base": 1900, "peso": 280, "ia": 0.02, "raro": true,
+		"cacharro": {"usos": 1, "espera": 1.0}, "fx": {"umbral": -0.5, "premio_x": 1.05},
+		"desc": "280 kg de piano en el techo. Botón CACHARRO: lo tiras. Rueda por la pista dando la nota y al que se lo come lo manda a volar. Y tú, 280 kg más ligero el resto de la carrera."},
+	{"id": "extintor", "sec": "CASA", "nombre": "Extintores de la comunidad", "icono": "extintor", "max": 1, "base": 750, "peso": 22, "ia": 0.02, "raro": true,
+		"cacharro": {"usos": 3, "espera": 5.0}, "fx": {},
+		"desc": "Botón CACHARRO: los vacías hacia atrás. Enfría el motor de golpe, te empuja 2 segundos como un cohete y deja una nube blanca. 3 cargas por carrera."},
+	{"id": "batidora", "sec": "CASA", "nombre": "Batidora de vaso", "icono": "batidora", "max": 1, "base": 1000, "peso": 14, "ia": 0.02, "raro": true,
+		"cacharro": {"usos": -1, "espera": 0.0}, "fx": {},
+		"desc": "¡MACHACA el botón CACHARRO! Cuanto más rápido pulses, más bate y más corre el coche (hasta +45 % de potencia). Si te pasas, el motor se calienta."},
+	{"id": "colchon_casa", "sec": "CASA", "nombre": "Colchones de matrimonio", "icono": "colchon", "max": 1, "base": 850, "peso": 45, "ia": 0.02, "raro": true,
+		"fx": {"rebota": 1.0, "blindaje": 0.35, "choque": 1.4, "cda_x": 1.08},
+		"desc": "Uno delante y otro detrás. Los choques no te hacen nada: REBOTAS. Si te dan por detrás, sales disparado hacia delante; contra las paredes, como una pelota."},
+	{"id": "tabla_planchar", "sec": "CASA", "nombre": "Tablas de planchar", "icono": "plancha", "max": 1, "base": 950, "peso": 16, "ia": 0.02, "raro": true,
+		"fx": {"surf": 1.0, "atasco_x": 0.6},
+		"desc": "Surf de dunas: cuesta abajo por la arena no frenas nada y cada bajada te da un empujón que te dura unos segundos. Busca las dunas grandes."},
+	{"id": "despertador", "sec": "CASA", "nombre": "Despertador de campanas", "icono": "despertador", "max": 1, "base": 1200, "peso": 5, "ia": 0.02, "raro": true,
+		"fx": {"despierta": 1.0},
+		"desc": "Suena cuando quedan 12 segundos: ¡RIIIIING! Hasta la meta corres con +60 % de potencia y un 12 % más de punta. Guárdate gasolina."},
+	{"id": "aspiradora", "sec": "CASA", "nombre": "Aspirador de gasolina", "icono": "aspiradora", "max": 1, "base": 1050, "peso": 18, "ia": 0.02, "raro": true,
+		"fx": {"aspira": 1.0, "rebufo": 0.15},
+		"desc": "Pégate detrás de otro (menos de 9 m) y le chupas la gasolina del depósito: la que él pierde, tú la ganas."},
 ]
 
 
 ## Suma de los efectos de todas las piezas con "fx" (mejoras de una pieza y piezas de motor)
 const FX_SUMA := ["hp", "susp", "umbral", "dep_l", "carga", "planeo", "giro", "bajos", "salto", "rebufo", "salida",
 	"regen", "fiab", "solar", "aire_giro", "luz_gasto", "luz_ancha", "carbon", "vapor", "rampa",
-	"nitro", "nitro_cargas", "vuelo", "electrico", "gancho", "vuelo_libre", "cabrestante", "dinamo", "ancla_giro", "flota_globo", "distrae", "eyectable"]
+	"nitro", "nitro_cargas", "vuelo", "electrico", "gancho", "vuelo_libre", "cabrestante", "dinamo", "ancla_giro", "flota_globo", "distrae", "eyectable",
+	"rebota", "surf", "despierta", "aspira"]
 
 
 func locuras_fx(cfg: Dictionary) -> Dictionary:
@@ -707,13 +749,13 @@ const ARMAS := [
 		"desc": "Un cohete recto hacia delante que estalla al chocar."},
 ]
 
-const SECCIONES := ["CARROCERÍA", "MOTOR", "TRANSMISIÓN", "RUEDAS", "CHASIS", "AERO", "GASOLINA", "NITRO", "LOCURAS", "CHATARRERÍA",
+const SECCIONES := ["CARROCERÍA", "MOTOR", "TRANSMISIÓN", "RUEDAS", "CHASIS", "AERO", "GASOLINA", "NITRO", "LOCURAS", "CASA", "CHATARRERÍA",
 	"NEGOCIO", "DESGUACE", "ARMAS"]
 const COLOR_SECCION := {
 	"CARROCERÍA": Color(0.22, 0.42, 0.85), "MOTOR": Color(0.85, 0.22, 0.18), "TRANSMISIÓN": Color(0.92, 0.55, 0.12),
 	"RUEDAS": Color(0.42, 0.44, 0.5), "CHASIS": Color(0.28, 0.65, 0.3), "AERO": Color(0.15, 0.68, 0.78),
 	"GASOLINA": Color(0.9, 0.74, 0.12), "CHATARRERÍA": Color(0.55, 0.37, 0.2), "DESGUACE": Color(0.55, 0.3, 0.72),
-	"ARMAS": Color(0.4, 0.05, 0.05), "LOCURAS": Color(0.88, 0.2, 0.62), "NEGOCIO": Color(0.2, 0.62, 0.32), "NITRO": Color(0.15, 0.45, 0.95),
+	"ARMAS": Color(0.4, 0.05, 0.05), "LOCURAS": Color(0.88, 0.2, 0.62), "NEGOCIO": Color(0.2, 0.62, 0.32), "NITRO": Color(0.15, 0.45, 0.95), "CASA": Color(0.1, 0.62, 0.6),
 }
 const GARRAFAS := [{"litros": 5.0, "precio": 15}, {"litros": 10.0, "precio": 25}, {"litros": 20.0, "precio": 45}]
 const PROB_ARMA := 0.025
@@ -875,7 +917,8 @@ func coche_nuevo(carro := "utilitario") -> Dictionary:
 
 ## Cosas que van encima del techo: solo cabe una a la vez (si no, se atraviesan)
 const TECHO := ["chimenea", "cohete_feria", "butano", "sofa", "nitro_lejia", "vela", "altavoces", "reaccion", "cabra",
-	"lavadora", "pack_carbon", "pack_vapor", "bola_demolicion", "globo", "organo", "dinosaurio", "confeti", "nevera"]
+	"lavadora", "pack_carbon", "pack_vapor", "bola_demolicion", "globo", "organo", "dinosaurio", "confeti", "nevera",
+	"olla", "microondas", "piano", "jacuzzi"]
 
 
 ## Lo que se desmonta al montar `id`: sus incompatibles y, si va en el techo, lo otro del techo
@@ -886,7 +929,23 @@ func excluidos(id: String) -> Array:
 		for x in TECHO:
 			if x != id and not r.has(x):
 				r.append(x)
+	# un solo cacharro montado a la vez (comparten botón)
+	if d.has("cacharro"):
+		for n in NIVELES:
+			if n.has("cacharro") and n["id"] != id and not r.has(n["id"]):
+				r.append(n["id"])
 	return r
+
+
+## El cacharro de casa que lleva montado ("" si ninguno)
+func cacharro_de(cfg: Dictionary) -> String:
+	if not _idx.has("cacharros"):
+		_idx["cacharros"] = NIVELES.filter(func(x): return x.has("cacharro"))
+	var niv: Dictionary = cfg.get("niv", {})
+	for n in _idx["cacharros"]:
+		if int(niv.get(n["id"], 0)) > 0:
+			return str(n["id"])
+	return ""
 
 
 func normalizar(c) -> Dictionary:
@@ -911,6 +970,12 @@ func normalizar(c) -> Dictionary:
 			if en_techo:
 				niv[x] = 0
 			en_techo = true
+	var con_cacharro := false
+	for n in NIVELES:
+		if n.has("cacharro") and int(niv[n["id"]]) > 0:
+			if con_cacharro:
+				niv[n["id"]] = 0
+			con_cacharro = true
 	b["garrafas"] = (c.get("garrafas", []) as Array).map(func(x): return float(x))
 	b["quitado"] = (c.get("quitado", []) as Array).map(func(x): return str(x))
 	var n_slots := int(motor(b["motor"])["slots"])
@@ -981,6 +1046,8 @@ func describir_oferta(o: Dictionary) -> String:
 						efectos.append("%s %+d %%" % [nombres[k], int(round(vv * 100.0))])
 					else:
 						efectos.append("%s x%.2f" % [nombres[k], vv])
+			if n.has("cacharro"):
+				efectos.append("SE USA EN CARRERA con el botón CACHARRO (tecla V · cruceta del mando) · solo cabe uno")
 			return "VA EN: %s (se guarda y la montas tú) · %+d kg\n%s%s" % [str(n.get("sec", "")), int(n.get("peso", 0)),
 				(" · ".join(efectos) + "\n") if not efectos.is_empty() else "", str(n.get("desc", ""))]
 		"arma":
@@ -1173,6 +1240,8 @@ func stats(cfg: Dictionary) -> Dictionary:
 		"trepa": bool(r.get("trepa", false)), "vuelo_libre": float(lx["vuelo_libre"]) > 0.0,
 		"cabrestante": float(lx["cabrestante"]) > 0.0, "dinamo": float(lx["dinamo"]) > 0.0, "ancla_giro": float(lx["ancla_giro"]) > 0.0,
 		"flota_globo": float(lx["flota_globo"]), "distrae": float(lx["distrae"]) > 0.0 or bool(car.get("distrae", false)),
+		"cacharro": cacharro_de(cfg), "rebota": float(lx["rebota"]) > 0.0, "surf": float(lx["surf"]) > 0.0,
+		"despierta": float(lx["despierta"]) > 0.0, "aspira": float(lx["aspira"]) > 0.0,
 		"eyectable": float(lx["eyectable"]) > 0.0, "ataud": str(cfg["carroceria"]) == "funebre",
 		"pincha": bool(r.get("pincha", false)), "sin_ruedas": str(r.get("visual", "")) == "ninguna" or bool(car.get("orugas_propias", false)) or bool(car.get("camina", false)),
 		"pend_k": 0.35 if bool(r.get("trepa", false)) else float(car.get("pend_k", 1.0)), "rampa": float(lx["rampa"]) > 0.0,
@@ -1655,6 +1724,15 @@ func generar_chatarra() -> void:
 			pool.append({"tipo": "nivel", "ref": nv["id"], "nombre": nv["nombre"], "precio": int(nv["base"])})
 	pool.append({"tipo": "tecnico", "ref": "tecnico", "nombre": "Técnico sin licencia", "precio": 350})
 	pool.shuffle()
+	# entre lo que ven todos hay siempre al menos una cosa de casa
+	for i in pool.size():
+		if pool[i]["tipo"] == "nivel" and str(nivel_def(pool[i]["ref"]).get("sec", "")) == "CASA":
+			if i >= 4:
+				var j := rng.randi() % 4
+				var q = pool[j]
+				pool[j] = pool[i]
+				pool[i] = q
+			break
 	chatarra.clear()
 	# 4 para todos y hasta MAX_SURTIDO más, numeradas: la extra k solo la ve quien tenga el nivel k o más
 	for i in mini(4 + MAX_SURTIDO, pool.size()):

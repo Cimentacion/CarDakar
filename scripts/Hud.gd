@@ -127,6 +127,19 @@ func _ready() -> void:
 	l_ruedas.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l_ruedas.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l_estado = _label(17, Color(1, 0.85, 0.6))
+	# lo que se te pega en el parabrisas (tostadas, bragas…): por debajo de los textos
+	tapa = Control.new()
+	tapa.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tapa.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tapa.visible = false
+	tapa.draw.connect(_pintar_tapa)
+	add_child(tapa)
+	move_child(tapa, 0)
+	# indicador del cacharro cuando no hay botones táctiles
+	ind = Control.new()
+	ind.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ind.draw.connect(_pintar_cacharro)
+	add_child(ind)
 	l_gasolina.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	gas_fondo = ColorRect.new()
 	gas_fondo.color = Color(0, 0, 0, 0.45)
@@ -148,6 +161,62 @@ func _ready() -> void:
 	flecha_viento.polygon = PackedVector2Array([Vector2(0, -12), Vector2(7, 4), Vector2(0, 0), Vector2(-7, 4)])
 	flecha_viento.color = Color(0.85, 0.9, 1.0, 0.85)
 	add_child(flecha_viento)
+
+
+var tapa: Control
+var ind: Control
+
+
+## Prenda o tostada pegada en el cristal: entra de golpe, tiembla con el aire y al final resbala hacia abajo
+func _pintar_tapa() -> void:
+	if coche == null or coche.tapado_t <= 0.0:
+		return
+	var s := tapa.size
+	var t: float = coche.tapado_t
+	var total := 2.6 if coche.tapado == "tostada" else 3.2
+	var entra := clampf((total - t) / 0.18, 0.0, 1.0)
+	var sale := clampf(1.0 - t / 0.6, 0.0, 1.0)
+	var lado := minf(s.x * 0.62, s.y * (0.8 if coche.tapado == "tostada" else 1.12)) * (0.6 + 0.4 * entra)
+	var tiem := Vector2(sin(t * 31.0), cos(t * 23.0)) * lado * 0.012
+	var c := s * Vector2(0.5, 0.46) + tiem + Vector2(0, sale * sale * s.y * 0.95)
+	tapa.draw_set_transform(c, sin(t * 17.0) * 0.05 + sale * 0.5, Vector2.ONE)
+	Icono.pintar(tapa, coche.tapado, Color.WHITE, Rect2(-lado * 0.5, -lado * 0.5, lado, lado))
+	if coche.tapado == "tostada":
+		# la segunda, más pequeña, a un lado
+		tapa.draw_set_transform(c + Vector2(s.x * 0.27, -s.y * 0.16), 0.6, Vector2.ONE * 0.62)
+		Icono.pintar(tapa, "tostada", Color.WHITE, Rect2(-lado * 0.5, -lado * 0.5, lado, lado))
+	tapa.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Sin botones táctiles (teclado, mando, pantalla partida): icono con su aro, encima de la gasolina
+func _pintar_cacharro() -> void:
+	if coche == null or coche.cacharro == "":
+		return
+	var r := ind.size.x * 0.5
+	var c := Vector2(r, r)
+	var ca: String = coche.cacharro
+	var listo := coche.cach_cd <= 0.0 and coche.cach_usos != 0
+	ind.draw_circle(c, r, Color(0.05, 0.1, 0.1, 0.55))
+	Icono.pintar(ind, ca, Color(0.95, 0.95, 0.95) if listo else Color(0.5, 0.5, 0.5), Rect2(c - Vector2(r, r) * 0.68, Vector2(r, r) * 1.36))
+	var lleno := 1.0
+	var col := Color(0.3, 1.0, 0.9)
+	if ca == "olla":
+		lleno = coche.presion
+		col = Color(0.3, 0.9, 0.4).lerp(Color(1.0, 0.2, 0.1), lleno)
+	elif ca == "batidora":
+		lleno = coche.bate
+		col = Color(1.0, 0.8, 0.2).lerp(Color(1.0, 0.2, 0.1), clampf((lleno - 0.7) * 3.3, 0.0, 1.0))
+	elif coche.cach_usos == 0:
+		lleno = 0.0
+	elif not listo:
+		lleno = 1.0 - clampf(coche.cach_cd / maxf(0.1, float((Datos.nivel_def(ca).get("cacharro", {}) as Dictionary).get("espera", 1.0))), 0.0, 1.0)
+		col = Color(0.7, 0.7, 0.7)
+	ind.draw_arc(c, r * 0.94, -PI * 0.5, -PI * 0.5 + TAU * lleno, 40, col, maxf(2.0, r * 0.12), true)
+	if coche.cach_usos >= 0:
+		var f := ThemeDB.fallback_font
+		var ts := int(maxf(10.0, r * 0.62))
+		ind.draw_string_outline(f, Vector2(r * 1.35, r * 1.95), "×%d" % coche.cach_usos, HORIZONTAL_ALIGNMENT_LEFT, -1, ts, 5, Color(0, 0, 0, 0.8))
+		ind.draw_string(f, Vector2(r * 1.35, r * 1.95), "×%d" % coche.cach_usos, HORIZONTAL_ALIGNMENT_LEFT, -1, ts)
 
 
 func _label(tam: int, col := Color.WHITE) -> Label:
@@ -339,6 +408,14 @@ func _process(_dt: float) -> void:
 			_sv_panel.render_target_update_mode = SubViewport.UPDATE_ONCE
 		rect_ruedas = panel.rect_ruedas
 
+	tapa.visible = coche.tapado_t > 0.0
+	if tapa.visible:
+		tapa.queue_redraw()
+	ind.visible = coche.cacharro != "" and not con_tactil
+	if ind.visible:
+		ind.size = Vector2.ONE * 66.0 * esc
+		ind.position = Vector2(s.x * 0.5 - 200.0 * esc, s.y - 86.0 * esc)
+		ind.queue_redraw()
 	# avisos y cuenta atrás
 	l_aviso.text = coche.aviso
 	l_aviso.size.x = s.x

@@ -189,6 +189,163 @@ static func pintar(ci: CanvasItem, tipo: String, color: Color, r: Rect2) -> void
 			ci.draw_arc(P.call(0.5, 0.58), s * 0.12, PI * 1.3, PI * 2.6, 10, Color(0.55, 0.38, 0.05), lw * 1.5)
 		"volver":
 			ci.draw_polyline(PackedVector2Array([P.call(0.6, 0.15), P.call(0.25, 0.5), P.call(0.6, 0.85)]), c, lw * 3)
+		"tostada":
+			# rebanada quemada con mantequilla
+			for q in [[0.0, Color(0.42, 0.22, 0.08)], [0.05, Color(0.93, 0.72, 0.38)]]:
+				var m: float = q[0]
+				ci.draw_circle(P.call(0.3, 0.3), s * (0.2 - m), q[1])
+				ci.draw_circle(P.call(0.7, 0.3), s * (0.2 - m), q[1])
+				ci.draw_rect(Rect2(P.call(0.3, 0.1 + m), Vector2(0.4, 0.5) * s), q[1])
+				ci.draw_rect(Rect2(P.call(0.18 + m, 0.35), Vector2(0.64 - 2.0 * m, 0.55 - m) * s), q[1])
+			for q in [[0.3, 0.3], [0.6, 0.25], [0.45, 0.72], [0.7, 0.6], [0.28, 0.6]]:
+				ci.draw_circle(P.call(q[0], q[1]), s * 0.045, Color(0.62, 0.36, 0.14, 0.8))
+			ci.draw_colored_polygon(PackedVector2Array([P.call(0.4, 0.4), P.call(0.62, 0.38), P.call(0.64, 0.56), P.call(0.42, 0.58)]), Color(1.0, 0.93, 0.5))
+		"tostadora":
+			for x in [0.3, 0.52]:
+				ci.draw_rect(Rect2(P.call(x, 0.1), Vector2(0.19, 0.3) * s), Color(0.7, 0.42, 0.16))
+				ci.draw_rect(Rect2(P.call(x + 0.03, 0.13), Vector2(0.13, 0.3) * s), Color(0.95, 0.76, 0.42))
+			ci.draw_circle(P.call(0.24, 0.5), s * 0.12, c)
+			ci.draw_circle(P.call(0.76, 0.5), s * 0.12, c)
+			ci.draw_rect(Rect2(P.call(0.24, 0.38), Vector2(0.52, 0.2) * s), c)
+			ci.draw_rect(Rect2(P.call(0.12, 0.5), Vector2(0.76, 0.28) * s), c)
+			ci.draw_rect(Rect2(P.call(0.12, 0.76), Vector2(0.76, 0.08) * s), os)
+			ci.draw_rect(Rect2(P.call(0.88, 0.5), Vector2(0.07, 0.1) * s), os)
+			ci.draw_circle(P.call(0.7, 0.66), s * 0.045, Color(0.9, 0.2, 0.1))
+		"olla":
+			ci.draw_rect(Rect2(P.call(0.18, 0.42), Vector2(0.64, 0.42) * s), c)
+			ci.draw_rect(Rect2(P.call(0.14, 0.36), Vector2(0.72, 0.08) * s), os)
+			ci.draw_colored_polygon(PackedVector2Array([P.call(0.18, 0.37), P.call(0.26, 0.28), P.call(0.4, 0.23), P.call(0.6, 0.23), P.call(0.74, 0.28), P.call(0.82, 0.37)]), c.darkened(0.12))
+			ci.draw_rect(Rect2(P.call(0.42, 0.14), Vector2(0.16, 0.1) * s), os)
+			# el pitorro soltando vapor
+			ci.draw_rect(Rect2(P.call(0.66, 0.16), Vector2(0.06, 0.12) * s), Color(0.9, 0.2, 0.1))
+			ci.draw_line(P.call(0.72, 0.12), P.call(0.84, 0.03), Color(1, 1, 1, 0.8), lw)
+			ci.draw_line(P.call(0.74, 0.16), P.call(0.9, 0.12), Color(1, 1, 1, 0.8), lw)
+			ci.draw_rect(Rect2(P.call(0.03, 0.46), Vector2(0.14, 0.08) * s), os)
+			ci.draw_rect(Rect2(P.call(0.83, 0.46), Vector2(0.14, 0.08) * s), os)
+			ci.draw_circle(P.call(0.5, 0.63), s * 0.13, Color(0.97, 0.97, 0.95))
+			ci.draw_line(P.call(0.5, 0.63), P.call(0.59, 0.56), Color(0.9, 0.15, 0.1), lw * 1.4)
+		"microondas":
+			ci.draw_rect(Rect2(P.call(0.06, 0.24), Vector2(0.88, 0.54) * s), c)
+			ci.draw_rect(Rect2(P.call(0.12, 0.31), Vector2(0.54, 0.4) * s), Color(0.1, 0.14, 0.18))
+			for k in 3:
+				ci.draw_arc(P.call(0.39, 0.51), s * (0.05 + k * 0.06), -0.8, 0.8, 8, Color(0.4, 1.0, 0.65), lw)
+			ci.draw_rect(Rect2(P.call(0.72, 0.31), Vector2(0.17, 0.09) * s), Color(0.15, 0.9, 0.35))
+			for j in 3:
+				for i in 2:
+					ci.draw_rect(Rect2(P.call(0.73 + i * 0.09, 0.46 + j * 0.09), Vector2(0.06, 0.06) * s), os)
+		"roomba":
+			ci.draw_circle(P.call(0.5, 0.54), s * 0.36, os)
+			ci.draw_circle(P.call(0.5, 0.52), s * 0.32, c.darkened(0.15))
+			ci.draw_circle(P.call(0.5, 0.42), s * 0.07, Color(0.15, 0.85, 1.0))
+			for x in [0.36, 0.64]:
+				ci.draw_circle(P.call(x, 0.6), s * 0.08, Color.WHITE)
+				ci.draw_circle(P.call(x, 0.62), s * 0.035, Color(0.9, 0.1, 0.05))
+			ci.draw_line(P.call(0.25, 0.5), P.call(0.43, 0.56), os, lw * 1.6)
+			ci.draw_line(P.call(0.75, 0.5), P.call(0.57, 0.56), os, lw * 1.6)
+			ci.draw_line(P.call(0.36, 0.86), P.call(0.28, 0.99), c, lw * 1.6)
+			ci.draw_line(P.call(0.64, 0.86), P.call(0.72, 0.99), c, lw * 1.6)
+		"vater":
+			ci.draw_rect(Rect2(P.call(0.14, 0.12), Vector2(0.24, 0.42) * s), c)
+			ci.draw_rect(Rect2(P.call(0.11, 0.08), Vector2(0.3, 0.07) * s), os)
+			ci.draw_colored_polygon(PackedVector2Array([P.call(0.3, 0.52), P.call(0.88, 0.52), P.call(0.8, 0.7), P.call(0.6, 0.78), P.call(0.6, 0.92), P.call(0.3, 0.92)]), c)
+			ci.draw_rect(Rect2(P.call(0.3, 0.47), Vector2(0.6, 0.07) * s), Color(0.8, 0.62, 0.36))
+			ci.draw_circle(P.call(0.62, 0.32), s * 0.05, Color(0.3, 0.7, 1.0))
+			ci.draw_circle(P.call(0.76, 0.24), s * 0.04, Color(0.3, 0.7, 1.0))
+			ci.draw_circle(P.call(0.74, 0.38), s * 0.035, Color(0.3, 0.7, 1.0))
+		"tendedero":
+			ci.draw_line(P.call(0.04, 0.2), P.call(0.96, 0.2), c, lw)
+			ci.draw_line(P.call(0.08, 0.12), P.call(0.08, 0.95), os, lw * 1.6)
+			ci.draw_line(P.call(0.92, 0.12), P.call(0.92, 0.95), os, lw * 1.6)
+			pintar(ci, "bragas", c, Rect2(P.call(0.12, 0.1), Vector2(0.38, 0.5) * s))
+			pintar(ci, "calzoncillos", c, Rect2(P.call(0.5, 0.12), Vector2(0.4, 0.56) * s))
+		"bragas":
+			var ro := Color(1.0, 0.5, 0.68)
+			ci.draw_colored_polygon(PackedVector2Array([P.call(0.04, 0.22), P.call(0.96, 0.22), P.call(0.93, 0.42), P.call(0.74, 0.52), P.call(0.62, 0.8), P.call(0.38, 0.8), P.call(0.26, 0.52), P.call(0.07, 0.42)]), ro)
+			ci.draw_rect(Rect2(P.call(0.04, 0.18), Vector2(0.92, 0.07) * s), Color(1, 1, 1))
+			for q in [[0.25, 0.36], [0.5, 0.36], [0.75, 0.36], [0.38, 0.5], [0.62, 0.5], [0.5, 0.65]]:
+				ci.draw_circle(P.call(q[0], q[1]), s * 0.03, Color(1, 1, 1, 0.85))
+			ci.draw_line(P.call(0.93, 0.42), P.call(0.74, 0.52), Color(1, 1, 1), lw * 0.7)
+			ci.draw_line(P.call(0.74, 0.52), P.call(0.62, 0.8), Color(1, 1, 1), lw * 0.7)
+			ci.draw_line(P.call(0.07, 0.42), P.call(0.26, 0.52), Color(1, 1, 1), lw * 0.7)
+			ci.draw_line(P.call(0.26, 0.52), P.call(0.38, 0.8), Color(1, 1, 1), lw * 0.7)
+			ci.draw_circle(P.call(0.5, 0.235), s * 0.035, Color(0.9, 0.15, 0.35))
+		"calzoncillos":
+			ci.draw_colored_polygon(PackedVector2Array([P.call(0.1, 0.18), P.call(0.9, 0.18), P.call(0.97, 0.85), P.call(0.56, 0.85), P.call(0.5, 0.58), P.call(0.44, 0.85), P.call(0.03, 0.85)]), Color(0.95, 0.95, 0.92))
+			ci.draw_rect(Rect2(P.call(0.1, 0.14), Vector2(0.8, 0.09) * s), Color(0.2, 0.36, 0.78))
+			for q in [[0.25, 0.36], [0.7, 0.34], [0.2, 0.62], [0.34, 0.74], [0.68, 0.72], [0.83, 0.58], [0.38, 0.5], [0.6, 0.5]]:
+				# corazones
+				ci.draw_circle(P.call(q[0] - 0.018, q[1]), s * 0.026, Color(0.9, 0.12, 0.12))
+				ci.draw_circle(P.call(q[0] + 0.018, q[1]), s * 0.026, Color(0.9, 0.12, 0.12))
+				ci.draw_colored_polygon(PackedVector2Array([P.call(q[0] - 0.042, q[1] + 0.008), P.call(q[0] + 0.042, q[1] + 0.008), P.call(q[0], q[1] + 0.06)]), Color(0.9, 0.12, 0.12))
+			ci.draw_line(P.call(0.5, 0.23), P.call(0.5, 0.58), Color(0.7, 0.7, 0.68), lw * 0.7)
+		"camiseta":
+			var az := Color(0.3, 0.55, 0.92)
+			ci.draw_colored_polygon(PackedVector2Array([P.call(0.3, 0.08), P.call(0.42, 0.14), P.call(0.58, 0.14), P.call(0.7, 0.08), P.call(0.98, 0.26), P.call(0.87, 0.45), P.call(0.76, 0.38),
+				P.call(0.76, 0.94), P.call(0.24, 0.94), P.call(0.24, 0.38), P.call(0.13, 0.45), P.call(0.02, 0.26)]), az)
+			ci.draw_rect(Rect2(P.call(0.36, 0.42), Vector2(0.28, 0.3) * s), Color(0.97, 0.97, 0.95))
+			ci.draw_line(P.call(0.43, 0.5), P.call(0.57, 0.5), Color(0.8, 0.1, 0.08), lw * 1.4)
+			ci.draw_line(P.call(0.57, 0.5), P.call(0.47, 0.66), Color(0.8, 0.1, 0.08), lw * 1.4)
+		"piano":
+			ci.draw_rect(Rect2(P.call(0.1, 0.1), Vector2(0.8, 0.5) * s), Color(0.1, 0.1, 0.11))
+			ci.draw_rect(Rect2(P.call(0.06, 0.07), Vector2(0.88, 0.06) * s), os)
+			ci.draw_rect(Rect2(P.call(0.08, 0.56), Vector2(0.84, 0.17) * s), Color(0.97, 0.96, 0.92))
+			for k in 8:
+				ci.draw_line(P.call(0.08 + k * 0.12, 0.56), P.call(0.08 + k * 0.12, 0.73), Color(0.3, 0.3, 0.3), maxf(1.0, lw * 0.4))
+				if k % 4 != 2:
+					ci.draw_rect(Rect2(P.call(0.165 + k * 0.105, 0.56), Vector2(0.05, 0.1) * s), Color(0.08, 0.08, 0.08))
+			ci.draw_rect(Rect2(P.call(0.12, 0.73), Vector2(0.08, 0.2) * s), os)
+			ci.draw_rect(Rect2(P.call(0.8, 0.73), Vector2(0.08, 0.2) * s), os)
+			ci.draw_rect(Rect2(P.call(0.36, 0.24), Vector2(0.28, 0.22) * s), c)
+		"extintor":
+			var rj := Color(0.88, 0.14, 0.09)
+			ci.draw_rect(Rect2(P.call(0.34, 0.34), Vector2(0.32, 0.56) * s), rj)
+			ci.draw_circle(P.call(0.5, 0.36), s * 0.16, rj)
+			ci.draw_rect(Rect2(P.call(0.45, 0.12), Vector2(0.1, 0.12) * s), os)
+			ci.draw_line(P.call(0.36, 0.1), P.call(0.68, 0.1), c, lw * 1.8)
+			ci.draw_polyline(PackedVector2Array([P.call(0.5, 0.17), P.call(0.76, 0.24), P.call(0.8, 0.55)]), os, lw * 1.6)
+			ci.draw_colored_polygon(PackedVector2Array([P.call(0.76, 0.55), P.call(0.84, 0.55), P.call(0.9, 0.72), P.call(0.7, 0.72)]), os)
+			ci.draw_rect(Rect2(P.call(0.38, 0.52), Vector2(0.24, 0.18) * s), Color(0.97, 0.97, 0.95))
+		"batidora":
+			ci.draw_colored_polygon(PackedVector2Array([P.call(0.26, 0.14), P.call(0.74, 0.14), P.call(0.66, 0.62), P.call(0.34, 0.62)]), Color(0.8, 0.9, 0.96))
+			ci.draw_colored_polygon(PackedVector2Array([P.call(0.285, 0.3), P.call(0.715, 0.3), P.call(0.66, 0.62), P.call(0.34, 0.62)]), Color(1.0, 0.5, 0.62))
+			ci.draw_rect(Rect2(P.call(0.24, 0.08), Vector2(0.52, 0.07) * s), os)
+			ci.draw_colored_polygon(PackedVector2Array([P.call(0.34, 0.64), P.call(0.66, 0.64), P.call(0.76, 0.92), P.call(0.24, 0.92)]), c)
+			for k in 3:
+				ci.draw_circle(P.call(0.38 + k * 0.12, 0.8), s * 0.035, Color(0.9, 0.2, 0.1) if k == 0 else os)
+			ci.draw_arc(P.call(0.74, 0.36), s * 0.13, -1.4, 1.4, 10, c, lw * 1.4)
+		"colchon":
+			ci.draw_rect(Rect2(P.call(0.08, 0.26), Vector2(0.84, 0.5) * s), Color(0.96, 0.96, 0.94))
+			for k in 6:
+				ci.draw_rect(Rect2(P.call(0.11 + k * 0.14, 0.26), Vector2(0.055, 0.5) * s), Color(0.4, 0.56, 0.82))
+			for x in [0.25, 0.5, 0.75]:
+				for y in [0.4, 0.62]:
+					ci.draw_circle(P.call(x, y), s * 0.03, os)
+			ci.draw_rect(Rect2(P.call(0.08, 0.26), Vector2(0.84, 0.5) * s), os, false, lw)
+			for k in 3:
+				ci.draw_arc(P.call(0.24 + k * 0.26, 0.86), s * 0.06, PI, TAU, 8, c, lw)
+		"plancha":
+			ci.draw_colored_polygon(PackedVector2Array([P.call(0.04, 0.74), P.call(0.8, 0.6), P.call(0.97, 0.66), P.call(0.86, 0.76), P.call(0.06, 0.86)]), Color(0.95, 0.86, 0.72))
+			for q in [[0.2, 0.78], [0.42, 0.74], [0.64, 0.7]]:
+				ci.draw_circle(P.call(q[0], q[1]), s * 0.035, Color(0.85, 0.3, 0.35))
+			ci.draw_colored_polygon(PackedVector2Array([P.call(0.22, 0.56), P.call(0.3, 0.32), P.call(0.6, 0.32), P.call(0.82, 0.56)]), Color(0.2, 0.7, 0.75))
+			ci.draw_rect(Rect2(P.call(0.2, 0.55), Vector2(0.64, 0.06) * s), c)
+			ci.draw_polyline(PackedVector2Array([P.call(0.34, 0.32), P.call(0.32, 0.18), P.call(0.6, 0.18), P.call(0.64, 0.34)]), os, lw * 2.0)
+		"despertador":
+			ci.draw_circle(P.call(0.28, 0.2), s * 0.12, c)
+			ci.draw_circle(P.call(0.72, 0.2), s * 0.12, c)
+			ci.draw_line(P.call(0.3, 0.8), P.call(0.2, 0.95), os, lw * 1.8)
+			ci.draw_line(P.call(0.7, 0.8), P.call(0.8, 0.95), os, lw * 1.8)
+			ci.draw_circle(P.call(0.5, 0.55), s * 0.33, Color(0.86, 0.15, 0.1))
+			ci.draw_circle(P.call(0.5, 0.55), s * 0.26, Color(0.97, 0.97, 0.94))
+			ci.draw_line(P.call(0.5, 0.55), P.call(0.5, 0.36), Color(0.1, 0.1, 0.1), lw * 1.3)
+			ci.draw_line(P.call(0.5, 0.55), P.call(0.64, 0.6), Color(0.1, 0.1, 0.1), lw * 1.3)
+		"aspiradora":
+			ci.draw_circle(P.call(0.32, 0.62), s * 0.2, Color(0.2, 0.45, 0.88))
+			ci.draw_rect(Rect2(P.call(0.32, 0.42), Vector2(0.2, 0.4) * s), Color(0.2, 0.45, 0.88))
+			ci.draw_circle(P.call(0.24, 0.84), s * 0.08, os)
+			ci.draw_circle(P.call(0.48, 0.84), s * 0.08, os)
+			ci.draw_polyline(PackedVector2Array([P.call(0.4, 0.44), P.call(0.46, 0.18), P.call(0.66, 0.14), P.call(0.78, 0.34), P.call(0.8, 0.76)]), c, lw * 2.0)
+			ci.draw_rect(Rect2(P.call(0.66, 0.76), Vector2(0.3, 0.1) * s), os)
 		_:
 			ci.draw_circle(P.call(0.5, 0.5), s * 0.3, c)
 

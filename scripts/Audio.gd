@@ -22,8 +22,9 @@ func _ready() -> void:
 	gen = get_stream_playback()
 
 
-func pitar(f: float, t: float) -> void:
-	pitidos.append({"f": f, "t": t, "fase": 0.0})
+func pitar(f: float, t: float, retraso := 0.0) -> void:
+	if pitidos.size() < 24:
+		pitidos.append({"f": f, "t": t, "fase": 0.0, "d": retraso})
 
 
 func _process(_dt: float) -> void:
@@ -41,6 +42,9 @@ func _process(_dt: float) -> void:
 		var propios := carrera.jugadores_coches.filter(func(x): return not x.remoto)
 		var nj := propios.size()
 		for c: CocheSim in propios:
+			for so in c.sonidos:      # tostadora, olla, campanas…
+				pitar(so[0], so[1], so[2])
+			c.sonidos.clear()
 			var hp: float = c.st["hp"]
 			freqs.append((14.0 + c.rpm * (30.0 + sqrt(hp) * 3.0)) * float(c.st.get("tono", 1.0)))
 			amps.append(0.55 / maxf(1.0, nj * 0.8))
@@ -77,10 +81,15 @@ func _process(_dt: float) -> void:
 			_ruido_trueno += ((randf() * 2.0 - 1.0) - _ruido_trueno) * 0.008
 			s += _ruido_trueno * trueno * 6.0
 		for p in pitidos:
+			if p["d"] > 0.0:
+				continue
 			p["fase"] += p["f"] / MIX
 			s += (0.25 if fmod(p["fase"], 1.0) < 0.5 else -0.25)
 		buf[i] = Vector2(s, s)
 	for j in range(pitidos.size() - 1, -1, -1):
+		if pitidos[j]["d"] > 0.0:
+			pitidos[j]["d"] -= float(n) / MIX
+			continue
 		pitidos[j]["t"] -= float(n) / MIX
 		if pitidos[j]["t"] <= 0.0:
 			pitidos.remove_at(j)

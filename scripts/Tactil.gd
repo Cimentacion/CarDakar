@@ -16,13 +16,14 @@ var circulos := {}         # nombre → [centro: Vector2, radio: float] (lo que 
 var con_arma := false
 var con_nitro := false
 var con_gancho := false
+var con_cacharro := false
 var coche_arma = null      # el coche del que se enseña la munición en el botón
 
 const COLORES := {
 	"gas": Color(0.35, 0.9, 0.45), "freno": Color(1.0, 0.35, 0.3), "izq": Color(0.95, 0.95, 0.95),
 	"der": Color(0.95, 0.95, 0.95), "motor": Color(1.0, 0.8, 0.3), "repostar": Color(1.0, 0.6, 0.2),
 	"arma": Color(1.0, 0.3, 0.25), "arriba": Color(0.95, 0.95, 0.95), "abajo": Color(0.95, 0.95, 0.95),
-	"aceptar": Color(0.35, 0.9, 0.45), "nitro": Color(0.3, 0.65, 1.0), "gancho": Color(0.95, 0.75, 0.2)}
+	"aceptar": Color(0.35, 0.9, 0.45), "nitro": Color(0.3, 0.65, 1.0), "gancho": Color(0.95, 0.75, 0.2), "cacharro": Color(0.2, 0.9, 0.85)}
 
 
 func _ready() -> void:
@@ -82,6 +83,14 @@ func _calcular_botones() -> void:
 		if con_nitro:
 			# a la izquierda del arma, también al alcance del pulgar derecho
 			_boton("nitro", Vector2(w - u * (0.28 if con_arma else 0.12), abajo - u * 0.25), u * 0.058)
+		if con_cacharro:
+			# el cacharro de casa: el primer hueco libre encima de los pedales, bien grande (hay que machacarlo)
+			var hueco := Vector2(0.13, 0.27)
+			if con_arma and con_nitro:
+				hueco = Vector2(0.2, 0.41)
+			elif con_arma or con_nitro:
+				hueco = Vector2(0.3, 0.27)
+			_boton("cacharro", Vector2(w - u * hueco.x, abajo - u * hueco.y), u * 0.07)
 	elif modo == "menu":
 		_boton("arriba", Vector2(w - u * 0.12, h * 0.32), u * 0.08)
 		_boton("abajo", Vector2(w - u * 0.12, h * 0.54), u * 0.08)
@@ -112,6 +121,7 @@ func _process(_dt: float) -> void:
 						"arma": t["arma"] = true
 						"nitro": t["nitro"] = true
 						"gancho": t["gancho"] = true
+						"cacharro": t["cacharro"] = true
 	t["giro"] = clampf(t["giro"], -1.0, 1.0)
 	Entrada.tactil = t
 	_toque_nuevo = false
@@ -185,6 +195,34 @@ func _dibujar() -> void:
 				if coche_arma != null:
 					var n := int(coche_arma.nitro_cargas)
 					_texto(fuente, "×%d" % n if coche_arma.nitro_t <= 0.0 else "¡YA!", c + Vector2(0, r * 1.35), r * 0.34, Color(1, 1, 1, 0.85))
+			"cacharro":
+				# su dibujo, un aro que se llena (presión, vueltas de la batidora o recarga) y lo que queda
+				if coche_arma != null and coche_arma.cacharro != "":
+					var ca: String = coche_arma.cacharro
+					var listo: bool = coche_arma.cach_cd <= 0.0 and coche_arma.cach_usos != 0
+					Icono.pintar(lienzo, ca, Color(0.95, 0.95, 0.95) if listo else Color(0.55, 0.55, 0.55), Rect2(c - Vector2(r, r) * 0.68, Vector2(r, r) * 1.36))
+					var lleno := 1.0
+					var col_l := Color(0.3, 1.0, 0.9)
+					var pie := "×%d" % coche_arma.cach_usos if coche_arma.cach_usos >= 0 else "¡YA!"
+					if ca == "olla":
+						lleno = coche_arma.presion
+						col_l = Color(0.3, 0.9, 0.4).lerp(Color(1.0, 0.2, 0.1), lleno)
+						pie = "¡SUELTA!" if lleno >= 1.0 else "%d %%" % int(lleno * 100.0)
+					elif ca == "batidora":
+						lleno = coche_arma.bate
+						col_l = Color(1.0, 0.8, 0.2).lerp(Color(1.0, 0.2, 0.1), clampf((lleno - 0.7) * 3.3, 0.0, 1.0))
+						pie = "¡MACHACA!" if lleno < 0.5 else "+%d %%" % int(lleno * 45.0)
+					elif not listo:
+						var esp := float((Datos.nivel_def(ca).get("cacharro", {}) as Dictionary).get("espera", 1.0))
+						lleno = 1.0 - clampf(coche_arma.cach_cd / maxf(0.1, esp), 0.0, 1.0)
+						col_l = Color(0.7, 0.7, 0.7)
+						if coche_arma.cach_usos < 0:
+							pie = "%.0f s" % ceilf(coche_arma.cach_cd)
+						elif coche_arma.cach_usos == 0:
+							pie = "VACÍO"
+							lleno = 0.0
+					lienzo.draw_arc(c, r * 1.06, -PI * 0.5, -PI * 0.5 + TAU * lleno, 40, col_l, maxf(3.0, r * 0.13), true)
+					_texto(fuente, pie, c + Vector2(0, r * 1.38), r * 0.32, Color(1, 1, 1, 0.9))
 			"arma":
 				# punto de mira y munición debajo
 				lienzo.draw_arc(c, k * 0.75, 0, TAU, 32, blanco, maxf(2.0, r * 0.08), true)

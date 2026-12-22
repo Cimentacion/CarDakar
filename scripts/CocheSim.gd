@@ -109,6 +109,29 @@ var calor_ext := 1.0
 var _caliente_t := 0.0
 var _planas_antes := 0
 
+# cacharros de casa (botón CACHARRO)
+var cacharro := ""
+var cach_usos := 0            # usos que quedan (-1 = sin límite)
+var cach_cd := 0.0            # espera hasta poder volver a usarlo
+var cach_t := 0.0             # segundos de empujón que quedan (váter, extintor)
+var cach_fuerza := 0.0        # m/s² del empujón
+var usa_cacharro := false     # ha pulsado el botón (se consume en el siguiente paso)
+var suelta := ""              # lo que hay que soltar en la pista: lo recoge Carrera y lo crea Armas
+var presion := 0.0            # olla exprés, 0..1
+var pito_t := 0.0             # segundos pitando al máximo
+var bate := 0.0               # batidora, 0..1
+var apagon_t := 0.0           # motor apagado por un microondas
+var tapado := ""              # lo que llevas pegado en el parabrisas ("tostada", "bragas", "calzoncillos", "camiseta")
+var tapado_t := 0.0
+var resbala_t := 0.0          # recién pasado por un charco (no resbala otra vez seguida)
+var surf_t := 0.0             # tablas de planchar: segundos de deslizamiento que quedan
+var resta := 99.0             # segundos que quedan de carrera (lo pone Carrera)
+var alarma := false
+var suave := false            # el próximo aterrizaje no duele (salto de la olla)
+var inmune_ms := 0            # hasta cuándo no le hacen nada los cacharros de los rivales (ticks)
+var chupando := false         # aspirador de gasolina enganchado a otro
+var sonidos: Array = []       # [frecuencia, duración, retraso] para Audio (solo coches de este aparato)
+
 # online
 var remoto := false
 var net_pos := Vector3.ZERO
@@ -143,6 +166,128 @@ func configurar(c: Dictionary) -> void:
 	nitro_cargas = int(st.get("nitro_cargas", 0))
 	nitro_t = 0.0
 	vuelo_t = float(st.get("vuelo", 0.0))
+	cacharro = str(st.get("cacharro", ""))
+	cach_usos = int((Datos.nivel_def(cacharro).get("cacharro", {}) as Dictionary).get("usos", 0)) if cacharro != "" else 0
+	cach_cd = 0.0
+	cach_t = 0.0
+	usa_cacharro = false
+	suelta = ""
+	presion = 0.0
+	pito_t = 0.0
+	bate = 0.0
+	apagon_t = 0.0
+	tapado = ""
+	tapado_t = 0.0
+	surf_t = 0.0
+	resta = 99.0
+	alarma = false
+
+
+## Botón CACHARRO: olla, tostadora, batidora… Lo que afecta a tu coche se hace aquí; lo que se suelta en la
+## pista se apunta en `suelta` y lo crea Armas (en online, el anfitrión)
+func _cacharro(dt: float) -> void:
+	cach_cd = maxf(0.0, cach_cd - dt)
+	cach_t = maxf(0.0, cach_t - dt)
+	resbala_t = maxf(0.0, resbala_t - dt)
+	surf_t = maxf(0.0, surf_t - dt)
+	tapado_t = maxf(0.0, tapado_t - dt)
+	if apagon_t > 0.0:
+		apagon_t -= dt
+		motor_on = false
+		if apagon_t <= 0.0 and combustible > 0.05:
+			motor_on = true
+			avisar("¡Vuelve la luz!", 0.8)
+	# despertador: los últimos 12 segundos
+	if bool(st.get("despierta", false)) and resta < 12.0 and not alarma:
+		alarma = true
+		avisar("¡RIIIIIING!  ¡A TODO GAS!", 2.0)
+		for k in 8:
+			_son(1480.0 if k % 2 == 0 else 1180.0, 0.09, k * 0.11)
+	var usa := usa_cacharro
+	usa_cacharro = false
+	if cacharro == "":
+		return
+	var de_pie := volcado_t <= 0.0
+	match cacharro:
+		"olla":
+			if motor_on and gas > 0.5:
+				presion = minf(1.0, presion + dt / 7.0)
+			if presion >= 1.0:
+				if pito_t <= 0.0 or int(pito_t * 4.0) != int((pito_t + dt) * 4.0):
+					_son(1900.0 + pito_t * 400.0, 0.14, 0.0)
+				pito_t += dt
+				if es_jugador and aviso_t <= 0.2:
+					avisar("¡LA OLLA PITA!  ¡SUÉLTALA YA!", 0.4)
+				if pito_t > 3.0 and de_pie:
+					presion = 0.0
+					pito_t = 0.0
+					temp = minf(1.25, temp + 0.2)
+					lanzar(Vector3(randf_range(-7, 7), 13.0, randf_range(-7, 7)), Vector3(randf_range(-3, 3), randf_range(-3, 3), randf_range(-3, 3)), "¡LA OLLA HA REVENTADO!")
+					danar(0.8)
+			if usa and de_pie:
+				if presion < 0.2:
+					avisar("Aún no tiene presión: acelera", 0.8)
+				elif en_suelo:
+					var f := adelante()
+					lanzar(f * (4.0 + 10.0 * presion) + Vector3(0, 5.0 + 9.5 * presion, 0), Vector3.ZERO, "¡PSSSSHH!" if presion < 0.7 else "¡OLLA EXPRÉS A TOPE!")
+					_son(700.0 + 900.0 * presion, 0.25, 0.0)
+					suave = true
+					presion = 0.0
+					pito_t = 0.0
+			return
+		"batidora":
+			bate = maxf(0.0, bate - dt * (0.32 + 0.2 * bate))
+			if usa and motor_on:
+				bate = minf(1.0, bate + 0.13)
+				_son(200.0 + 500.0 * bate, 0.05, 0.0)
+			if bate > 0.9:
+				temp = minf(1.3, temp + dt * 0.07)
+			return
+	if not usa or not de_pie:
+		return
+	if cach_usos == 0:
+		avisar("¡Ya no queda!", 0.8)
+		return
+	if cach_cd > 0.0:
+		return
+	var d: Dictionary = Datos.nivel_def(cacharro).get("cacharro", {})
+	cach_cd = float(d.get("espera", 3.0))
+	if cach_usos > 0:
+		cach_usos -= 1
+	suelta = cacharro
+	match cacharro:
+		"tostadora":
+			avisar("¡TOSTADAS VAN!", 0.9)
+			_son(520.0, 0.06, 0.0)
+			_son(1040.0, 0.1, 0.06)
+		"microondas":
+			avisar("¡DING!", 1.0)
+			temp = minf(1.2, temp + 0.16)
+			_son(2093.0, 0.5, 0.0)
+		"roomba":
+			avisar("¡A POR ÉL, BICHO!", 1.0)
+			for k in 3:
+				_son(660.0 + 220.0 * k, 0.08, k * 0.09)
+		"vater":
+			avisar("¡TIRO DE LA CADENA!", 1.0)
+			cach_t = 1.5
+			cach_fuerza = 10.0
+			for k in 7:
+				_son(520.0 - k * 55.0, 0.08, k * 0.08)
+		"tendedero":
+			avisar("¡COLADA VA!", 0.9)
+			_son(900.0, 0.05, 0.0)
+			_son(1200.0, 0.05, 0.07)
+		"piano":
+			avisar("¡PIANO VA!", 1.2)
+			for k in 6:
+				_son([262.0, 311.0, 392.0, 233.0, 370.0, 175.0][k], 0.12, k * 0.1)
+		"extintor":
+			avisar("¡PFFFFSSS!", 1.0)
+			cach_t = 2.0
+			cach_fuerza = 8.0
+			temp = minf(temp, 0.5)
+			_caliente_t = 0.0
 
 
 ## Botón NITRO: 3 segundos de +20-30 % (según la botella)
@@ -262,7 +407,8 @@ func litros_totales() -> float:
 ## Masa real ahora mismo: coche + gasolina (0,75 kg/L), descontando repuestos usados
 func masa_kg() -> float:
 	var usados := int(cfg.get("repuestos", 0)) - repuestos
-	return float(st["masa_kg"]) - usados * float(st["peso_rueda"]) + float(st.get("kg_litro", 0.75)) * litros_totales()
+	var tirado := 280.0 if cacharro == "piano" and cach_usos == 0 else 0.0
+	return float(st["masa_kg"]) - tirado - usados * float(st["peso_rueda"]) + float(st.get("kg_litro", 0.75)) * litros_totales()
 
 
 func potencia_w() -> float:
@@ -272,6 +418,9 @@ func potencia_w() -> float:
 	var salida := float(st.get("salida", 0.0)) if t_vivo < 4.0 else 0.0
 	if nitro_t > 0.0:
 		salida += float(st.get("nitro", 0.0))
+	salida += bate * 0.45
+	if alarma:
+		salida += 0.6
 	return hp * (1.0 + salida) * 745.7 * 0.85 * (1.0 - clampf((temp - 1.0) * 2.0, 0.0, 0.35))
 
 
@@ -410,6 +559,7 @@ func paso(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> void:
 		var vh := Vector2(vel.x, vel.z).length()
 		combustible = minf(float(st["deposito"]), combustible + float(st["consumo"]) * 0.25 * clampf(vh / maxf(10.0, float(st["top"])), 0.0, 1.0) * dt)
 	confuso_t = maxf(0.0, confuso_t - dt)
+	_cacharro(dt)
 	# cabrestante: si te atascas, tira de ti
 	if bool(st.get("cabrestante", false)) and atasco > 0.35:
 		atasco = maxf(0.0, atasco - dt * 2.5)
@@ -506,10 +656,22 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	var pend := h_del - h
 	# orugas trepadoras: los tacos se clavan y la cuesta casi no frena
 	acc -= G * pend / sqrt(1.0 + pend * pend) * (float(st.get("pend_k", 1.0)) if pend > 0.0 else 1.0)
+	# empujón del váter o de los extintores
+	if cach_t > 0.0:
+		acc += cach_fuerza
+	# tablas de planchar: cuesta abajo por la arena se surfea
+	if s > 0.25 and pend < -0.06 and v > 4.0 and bool(st.get("surf", false)):
+		if surf_t <= 0.0:
+			if aviso_t <= 0.0 and es_jugador:
+				avisar("¡SURF!", 0.7)
+			_son(740.0, 0.07, 0.0)
+			_son(988.0, 0.1, 0.07)
+		surf_t = 3.0
+		acc += minf(6.0, G * -pend * 0.9)
 	vf += acc * dt
 	# resistencias: aire, rodadura y arena blanda
 	var cda_ef := float(st["cda"]) * (1.0 - clampf(float(st.get("rebufo", 0.0)), 0.0, 0.7) if en_rebufo else 1.0)
-	var res := (0.6 * cda_ef * v * v + masa * G * (0.015 + s * 0.22 * float(st["arena"]) * (1.0 + 1.4 * barro))) / masa
+	var res := (0.6 * cda_ef * v * v + masa * G * (0.015 + s * 0.22 * float(st["arena"]) * (1.0 + 1.4 * barro) * (0.15 if surf_t > 0.0 else 1.0))) / masa
 	var dec := res * dt
 	if absf(vf) <= dec:
 		vf = 0.0
@@ -520,6 +682,13 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 		tope *= 1.0 + float(st.get("nitro", 0.0)) * 0.6
 		if vf > top_caja * 0.97:
 			vf += 3.0 * float(st.get("nitro", 0.0)) * dt * 10.0
+	if alarma:
+		tope *= 1.12
+	if surf_t > 0.0:
+		tope *= 1.15
+	if cach_t > 0.0:
+		tope *= 1.15
+	tope *= 1.0 + 0.08 * bate
 	if pinchado:
 		tope *= 1.0 - 0.14 * planas()
 	if lento_t > 0.0:
@@ -682,6 +851,10 @@ func _paso_aire(dt: float, t: Terreno, viento: Vector2) -> void:
 		var vn := Vector2(vel.x, vel.z).rotated(giro * 0.9 * dt)
 		vel.x = vn.x
 		vel.z = vn.y
+	if cach_t > 0.0:
+		var fe := Vector3(base.z.x, 0.0, base.z.z).normalized()
+		vel.x += fe.x * cach_fuerza * 0.8 * dt
+		vel.z += fe.z * cach_fuerza * 0.8 * dt
 	var v := Vector2(vel.x, vel.z).length()
 	var arrastre := 0.6 * float(st["cda"]) * v * v / masa_kg()
 	if v > 0.1:
@@ -726,6 +899,9 @@ func _aterrizar(t: Terreno, impacto: float) -> void:
 	if base.y.dot(n) < 0.35:
 		volcar()
 		return
+	if suave:
+		suave = false
+		impacto *= 0.3
 	var aguante := 3.0 + float(st["susp"]) * 1.2 + float(st["bajos"]) * 1.0
 	golpe = clampf(impacto / 9.0, 0.0, 1.0)
 	if impacto > aguante:
@@ -762,9 +938,13 @@ func _chocar_pared(t: Terreno, x: float, z: float) -> void:
 	var v := Vector2(vel.x, vel.z)
 	var vn := v.dot(n)
 	if vn < 0.0:
-		v -= n * vn * 1.35
+		var goma := bool(st.get("rebota", false))
+		v -= n * vn * (1.95 if goma else 1.35)
 		var imp := -vn
-		if imp > 9.0:
+		if goma and imp > 4.0:
+			boing()
+			v /= 0.85
+		elif imp > 9.0:
 			golpe = maxf(golpe, clampf(imp / 20.0, 0.3, 1.0))
 			danar((imp - 9.0) * 0.08, Vector3(-n.x, 0.0, -n.y), 0.25)
 			if aviso_t <= 0.0:
@@ -836,9 +1016,66 @@ func lanzar(impulso: Vector3, giro_extra: Vector3, texto := "¡VUELAS!") -> void
 	avisar(texto, 1.4)
 
 
-## Efectos de las armas
+## Apunta un pitido para Audio (solo suenan los coches de los jugadores de este aparato)
+func _son(f: float, t: float, retraso: float) -> void:
+	if jugador >= 0 and not remoto and sonidos.size() < 30:
+		sonidos.append([f, t, retraso])
+
+
+func boing() -> void:
+	if aviso_t <= 0.4:
+		avisar("¡BOING!", 0.7)
+	_son(180.0, 0.05, 0.0)
+	_son(260.0, 0.05, 0.05)
+	_son(390.0, 0.07, 0.1)
+
+
+## Efectos de las armas y de los cacharros
 func recibir(efecto: String, extra := Vector3.ZERO) -> void:
 	match efecto:
+		"tostada":
+			vel.x *= 0.75
+			vel.z *= 0.75
+			lento_t = 1.0
+			yaw_rate += randf_range(-0.8, 0.8)
+			confuso_t = maxf(confuso_t, 1.8)
+			tapado = "tostada"
+			tapado_t = 2.6
+			avisar("¡TOSTADA EN TODA LA CARA!", 1.2)
+		"ropa":
+			vel.x *= 0.92
+			vel.z *= 0.92
+			confuso_t = maxf(confuso_t, 2.8)
+			tapado = ["bragas", "calzoncillos", "camiseta"][int(extra.x) % 3]
+			tapado_t = 3.2
+			avisar({"bragas": "¡UNAS BRAGAS EN EL PARABRISAS!", "calzoncillos": "¡LOS CALZONCILLOS DEL ABUELO!", "camiseta": "¡NO VES NADA!"}[tapado], 1.4)
+		"apagon":
+			apagon_t = 2.5
+			motor_on = false
+			avisar("¡MICROONDAZO!  motor apagado", 1.6)
+		"mordisco":
+			vel.x *= 0.72
+			vel.z *= 0.72
+			lento_t = 1.0
+			if not bool(st.get("sin_ruedas", false)):
+				ruedas_dano[int(extra.x) % 4] = 1.0
+			avisar("¡EL ROBOT TE HA MORDIDO UNA RUEDA!", 1.6)
+		"charco":
+			if resbala_t <= 0.0 and en_suelo and absf(vf) > 4.0:
+				resbala_t = 2.0
+				yaw_rate += 3.0 * (1.0 if randf() < 0.5 else -1.0)
+				lento_t = 0.6
+				confuso_t = maxf(confuso_t, 0.8)
+				avisar("¡CHARCO DE VÁTER!", 1.0)
+		"piano":
+			lanzar(Vector3(0, 7.5, 0) + extra, Vector3(randf_range(-3, 3), randf_range(-2, 2), randf_range(-3, 3)), "¡PLOOONNNC!")
+			danar(1.5)
+			for k in 5:
+				_son(randf_range(130.0, 700.0), 0.16, k * 0.04)
+		"chupa":
+			combustible = maxf(0.0, combustible - (0.1 if es_jugador else 0.3))
+			if aviso_t <= 0.0:
+				avisar("¡TE CHUPAN LA GASOLINA!", 0.8)
 		"clavos":
 			vel.x *= 0.65
 			vel.z *= 0.65

@@ -6,6 +6,10 @@ const EJEMPLOS := [
 	["Cosechadora", "cosechadora", "tractor", [], ""],
 	["Furgoneta de helados", "furgoneta_helados", "mixtas", [], ""],
 ]
+## PYC_LISTA="carroceria:ruedas:pieza+pieza:humo,..." cambia la lista de ejemplos sin tocar el código
+var ejemplos: Array = EJEMPLOS
+var detras := OS.get_environment("PYC_DETRAS") != ""
+var cerca := float(OS.get_environment("PYC_CERCA")) if OS.get_environment("PYC_CERCA") != "" else 1.0
 const COLS := [Color(0.85, 0.2, 0.15), Color(0.15, 0.45, 0.85), Color(0.95, 0.75, 0.15), Color(0.2, 0.65, 0.3),
 	Color(0.55, 0.3, 0.7), Color(0.9, 0.45, 0.1), Color(0.85, 0.85, 0.88), Color(0.2, 0.2, 0.22)]
 
@@ -14,54 +18,81 @@ var actual: Node3D
 
 
 func _ready() -> void:
+	# misma luz que en una carrera despejada: cielo, tono y sol
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
-	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.62, 0.74, 0.9)
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.75, 0.75, 0.8)
-	e.ambient_light_energy = 0.55
+	var sky := Sky.new()
+	var ps := ProceduralSkyMaterial.new()
+	ps.sky_top_color = Color(0.08, 0.27, 0.7)
+	ps.sky_horizon_color = Color(0.72, 0.84, 0.95)
+	ps.ground_horizon_color = Color(0.72, 0.6, 0.42)
+	ps.ground_bottom_color = Color(0.5, 0.36, 0.2)
+	sky.sky_material = ps
+	e.background_mode = Environment.BG_SKY
+	e.sky = sky
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	e.ambient_light_energy = 0.4
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	e.tonemap_exposure = 0.82
+	e.adjustment_enabled = true
+	e.adjustment_saturation = 1.08
+	e.adjustment_contrast = 1.1
 	env.environment = e
 	add_child(env)
 	var sol := DirectionalLight3D.new()
-	sol.rotation_degrees = Vector3(-50, -35, 0)
-	sol.light_energy = 1.25
+	sol.rotation_degrees = Vector3(-38, -32, 0)
+	sol.light_energy = 0.95
+	sol.light_color = Color(1.0, 0.88, 0.72)
 	sol.shadow_enabled = true
 	add_child(sol)
 	var suelo := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(80, 80)
 	var ms := StandardMaterial3D.new()
-	ms.albedo_color = Color(0.62, 0.48, 0.3)
+	ms.albedo_color = Color(0.5, 0.33, 0.17)
 	ms.roughness = 1.0
 	pm.material = ms
 	suelo.mesh = pm
 	add_child(suelo)
 	cam = Camera3D.new()
 	cam.fov = 40
+	get_viewport().msaa_3d = Viewport.MSAA_2X
 	add_child(cam)
 	_hacer_fotos.call_deferred()
 
 
 func _hacer_fotos() -> void:
 	var salida := OS.get_environment("PYC_GALERIA")
+	if OS.get_environment("PYC_LISTA") != "":
+		ejemplos = []
+		for e in OS.get_environment("PYC_LISTA").split(","):
+			var q := Array(e.split(":"))
+			while q.size() < 4:
+				q.append("")
+			ejemplos.append([q[0], q[0], q[1] if q[1] != "" else "mixtas", Array(str(q[2]).split("+", false)), q[3]])
 	if salida == "":
 		salida = "user://galeria"
 	DirAccess.make_dir_recursive_absolute(salida)
-	for i in EJEMPLOS.size():
-		var ej: Array = EJEMPLOS[i]
+	for i in ejemplos.size():
+		var ej: Array = ejemplos[i]
 		if actual:
 			actual.queue_free()
 		var cfg := Datos.coche_nuevo(ej[1])
 		cfg["c1"] = COLS[i % COLS.size()].to_html(false)
 		cfg["ruedas"] = ej[2]
+		if OS.get_environment("PYC_GARRAFA") == "":
+			cfg["garrafas"] = []
 		for id in ej[3]:
 			if cfg["niv"].has(id):
 				cfg["niv"][id] = 1
 			else:
 				printerr("GALERIA falta ", id)
+		var t0 := Time.get_ticks_usec()
 		actual = ModeloCoche.construir(cfg)
+		var tris := 0
+		for ch in actual.find_children("*", "MeshInstance3D", true, false):
+			tris += (ch as MeshInstance3D).mesh.get_faces().size() / 3
+		printerr("MALLA %s %d triángulos en %.1f ms" % [ej[1], tris, (Time.get_ticks_usec() - t0) / 1000.0])
 		add_child(actual)
 		var r: float = actual.get_meta("radio")
 		actual.position.y = r if Datos.ruedas(ej[2]).get("visual", "") != "ninguna" else 0.55
@@ -98,6 +129,8 @@ func _hacer_fotos() -> void:
 				t.position = q
 		# encuadre 3/4 desde delante a la izquierda; más lejos si lleva remolque o cosas altas
 		var lejos := 9.5
+		if ej[1] in ["camion", "locomotora", "tren_bala", "ocho_ruedas"]:
+			lejos = 13.0
 		if ej[1] in ["autobus", "tanque_pesado", "cisterna", "cosechadora"]:
 			lejos = 16.0
 		if ej[1] == "transformer" or ej[1] == "camion_minero":
@@ -110,7 +143,11 @@ func _hacer_fotos() -> void:
 		if fx == "canon" or fx == "reactores":
 			cam.position = Vector3(-8.5, 4.2, -9.5)
 		cam.look_at(Vector3(0, 5.0 if ej[1] == "transformer" else (1.3 if lejos < 10 else 2.0), -4.0 if ej[3].has("remolque_10000") else (-1.2 if lejos > 10 else 0.0)))
-		for f in 50:
+		cam.position *= cerca
+		if detras:
+			cam.position.z *= -1.0
+			cam.look_at(Vector3(0, 1.0, 0))
+		for f in (50 if not ej[3].is_empty() or fx != "" else 4):
 			await get_tree().process_frame
 		var img := get_viewport().get_texture().get_image()
 		img.save_png("%s/%02d.png" % [salida, i])
