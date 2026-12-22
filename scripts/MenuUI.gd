@@ -185,6 +185,7 @@ func _draw() -> void:
 		c_g = Color(0.55, 0.42, 0.15)
 	var r_g := Rect2(m, yb, 330.0 * e, 42.0 * e)
 	_boton("graficos", r_g, c_g, Color.WHITE, gr, "", 17)
+	_boton("luz", Rect2(m, yb - 66.0 * e, 330.0 * e, 42.0 * e), Color(0.42, 0.2, 0.5), Color.WHITE, "LUZ DE LOS COCHES · " + ModeloCoche.LUCES[ModeloCoche.estilo], "", 17)
 	_txt("Carrera %d · progreso guardado" % carrera_num, Vector2(r_g.end.x + 18.0 * e, yb + 17.0 * e), 16, CREMA, -1, fuente)
 	_txt("Gráfica: " + Datos.nombre_gpu() + ("  · si lo ves todo gris, pon COMPATIBLE" if not Datos.compatible else ""),
 		Vector2(r_g.end.x + 18.0 * e, yb + 37.0 * e), 14, GRIS, S.x - m - 290.0 * e - r_g.end.x - 18.0 * e, fuente)
@@ -195,7 +196,7 @@ func _draw() -> void:
 		_boton("nueva", r_n, Color(0.17, 0.19, 0.23), GRIS, "NUEVA PARTIDA", "", 17)
 	if not tactil:
 		_txt("Con mando o teclado: pulsa Aceptar para unirte (Espacio, Enter o A) y otra vez para empezar",
-			Vector2(m, yb - 26.0 * e), 15, GRIS, S.x - 2.0 * m, fuente)
+			Vector2(m + 350.0 * e, yb - 40.0 * e), 15, GRIS, S.x - 2.0 * m, fuente)
 
 
 func _boton(id: String, r: Rect2, c1: Color, letra: Color, texto: String, sub: String, tam: float, icono := "") -> void:
@@ -286,6 +287,9 @@ func _gui_input(ev: InputEvent) -> void:
 		"aceptar_inv": unirse.emit(invitacion)
 		"invitar": invitar.emit()
 		"graficos": cambiar_graficos.emit()
+		"luz":
+			ModeloCoche.poner_estilo(ModeloCoche.estilo + 1)
+			Datos.guardar_ajustes()
 		"actualizar": actualizar.emit()
 		"nueva":
 			if _confirmar_nueva > 0.0:

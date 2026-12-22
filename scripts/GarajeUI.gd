@@ -80,6 +80,7 @@ var _confirmar_t := 0.0
 var grande := false              # la sección abierta llena la pantalla de piezas (el coche se ve en el panel de la derecha)
 var _cols_g := 1
 var _r_ver := Rect2()
+var _r_luz := Rect2()
 
 
 func _ready() -> void:
@@ -805,6 +806,11 @@ func pulsar(p: Vector2) -> void:
 	if _r_donar.has_point(p):
 		abrir_donar()
 		return
+	if _r_luz.has_point(p):
+		ModeloCoche.poner_estilo(ModeloCoche.estilo + 1)
+		Datos.guardar_ajustes()
+		_clave_dibujo = ""
+		return
 	if _r_listo.has_point(p):
 		listo = not listo
 		return
@@ -1120,6 +1126,13 @@ func _pintar() -> void:
 		_caja(_r_donar, AMBAR, Color(1, 1, 1, 0.9) if donando else Color(0, 0, 0, 0), 6.0, 2.0)
 		_txt_en(_r_donar, "DONAR", 17, TINTA, HORIZONTAL_ALIGNMENT_CENTER)
 		x_der = _r_donar.position.x
+	# cómo se iluminan los coches: se cambia aquí y se ve al momento
+	var tl := "LUZ: " + str(ModeloCoche.LUCES[ModeloCoche.estilo])
+	var wl := _ancho(tl, 14) + 22.0 * e
+	_r_luz = Rect2(x_der - wl - 8.0 * e, rd.position.y + 2.0 * e, wl, rd.size.y - 4.0 * e)
+	_caja(_r_luz, Color(0.36, 0.18, 0.44), Color(1, 1, 1, 0.3), 6.0, 1.0)
+	_txt_en(_r_luz, tl, 14, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	x_der = _r_luz.position.x
 	if carrera:
 		var info := "Carrera %d · %s" % [numero, carrera.clima.nombre()]
 		if x_der - _ancho(info, 15) - 24.0 * e > x:

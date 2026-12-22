@@ -291,7 +291,7 @@ void fragment() {
 func _malla(s: RefCounted, padre: Node, mat: Material = null) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = s.malla()
-	mi.material_override = mat if mat else ModeloCoche.material_rueda()
+	mi.material_override = mat if mat else ModeloCoche.material_mapa()
 	padre.add_child(mi)
 	return mi
 
@@ -395,7 +395,7 @@ func _montar_trastos() -> void:
 		for k in int(q[2]):
 			var mi := MeshInstance3D.new()
 			mi.mesh = ModeloCoche.malla_rueda_tipo(q[0])
-			mi.material_override = ModeloCoche.material_rueda()
+			mi.material_override = ModeloCoche.material_mapa()
 			mi.rotation_degrees = Vector3(k * 37.0, 0, 90)
 			mi.scale = Vector3(0.27, 0.42, 0.42)
 			mi.position = (q[1] as Vector3) + Vector3(sin(k * 2.1) * 0.03, 0.14 + k * 0.27, cos(k * 1.7) * 0.03)

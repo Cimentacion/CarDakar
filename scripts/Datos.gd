@@ -1468,6 +1468,9 @@ func cargar_ajustes() -> void:
 		compatible = gpu_problematica()
 	if compatible:
 		graficos_bajos = true
+	ModeloCoche.estilo = posmod(int(cf.get_value("graficos", "luz_coches", 2)), ModeloCoche.LUCES.size())
+	if OS.get_environment("PYC_LUZ") != "":   # TODO-TESTEO
+		ModeloCoche.estilo = int(OS.get_environment("PYC_LUZ"))
 	if OS.get_environment("PYC_COMPATIBLE") != "":   # TODO-TESTEO
 		compatible = true
 
@@ -1476,6 +1479,7 @@ func guardar_ajustes() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("graficos", "bajos", graficos_bajos)
 	cf.set_value("graficos", "compatible", compatible)
+	cf.set_value("graficos", "luz_coches", ModeloCoche.estilo)
 	cf.save(RUTA_AJUSTES)
 
 

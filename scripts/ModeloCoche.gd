@@ -30,7 +30,106 @@ static var _polvo := Color(0.62, 0.48, 0.32)
 static var _vivos: Array = []      # materiales de los coches de jugadores (WeakRef), para cambiarles la luz
 
 
+## Cómo reciben la luz los coches (el mapa no cambia). Se elige en el menú o en el taller
+const LUCES := ["REALISTA", "CÓMIC", "JUGUETE", "ACUARELA", "ARCADE"]
+static var estilo := 2
+static var _shader_toon: Shader
+static var _mat_mapa: ShaderMaterial
+
+
+static func poner_estilo(n: int) -> void:
+	estilo = posmod(n, LUCES.size())
+	for m in [_mat_ia, _mat_rueda] + _vivos.map(func(w): return w.get_ref()):
+		if m != null:
+			(m as ShaderMaterial).shader = shader()
+			(m as ShaderMaterial).set_shader_parameter("estilo", estilo)
+
+
 static func shader() -> Shader:
+	return _toon() if estilo > 0 else _realista()
+
+
+## El mismo shader con otra luz: la ambiente la pone él (sin degradados del cielo) y el sol entra a escalones.
+## Cuesta menos que el realista: no hay reflejos ni luz especular física que calcular
+static func _toon() -> Shader:
+	if _shader_toon == null:
+		var c := _realista().code
+		c = c.replace("render_mode cull_disabled;", "render_mode cull_disabled, ambient_light_disabled;")
+		c = c.replace("varying float pat;", """varying float pat;
+varying float lustre;
+uniform int estilo = 1;
+uniform float dentro = 0.0;
+""")
+		c = c.replace("	ALBEDO = mix(base, color_polvo, polvo);\n}", """	polvo *= 0.55;
+	vec3 al = mix(base, color_polvo, polvo);
+	// colores más vivos que los del desierto: es lo que los separa del fondo
+	float lu = dot(al, vec3(0.3, 0.59, 0.11));
+	al = max(mix(vec3(lu), al, estilo == 3 ? 1.1 : (estilo == 4 ? 1.45 : 1.3)), vec3(0.0));
+	// nada llega a negro del todo: las gomas quedan en un azul pizarra que se lee bien
+	al = max(al, mix(vec3(0.028, 0.03, 0.045), vec3(0.05, 0.045, 0.075), estilo == 3 ? 1.0 : 0.3)) ;
+	if (estilo == 3) { al = mix(al, vec3(0.9, 0.86, 0.82), 0.1); }
+	vec3 nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	vec3 rw = normalize((INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz);
+	// cromo y cristal de dibujo: tres franjas (cielo, horizonte oscuro y suelo) en vez de reflejo
+	float espejo = FRONT_FACING ? smoothstep(0.93, 0.985, brillo) * step(0.5, COLOR.a) * (1.0 - step(0.73, COLOR.a) * step(COLOR.a, 0.78)) : 0.0;
+	vec3 franja = rw.y > 0.24 ? vec3(0.62, 0.8, 1.0) : (rw.y > 0.04 ? vec3(0.95, 0.98, 1.0) : (rw.y > -0.12 ? vec3(0.13, 0.13, 0.18) : vec3(0.62, 0.47, 0.32)));
+	al = mix(al, max(al, vec3(lu * 0.9 + 0.05)) * franja * 1.25, espejo * 0.85);
+	vec3 amb = mix(vec3(0.5), vec3(0.13, 0.15, 0.26), noche) * (1.0 - 0.45 * dentro);
+	float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	vec3 em;
+	if (estilo == 1) {
+		// CÓMIC: una sombra plana y azulada
+		em = al * amb * vec3(0.5, 0.54, 0.98) * 1.1;
+	} else if (estilo == 2) {
+		// JUGUETE: plástico, con el borde encendido
+		em = al * amb * (0.82 + 0.45 * step(0.35, nw.y)) + (al * 0.8 + 0.1) * smoothstep(0.62, 0.66, fr) * amb * 1.3 * step(-0.25, nw.y);
+	} else if (estilo == 3) {
+		// ACUARELA: sombras moradas que se funden con luces cálidas
+		em = al * amb * mix(vec3(1.15, 0.7, 1.2), vec3(1.2, 1.35, 1.6), nw.y * 0.5 + 0.5) + vec3(0.6, 0.55, 0.85) * fr * fr * fr * amb * 0.7;
+	} else {
+		// ARCADE: casi sin sombra, más claro por arriba y con un canto de luz cálida
+		em = al * amb * 2.1 * mix(0.6, 1.1, smoothstep(0.15, 1.5, lp.y)) + (al * 0.8 + vec3(0.3, 0.17, 0.03)) * smoothstep(0.64, 0.68, fr) * amb * 1.8;
+	}
+	if (COLOR.a > 0.72 && COLOR.a < 0.78) { em += base * (0.55 + noche * 1.6); }
+	EMISSION = em;
+	ALBEDO = al;
+	METALLIC = 0.0;
+	SPECULAR = 0.0;
+	ROUGHNESS = 1.0;
+	lustre = FRONT_FACING ? brillo * (1.0 - polvo) : 0.0;
+}
+void light() {
+	float ndl = dot(NORMAL, LIGHT);
+	float s = dot(NORMAL, normalize(LIGHT + VIEW));
+	float t;
+	float b = 0.0;
+	if (estilo == 1) {
+		// entre la luz y la sombra, trama de puntos como en los tebeos
+		vec2 q = mat2(vec2(0.707, 0.707), vec2(-0.707, 0.707)) * FRAGCOORD.xy / max(3.0, VIEWPORT_SIZE.y / 150.0);
+		float punto = length(fract(q) - 0.5);
+		float k = smoothstep(0.02, 0.42, ndl);
+		t = smoothstep(punto - 0.09, punto + 0.09, k * 0.95) * step(0.02, ndl) * 1.02;
+		b = smoothstep(0.988, 0.991, s) * 0.5 * step(0.35, lustre);
+	} else if (estilo == 2) {
+		t = 0.4 * smoothstep(-0.03, 0.02, ndl) + 0.55 * smoothstep(0.42, 0.46, ndl);
+		b = smoothstep(0.955, 0.962, s) * 0.8 * step(0.22, lustre);
+	} else if (estilo == 3) {
+		t = smoothstep(-0.55, 0.95, ndl) * 0.95;
+	} else {
+		t = 0.34 * smoothstep(0.3, 0.33, ndl);
+		b = smoothstep(0.98, 0.985, s) * 0.6 * step(0.35, lustre);
+	}
+	vec3 l = LIGHT_COLOR * ATTENUATION / PI;
+	DIFFUSE_LIGHT += l * t;
+	SPECULAR_LIGHT += l * b;
+}""")
+		_shader_toon = Shader.new()
+		_shader_toon.code = c
+		_shader_toon = Datos.cache_shader(_shader_toon)
+	return _shader_toon
+
+
+static func _realista() -> Shader:
 	if _shader == null:
 		_shader = Shader.new()
 		_shader.code = """
@@ -136,6 +235,7 @@ static func _material(sucio: float) -> ShaderMaterial:
 	m.set_shader_parameter("atlas", atlas())
 	m.set_shader_parameter("suciedad", sucio)
 	m.set_shader_parameter("noche", _noche)
+	m.set_shader_parameter("estilo", estilo)
 	m.set_shader_parameter("color_polvo", _polvo)
 	return m
 
@@ -154,7 +254,7 @@ static func material_pintura(c1: Color, c2: Color, patron: int) -> ShaderMateria
 static func ambiente(noche: float, polvo: Color) -> void:
 	_noche = noche
 	_polvo = polvo
-	for m in [_mat_ia, _mat_rueda] + _vivos.map(func(w): return w.get_ref()):
+	for m in [_mat_ia, _mat_rueda, _mat_mapa] + _vivos.map(func(w): return w.get_ref()):
 		if m != null:
 			(m as ShaderMaterial).set_shader_parameter("noche", noche)
 			(m as ShaderMaterial).set_shader_parameter("color_polvo", polvo)
@@ -171,6 +271,14 @@ static func material_ia() -> ShaderMaterial:
 			pal.append(Vector3(l.r, l.g, l.b))
 		_mat_ia.set_shader_parameter("paleta", pal)
 	return _mat_ia
+
+
+## Lo del mapa hecho con piezas de coche (iglesia, tiendas, contenedores…): siempre con luz normal
+static func material_mapa() -> ShaderMaterial:
+	if _mat_mapa == null:
+		_mat_mapa = _material(0.0)
+		_mat_mapa.shader = _realista()
+	return _mat_mapa
 
 
 static func material_rueda() -> ShaderMaterial:

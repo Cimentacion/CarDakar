@@ -1665,6 +1665,9 @@ func _capturar_rapido() -> void:   # TODO-TESTEO
 	if carrera == null or (estado != Estado.CARRERA and estado != Estado.RESULTADOS):
 		RenderingServer.render_loop_enabled = false
 		return
+	if OS.get_environment("PYC_SINHUD") != "":
+		for vh in vistas:
+			vh["hud"].visible = false
 	if _foto_n >= _fotos.size():
 		get_tree().quit()
 		return

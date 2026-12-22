@@ -211,7 +211,7 @@ static func _edificios(t: Terreno, tr: Dictionary) -> void:
 			var l := float(s[1])
 			var mi := MeshInstance3D.new()
 			mi.mesh = Hitos.malla(q[0])
-			mi.material_override = ModeloCoche.material_rueda()
+			mi.material_override = ModeloCoche.material_mapa()
 			mi.position = _p(t, a, l, _y(t, a, l) - (0.25 if q[0] in ["iglesia", "caserio"] else 0.05))
 			# la iglesia, de costado a la carretera con el campanario hacia el que llega; las casas, de frente
 			mi.rotation.y = t.ruta.rumbo(a) + (0.25 * signf(l) if q[0] == "iglesia" else 0.4)

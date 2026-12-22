@@ -674,6 +674,8 @@ func _trozo(k: Vector2i, lod: int) -> Node3D:
 					ex = Vector2(ep.x, ep.y)
 				uvs2[kk] = Vector2(10000.0 + ex.x, clampf(ex.y, -60.0, 60.0) + 1000.0)
 				c.a = pw
+				if Datos.compatible and absf(ex.y) < 9.5 and pw > 0.4:
+					c = Color(0.27, 0.27, 0.28) if absf(ex.y) > 1.2 else Color(0.5, 0.5, 0.48)      # sin shader propio: gris a mano
 			cols[kk] = c
 	var idx := PackedInt32Array()
 	for jz in celdas:
@@ -845,7 +847,7 @@ func _hito(raiz: Node3D, k: Vector2i, x0: float, z0: float, bt: int, bw: float, 
 	n.rotation.y = r.randf() * TAU
 	var mi := MeshInstance3D.new()
 	mi.mesh = Hitos.malla(id)
-	mi.material_override = ModeloCoche.material_rueda()
+	mi.material_override = ModeloCoche.material_mapa()
 	mi.visibility_range_end = 420.0
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	n.add_child(mi)
@@ -853,7 +855,7 @@ func _hito(raiz: Node3D, k: Vector2i, x0: float, z0: float, bt: int, bw: float, 
 	if id == "molino":
 		var g := MeshInstance3D.new()
 		g.mesh = Hitos.aspas()
-		g.material_override = ModeloCoche.material_rueda()
+		g.material_override = ModeloCoche.material_mapa()
 		g.position = Vector3(0, 7.7, 0.62)
 		g.visibility_range_end = 300.0
 		n.add_child(g)
@@ -2906,6 +2908,9 @@ func _construir_tormenta(tr: Dictionary) -> void:
 		col.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		p.add_child(col)
 	tr["polvo"] = p
+	# en su sitio desde el principio: se quedaba en la salida hasta que arrancaba la carrera y lo tapaba todo de polvo
+	var qt := ruta.punto(float(tr["ac"]), 0.0)
+	p.position = Vector3(qt.x, 6.0, qt.y)
 	tr["polvo_mats"] = mats
 
 
