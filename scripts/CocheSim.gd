@@ -230,6 +230,7 @@ func configurar(c: Dictionary) -> void:
 	_cfg_copia = false
 	trastos = Roturas.trastos(c) if es_jugador else []
 	fuga = 0.0
+	desmayo_t = 0.0
 	fuga_t = 0.0
 	temp = 0.45
 	_caliente_t = 0.0
@@ -283,14 +284,16 @@ func configurar(c: Dictionary) -> void:
 func sitio_camara() -> float:
 	var e := maxf(0.0, semi + radio_c - 2.4) * 0.9 + maxf(0.0, alto_total - 2.6) * 0.75
 	if rem != null:
-		e += {"remolque_10000": 8.5, "remolque_cohete": 6.0}.get(rem.id, 2.6)
+		for m in rem.todos():
+			e += {"remolque_10000": 8.5, "remolque_50000": 11.5, "remolque_cohete": 6.0}.get(m.id, 2.6)
 	if cola_larga > 0.0:
 		e += cola_larga * 0.75
-	return minf(e, 14.0)
+	return minf(e, 14.0 if rem == null or rem.detras == null else 19.0)
 
 
 var torre_yaw := 0.0          # hacia dónde apunta la torre (respecto al casco)
 var cola_larga := 0.0         # metros de vagones que arrastra
+var cam_alta := 0.0           # metros de más de altura para la cámara (lo que hay que ver va delante)
 
 
 ## A qué altura mira la cámara (a los robots, al pecho; a los que vuelan, más arriba)
@@ -405,6 +408,23 @@ func _cacharro(dt: float) -> void:
 				if trago_t < 2.4 and en_suelo:
 					giro = clampf(giro + sin(t_vivo * 6.5) * 0.42, -1.0, 1.0)
 			return
+		"latigo":
+			if usa and de_pie and cach_cd <= 0.0:
+				if combustible < 14.0 or not motor_on:
+					avisar("Los caballos no pueden más", 1.0)
+					return
+				cach_cd = 3.4
+				cach_t = 2.3
+				cach_fuerza = 9.5
+				combustible -= 9.0
+				avisar(["¡ARRE!", "¡JÍA, JÍA!", "¡VAMOS, GUAPO!", "¡VENGA YA!"][randi() % 4], 1.1)
+				for k in 4:
+					_son([3100.0, 1700.0, 2600.0, 900.0][k], 0.013, k * 0.012)
+					_son([3300.0, 1900.0, 2700.0, 1000.0][k], 0.013, 0.5 + k * 0.012)
+				# relincho
+				for k in 11:
+					_son(1650.0 - 85.0 * k + (170.0 if k % 2 == 0 else 0.0), 0.05, 0.14 + k * 0.05)
+			return
 		"rebobinar":
 			_apunta_historial(dt)
 			if usa:
@@ -426,8 +446,9 @@ func _cacharro(dt: float) -> void:
 				else:
 					avisar("Sin gasolina no hay cohete", 1.0)
 			if cohete_on:
-				# el depósito entero en unos siete segundos
-				combustible = maxf(0.0, combustible - maxf(1.2, float(st["deposito"]) / 7.0) * dt)
+				# el depósito entero en unos siete segundos (con una cisterna de las grandes delante, hasta veinte)
+				var cabe := float(st["deposito"])
+				combustible = maxf(0.0, combustible - (maxf(1.2, cabe / 7.0) if cabe < 5000.0 else maxf(715.0, cabe / 20.0)) * dt)
 				golpe = maxf(golpe, 0.1)
 				if combustible <= 0.0 or not de_pie:
 					cohete_on = false
@@ -530,7 +551,7 @@ func _derrame(dt: float) -> void:
 
 ## m/s² que da el remolque cohete
 func empuje_cohete() -> float:
-	return clampf(30000.0 / maxf(500.0, masa_kg()), 7.0, 24.0) if cohete_on else 0.0
+	return clampf(30000.0 / maxf(500.0, masa_kg()), 6.0, 24.0) if cohete_on else 0.0
 
 
 ## Cronomóvil: se apunta cada décima por dónde va (los últimos 6 segundos de ir de pie)
@@ -667,6 +688,8 @@ func danar(fuerza: float, dir := Vector3.ZERO, deposito_k := 1.0) -> void:
 		var izq := dir.dot(izquierda()) > 0.0
 		i = (0 if delante else 2) + (0 if izq else 1)
 	fuerza *= float(st.get("blindaje", 1.0))
+	if bool(st.get("animal", false)):
+		combustible = maxf(0.0, combustible - fuerza * 7.0)          # cada golpe les duele
 	if not bool(st.get("sin_ruedas", false)) and randf() < clampf(0.15 + fuerza * 0.3, 0.0, 0.9):
 		ruedas_dano[i] = minf(1.0, float(ruedas_dano[i]) + fuerza * randf_range(0.25, 0.6))
 	if randf() < clampf(fuerza * 0.16 * deposito_k * float(st.get("fuga_k", 1.0)), 0.0, 0.6):
@@ -805,7 +828,7 @@ func litros_totales() -> float:
 func masa_kg() -> float:
 	var usados := int(cfg.get("repuestos", 0)) - repuestos
 	var tirado := 280.0 if cacharro == "piano" and cach_usos == 0 else 0.0
-	return float(st["masa_kg"]) - tirado - usados * float(st["peso_rueda"]) + float(st.get("kg_litro", 0.75)) * litros_totales()
+	return float(st["masa_kg"]) - tirado - usados * float(st["peso_rueda"]) + Datos.peso_combustible(litros_totales(), float(st.get("kg_litro", 0.75)))
 
 
 func potencia_w() -> float:
@@ -823,8 +846,64 @@ func potencia_w() -> float:
 
 # ------------------------------------------------------------------ combustible, ruedas, motor
 
+## Coche de caballos: en vez de gasolina, la vida de los animales. Galopar los cansa, levantar el pie los recupera y a cero
+## se tumban un rato
+var desmayo_t := 0.0
+
+func _vida_animal(dt: float) -> void:
+	var cap: float = st["deposito"]
+	fuga = 0.0
+	if desmayo_t > 0.0:
+		desmayo_t -= dt
+		motor_on = false
+		var fr := exp(-1.6 * dt)
+		vel.x *= fr
+		vel.z *= fr
+		if desmayo_t <= 0.0:
+			combustible = maxf(combustible, 25.0)
+			motor_on = true
+			avisar("¡Arriba otra vez!", 1.2)
+		return
+	if pide_motor:
+		pide_motor = false
+		motor_on = not motor_on
+		avisar("¡Arre!" if motor_on else "¡Sooo!", 0.8)
+	if motor_on:
+		var k := sqrt(clampf(masa_kg() / 1500.0, 0.6, 9.0))
+		if gas > 0.12:
+			combustible -= (0.1 + float(st["consumo"]) * gas) * k * dt
+		else:
+			combustible = minf(cap, combustible + 2.4 * dt)
+	else:
+		combustible = minf(cap, combustible + 3.5 * dt)
+	if repostar and combustible < cap - 0.5:
+		# zanahorias: se dan en marcha, de una en una
+		for i in garrafas.size():
+			if float(garrafas[i]) > 0.0:
+				var q := minf(minf(2.2 * float(st.get("repostar_k", 1.0)) * dt, float(garrafas[i])), (cap - combustible) / 3.0)
+				garrafas[i] = float(garrafas[i]) - q
+				combustible += q * 3.0
+				repostando = true
+				if float(garrafas[i]) <= 0.01:
+					garrafas.remove_at(i)
+					avisar("¡Se han comido el saco!", 0.9)
+				break
+		if not repostando and aviso_t <= 0.0:
+			avisar("No te quedan zanahorias", 0.8)
+	if combustible <= 0.0:
+		combustible = 0.0
+		motor_on = false
+		desmayo_t = 5.0
+		avisar("¡SE HAN TUMBADO!  déjalos respirar", 3.0)
+		for k in 8:
+			_son(900.0 - 70.0 * k, 0.07, k * 0.07)
+
+
 func _combustible(dt: float) -> void:
 	repostando = false
+	if bool(st.get("animal", false)):
+		_vida_animal(dt)
+		return
 	var cap: float = st["deposito"]
 	if pide_motor:
 		pide_motor = false

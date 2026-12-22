@@ -4,13 +4,15 @@ extends RefCounted
 
 const M := preload("res://scripts/Malla.gd")
 const Piezas := preload("res://scripts/Piezas.gd")
-const IDS := ["remolque_10000", "remolque_cohete", "remolque_gasolina", "pack_carbon"]   # si llevara dos manda el más grande
 # d = de la bola al eje · largo, ancho, alto = bulto · centro = del eje al medio del bulto · kg en vacío
 const TIPOS := {
 	"pack_carbon": {"d": 2.0, "largo": 3.1, "ancho": 1.6, "alto": 1.6, "centro": 0.0, "kg": 400.0},
 	"remolque_gasolina": {"d": 2.2, "largo": 3.6, "ancho": 1.7, "alto": 2.0, "centro": 0.0, "kg": 420.0},
 	"remolque_10000": {"d": 8.8, "largo": 10.2, "ancho": 2.3, "alto": 3.0, "centro": 3.37, "kg": 3400.0},
+	"remolque_50000": {"d": 11.9, "largo": 13.4, "ancho": 2.8, "alto": 3.8, "centro": 4.45, "kg": 7600.0},
 	"remolque_cohete": {"d": 5.6, "largo": 7.8, "ancho": 1.9, "alto": 2.4, "centro": 1.4, "kg": 900.0}}
+# de la bola del coche al origen de cada malla
+const Z_MALLA := {"pack_carbon": 2.1, "remolque_gasolina": 2.3, "remolque_10000": 8.92, "remolque_50000": 12.0, "remolque_cohete": 5.7}
 const TOBERA := Vector3(0, 1.5, -2.75)      # boca del cohete, en la malla del remolque
 
 static var _mallas := {}
@@ -24,13 +26,27 @@ var base := Basis()
 var vy := 0.0
 var _balanceo := 0.0
 var _listo := false
+var detras: RefCounted        # el segundo remolque, si lleva el enganche doble
 
 
-static func de(cfg: Dictionary) -> String:
-	for k in IDS:
-		if int((cfg.get("niv", {}) as Dictionary).get(k, 0)) > 0:
-			return k
-	return ""
+## Los remolques que lleva puestos, del más cercano al coche al último
+static func de(cfg: Dictionary) -> Array:
+	return Datos.remolques(cfg)
+
+
+## Donde se engancha el siguiente (z desde el eje, hacia atrás)
+static func zaga(k: String) -> float:
+	return float(TIPOS[k]["centro"]) - float(TIPOS[k]["largo"]) * 0.5
+
+
+## Este y los que lleve detrás
+func todos() -> Array:
+	return [self] if detras == null else [self, detras]
+
+
+func soltar_postura() -> void:
+	for m in todos():
+		m._listo = false
 
 
 ## Malla del remolque con el origen en el suelo bajo su eje
@@ -38,7 +54,7 @@ static func malla(k: String) -> ArrayMesh:
 	if not _mallas.has(k):
 		var s := M.new()
 		Piezas._remolque(s, k, {"largo": 0.0, "ancho": 1.8, "techo": 1.5}, 0.52, "remolque")
-		var z := (0.8 + 4.75 + 3.37) if k == "remolque_10000" else (5.7 if k == "remolque_cohete" else 0.6 + (1.5 if k == "pack_carbon" else 1.7))
+		var z: float = Z_MALLA[k]
 		for i in s.v.size():
 			s.v[i].z += z
 		_mallas[k] = s.malla()
@@ -46,19 +62,25 @@ static func malla(k: String) -> ArrayMesh:
 
 
 ## Sitio del remolque a la espalda de un robot: de pie, con las ruedas contra la espalda
-static func a_la_espalda(k: String, carro: String) -> Transform3D:
+static func a_la_espalda(k: String, carro: String, antes := "") -> Transform3D:
 	var g := carro == "transformer"
-	return Transform3D(Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0)), Vector3(0, (7.0 if g else 6.0) - float(TIPOS[k]["centro"]), -1.5 if g else -1.15))
+	var fuera := float(TIPOS[antes]["alto"]) * 0.8 if antes != "" else 0.0          # el segundo va encima del primero
+	return Transform3D(Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0)), Vector3(0, (7.0 if g else 6.0) - float(TIPOS[k]["centro"]), (-1.5 if g else -1.15) - fuera))
 
 
-func empezar(k: String) -> void:
-	id = k
-	t = TIPOS[k]
+func empezar(ids: Array) -> void:
+	id = ids[0]
+	t = TIPOS[id]
 	_listo = false
+	detras = null
+	if ids.size() > 1:
+		detras = (get_script() as GDScript).new()
+		detras.empezar(ids.slice(1))
 
 
 ## ct = postura del coche, zt = z de su parte de atrás. Devuelve el tirón lateral que da al coche (rad/s²)
-func paso(c: CocheSim, ct: Transform3D, zt: float, terreno: Terreno, dt: float, yaw_c := INF) -> float:
+## (vb0 = velocidad del enganche; si no se da, la de la bola del coche)
+func paso(c: CocheSim, ct: Transform3D, zt: float, terreno: Terreno, dt: float, yaw_c := INF, vb0 := Vector3.INF) -> float:
 	if yaw_c == INF:
 		yaw_c = c.yaw
 	dt = minf(dt, 0.05)
@@ -74,7 +96,7 @@ func paso(c: CocheSim, ct: Transform3D, zt: float, terreno: Terreno, dt: float, 
 		pos = bola - f * d
 		pos.y = terreno.altura(pos.x, pos.z)
 	# velocidad de la bola de lado respecto al remolque: es lo que lo hace girar
-	var vb := c.vel + Vector3.UP.cross(ct.basis.z * zt) * c.yaw_rate
+	var vb := c.vel + Vector3.UP.cross(ct.basis.z * zt) * c.yaw_rate if vb0 == Vector3.INF else vb0
 	var lado := Vector3(f.z, 0, -f.x)
 	var quiere := (vb.x * lado.x + vb.z * lado.z) / d
 	var v := Vector2(vb.x, vb.z).length()
@@ -86,7 +108,7 @@ func paso(c: CocheSim, ct: Transform3D, zt: float, terreno: Terreno, dt: float, 
 	var rel := wrapf(yaw - yaw_c, -PI, PI)
 	if absf(rel) > 1.3:
 		yaw = yaw_c + signf(rel) * 1.3
-		w = c.yaw_rate
+		w = c.yaw_rate if vb0 == Vector3.INF else clampf(w, -0.6, 0.6)
 	f = Vector3(sin(yaw), 0, cos(yaw))
 	var nx := bola.x - f.x * d
 	var nz := bola.z - f.z * d
@@ -108,7 +130,15 @@ func paso(c: CocheSim, ct: Transform3D, zt: float, terreno: Terreno, dt: float, 
 	base = Basis(x, eje.cross(x), eje) * Basis(Vector3(0, 0, 1), _balanceo)
 	# lo que tira de la zaga del coche
 	var peso := (float(t["kg"]) + (float(c.combustible) * 0.75 if id != "pack_carbon" else 0.0)) / maxf(300.0, float(c.st.get("masa_kg", 900.0)))
-	return clampf(acel * d * 0.5 * clampf(peso, 0.1, 1.6) * absf(zt) * 0.16, -2.2, 2.2)
+	var tira := clampf(acel * d * 0.5 * clampf(peso, 0.1, 1.6) * absf(zt) * 0.16, -2.2, 2.2)
+	if detras != null:
+		# el segundo sigue a la bola que lleva este en la zaga
+		var zz := zaga(id)
+		var va := f * (vb.x * f.x + vb.z * f.z) + Vector3.UP.cross(f * zz) * w
+		var t2: float = detras.paso(c, Transform3D(base, pos), zz, terreno, dt, yaw, va)
+		w = clampf(w + t2 * dt * 0.35, -2.5, 2.5)
+		tira += t2 * 0.3
+	return tira
 
 
 func transformacion() -> Transform3D:

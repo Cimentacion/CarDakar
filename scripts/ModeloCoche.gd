@@ -450,6 +450,8 @@ static func malla_rueda_tipo(tipo: String, lados := 16) -> ArrayMesh:
 		"radios":
 			# alta y estrecha: ocupa dos tercios del ancho de una normal
 			Clasico.rueda(s, Vector3.ZERO, ejx, 1.0, 0.68, 20 if lados >= 14 else 12)
+		"calesa":
+			Bichos.Carruaje.rueda(s)
 		"carruaje":
 			# aro de hierro, pinas de madera, radios torneados y buje
 			for f in [[0.18, 1.0, 0.95, Color(0.35, 0.35, 0.37), M.METAL], [0.17, 0.95, 0.82, Color.WHITE, M.MADERA]]:
@@ -701,7 +703,7 @@ static func _motor_visto(s: RefCounted, zc: float, y: float, cfg: Dictionary) ->
 
 ## Cuánto sube la carrocería por nivel de suspensión (los que no tienen, no suben)
 const SIN_SUSP := ["cosechadora", "camion_minero", "tanque_ligero", "tanque_medio", "tanque_pesado", "moto_engranaje", "avispon", "transformer",
-	"cernicalo", "trasatlantico", "tanque_tortuga", "tanque_tetera", "record_plata", "cazacarros", "obus", "torreon"]
+	"cernicalo", "trasatlantico", "tanque_tortuga", "tanque_tetera", "record_plata", "cazacarros", "obus", "torreon", "carro_caballos", "testudo"]
 ## Tamaño de la rueda según el neumático
 const TAM_RUEDA := {"balonas": 1.18, "macizas": 0.9, "avion": 1.1, "carretilla": 0.55, "carruaje": 1.7, "oruga": 1.05, "oruga_gigante": 1.6, "tren": 1.1, "tractor": 1.5}
 const DE_CAMION := ["camion", "cisterna", "autobus", "camion_minero"]
@@ -801,6 +803,12 @@ static func _cuerpo(s: RefCounted, cfg: Dictionary, detalle: bool) -> Dictionary
 	var r: float = r0 * float(TAM_RUEDA.get(rd, 1.0))
 	info["radio_base"] = r0
 	var visual := str(Datos.ruedas(rd).get("visual", rd))
+	if info.has("rueda_fija"):
+		# lleva las suyas de serie: las compradas no le caben
+		visual = info["rueda_fija"]
+		r = r0
+		cfg = cfg.duplicate()
+		cfg["ruedas"] = "serie"
 	if DE_CAMION.has(tipo) and visual in ["serie", "mixtas", "recauchutadas", "taco", "all_terrain"]:
 		visual = "camion"
 	info["rueda_tipo"] = visual
@@ -834,7 +842,7 @@ static func _cuerpo(s: RefCounted, cfg: Dictionary, detalle: bool) -> Dictionary
 		var x: float = p.x * (1.0 + (0.22 if monster else 0.0))
 		if (gorda or monster) and Fichas.CON_FICHA.has(tipo):
 			x += signf(p.x) * float(info["ancho_rueda"]) * (0.55 if monster else 0.3)      # las ruedas enormes asoman por fuera de la aleta
-		ruedas.append(Vector3(x, r, p.z))
+		ruedas.append(Vector3(x, r * float(info["r_ruedas"][ruedas.size()]) if info.has("r_ruedas") else r, p.z))
 	info["ruedas"] = ruedas
 	info["radio"] = r
 	info["sube"] = sube
@@ -1568,10 +1576,14 @@ static func _extras(s: RefCounted, cfg: Dictionary, info: Dictionary) -> void:
 		var xl := ancho * 0.5 + 0.11
 		huecos = [Vector3(-xl, techo * 0.55, -largo * 0.22), Vector3(xl, techo * 0.55, -largo * 0.22),
 			Vector3(-xl, techo * 0.55, -largo * 0.06), Vector3(xl, techo * 0.55, -largo * 0.06)]
+	elif info.has("bidones"):
+		# en estos no van en el techo, sino donde caben
+		var bb: Vector3 = info["bidones"]
+		huecos = [bb + Vector3(-0.3, 0, 0), bb + Vector3(0.3, 0, 0), bb + Vector3(-0.3, 0, 0.36), bb + Vector3(0.3, 0, 0.36)]
 	var garr: Array = cfg.get("garrafas", [])
 	for i in mini(garr.size(), 4):
 		garrafa(s, huecos[i], not techo_ocupado)
-	for i in mini(int(cfg.get("repuestos", 0)), 2):
+	for i in mini(int(cfg.get("repuestos", 0)), 2) if not info.has("bidones") else 0:
 		if techo_ocupado:
 			M.rueda(s, Vector3(-0.36 + i * 0.72, techo * 0.55, -largo * 0.5 - 0.14), Vector3(0, 0, -1), 0.34, 0.2, 0, M.BANDA_MIXTA, 12)
 		else:
@@ -1669,7 +1681,8 @@ static func construir(cfg: Dictionary, col_jugador := Color(-1, 0, 0)) -> Node3D
 		raiz.add_child(pivote)
 		var rueda := MeshInstance3D.new()
 		rueda.mesh = malla_rueda_tipo(str(info.get("rueda_tipo", "normal")))
-		rueda.scale = Vector3(float(info["ancho_rueda"]), r, r)
+		var rk: float = r * (float(info["r_ruedas"][ruedas.size()]) if info.has("r_ruedas") else 1.0)
+		rueda.scale = Vector3(float(info["ancho_rueda"]), rk, rk)
 		pivote.add_child(rueda)
 		ruedas.append(pivote)
 	raiz.set_meta("ruedas", ruedas)

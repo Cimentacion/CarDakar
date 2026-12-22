@@ -10,9 +10,11 @@ const ACERO := Color(0.6, 0.61, 0.64)
 const AZUL_LUZ := Color(0.35, 0.8, 1.0, 0.75)
 const AMBAR := Color(1.0, 0.66, 0.15, 0.75)
 const TIPOS := ["transformer", "cernicalo", "trasatlantico", "tren_bruja", "tanque_tortuga", "tanque_tetera", "cazatormentas", "record_plata",
-	"cronomovil", "salchicha", "cazacarros", "obus", "torreon", "jacuzzi"]
+	"cronomovil", "salchicha", "cazacarros", "obus", "torreon", "jacuzzi", "carro_caballos", "testudo"]
 const CON_PARTES := ["transformer", "cernicalo", "trasatlantico", "tren_bruja", "tanque_tortuga", "tanque_tetera", "cazatormentas",
-	"cronomovil", "salchicha", "cazacarros", "obus", "torreon", "jacuzzi"]
+	"cronomovil", "salchicha", "cazacarros", "obus", "torreon", "jacuzzi", "carro_caballos", "testudo"]
+const Carruaje := preload("res://scripts/Carruaje.gd")
+const Legion := preload("res://scripts/Legion.gd")
 
 # --- robot que camina
 const CADERA := Vector3(0.95, 5.3, 0.0)
@@ -121,6 +123,10 @@ static func cuerpo(s: RefCounted, tipo: String, info: Dictionary, vivo: bool) ->
 			_torreon(s, info)
 		"jacuzzi":
 			_jacuzzi(s, info)
+		"carro_caballos":
+			Carruaje.cuerpo(s, info)
+		"testudo":
+			Legion.cuerpo(s, info)
 	if not vivo:
 		for p: Dictionary in partes(tipo, s.simple):
 			if p.has("s"):
@@ -178,6 +184,10 @@ static func partes(tipo: String, simple := false) -> Array:
 				r.append({"id": k, "m": load("res://modelos/senor_%s.res" % k), "mat": material_piel(), "t": Transform3D(Basis(), SENOR)})
 			pon.call("cara", Transform3D(Basis(), SENOR), _cara)
 			pon.call("jarra", Transform3D(Basis(), SENOR + Vector3(-0.5, 0.86, 0.5)), _jarra)
+		"carro_caballos":
+			Carruaje.partes(pon, r)
+		"testudo":
+			Legion.partes(pon, r)
 		"torreon":
 			pon.call("torre", Transform3D(Basis(), Vector3(0, TORRE_Y, 0.1)), _torre)
 			pon.call("canon", Transform3D(Basis(), Vector3(0, TORRE_Y + 0.82, 1.35)), _canon_torre)

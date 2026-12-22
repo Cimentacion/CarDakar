@@ -15,8 +15,7 @@ var cuerpo: Node3D
 var p := {}                    # piezas sueltas
 var reposo := {}               # su sitio de reposo
 var info := {}
-var mochila: Node3D            # el remolque, a la espalda de los robots
-var mochila_t := Transform3D()
+var mochilas: Array = []       # los remolques, a la espalda de los robots: [[nodo, sitio], …]
 var llamas: Array = []
 var pisadas: Array = []        # polvo de cada pie
 var cola := Transform3D()      # postura del último vagón (ahí se engancha el remolque del tren)
@@ -44,6 +43,7 @@ var _lado := 1.0
 # otras
 var _k := 0.0
 var _giro := 0.0
+var tropa: RefCounted          # Carruaje o Legion: lo suyo va aparte
 
 
 func empezar(n: Node3D, carro: String) -> void:
@@ -54,6 +54,9 @@ func empezar(n: Node3D, carro: String) -> void:
 	p = n.get_meta("piezas", {})
 	for k: String in p.keys():
 		reposo[k] = (p[k] as Node3D).transform
+	if tipo == "carro_caballos" or tipo == "testudo":
+		tropa = (B.Carruaje if tipo == "carro_caballos" else B.Legion).new()
+		tropa.empezar(nodo, p)
 	if tipo == "cernicalo":
 		for l in ["i", "d"]:
 			for q: Vector3 in B.TOBERAS:
@@ -145,6 +148,9 @@ static func arde(f: MeshInstance3D, k: float) -> void:
 func paso(c: CocheSim, t: Terreno, dt: float) -> void:
 	dt = minf(dt, 0.05)
 	_t += dt
+	if tropa != null:
+		tropa.paso(c.vf, c.gas if c.motor_on else 0.0, c, dt)
+		return
 	match tipo:
 		"transformer":
 			_andar(c, t, dt)
@@ -162,6 +168,9 @@ func paso(c: CocheSim, t: Terreno, dt: float) -> void:
 func taller(dt: float) -> void:
 	dt = minf(dt, 0.05)
 	_t += dt
+	if tropa != null:
+		tropa.paso(2.2 + 2.2 * sin(_t * 0.5), 0.5, null, dt)
+		return
 	match tipo:
 		"transformer":
 			_en_el_sitio(dt)
@@ -189,8 +198,8 @@ func _torso(alto: float, dx: float, cabeceo: float, giro: float, ladeo: float) -
 func _poner_torso(t: Transform3D, giro_cabeza: float) -> void:
 	cuerpo.transform = t
 	(p["cabeza"] as Node3D).transform = t * (reposo["cabeza"] as Transform3D) * Transform3D(Basis(Vector3.UP, giro_cabeza), Vector3.ZERO)
-	if mochila != null:
-		mochila.transform = t * mochila_t
+	for q: Array in mochilas:
+		(q[0] as Node3D).transform = t * (q[1] as Transform3D)
 
 
 ## Muslo y pierna para que el tobillo llegue a `a` (todo en ejes del robot). La rodilla sale hacia delante.
@@ -403,8 +412,8 @@ func _pose_vuelo(tumba: float, banda: float, aleteo: float, fuerza: float) -> vo
 	var r := Basis(Vector3(0, 0, 1), banda) * Basis(Vector3.RIGHT, 0.06 + 1.12 * tumba)
 	var t := Transform3D(r, B.C_CENTRO) * Transform3D(Basis(), -B.C_CENTRO)
 	cuerpo.transform = t
-	if mochila != null:
-		mochila.transform = t * mochila_t
+	for q: Array in mochilas:
+		(q[0] as Node3D).transform = t * (q[1] as Transform3D)
 	for q in [["i", 1.0], ["d", -1.0]]:
 		var n: String = q[0]
 		var l: float = q[1]

@@ -110,6 +110,12 @@ const CARROCERIAS := [
 	{"id": "jacuzzi", "nombre": "El Jacuzzi", "precio": 7800, "peso": 1350, "cda": 0.95, "estab": 1.6, "arena": 0.85, "viento": 0.7, "raro": true,
 		"cacharro": "trago", "jacuzzi": true, "agarre_x": 1.1, "hp_x": 1.1,
 		"desc": "Un jacuzzi con ruedas y un señor feliz dentro. Botón CACHARRO: pega un trago y salís disparados (luego vais haciendo eses). En las curvas fuertes se derrama el agua y los de atrás patinan."},
+	{"id": "carro_caballos", "nombre": "Coche de caballos con cochero", "precio": 19000, "peso": 1250, "cda": 1.05, "estab": 1.7, "arena": 0.5, "viento": 0.7, "raro": true,
+		"sin_eje": true, "animal": true, "cacharro": "latigo", "hp_min": 190.0, "agarre_x": 1.25, "top_x": 0.9, "umbral_k": 1.25,
+		"desc": "Un landó de Sevilla con su cochero y dos caballos. No gasta gasolina: gasta la VIDA de los caballos. Al galope se cansan, cada golpe les duele y, si llegan a cero, se tumban a descansar. Si levantas el pie se recuperan. Botón CACHARRO: latigazo y salen disparados."},
+	{"id": "testudo", "nombre": "Formación tortuga romana", "precio": 24000, "peso": 2100, "cda": 1.25, "estab": 3.2, "arena": 0.45, "viento": 0.4, "raro": true,
+		"orugas_propias": true, "sin_eje": true, "caparazon": true, "legion": true, "arma": "pilum", "agarre_x": 1.35, "top_x": 0.82, "hp_x": 1.3, "umbral_k": 1.7,
+		"desc": "Veinte legionarios andando a la vez bajo sus escudos, con el portaestandarte encima. No gastan ruedas y los disparos y las bombas les rebotan. Botón ARMA (mantenido): lluvia de lanzas que pinchan ruedas."},
 	{"id": "salchicha", "nombre": "El Salchicha", "precio": 6500, "peso": 1500, "cda": 0.7, "estab": 1.3, "arena": 0.85, "viento": 0.9, "raro": true,
 		"olfato": true, "agarre_x": 1.15, "consumo_x": 0.75,
 		"desc": "Una limusina con forma de perro salchicha. Las orejas vuelan con el viento y mueve el rabo cuando adelanta. Huele a los de delante: a rebufo corre un 25 % más."},
@@ -175,6 +181,19 @@ const MOTORES := [
 	{"id": "motor_tren_bala", "nombre": "Motor de tren bala", "hp": 1400.0, "slots": 4, "peso": 500, "consumo": 1.0,
 		"tono": 2.5, "precio": 12000, "raro": true, "top_x": 1.1, "control": 0.85, "electrico": true,
 		"desc": "Eléctrico: va con baterías. 1400 CV, +10 % de punta y casi silencioso."},
+	# rarezas de laboratorio: muchísima fuerza y casi no gastan, pero se ponen al rojo (calor = cuánto calientan)
+	{"id": "cafetera_nuclear", "nombre": "Cafetera nuclear", "hp": 1500.0, "slots": 5, "peso": 240, "consumo": 0.2, "calor": 2.5,
+		"tono": 0.9, "precio": 26000, "raro": true,
+		"desc": "Una cafetera italiana de medio metro con uranio en vez de café. 1500 CV y gasta menos que un utilitario, pero silba a 200 grados: ponle radiador o levanta el pie."},
+	{"id": "volcan_bolsillo", "nombre": "Volcán de bolsillo", "hp": 2000.0, "slots": 4, "peso": 900, "consumo": 0.24, "calor": 2.9,
+		"tono": 0.45, "precio": 32000, "raro": true, "top_x": 1.05,
+		"desc": "Un volcán de verdad metido en una jaula de hierro. 2000 CV de lava, casi sin gastar. Pesa casi una tonelada y calienta como lo que es."},
+	{"id": "corazon_dragon", "nombre": "Corazón de dragón", "hp": 2700.0, "slots": 3, "peso": 380, "consumo": 0.28, "calor": 3.2,
+		"tono": 0.6, "precio": 44000, "raro": true, "top_x": 1.1, "control": 0.85,
+		"desc": "Todavía late. 2700 CV y +10 % de punta con cuatro gotas de gasolina. Si no lo refrigeras, revienta del berrinche."},
+	{"id": "sol_enlatado", "nombre": "Sol enlatado", "hp": 3800.0, "slots": 3, "peso": 520, "consumo": 0.15, "calor": 3.7,
+		"tono": 1.9, "precio": 65000, "raro": true, "top_x": 1.16, "control": 0.75,
+		"desc": "Fusión casera: un sol del tamaño de una sandía dentro de un anillo de imanes. 3800 CV y +16 % de punta gastando menos que nadie. Es el motor que más calienta del juego: sin el mejor radiador dura segundos."},
 ]
 
 ## Piezas que van en los slots del motor. Se pueden repetir.
@@ -523,10 +542,15 @@ const NIVELES := [
 		"excluye": ["pack_carbon", "pack_electrico"], "fx": {"vapor": 1.0, "hp": 0.15},
 		"desc": "Caldera y tuberías por todo el coche. Combustible infinito, pero la presión sube: al llegar al máximo te paras 5 s soltando vapor. Si vuelcas, la caldera revienta y sales volando."},
 	{"id": "remolque_gasolina", "sec": "GASOLINA", "nombre": "Remolque cisterna de 500 L", "icono": "deposito", "max": 1, "base": 1500, "peso": 320, "ia": 0.04, "raro": true,
-		"excluye": ["remolque_10000", "pack_carbon"], "fx": {"dep_l": 500.0, "cda_x": 1.1}, "desc": "Una cisterna enganchada directamente al motor: 500 litros más. Nunca te quedarás tirado (pesa lo suyo)."},
+		"fx": {"dep_l": 500.0, "cda_x": 1.1}, "desc": "Una cisterna enganchada directamente al motor: 500 litros más. Nunca te quedarás tirado (pesa lo suyo)."},
 	{"id": "remolque_10000", "sec": "GASOLINA", "nombre": "Remolque cisterna de 10000 L", "icono": "deposito", "max": 1, "base": 7000, "peso": 2600, "ia": 0.0,
-		"excluye": ["remolque_gasolina", "pack_carbon"], "fx": {"dep_l": 10000.0, "cda_x": 1.35, "giro": -1.2, "top_x": 0.85, "baile_x": 1.4},
+		"fx": {"dep_l": 10000.0, "cda_x": 1.35, "giro": -1.2, "top_x": 0.85, "baile_x": 1.4},
 		"desc": "Una cisterna de semirremolque con 10000 litros. Lleno pesa casi 10 toneladas: gira fatal, frena tarde y la punta baja."},
+	{"id": "remolque_50000", "sec": "GASOLINA", "nombre": "Remolque cisterna de 50000 L", "icono": "deposito", "max": 1, "base": 18000, "peso": 6800, "ia": 0.0, "raro": true,
+		"fx": {"dep_l": 50000.0, "cda_x": 1.6, "giro": -1.8, "top_x": 0.74, "baile_x": 1.6},
+		"desc": "Media gasolinera a cuestas: 14 metros de cisterna y 50000 litros. Lleno pesa más de 20 toneladas, así que hace falta un motorazo para moverlo. Con el remolque aeroespacial detrás, el cohete dura 20 segundos en vez de 7."},
+	{"id": "enganche_doble", "sec": "GASOLINA", "nombre": "Enganche doble de tren de carretera", "icono": "tecnico", "max": 1, "base": 32000, "peso": 140, "ia": 0.0, "raro": true,
+		"fx": {"giro": -0.2}, "desc": "Una quinta rueda con doble bola, de los camiones que cruzan Australia: puedes llevar DOS remolques a la vez, uno detrás de otro. Si uno es el cohete, va siempre el último de la cola."},
 	{"id": "remolcador", "sec": "CARROCERÍA", "nombre": "Parachoques remolcador", "icono": "bajos", "max": 1, "base": 650, "peso": 70, "ia": 0.05, "raro": true,
 		"fx": {"rampa": 1.0}, "desc": "Una cuña delante: si alcanzas a uno corriendo, lo levantas y sale despedido hacia atrás o a un lado."},
 	# ---- RAREZAS DEL CHATARRERO
@@ -600,7 +624,7 @@ const NIVELES := [
 		"muy_raro": true, "prob": 0.008, "fx": {"hp": 0.9, "top_x": 1.2, "consumo": 2.4, "humo": 3.0, "calor": 1.3, "salida": 1.2},
 		"desc": "Un cañón de barco atornillado detrás que escupe fuego como un cohete: +90 % de potencia, +20 % de punta y un cañonazo en cada salida. Bebe como un camión."},
 	{"id": "remolque_cohete", "sec": "LOCURAS", "nombre": "Remolque aeroespacial", "icono": "deposito", "max": 1, "base": 7500, "peso": 900, "ia": 0.0, "raro": true,
-		"excluye": ["remolque_gasolina", "remolque_10000", "pack_carbon"], "fx": {"cda_x": 1.1, "giro": -0.4}, "cacharro": {"usos": -1, "espera": 0.4},
+		"fx": {"cda_x": 1.1, "giro": -0.4}, "cacharro": {"usos": -1, "espera": 0.4},
 		"desc": "Un cohete de verdad enganchado detrás. Botón CACHARRO: lo enciendes y sales disparado, pero se bebe el depósito entero en 7 segundos (otra pulsación lo apaga). A la espalda del robot gigante hace de mochila: despega y vuela."},
 	# gancho: rarísimo (1 %). Botón GANCHO: engancha al de delante y vas a rebufo pegado a él
 	{"id": "gancho", "sec": "LOCURAS", "nombre": "Gancho con cadena", "icono": "tecnico", "max": 1, "base": 4500, "peso": 60, "ia": 0.0, "raro": true,
@@ -827,6 +851,7 @@ const ARMAS := [
 	{"id": "canon_155", "nombre": "Obús de 155 mm", "icono": "torreta", "municion": 9, "peso": 0, "precio": 0, "propia": true, "desc": "El del obús."},
 	{"id": "te", "nombre": "Té hirviendo", "icono": "torreta", "municion": 70, "peso": 0, "precio": 0, "propia": true, "desc": "El de la tetera."},
 	{"id": "coles", "nombre": "Cañón de coles", "icono": "torreta", "municion": 20, "peso": 0, "precio": 0, "propia": true, "desc": "El de la tortuga."},
+	{"id": "pilum", "nombre": "Lanzas de la legión", "icono": "torreta", "municion": 45, "peso": 0, "precio": 0, "propia": true, "desc": "Las de los romanos."},
 ]
 
 const SECCIONES := ["CARROCERÍA", "MOTOR", "TRANSMISIÓN", "RUEDAS", "CHASIS", "AERO", "GASOLINA", "NITRO", "LOCURAS", "ARMAS", "CHATARRERÍA",
@@ -840,8 +865,8 @@ const COLOR_SECCION := {
 const GARRAFAS := [{"litros": 5.0, "precio": 15}, {"litros": 10.0, "precio": 25}, {"litros": 20.0, "precio": 45}]
 const PROB_ARMA := 0.06
 ## Lo recién añadido: en cada chatarrería sale siempre al menos una de estas cosas
-const NOVEDADES := ["cernicalo", "trasatlantico", "tren_bruja", "cazacarros", "obus", "torreon", "tanque_tortuga", "tanque_tetera", "cazatormentas", "record_plata", "cronomovil", "salchicha", "jacuzzi",
-	"remolque_cohete", "vacas", "gallinas", "tartas", "guante", "yunque", "encoge", "agujero", "disco", "rayo"]
+const NOVEDADES := ["carro_caballos", "testudo", "cernicalo", "trasatlantico", "tren_bruja", "cazacarros", "obus", "torreon", "tanque_tortuga", "tanque_tetera", "cazatormentas", "record_plata", "cronomovil", "salchicha", "jacuzzi",
+	"cafetera_nuclear", "volcan_bolsillo", "corazon_dragon", "sol_enlatado", "remolque_cohete", "remolque_50000", "enganche_doble", "vacas", "gallinas", "tartas", "guante", "yunque", "encoge", "agujero", "disco", "rayo"]
 
 ## MAPAS: cada carrera cae en uno según su semilla (así en online todos ven el mismo).
 ## Colores de la arena/roca, bruma del horizonte y qué zonas salen (1 MEGADUNAS, 2 ACANTILADO, 3 MONTAÑAS, 4 DESFILADERO, 5 RÍO).
@@ -1004,14 +1029,48 @@ const TECHO := ["chimenea", "cohete_feria", "butano", "sofa", "nitro_lejia", "ve
 	"olla", "microondas", "piano", "jacuzzi"]
 
 
-## Lo que se desmonta al montar `id`: sus incompatibles y, si va en el techo, lo otro del techo
-func excluidos(id: String) -> Array:
+## Remolques en el orden en que van enganchados: el cohete, siempre el último
+const REMOLQUES := ["remolque_50000", "remolque_10000", "remolque_gasolina", "pack_carbon", "remolque_cohete"]
+
+
+## Los que lleva puestos este coche, del más cercano al último (dos como mucho, y solo con el enganche doble)
+func remolques(cfg: Dictionary) -> Array:
+	var niv: Dictionary = cfg.get("niv", {})
+	var r: Array = []
+	for k in REMOLQUES:
+		if int(niv.get(k, 0)) > 0:
+			r.append(k)
+	var caben := 2 if int(niv.get("enganche_doble", 0)) > 0 else 1
+	if r.size() > caben:
+		r = r.slice(0, caben)
+	return r
+
+
+## Al quitar el enganche doble se queda solo el primer remolque
+func revisa_remolques(cfg: Dictionary) -> void:
+	var van := remolques(cfg)
+	for k in REMOLQUES:
+		if int(cfg["niv"].get(k, 0)) > 0 and not van.has(k):
+			cfg["niv"][k] = 0
+
+
+## Lo que se desmonta al montar `id`: sus incompatibles y, si va en el techo, lo otro del techo.
+## Con cfg también mira si cabe otro remolque
+func excluidos(id: String, cfg := {}) -> Array:
 	var d := nivel_def(id)
 	var r: Array = (d.get("excluye", []) as Array).duplicate() if not d.is_empty() else []
 	if TECHO.has(id):
 		for x in TECHO:
 			if x != id and not r.has(x):
 				r.append(x)
+	if REMOLQUES.has(id):
+		var niv: Dictionary = cfg.get("niv", {})
+		var otros: Array = REMOLQUES.filter(func(k): return k != id and (cfg.is_empty() or int(niv.get(k, 0)) > 0) and not r.has(k))
+		if int(niv.get("enganche_doble", 0)) > 0:
+			# sobra uno si ya van dos: se suelta el más pequeño
+			var lleva: Array = ["remolque_gasolina", "pack_carbon", "remolque_10000", "remolque_50000", "remolque_cohete"].filter(func(k): return otros.has(k))
+			otros = lleva.slice(0, maxi(0, lleva.size() - 1))
+		r.append_array(otros)
 	# un solo cacharro montado a la vez (comparten botón)
 	if d.has("cacharro"):
 		for n in NIVELES:
@@ -1062,6 +1121,7 @@ func normalizar(c) -> Dictionary:
 			if con_cacharro:
 				niv[n["id"]] = 0
 			con_cacharro = true
+	revisa_remolques(b)
 	b["garrafas"] = (c.get("garrafas", []) as Array).map(func(x): return float(x))
 	b["quitado"] = (c.get("quitado", []) as Array).map(func(x): return str(x))
 	var n_slots := int(motor(b["motor"])["slots"])
@@ -1257,6 +1317,7 @@ func potencia(cfg: Dictionary) -> Dictionary:
 		hp *= 1.0 + float(cfg["truco"])
 	var lx := locuras_fx(cfg)
 	hp *= maxf(0.2, 1.0 + float(lx["hp"])) * float(carroceria(cfg["carroceria"]).get("hp_x", 1.0))
+	hp = maxf(hp, float(carroceria(cfg["carroceria"]).get("hp_min", 0.0)))          # los caballos tiran aunque el motor sea de risa
 	riesgo -= float(lx["fiab"])
 	if es_electrico(cfg):
 		riesgo = riesgo * 1.6 + 0.06
@@ -1302,6 +1363,11 @@ func stats(cfg: Dictionary) -> Dictionary:
 	var control := float(mt.get("control", 1.0))
 	var electrico := es_electrico(cfg)
 	var energia := "electrico" if electrico else ("vapor" if float(lx["vapor"]) > 0.0 else ("carbon" if float(lx["carbon"]) > 0.0 else "gasolina"))
+	var animal := bool(car.get("animal", false))
+	if animal:
+		energia = "animal"
+	elif bool(car.get("legion", false)) and energia == "gasolina":
+		energia = "vino"
 	var top_pot := velocidad_tope(hp, cda, masa + 40.0)
 	# la potencia que sobra estira la caja (pasando de vueltas): hasta un 25 % más de punta
 	var caja_base := top_caja
@@ -1329,12 +1395,13 @@ func stats(cfg: Dictionary) -> Dictionary:
 		"premio_k": float(lx["premio_x"]), "rebufo": float(lx["rebufo"]) + (0.5 if bool(car.get("olfato", false)) else 0.0), "salida": float(lx["salida"]), "regen": float(lx["regen"]),
 		"vuelco_k": float(lx["vuelco_x"]), "aire_giro": float(lx["aire_giro"]), "solar": float(lx["solar"]),
 		"luz": float(lx["luz"]), "luz_gasto": float(lx["luz_gasto"]), "luz_ancha": float(lx["luz_ancha"]),
-		"planeo": float(lx["planeo"]), "choque": float(lx["choque"]), "dano_k": float(lx["dano"]), "calor_k": float(lx["calor"]),
+		"planeo": float(lx["planeo"]), "choque": float(lx["choque"]), "dano_k": float(lx["dano"]), "calor_k": float(lx["calor"]) * float(mt.get("calor", 1.0)) * (0.4 if animal else 1.0),
 		"masa": masa / 1000.0,
-		"deposito": CAPACIDAD[int(niv["deposito"])] + float(lx["dep_l"]) + float(car.get("dep_l", 0.0)),
-		"consumo": (0.09 + 0.0035 * pow(hp, 0.82)) * float(pot["consumo_k"]) * float(r.get("consumo_x", 1.0)) * float(car.get("consumo_x", 1.0))
+		# los caballos no llevan depósito: 100 puntos de vida, y algo más con cada mejora de depósito
+		"deposito": 100.0 + 12.0 * float(niv["deposito"]) if animal else CAPACIDAD[int(niv["deposito"])] + float(lx["dep_l"]) + float(car.get("dep_l", 0.0)),
+		"consumo": 1.35 * float(lx["consumo"]) if animal else (0.09 + 0.0035 * pow(hp, 0.82)) * float(pot["consumo_k"]) * float(r.get("consumo_x", 1.0)) * float(car.get("consumo_x", 1.0))
 			* (1.5 if energia == "carbon" else (0.6 if energia == "electrico" else 1.0)),
-		"energia": energia, "kg_litro": 0.35 if electrico else 0.75,
+		"energia": energia, "kg_litro": 0.0 if animal else (0.35 if electrico else 0.75), "animal": animal,
 		"nitro": float(lx["nitro"]), "nitro_cargas": int(lx["nitro_cargas"]), "vuelo": float(lx["vuelo"]),
 		"flota": bool(r.get("flota", false)), "autorep": int(niv.get("autorreparacion", 0)), "barro_k": float(r.get("barro", 1.0)), "gancho": float(lx["gancho"]) > 0.0,
 		"trepa": bool(r.get("trepa", false)), "vuelo_libre": float(lx["vuelo_libre"]) > 0.0,
@@ -1347,14 +1414,20 @@ func stats(cfg: Dictionary) -> Dictionary:
 		"vuela": float(car.get("vuela", 0.0)), "barco": bool(car.get("barco", false)), "camina": bool(car.get("camina", false)), "caparazon": bool(car.get("caparazon", false)),
 		"escoba": bool(car.get("escoba", false)), "tormenta": float(car.get("tormenta", 0.0)), "olfato": bool(car.get("olfato", false)), "jacuzzi": bool(car.get("jacuzzi", false)),
 		"giro_k": float(car.get("giro_x", 1.0)), "arma_serie": str(car.get("arma", "")), "toberas": str(r.get("visual", "")) == "ninguna",
-		"pincha": bool(r.get("pincha", false)), "sin_ruedas": str(r.get("visual", "")) == "ninguna" or bool(car.get("orugas_propias", false)) or bool(car.get("camina", false)),
+		"pincha": bool(r.get("pincha", false)), "sin_ruedas": str(r.get("visual", "")) == "ninguna" or bool(car.get("orugas_propias", false)) or bool(car.get("camina", false)) or animal,
 		"pend_k": 0.35 if bool(r.get("trepa", false)) else float(car.get("pend_k", 1.0)), "rampa": float(lx["rampa"]) > 0.0 or bool(car.get("patada", false)),
-		"humo": (0.5 + 1.0 / (1.0 + hp / 40.0)) * float(pot["humo_k"]),
+		"humo": (0.5 + 1.0 / (1.0 + hp / 40.0)) * float(pot["humo_k"]) * (0.3 if animal or bool(car.get("legion", false)) else 1.0),
+		"pasos": "caballos" if animal else ("legion" if bool(car.get("legion", false)) else ""),
 		"tono": float(motor(cfg["motor"])["tono"]),
 		"desgaste_k": float(r["desgaste"]) * float(lx["desgaste_x"]) * (0.0 if (bool(car.get("orugas_propias", false)) or bool(car.get("camina", false))) else 1.0), "vel_rueda": float(r["vel"]) / 3.6, "peso_rueda": float(r["peso"]),
 		"riesgo": pot["riesgo"], "mezcla": pot["mezcla"],
 		"antivuelco": float(niv["antivuelco"]), "lastre": float(niv["lastre"]),
 	}
+
+
+## Kilos de lo que lleva en el depósito. A partir de 10000 litros pesa menos de lo que debería: si no, la cisterna grande no hay quien la mueva
+func peso_combustible(litros: float, kg_litro: float) -> float:
+	return minf(litros, 10000.0) * kg_litro + maxf(0.0, litros - 10000.0) * kg_litro * 0.25
 
 
 ## Velocidad a la que la potencia iguala al aire y la rodadura (m/s)
@@ -1371,7 +1444,7 @@ func velocidad_tope(hp: float, cda: float, masa: float) -> float:
 ## Barras del garaje (0..1)
 func barras(cfg: Dictionary) -> Array:
 	var s := stats(cfg)
-	var masa: float = float(s["masa_kg"]) + float(s["deposito"]) * 0.75
+	var masa: float = float(s["masa_kg"]) + peso_combustible(float(s["deposito"]), 0.75)
 	var autonomia: float = float(s["deposito"]) / maxf(0.01, float(s["consumo"]) * sqrt(masa / 1000.0))
 	return [
 		["Velocidad", clampf(float(s["top_kmh"]) / 500.0, 0.0, 1.0)],
@@ -1392,7 +1465,7 @@ func telemetria(cfg: Dictionary) -> Dictionary:
 	for g in cfg["garrafas"]:
 		garr += float(g)
 	var litros := float(st["deposito"]) + garr
-	var masa := float(st["masa_kg"]) + 0.75 * litros
+	var masa := float(st["masa_kg"]) + peso_combustible(litros, 0.75)
 	var nm: int = st["marchas"]
 	var top_caja: float = st["top_caja"]
 	var p := float(st["hp"]) * 745.7 * 0.85
@@ -2174,7 +2247,7 @@ func _comprar_rival(r: Dictionary, rng: RandomNumberGenerator) -> Array:
 							var c := coste_nivel(n["id"], int(cfg["niv"][n["id"]]))
 							if _pagar(r, c):
 								cfg["niv"][n["id"]] = int(cfg["niv"][n["id"]]) + 1
-								for xe in excluidos(n["id"]):
+								for xe in excluidos(n["id"], cfg):
 									cfg["niv"][xe] = 0
 								hecho = "%s %d" % [n["nombre"], int(cfg["niv"][n["id"]])]
 							break

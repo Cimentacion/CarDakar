@@ -22,6 +22,27 @@ func _ready() -> void:
 	gen = get_stream_playback()
 
 
+const Carruaje := preload("res://scripts/Carruaje.gd")
+const Legion := preload("res://scripts/Legion.gd")
+const TROTE := [0.0, 0.5]
+const GALOPE := [0.0, 0.17, 0.34]
+
+## Un golpe seco por pisada: herradura (más aguda) o sandalia y armadura. f = punto de la zancada, z = zancadas por segundo
+func _pasos(caballo: bool, f: float, z: float) -> float:
+	if z < 0.05:
+		return 0.0
+	var s := 0.0
+	for g: float in (GALOPE if caballo and z > 2.0 else TROTE):
+		var dt := fposmod(f - g, 1.0) / z
+		if dt < 0.09:
+			var e := exp(-dt * (75.0 if caballo else 48.0))
+			if caballo:
+				s += (sin(dt * TAU * 520.0) * 0.45 + sin(dt * TAU * 210.0) * 0.5 + (randf() - 0.5) * 0.35) * e
+			else:
+				s += (sin(dt * TAU * 95.0) * 0.7 + (randf() - 0.5) * 0.7 + sin(dt * TAU * 1850.0) * 0.12) * e
+	return s * 0.55
+
+
 func pitar(f: float, t: float, retraso := 0.0) -> void:
 	if pitidos.size() < 24:
 		pitidos.append({"f": f, "t": t, "fase": 0.0, "d": retraso})
@@ -35,6 +56,7 @@ func _process(_dt: float) -> void:
 		return
 	var freqs: Array = []
 	var amps: Array = []
+	var pisa: Array = []          # "" motor · "caballos" · "legion"
 	var viento := 0.0
 	var manada := 0.0
 	var trueno := 0.0
@@ -45,6 +67,13 @@ func _process(_dt: float) -> void:
 			for so in c.sonidos:      # tostadora, olla, campanas…
 				pitar(so[0], so[1], so[2])
 			c.sonidos.clear()
+			var pa := str(c.st.get("pasos", ""))
+			pisa.append(pa)
+			if pa != "":
+				# cascos o sandalias en vez de motor
+				freqs.append((Carruaje.zancada(absf(c.vf)) if pa == "caballos" else Legion.zancada(absf(c.vf))) if c.en_suelo else 0.0)
+				amps.append(clampf(absf(c.vf) / 3.0, 0.0, 1.0))
+				continue
 			var hp: float = c.st["hp"]
 			freqs.append((14.0 + c.rpm * (30.0 + sqrt(hp) * 3.0)) * float(c.st.get("tono", 1.0)))
 			amps.append(0.55 / maxf(1.0, nj * 0.8))
@@ -70,6 +99,9 @@ func _process(_dt: float) -> void:
 			if fases[k] >= 1.0:
 				fases[k] -= 1.0
 			var f: float = fases[k]
+			if pisa[k] != "":
+				s += _pasos(pisa[k] == "caballos", f, freqs[k]) * amps[k]
+				continue
 			if f < 0.18:
 				var pulso := 1.0 - f / 0.18
 				s += (pulso * 0.8 + (randf() - 0.5) * 0.5 * pulso) * amps[k]

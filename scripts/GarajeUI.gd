@@ -248,7 +248,7 @@ func _construir_items() -> void:
 		"RUEDAS" when bool(Datos.carroceria(cfg["carroceria"]).get("sin_eje", false)):
 			var nc := str(Datos.carroceria(cfg["carroceria"])["nombre"])
 			_items.append(_item("c:" + str(cfg["carroceria"]), "Aquí no caben ruedas", nc, "",
-				func(): pass, {"puede": false, "desc": "%s no lleva ruedas: ni se gastan ni se pinchan. Tus juegos de ruedas siguen guardados para otro vehículo." % nc}))
+				func(): pass, {"puede": false, "desc": ("%s lleva las suyas de madera: ni se gastan ni se pinchan. Tus juegos de ruedas siguen guardados para otro vehículo." if bool(Datos.carroceria(cfg["carroceria"]).get("animal", false)) else "%s no lleva ruedas: ni se gastan ni se pinchan. Tus juegos de ruedas siguen guardados para otro vehículo.") % nc}))
 		"RUEDAS":
 			var rd := Datos.ruedas(cfg["ruedas"])
 			var gast := int(round(float(cfg["desgaste"]) * 100.0))
@@ -312,6 +312,10 @@ func _construir_items() -> void:
 					nom_g = "Saco de carbón de %d kg" % int(gl * 2)
 				elif energia == "electrico":
 					nom_g = "Batería extra de %d kWh" % int(gl)
+				elif energia == "animal":
+					nom_g = "Saco de zanahorias (+%d de vida)" % int(gl * 3)
+				elif energia == "vino":
+					nom_g = "Ánfora de vino de %d L" % int(gl)
 				var kg_g := gl * (0.35 if energia == "electrico" else 0.75) + 1.0
 				_items.append(_item("s:garrafa", nom_g, "Pesa %d kg · llevas %d/%d" % [int(kg_g), garr.size(), Datos.MAX_GARRAFAS],
 					"%d €" % g["precio"],
@@ -430,23 +434,26 @@ func _item_nivel(n: Dictionary, cfg: Dictionary, dinero: int) -> Dictionary:
 			func():
 				if niv > 0:
 					cfg["niv"][id] = 0
+					Datos.revisa_remolques(cfg)
 					_hecho("Quitada (sigue siendo tuya)")
 				elif tuya or _pagar(c):
 					if not propios.has(id):
 						propios.append(id)
 					cfg["niv"][id] = 1
 					var quitadas: Array = []
-					for x in Datos.excluidos(id):
+					for x in Datos.excluidos(id, cfg):
 						if int(cfg["niv"].get(x, 0)) > 0:
 							cfg["niv"][x] = 0
 							quitadas.append(str(Datos.nivel_def(x)["nombre"]))
 					_hecho("¡Montada!" if quitadas.is_empty() else "¡Montada! Quitado (se guarda): " + ", ".join(quitadas)),
-			{"puede": niv > 0 or tuya or dinero >= c, "desc": str(n["desc"]) + ("\nVa en el TECHO: solo cabe una cosa arriba." if Datos.TECHO.has(id) else ""),
+			{"puede": niv > 0 or tuya or dinero >= c, "desc": str(n["desc"]) + ("\nVa en el TECHO: solo cabe una cosa arriba." if Datos.TECHO.has(id) else "")
+				+ ("\nSolo cabe un remolque. Con el ENGANCHE DOBLE de la chatarrería, dos." if Datos.REMOLQUES.has(id) and int(cfg["niv"].get("enganche_doble", 0)) == 0 else ""),
 				"previa": _previa(func(p):
 					p["niv"][id] = 0 if niv > 0 else 1
 					if niv == 0:
-						for x in Datos.excluidos(id):
-							p["niv"][x] = 0)})
+						for x in Datos.excluidos(id, p):
+							p["niv"][x] = 0
+					Datos.revisa_remolques(p))})
 	return _item(id, n["nombre"], "%s%s · %+d kg" % [pips, extra_txt, n["peso"]],
 		"MÁX" if niv >= mx else "%d €" % c,
 		func():
@@ -469,7 +476,7 @@ func _previa_oferta(tipo: String, ref: String) -> Dictionary:
 			p["desgaste"] = 0.0
 		"nivel":
 			p["niv"][ref] = 1
-			for x in Datos.excluidos(ref):
+			for x in Datos.excluidos(ref, p):
 				p["niv"][x] = 0
 		"arma":
 			p["arma"] = ref

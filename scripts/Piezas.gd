@@ -17,7 +17,7 @@ const MADERA := Color(0.9, 0.85, 0.8)
 const VISIBLES := ["pala_excavadora", "placa_dinamo", "cabrestante", "alas_propulsor", "canon_propulsor", "gancho", "alas_avion", "kit_avioneta", "pack_electrico",
 	"monster", "chimenea", "turbo_gigante", "cohete_feria", "helice", "butano", "pala", "alas", "sofa", "nitro_lejia", "cuernos",
 	"vela", "altavoces", "jacuzzi", "reaccion", "pinchos", "trampolin", "cabra", "lavadora", "muelle_gigante", "defensa", "faros_rally", "blindado",
-	"pack_carbon", "pack_vapor", "remolque_gasolina", "remolque_10000", "remolcador", "bola_demolicion", "ventilador", "ancla", "globo", "antena", "gatito",
+	"pack_carbon", "pack_vapor", "remolque_gasolina", "remolque_10000", "remolque_50000", "enganche_doble", "remolcador", "bola_demolicion", "ventilador", "ancla", "globo", "antena", "gatito",
 	"organo", "rodillo", "dinosaurio", "confeti", "rueda_gigante", "nevera", "escoba", "radar_rally",
 	"tostadora", "olla", "microondas", "roomba", "vater", "tendedero", "piano", "extintor", "batidora", "colchon_casa", "tabla_planchar", "despertador", "aspiradora",
 	"paracaidas", "paracaidas_techo", "estela_luz", "remolque_cohete"]
@@ -254,8 +254,33 @@ static func _pieza(s: RefCounted, id: String, cfg: Dictionary, info: Dictionary)
 				M.t(s, Vector3(lado * 0.4, y, z0 - 0.45), Vector3(lado * 0.62, y, z0 - 0.45), 0.08, 0.08, HIERRO, 10)
 			info["boca_canon"] = Vector3(0, y, z0 - 2.7)
 			(info["escapes"] as Array).append(Vector3(0, y, z0 - 2.7))
-		"pack_carbon", "remolque_gasolina", "remolque_10000", "remolque_cohete":
-			_remolque(s, id, info, base, "coche" if cfg.get("_sin_remolque", false) else "todo")
+		"pack_carbon", "remolque_gasolina", "remolque_10000", "remolque_50000", "remolque_cohete":
+			var fila: Array = Datos.remolques(cfg)
+			if cfg.get("_sin_remolque", false):
+				_remolque(s, id, info, base, "coche")
+			elif fila.find(id) == 1:
+				# el segundo se engancha a la zaga del primero
+				_remolque(s, id, info, base, "coche")
+				var Rem: GDScript = load("res://scripts/Remolque.gd")
+				var n0: int = s.v.size()
+				_remolque(s, id, info, base, "remolque")
+				var atras: float = Rem.zaga(fila[0]) - float(Rem.Z_MALLA[fila[0]])
+				for k in range(n0, s.v.size()):
+					s.v[k].z += atras
+			else:
+				_remolque(s, id, info, base, "todo")
+		"enganche_doble":
+			# quinta rueda con plancha, dos bolas, cadenas y luces
+			var ze := -L * 0.5
+			M.b(s, Vector3(0, 0.5, ze - 0.02), Vector3(1.25, 0.32, 0.1), Color(0.95, 0.72, 0.12))
+			for k in 4:
+				M.co(s, Vector3(-0.47 + k * 0.31, 0.5, ze - 0.073), Vector3(0.05, 0, 0), Vector3(0.06, 0.155, 0), Vector3(0, 0, 0.003), NEGRO)
+			M.b(s, Vector3(0, 0.46, ze - 0.22), Vector3(0.3, 0.12, 0.42), HIERRO)
+			M.t(s, Vector3(0, 0.52, ze - 0.3), Vector3(0, 0.6, ze - 0.3), 0.26, 0.26, ACERO, 16, M.METAL)
+			for x in [-0.42, 0.42]:
+				M.t(s, Vector3(x, 0.44, ze - 0.05), Vector3(x * 0.75, 0.34, ze - 0.24), 0.028, 0.028, ACERO, 6, M.METAL)
+				M.t(s, Vector3(x * 0.75, 0.34, ze - 0.24), Vector3(x * 0.3, 0.4, ze - 0.42), 0.028, 0.028, ACERO, 6, M.METAL)
+				M.b(s, Vector3(x * 1.3, 0.62, ze - 0.075), Vector3(0.14, 0.07, 0.03), M.C_ROJO)
 		"pack_vapor":
 			var c := Vector3(0, te + 0.4, -L * 0.22)
 			M.t(s, c + Vector3(0, 0, -0.65), c + Vector3(0, 0, 0.65), 0.42, 0.42, Color(0.24, 0.24, 0.26), 18)
@@ -618,6 +643,9 @@ static func _remolque(s: RefCounted, id: String, info: Dictionary, base: float, 
 		M.t(s, Vector3(0.2, base * 1.1, zt + 0.1), Vector3(0.25, 0.95, zt - 0.9), 0.05, 0.05, NEGRO, 6)
 		M.t(s, Vector3(0.25, 0.95, zt - 0.9), c + Vector3(0.3, -0.5, 1.6), 0.05, 0.05, NEGRO, 6)
 		return
+	if id == "remolque_50000":
+		_cisterna_grande(s, zt, base)
+		return
 	if id == "remolque_10000":
 		# semirremolque cisterna: tanque pulido larguísimo con aros, pasarela, patas y dos ejes dobles
 		var lr := 9.5
@@ -641,6 +669,7 @@ static func _remolque(s: RefCounted, id: String, info: Dictionary, base: float, 
 		for k in 4:
 			M.t(s, Vector3(0, 2.85, zc + lr * (0.3 - k * 0.2)), Vector3(0, 3.06, zc + lr * (0.3 - k * 0.2)), 0.25, 0.25, ROJO, 12)
 		M.t(s, Vector3(0, 1.0, zt + 0.1), Vector3(0, 0.95, zt - 0.95), 0.045, 0.045, NEGRO, 6)
+		M.b(s, Vector3(0, 0.62, zc - lr * 0.5 - 0.18), Vector3(0.16, 0.14, 0.5), HIERRO)
 		return
 	var lr := 3.0 if id == "pack_carbon" else 3.4
 	var zc := zt - 0.6 - lr * 0.5
@@ -677,6 +706,108 @@ static func _remolque(s: RefCounted, id: String, info: Dictionary, base: float, 
 		M.t(s, Vector3(0, 1.3, zc + 0.35), Vector3(0, 1.3, zc - 0.35), 0.612, 0.612, ROJO, 20)
 		M.t(s, Vector3(0, 1.86, zc), Vector3(0, 2.0, zc), 0.17, 0.17, HIERRO, 12)
 		M.t(s, Vector3(0, 1.0, zt + 0.2), Vector3(0, 0.95, zc + lr * 0.4), 0.04, 0.04, NEGRO, 6)
+
+
+## Letras de plantilla (a trazos gruesos) sobre un costado: u = hacia dónde se lee
+static func letrero(s: RefCounted, txt: String, c: Vector3, u: Vector3, alto: float, fuera: Vector3, col: Color) -> void:
+	const T := {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg", "L": "fed", "S": "afgcd", "P": "abfge", "Q": "abcdefq", "R": "abfger"}
+	var an := alto * 0.56
+	var g := alto * 0.17
+	var paso_l := an + g * 1.3
+	var x := -paso_l * txt.length() * 0.5 + paso_l * 0.5
+	var v := Vector3.UP
+	for ch in txt:
+		if T.has(ch):
+			var o := c + u * x
+			for tz in T[ch]:
+				if tz == "q" or tz == "r":
+					# el rabo de la Q y la pata de la R, en diagonal
+					var pd := o + u * (an * 0.28) + v * (-alto * (0.42 if tz == "q" else 0.25))
+					var dd := (u * an * (0.3 if tz == "q" else 0.4) - v * alto * (0.14 if tz == "q" else 0.25))
+					M.co(s, pd, dd, dd.cross(fuera).normalized() * (g * 0.5), fuera * 0.014, col, M.LISA)
+					continue
+				var q: Array = {"a": [0.0, 0.5, true], "g": [0.0, 0.0, true], "d": [0.0, -0.5, true], "b": [0.5, 0.25, false], "c": [0.5, -0.25, false],
+					"f": [-0.5, 0.25, false], "e": [-0.5, -0.25, false]}[tz]
+				var p: Vector3 = o + u * float(q[0]) * (an - g) + v * float(q[1]) * (alto - g)
+				if q[2]:
+					M.co(s, p, u * (an * 0.5), v * (g * 0.5), fuera * 0.012, col, M.LISA)
+				else:
+					M.co(s, p, u * (g * 0.5), v * (alto * 0.25), fuera * 0.012, col, M.LISA)
+		x += paso_l
+
+
+## Cisterna de 50000 litros: 14 m, con eje delantero giratorio y tres ejes gemelos detrás
+static func _cisterna_grande(s: RefCounted, zt: float, base: float) -> void:
+	var y := 2.2
+	var R := 1.32
+	var z0 := zt - 1.35
+	var z1 := zt - 13.95
+	var zm := (z0 + z1) * 0.5
+	var nar := Color(0.96, 0.45, 0.08)
+	var cromo := Color(0.93, 0.95, 0.98)
+	# lanza y eje delantero sobre su plato
+	for x in [-0.34, 0.34]:
+		M.t(s, Vector3(0, base * 0.9, zt + 0.1), Vector3(x, 0.62, zt - 2.3), 0.06, 0.07, HIERRO, 8)
+	M.t(s, Vector3(0, 0.98, zt - 2.6), Vector3(0, 1.1, zt - 2.6), 0.62, 0.62, ACERO, 18, M.METAL)
+	M.b(s, Vector3(0, 0.8, zt - 2.6), Vector3(1.0, 0.3, 1.2), NEGRO)
+	# tanque: tres compartimentos con sus aros, fondos bombeados
+	M.t(s, Vector3(0, y, z0), Vector3(0, y, z1), R, R, cromo, 28, M.METAL)
+	for f in [[z0, 1.0], [z1, -1.0]]:
+		var a := R
+		for k in 3:
+			var b1: float = R * [0.93, 0.7, 0.25][k]
+			M.t(s, Vector3(0, y, float(f[0]) + float(f[1]) * [0.0, 0.14, 0.27][k]), Vector3(0, y, float(f[0]) + float(f[1]) * [0.14, 0.27, 0.33][k]), a, b1, cromo, 28, M.METAL)
+			a = b1
+	for k in 10:
+		var z := lerpf(z0 - 0.15, z1 + 0.15, k / 9.0)
+		M.t(s, Vector3(0, y, z + 0.05), Vector3(0, y, z - 0.05), R + 0.03, R + 0.03, M.C_CROMO, 28)
+	# franja del color del coche y los litros bien grandes
+	for lado in [-1.0, 1.0]:
+		for j in 3:
+			var a0 := -0.34 + j * 0.227
+			var a1 := a0 + 0.227
+			var p0 := Vector3(lado * cos(a0) * (R + 0.035), y + sin(a0) * (R + 0.035), z0 - 0.5)
+			var p1 := Vector3(lado * cos(a1) * (R + 0.035), y + sin(a1) * (R + 0.035), z0 - 0.5)
+			var dz := Vector3(0, 0, z1 - z0 + 1.0)
+			s.cuad(p0, p0 + dz, p1 + dz, p1, M.PINTA, M.PANEL, Vector3(lado, 0, 0))
+		letrero(s, "50000 L", Vector3(lado * (R + 0.06), y, zm), Vector3(0, 0, lado * -1.0), 0.74, Vector3(lado, 0, 0), Color(0.98, 0.98, 0.95))
+		# rombo de inflamable
+		for q in [[0.36, Color(0.97, 0.97, 0.95), 0.05], [0.31, Color(0.88, 0.12, 0.08), 0.06]]:
+			var c := Vector3(lado * (R + float(q[2])), y, z1 + 1.2)
+			var h: float = q[0]
+			s.cuad(c + Vector3(0, h, 0), c + Vector3(0, 0, h), c - Vector3(0, h, 0), c - Vector3(0, 0, h), q[1], M.LISA, Vector3(lado, 0, 0))
+		M.t(s, Vector3(lado * (R + 0.065), y - 0.12, z1 + 1.2), Vector3(lado * (R + 0.065), y + 0.17, z1 + 1.2), 0.1, 0.012, Color(1.0, 0.85, 0.3), 6, M.LISA)
+		# larguero, cajones de mangueras, defensa lateral y ruedas gemelas
+		M.b(s, Vector3(lado * 0.5, 0.92, zm - 0.4), Vector3(0.16, 0.26, 12.0), NEGRO)
+		M.b(s, Vector3(lado * 1.12, 0.78, zt - 4.6), Vector3(0.36, 0.42, 1.9), ACERO, 0, 0, 0, false, M.LAMAS)
+		M.b(s, Vector3(lado * 1.2, 0.66, zt - 7.7), Vector3(0.06, 0.34, 3.6), nar)
+		for z in [zt - 2.6, zt - 10.7, zt - 12.0, zt - 13.3]:
+			M.rueda(s, Vector3(lado * 0.98, 0.56, z), Vector3(lado, 0, 0), 0.56, 0.62, 9, M.BANDA_TACOS, 14)
+		for z in [zt - 2.6, zt - 12.0]:
+			M.b(s, Vector3(lado * 1.02, 1.2, z), Vector3(0.7, 0.06, 1.3 if z > zt - 5.0 else 3.9), NEGRO, 0.14, 0.14)
+		for k in 7:
+			M.b(s, Vector3(lado * 1.3, 1.06, lerpf(z0 - 0.6, z1 + 0.4, k / 6.0)), Vector3(0.05, 0.08, 0.14), Color(1.0, 0.62, 0.1))
+		M.b(s, Vector3(lado * 0.95, 0.95, z1 - 0.12), Vector3(0.42, 0.2, 0.07), M.C_ROJO)
+	M.b(s, Vector3(0, 0.95, z1 - 0.06), Vector3(2.5, 0.28, 0.08), nar)
+	# pasarela con barandilla, bocas de llenado y escalera
+	M.b(s, Vector3(0, y + R + 0.05, zm), Vector3(0.72, 0.05, 11.2), ACERO, 0, 0, 0, false, M.DIAMANTE)
+	for k in 5:
+		var zb := lerpf(z0 - 1.2, z1 + 1.2, k / 4.0)
+		M.t(s, Vector3(0, y + R, zb), Vector3(0, y + R + 0.2, zb), 0.3, 0.28, nar, 14)
+		M.t(s, Vector3(0, y + R + 0.2, zb), Vector3(0, y + R + 0.25, zb), 0.2, 0.18, M.C_CROMO, 12)
+	for lado in [-1.0, 1.0]:
+		M.t(s, Vector3(lado * 0.4, y + R + 0.42, zm + 5.5), Vector3(lado * 0.4, y + R + 0.42, zm - 5.5), 0.022, 0.022, AMARILLO, 5)
+		for k in 6:
+			var zp := zm + 5.5 - k * 2.2
+			M.t(s, Vector3(lado * 0.4, y + R - 0.02, zp), Vector3(lado * 0.4, y + R + 0.42, zp), 0.02, 0.02, AMARILLO, 5)
+		M.t(s, Vector3(lado * 0.22, 1.0, z1 - 0.42), Vector3(lado * 0.22, y + R + 0.3, z1 - 0.3), 0.028, 0.028, ACERO, 6, M.METAL)
+	for k in 8:
+		var yy := 1.15 + k * 0.33
+		M.t(s, Vector3(-0.22, yy, z1 - 0.42 + 0.12 * (yy - 1.0) / 2.8), Vector3(0.22, yy, z1 - 0.42 + 0.12 * (yy - 1.0) / 2.8), 0.02, 0.02, ACERO, 5, M.METAL)
+	# manguera de combustible hasta el coche y enganche para el siguiente
+	M.t(s, Vector3(0.1, 1.0, zt + 0.1), Vector3(0.12, 0.9, zt - 1.2), 0.055, 0.055, NEGRO, 6)
+	M.t(s, Vector3(0.12, 0.9, zt - 1.2), Vector3(0.1, y - R + 0.1, z0 - 0.3), 0.055, 0.055, NEGRO, 6)
+	M.b(s, Vector3(0, 0.66, z1 - 0.25), Vector3(0.18, 0.16, 0.6), HIERRO)
 
 
 static func _dinosaurio(s: RefCounted, p: Vector3) -> void:

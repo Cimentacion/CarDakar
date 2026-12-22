@@ -431,6 +431,7 @@ func _medir(c: CocheSim, info: Dictionary) -> void:
 		c.batalla = zs[0] - zs[-1]
 	c.en_linea = (info.get("ruedas", []) as Array).size() == 2 and bool(info.get("ruedas_visibles", true))
 	c.alto_total = float(info.get("techo", 1.6))
+	c.cam_alta = float(info.get("cam_alta", 0.0))
 	c.alto_capo = minf(float(info.get("capo", float(info.get("techo", 1.5)) * 0.62)), 2.6) + 0.05
 
 
@@ -489,14 +490,15 @@ func _crear_multimesh() -> void:
 		add_child(mir)
 		grupos_ruedas[rt] = {"mm": mmr, "mi": mir}
 	for c: CocheSim in ia:
-		var idr := Remolque.de(c.cfg)
-		if idr == "":
+		var idrs := Remolque.de(c.cfg)
+		if idrs.is_empty():
 			continue
 		c.rem = Remolque.new()
-		c.rem.empezar(idr)
-		if not grupos_rem.has(idr):
-			grupos_rem[idr] = {"n": 0}
-		grupos_rem[idr]["n"] = int(grupos_rem[idr]["n"]) + 1
+		c.rem.empezar(idrs)
+		for idr: String in idrs:
+			if not grupos_rem.has(idr):
+				grupos_rem[idr] = {"n": 0}
+			grupos_rem[idr]["n"] = int(grupos_rem[idr]["n"]) + 1
 	for idr in grupos_rem.keys():
 		var mmk := MultiMesh.new()
 		mmk.transform_format = MultiMesh.TRANSFORM_3D
@@ -563,8 +565,8 @@ func _crear_visual(c: CocheSim) -> void:
 		viejo["marcador"].queue_free()
 		if viejo.has("chorro"):
 			viejo["chorro"].queue_free()
-		if viejo.has("remolque"):
-			viejo["remolque"].queue_free()
+		for vr in viejo.get("remolques", []):
+			vr.queue_free()
 		if viejo.has("cohete"):
 			viejo["cohete"][2].queue_free()
 		for pp in viejo.get("pisadas", []):
@@ -683,7 +685,7 @@ func _crear_visual(c: CocheSim) -> void:
 	_medir(c, info)
 	_pon_estela(c)
 	c.rem = null
-	var idr := Remolque.de(c.cfg)
+	var idrs := Remolque.de(c.cfg)
 	if ModeloCoche.Bichos.CON_PARTES.has(str(c.cfg.get("carroceria", ""))):
 		v["vida"] = Andante.new()
 		v["vida"].empezar(nodo, str(c.cfg["carroceria"]))
@@ -697,28 +699,26 @@ func _crear_visual(c: CocheSim) -> void:
 	c.cola_larga = 0.0
 	if str(c.cfg.get("carroceria", "")) == "tren_bruja":
 		c.cola_larga = 9.4
-	if idr != "" and bool(c.st.get("camina", false)):
-		# los robots se lo echan a la espalda
-		var mm := MeshInstance3D.new()
-		mm.mesh = Remolque.malla(idr)
-		mm.material_override = ModeloCoche.material_pintura(Color.html(str(c.cfg.get("c1", "c83a24"))), Color.html(str(c.cfg.get("c2", "e8e2d0"))), 0)
-		(mm.material_override as ShaderMaterial).set_shader_parameter("suciedad", 0.0)
-		mm.layers = 1 << (14 + c.jugador % 4)
-		nodo.add_child(mm)
-		var vida = v["vida"]
-		vida.mochila = mm
-		vida.mochila_t = Remolque.a_la_espalda(idr, str(c.cfg["carroceria"]))
-		_pon_cohete(c, v, mm, idr)
-	elif idr != "":
-		c.rem = Remolque.new()
-		c.rem.empezar(idr)
-		var mr2 := MeshInstance3D.new()
-		mr2.mesh = Remolque.malla(idr)
-		mr2.material_override = ModeloCoche.material_pintura(Color.html(str(c.cfg.get("c1", "c83a24"))), Color.html(str(c.cfg.get("c2", "e8e2d0"))), 0)
-		mr2.layers = 1 << (14 + c.jugador % 4)
-		add_child(mr2)
-		v["remolque"] = mr2
-		_pon_cohete(c, v, mr2, idr)
+	if not idrs.is_empty():
+		var a_cuestas := bool(c.st.get("camina", false))          # los robots se los echan a la espalda
+		if not a_cuestas:
+			c.rem = Remolque.new()
+			c.rem.empezar(idrs)
+			v["remolques"] = []
+		for k in idrs.size():
+			var idr: String = idrs[k]
+			var mr2 := MeshInstance3D.new()
+			mr2.mesh = Remolque.malla(idr)
+			mr2.material_override = ModeloCoche.material_pintura(Color.html(str(c.cfg.get("c1", "c83a24"))), Color.html(str(c.cfg.get("c2", "e8e2d0"))), 0)
+			mr2.layers = 1 << (14 + c.jugador % 4)
+			if a_cuestas:
+				(mr2.material_override as ShaderMaterial).set_shader_parameter("suciedad", 0.0)
+				nodo.add_child(mr2)
+				v["vida"].mochilas.append([mr2, Remolque.a_la_espalda(idr, str(c.cfg["carroceria"]), "" if k == 0 else str(idrs[k - 1]))])
+			else:
+				add_child(mr2)
+				v["remolques"].append(mr2)
+			_pon_cohete(c, v, mr2, idr)
 	_poner_capas(nodo, 1 << (14 + c.jugador % 4))
 	c.pot_clima = float(c.st.get("tormenta", 0.0)) if clima != null and clima.tipo in [Clima.Tipo.VENDAVAL, Clima.Tipo.ARENA, Clima.Tipo.TORMENTA] else 0.0
 	if bool(info.get("con_patas", false)):
@@ -1604,63 +1604,67 @@ func _choques_remolques() -> void:
 			continue
 		if not c.es_jugador and not _cerca_camara(c.pos, 55.0):
 			continue
-		var m: Remolque = c.rem
-		var semi := float(m.t["largo"]) * 0.5 - float(m.t["ancho"]) * 0.5
-		var rad := float(m.t["ancho"]) * 0.5
-		var p := m.centro()
-		var u := Vector3(m.base.z.x, 0, m.base.z.z).normalized()
-		var vistos := {c: true}
-		var n0 := maxi(1, int(ceil(semi * 2.0 / 4.0)))
-		for k in n0 + 1:
-			var q := p + u * lerpf(-semi, semi, float(k) / n0)
-			var cx := int(floor(q.x / CELDA))
-			var cz := int(floor(q.z / CELDA))
-			for ox in range(-1, 2):
-				for oz in range(-1, 2):
-					var lista = _rejilla.get(Vector2i(cx + ox, cz + oz))
-					if lista == null:
+		for m: Remolque in c.rem.todos():
+			_choca_remolque(c, m)
+
+
+func _choca_remolque(c: CocheSim, m: Remolque) -> void:
+	var semi := float(m.t["largo"]) * 0.5 - float(m.t["ancho"]) * 0.5
+	var rad := float(m.t["ancho"]) * 0.5
+	var p := m.centro()
+	var u := Vector3(m.base.z.x, 0, m.base.z.z).normalized()
+	var vistos := {c: true}
+	var n0 := maxi(1, int(ceil(semi * 2.0 / 4.0)))
+	for k in n0 + 1:
+		var q := p + u * lerpf(-semi, semi, float(k) / n0)
+		var cx := int(floor(q.x / CELDA))
+		var cz := int(floor(q.z / CELDA))
+		for ox in range(-1, 2):
+			for oz in range(-1, 2):
+				var lista = _rejilla.get(Vector2i(cx + ox, cz + oz))
+				if lista == null:
+					continue
+				for o: CocheSim in lista:
+					if vistos.has(o) or (o.remoto and c.remoto):
 						continue
-					for o: CocheSim in lista:
-						if vistos.has(o) or (o.remoto and c.remoto):
-							continue
-						vistos[o] = true
-						var min_d := rad + o.radio_c
-						var dx := o.pos.x - p.x
-						var dz := o.pos.z - p.z
-						if absf(o.pos.y - p.y) > 2.2:
-							continue
-						var w := o.base.z
-						var b0 := u.x * w.x + u.z * w.z
-						var d0 := u.x * dx + u.z * dz
-						var e0 := w.x * dx + w.z * dz
-						var den := 1.0 - b0 * b0
-						var ta := clampf((d0 - b0 * e0) / den, -semi, semi) if den > 0.02 else clampf(d0 * 0.5, -semi, semi)
-						var tb := clampf(ta * b0 - e0, -o.semi, o.semi)
-						ta = clampf(tb * b0 + d0, -semi, semi)
-						dx += w.x * tb - u.x * ta
-						dz += w.z * tb - u.z * ta
-						var d2 := dx * dx + dz * dz
-						if d2 >= min_d * min_d or d2 < 0.0001:
-							continue
-						var d := sqrt(d2)
-						var n := Vector3(dx / d, 0, dz / d)
-						var rel := (o.vel - c.vel).dot(n)
-						if not o.remoto:
-							o.pos += n * (min_d - d) * 0.8
-							if rel < 0.0:
-								o.vel -= n * rel * 1.1
-								if rel < -6.0:
-									o.danar((-rel - 6.0) / 7.0, -n, 0.3)
-									o.golpe = maxf(o.golpe, clampf(-rel / 14.0, 0.2, 1.0))
-									o.golpe_dir = -n
-						# el golpe hace girar el remolque sobre la bola
-						if rel < -1.0:
-							var brazo := float(m.t["d"]) - float(m.t["centro"]) - ta
-							var lado := Vector3(u.z, 0, -u.x).dot(n)
-							m.w = clampf(m.w + lado * -rel * brazo * 0.05 * minf(1.5, float(o.st["masa"]) / maxf(0.5, float(m.t["kg"]) / 900.0)), -2.5, 2.5)
-							if not c.remoto:
-								c.vel += n * rel * 0.12
-								c.golpe = maxf(c.golpe, clampf(-rel / 25.0, 0.0, 0.7))
+					vistos[o] = true
+					var min_d := rad + o.radio_c
+					var dx := o.pos.x - p.x
+					var dz := o.pos.z - p.z
+					if absf(o.pos.y - p.y) > 2.2:
+						continue
+					var w := o.base.z
+					var b0 := u.x * w.x + u.z * w.z
+					var d0 := u.x * dx + u.z * dz
+					var e0 := w.x * dx + w.z * dz
+					var den := 1.0 - b0 * b0
+					var ta := clampf((d0 - b0 * e0) / den, -semi, semi) if den > 0.02 else clampf(d0 * 0.5, -semi, semi)
+					var tb := clampf(ta * b0 - e0, -o.semi, o.semi)
+					ta = clampf(tb * b0 + d0, -semi, semi)
+					dx += w.x * tb - u.x * ta
+					dz += w.z * tb - u.z * ta
+					var d2 := dx * dx + dz * dz
+					if d2 >= min_d * min_d or d2 < 0.0001:
+						continue
+					var d := sqrt(d2)
+					var n := Vector3(dx / d, 0, dz / d)
+					var rel := (o.vel - c.vel).dot(n)
+					if not o.remoto:
+						o.pos += n * (min_d - d) * 0.8
+						if rel < 0.0:
+							o.vel -= n * rel * 1.1
+							if rel < -6.0:
+								o.danar((-rel - 6.0) / 7.0, -n, 0.3)
+								o.golpe = maxf(o.golpe, clampf(-rel / 14.0, 0.2, 1.0))
+								o.golpe_dir = -n
+					# el golpe hace girar el remolque sobre la bola
+					if rel < -1.0:
+						var brazo := float(m.t["d"]) - float(m.t["centro"]) - ta
+						var lado := Vector3(u.z, 0, -u.x).dot(n)
+						m.w = clampf(m.w + lado * -rel * brazo * 0.05 * minf(1.5, float(o.st["masa"]) / maxf(0.5, float(m.t["kg"]) / 900.0)), -2.5, 2.5)
+						if not c.remoto:
+							c.vel += n * rel * 0.12
+							c.golpe = maxf(c.golpe, clampf(-rel / 25.0, 0.0, 0.7))
 
 
 ## Golpe serio de `por` a `c` (n apunta de c a por): de lado lo tumba y, si es más pesado, lo levanta del suelo
@@ -2293,13 +2297,14 @@ func _process_real(dt: float) -> void:
 			if c.rem != null:
 				if d_cam < 115.0 * 115.0:
 					c.rem.paso(c, tr, -(c.semi + c.radio_c - 0.08), terreno, dt)
-					var gr: Dictionary = grupos_rem[c.rem.id]
-					(gr["mm"] as MultiMesh).set_instance_transform(int(gr["n"]), c.rem.transformacion())
-					gr["n"] = int(gr["n"]) + 1
+					for m: Remolque in c.rem.todos():
+						var gr: Dictionary = grupos_rem[m.id]
+						(gr["mm"] as MultiMesh).set_instance_transform(int(gr["n"]), m.transformacion())
+						gr["n"] = int(gr["n"]) + 1
 					if _sombras and d_cam >= dreal:
 						_sombra_remolque(c)
 				else:
-					c.rem._listo = false
+					c.rem.soltar_postura()
 			var lejos := d_cam >= dl and not silueta
 			if lejos and not grupos_lejos.has(g["carro"]):
 				lejos = false
@@ -2414,7 +2419,9 @@ func _process_real(dt: float) -> void:
 			var tira: float = c.rem.paso(c, ct_r, z_r, terreno, dt, y_r)
 			if c.en_suelo and not c.remoto and estado == "corriendo":
 				c.trompo = clampf(c.trompo + tira * dt, -1.2, 1.2)
-			(v["remolque"] as Node3D).transform = c.rem.transformacion()
+			var ms_r: Array = c.rem.todos()
+			for k in ms_r.size():
+				(v["remolques"][k] as Node3D).transform = ms_r[k].transformacion()
 		var post := c.transformacion() * sus.paso(c, dt, rec)
 		nodo.transform = post
 		if v.has("vida"):
@@ -2445,7 +2452,7 @@ func _process_real(dt: float) -> void:
 			piv.position = (bases[k] as Vector3) + Vector3(0, sus.ruedas[k], 0)
 			# rueda reventada: la goma se aplasta y el coche cojea de ese lado
 			var plana := k < 4 and c.estado_rueda(k) >= 1.0
-			var al := radio * (0.72 if plana else 1.0)
+			var al := radio * (0.72 if plana else 1.0) * (float(info["r_ruedas"][k]) if info.has("r_ruedas") else 1.0)
 			(piv.get_child(0) as Node3D).scale = Vector3(float(info["ancho_rueda"]) * (1.2 if plana else 1.0), al, al)
 			if plana:
 				piv.position.y -= radio * 0.28
@@ -2561,6 +2568,10 @@ func _bidones(c: CocheSim, v: Dictionary, dt: float) -> void:
 	var lista: Array = v["bidones"]
 	var techo := float(v["techo"])
 	var huecos := [Vector3(-0.42, techo + 0.24, 0.1), Vector3(0.42, techo + 0.24, 0.1), Vector3(-0.42, techo + 0.24, 0.45), Vector3(0.42, techo + 0.24, 0.45)]
+	var info_b: Dictionary = nodo.get_meta("info")
+	if info_b.has("bidones"):
+		var bb: Vector3 = info_b["bidones"]
+		huecos = [bb + Vector3(-0.3, 0, 0), bb + Vector3(0.3, 0, 0), bb + Vector3(-0.3, 0, 0.36), bb + Vector3(0.3, 0, 0.36)]
 	var quiero := mini(4, c.garrafas.size())
 	while lista.size() < quiero:
 		var mi := MeshInstance3D.new()
@@ -2758,7 +2769,11 @@ func _poner_sombra(c: CocheSim, tr: Transform3D, info: Dictionary) -> void:
 
 
 func _sombra_remolque(c: CocheSim) -> void:
-	var m: Remolque = c.rem
+	for m: Remolque in c.rem.todos():
+		_pon_sombra_remolque(m)
+
+
+func _pon_sombra_remolque(m: Remolque) -> void:
 	var t: Dictionary = m.t
 	var mm := _sombras.multimesh
 	if _n_som >= mm.instance_count:

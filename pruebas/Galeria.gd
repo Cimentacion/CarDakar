@@ -168,7 +168,10 @@ func _hacer_fotos() -> void:
 			var vida = preload("res://scripts/Andante.gd").new()
 			vida.empezar(actual, ej[1])
 			for k in int(float(OS.get_environment("PYC_POSE")) * 30.0) + 2:
-				vida.taller(1.0 / 30.0)
+				if vida.tropa != null and OS.get_environment("PYC_GV") != "":
+					vida.tropa.paso(float(OS.get_environment("PYC_GV")), 1.0, null, 1.0 / 30.0)          # en marcha, a esta velocidad
+				else:
+					vida.taller(1.0 / 30.0)
 		if ModeloCoche.Bichos.TIPOS.has(ej[1]):
 			cam.position = Vector3(-lejos * 0.6, lejos * 0.3, lejos * 0.7 * (-1.0 if detras else 1.0)) * cerca + Vector3(0, alto_v * 0.6, 0)
 			cam.look_at(Vector3(0, alto_v, 0))

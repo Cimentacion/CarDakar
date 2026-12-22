@@ -135,6 +135,19 @@ func _intentar_loca(c: CocheSim, fwd: Vector3) -> Dictionary:
 			espera = 0.5
 			d = {"tipo": "col", "pos": c.pos + fwd * (morro + 1.4) + Vector3(0, 1.5, 0), "vel": fwd * (v0 + 52.0) + Vector3(0, 2.5, 0)}
 			c._son(130.0, 0.09, 0.0)
+		"pilum":
+			# una lanza detrás de otra, cada una desde un soldado; si hay alguien delante, va hacia él
+			espera = 0.2
+			var lado := randf_range(-1.1, 1.1)
+			var ini := c.pos + fwd * (morro * 0.6) + c.izquierda() * lado + Vector3(0, 2.4, 0)
+			var o := _objetivo(c, 55.0)
+			var hacia := fwd * (v0 + 42.0) + Vector3(0, 4.6, 0)
+			if o != null:
+				var tq := clampf(o.pos.distance_to(ini) / maxf(20.0, v0 + 42.0 - o.vel.dot(fwd)), 0.1, 1.6)
+				hacia = (o.pos + o.vel * tq + Vector3(0, 0.6, 0) - ini) / tq + Vector3(0, 9.8 * tq * 0.5, 0)
+			d = {"tipo": "pilum", "pos": ini, "vel": hacia}
+			c._son(1500.0 + randf() * 500.0, 0.02, 0.0)
+			c._son(700.0, 0.03, 0.02)
 		"canon_75":
 			espera = 1.0
 			d = {"tipo": "proyectil", "pos": c.pos + fwd * (morro + 2.8) + Vector3(0, 1.5, 0), "vel": fwd * (v0 + 95.0)}
@@ -890,6 +903,22 @@ func _paso_loca(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 			if g != null or p.y < t.altura(p.x, p.z) or ti > 1.5:
 				if autoridad and g != null:
 					_aplicar(g, "te", Vector3.ZERO, due)
+				quita_visual(oid)
+				return
+		"pilum":
+			v.y -= 9.8 * dt
+			p += v * dt
+			nodo.basis = Basis.looking_at(-v.normalized(), Vector3.UP)
+			if autoridad:
+				var g := _coche_cerca(p, 2.0, due)
+				if g != null:
+					_aplicar(g, "clavos", Vector3.ZERO, due)
+					_quitar(oid)
+					return
+				if p.y < t.altura(p.x, p.z) or ti > 3.0:
+					_quitar(oid)
+					return
+			elif ti > 3.4:
 				quita_visual(oid)
 				return
 		"col":

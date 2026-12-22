@@ -1083,6 +1083,45 @@ static func pieza(s: RefCounted, id: String) -> bool:
 			var fa := 0.5 + 20.0 * 0.2
 			var pf := V(cos(fa) * 0.68, sin(fa) * 0.68)
 			M.t(s, pf, pf + V(-sin(fa), cos(fa)) * 0.34, 0.2, 0.0, Color(0.25, 0.75, 1.0, 0.75), 14)
+		"latigo":
+			# vara con la tralla haciendo una ese y el chasquido
+			M.t(s, V(-0.62, -0.62), V(0.12, 0.3), 0.055, 0.03, Color(0.5, 0.28, 0.12), 10, M.MADERA)
+			M.t(s, V(-0.66, -0.67), V(-0.46, -0.42), 0.085, 0.075, Color(0.16, 0.1, 0.07), 12, M.CUERO)
+			for q in [0.0, 0.5, 1.0]:
+				var g := V(-0.66, -0.67).lerp(V(-0.46, -0.42), q)
+				M.t(s, g, g + V(0.02, 0.025), 0.092, 0.092, Color(0.87, 0.66, 0.24), 12)
+			var pl: Array = []
+			for k in 25:
+				var u := k / 24.0
+				pl.append(V(0.12 + 0.62 * u - 0.30 * sin(u * PI), 0.3 + 0.36 * sin(u * PI * 1.35) - 0.62 * u * u))
+			for k in 24:
+				M.t(s, pl[k], pl[k + 1], lerpf(0.032, 0.012, k / 24.0), lerpf(0.032, 0.012, (k + 1) / 24.0), Color(0.3, 0.16, 0.08), 7)
+			for k in 9:
+				var a := k * TAU / 9.0
+				var r0 := 0.09 if k % 2 == 0 else 0.07
+				M.t(s, pl[24] + V(cos(a), sin(a)) * 0.05, pl[24] + V(cos(a), sin(a)) * (0.27 if k % 2 == 0 else 0.17), r0 * 0.45, 0.0, Color(1.0, 0.85, 0.2, 0.75), 6, M.LISA)
+		"pilum":
+			for q in [[-0.16, 0.1, 0.0], [0.0, 0.0, 0.1], [0.16, -0.1, 0.2]]:
+				var o := V(q[0], q[1], q[2])
+				var d := V(0.72, 0.69).normalized()
+				M.t(s, o - d * 0.78, o + d * 0.18, 0.04, 0.04, Color(0.62, 0.4, 0.2), 9, M.MADERA)
+				M.b(s, o + d * 0.2, Vector3(0.13, 0.13, 0.13), Color(0.4, 0.24, 0.12))
+				M.t(s, o + d * 0.2, o + d * 0.62, 0.025, 0.02, ALU, 8, M.METAL)
+				M.t(s, o + d * 0.6, o + d * 0.86, 0.065, 0.0, Color(0.86, 0.88, 0.92), 8, M.METAL)
+		"enganche_doble":
+			# plancha amarilla con franjas, plato y dos bolas en fila
+			M.b(s, V(-0.5, 0, 0), Vector3(0.16, 0.62, 1.1), AMAR)
+			for k in 4:
+				M.co(s, V(-0.415, 0, -0.42 + k * 0.28), Vector3(0.004, 0, 0), Vector3(0, 0.3, 0.09), Vector3(0, 0, 0.05), OSC)
+			M.b(s, V(0.02, -0.12, 0), Vector3(1.0, 0.16, 0.3), Color(0.34, 0.36, 0.4))
+			for x in [-0.12, 0.42]:
+				M.t(s, V(x, -0.04, 0), V(x, 0.02, 0), 0.19, 0.19, ALU, 18, M.METAL)
+				M.t(s, V(x, 0.0, 0), V(x, 0.18, 0), 0.055, 0.05, M.C_CROMO, 12)
+				M.bola(s, V(x, 0.27, 0), V(0.13, 0.13, 0.13), Color(0.9, 0.91, 0.94), 16, M.METAL)
+			for z in [-0.4, 0.4]:
+				M.t(s, V(-0.42, -0.1, z), V(0.0, -0.3, z * 0.7), 0.035, 0.035, ALU, 7, M.METAL)
+				M.t(s, V(0.0, -0.3, z * 0.7), V(0.46, -0.16, z * 0.3), 0.035, 0.035, ALU, 7, M.METAL)
+				M.b(s, V(-0.41, 0.22, z), Vector3(0.03, 0.12, 0.2), M.C_ROJO)
 		"trago":
 			# la jarra de cerveza
 			M.t(s, V(0, -0.5), V(0, -0.42), 0.36, 0.38, Color(0.75, 0.85, 0.9), 20, M.LISA)

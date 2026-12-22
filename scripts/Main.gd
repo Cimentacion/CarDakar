@@ -1618,7 +1618,7 @@ func _camaras(dt: float) -> void:
 		var frena := (1.0 if c.para_t > 0.2 else c.frenando * 0.45) * smoothstep(8.0, 30.0, vk)
 		v["fre"] = lerpf(float(v.get("fre", 0.0)), frena, 1.0 - exp(-7.0 * dt))
 		var extra := c.sitio_camara()
-		var deseada := p - f * (8.5 + extra - 1.1 * rap - 1.3 * float(v["fre"])) + Vector3(0, 3.6 + extra * 0.32 - 0.75 * rap + c.elev * 0.7, 0)
+		var deseada := p - f * (8.5 + extra - 1.1 * rap - 1.3 * float(v["fre"])) + Vector3(0, 3.6 + extra * 0.32 - 0.75 * rap + c.elev * 0.7 + c.cam_alta, 0)
 		cam.fov = 70.0 + 15.0 * rap + 7.0 * float(v["emp"]) - 5.0 * float(v["fre"])
 		if carrera.ambiente != null:
 			carrera.ambiente.velocidad(vistas.find(v), vk, float(v["emp"]), dt)

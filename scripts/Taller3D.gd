@@ -429,8 +429,8 @@ func poner(cfg: Dictionary) -> void:
 		coche.queue_free()
 	_vida = null
 	var cid := str(cfg.get("carroceria", ""))
-	var idr := Remolque.de(cfg)
-	if bool(Datos.carroceria(cid).get("camina", false)) and idr != "":
+	var idrs := Remolque.de(cfg)
+	if bool(Datos.carroceria(cid).get("camina", false)) and not idrs.is_empty():
 		cfg = cfg.duplicate(true)
 		cfg["_sin_remolque"] = true
 	coche = ModeloCoche.construir(cfg)
@@ -438,14 +438,14 @@ func poner(cfg: Dictionary) -> void:
 	if ModeloCoche.Bichos.CON_PARTES.has(cid):
 		_vida = Andante.new()
 		_vida.empezar(coche, cid)
-		if bool(Datos.carroceria(cid).get("camina", false)) and idr != "":
-			# el remolque, a la espalda
-			var mm := MeshInstance3D.new()
-			mm.mesh = Remolque.malla(idr)
-			mm.material_override = (coche.get_child(1) as MeshInstance3D).material_override
-			coche.add_child(mm)
-			_vida.mochila = mm
-			_vida.mochila_t = Remolque.a_la_espalda(idr, cid)
+		if bool(Datos.carroceria(cid).get("camina", false)):
+			# los remolques, a la espalda
+			for kr in idrs.size():
+				var mm := MeshInstance3D.new()
+				mm.mesh = Remolque.malla(idrs[kr])
+				mm.material_override = (coche.get_child(1) as MeshInstance3D).material_override
+				coche.add_child(mm)
+				_vida.mochilas.append([mm, Remolque.a_la_espalda(idrs[kr], cid, "" if kr == 0 else str(idrs[kr - 1]))])
 		_vida.taller(0.001)
 	coche.add_child(_brillo)
 	_brillo.visible = false
@@ -467,6 +467,8 @@ func _medir() -> AABB:
 		var b := (plato.global_transform.affine_inverse() * mi.global_transform) * mi.get_aabb()
 		r = b if primero else r.merge(b)
 		primero = false
+	if _vida != null and _vida.tipo == "carro_caballos":
+		r = r.merge(AABB(Vector3(-1.0, r.position.y, 0.6), Vector3(2.0, 2.3, 2.9)))          # los caballos van en MultiMesh
 	return r
 
 

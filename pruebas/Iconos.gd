@@ -71,6 +71,10 @@ func _coche(id: String, i: int) -> Node3D:
 	if id == "berlina31":
 		cfg["c1"] = "1d3f86"
 		cfg["ruedas"] = "radios_clasicas"
+	if id == "carro_caballos":
+		cfg["c1"] = "17171c"
+	if id == "testudo":
+		cfg["c1"] = "b3261c"
 	if id == "salchicha":
 		cfg["c1"] = "a9602c"
 	if id == "avispon":
@@ -198,7 +202,7 @@ func _todo() -> void:
 			var s := M.new()
 			MI.simbolo(s, id)
 			return _malla(s), 22.0, -16.0])
-	for id in ["rebobinar", "trago"]:
+	for id in ["rebobinar", "trago", "latigo"]:
 		L.append([id, _nivel.bind(id), 20.0, -14.0])
 	var vistos := {}
 	for q in L:
