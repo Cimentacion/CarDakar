@@ -166,9 +166,23 @@ var ia_esquiva := 0.0         # radianes que se aparta de los coches de alrededo
 var sale_t := 0.0             # los rivales no arrancan todos a la vez
 # bulto del coche para los choques: una cápsula de radio `radio_c` y medio largo `semi` (la pone Carrera con las medidas del modelo)
 var semi := 1.2
+var rem = null                # Remolque.gd si lleva algo enganchado
 var trompo := 0.0             # giro de más por un golpe en una esquina (rad/s); no cuenta para volcar
 var radio_c := 0.88
 var alto_capo := 1.0          # por dónde salen las llamas
+# ejes de verdad (z de cada uno, de delante a atrás): el coche se apoya en ellos, no en un punto
+var ejes := PackedFloat32Array([1.2, -1.2])
+var batalla := 2.4
+var en_linea := false         # moto: dos ruedas en línea, se tumba hacia dentro
+var apoyo := 0.0              # lo que sube o baja el coche por apoyarse en los ejes (crestas y vaguadas)
+var _pend_ejes := 0.0
+var _cae := 0.0
+var _vel_cabeceo := 0.0       # rad/s con que venía girando el morro (+ = hacia arriba): al despegar sigue girando
+var resto_cab := 0.0          # al caer torcido, lo que le falta para asentarse: lo gasta la suspensión
+var resto_bal := 0.0
+var _tumbada := 0.0
+var derrape := 0.0            # m/s que va de lado (humo, marcas)
+var frenando := 0.0
 
 
 func configurar(c: Dictionary) -> void:
@@ -646,6 +660,7 @@ func paso(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> void:
 		if aviso_t <= 0.0:
 			aviso = ""
 	golpe = move_toward(golpe, 0.0, dt * 2.0)
+	levantado = maxf(0.0, levantado - dt)
 	lento_t = maxf(0.0, lento_t - dt)
 	nitro_t = maxf(0.0, nitro_t - dt)
 	t_vivo += dt
@@ -713,8 +728,24 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	# bordes (puente, grieta, pared): no cuentan como pendiente bajo las ruedas
 	var h_del := h + clampf(t.altura(pos.x + fwd.x, pos.z + fwd.z) - h, -1.5, 1.5)
 	var h_lat := h + clampf(t.altura(pos.x + lat.x, pos.z + lat.z) - h, -1.2, 1.2)
+	var ritmo := 8.0
+	if es_jugador:
+		var antes_p := atan(_pend_ejes)
+		_apoyar(t, fwd, h)
+		# subir, sube lo que mande la rueda; bajar, solo lo que tarda en caer el morro cuando el eje se queda sin suelo
+		var quiere := atan(_pend_ejes)
+		if quiere < antes_p - 0.01:
+			_cae = minf(_cae + _caida_morro() * dt, 3.5)
+			quiere = maxf(quiere, antes_p - _cae * dt)
+		else:
+			_cae = 0.0
+			quiere = minf(quiere, antes_p + 5.0 * dt)
+		_pend_ejes = tan(quiere)
+		h_del = h + _pend_ejes
+		ritmo = 15.0
+		_vel_cabeceo = lerpf(_vel_cabeceo, clampf((quiere - antes_p) / maxf(dt, 0.001), -3.5, 3.5), minf(1.0, dt * 14.0))
 	var nrm := (Vector3(0, 1, 0) - fwd * (h_del - h) - lat * (h_lat - h)).normalized()
-	normal_suelo = normal_suelo.lerp(nrm, minf(1.0, dt * 8.0)).normalized()
+	normal_suelo = normal_suelo.lerp(nrm, minf(1.0, dt * ritmo)).normalized()
 
 	vf = vel.x * fwd.x + vel.z * fwd.z
 	var vl := vel.x * lat.x + vel.z * lat.z
@@ -752,7 +783,7 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	if freno > 0.05 or cambiando_t > 0.0:
 		var fr := 1.0 if cambiando_t > 0.0 else freno
 		if vf > 0.3:
-			acc -= 7.0 * fr * clampf(grip, 0.3, 1.3) * float(st.get("freno", 1.0))
+			acc -= 11.0 * fr * clampf(grip, 0.35, 1.5) * float(st.get("freno", 1.0))
 		elif motor_on and cambiando_t <= 0.0:
 			acc -= minf(f_mot, f_trac) * 0.5 * fr / masa
 	# pendiente
@@ -836,6 +867,23 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 			- (1 if estado_rueda(1) >= 1.0 else 0) - (1 if estado_rueda(3) >= 1.0 else 0))
 	var giro_ef := clampf(giro + baile * 0.55 + tiron, -1.2, 1.2)
 	var max_rate := 1.6 / (1.0 + v / 16.0)
+	var resp := float(st["giro_resp"])
+	frenando = freno if vf > 1.0 else 0.0
+	if es_jugador:
+		# radio de giro según la batalla (un autobús necesita una plaza) y límite por agarre; frenando mete más el morro
+		var por_radio := v / (2.2 + batalla * 1.15)
+		var por_agarre := clampf(grip, 0.25, 2.2) * G * 1.35 / maxf(v, 1.0)
+		max_rate = clampf(minf(por_radio, por_agarre), max_rate * 0.95 * clampf(v / (3.0 + batalla * 2.0), 0.0, 1.0), 1.2)
+		if v > 6.0:
+			max_rate *= 1.0 + 0.28 * freno - 0.08 * gas
+		# lo largo y pesado tarda en empezar a girar… y en dejar de hacerlo
+		resp *= clampf(sqrt(5600.0 / maxf(400.0, masa * batalla * batalla)), 0.4, 1.3)
+		if absf(giro) < 0.1:
+			resp *= 1.5
+		# ya va cruzado: el coche deja de meterse más (si no, haría trompos sin parar)
+		var cruzado := atan2(absf(vl), maxf(3.0, absf(vf)))
+		if vl * -giro < 0.0:
+			max_rate *= 1.0 - 0.85 * smoothstep(0.25, 0.75, cruzado)
 	var sentido_mov := 1.0 if vf >= 0.0 else -1.0
 	var objetivo := -giro_ef * max_rate * clampf(v / 2.0, 0.0, 1.0) * sentido_mov
 	# ancla de arena: frenando a fondo y girando, el coche pivota en seco
@@ -843,18 +891,41 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 		objetivo *= 2.4
 		vel.x *= 1.0 - 0.6 * dt
 		vel.z *= 1.0 - 0.6 * dt
-	yaw_rate = lerpf(yaw_rate, objetivo, minf(1.0, float(st["giro_resp"]) * dt))
+	yaw_rate = lerpf(yaw_rate, objetivo, minf(1.0, resp * dt))
 	if cambiando_t > 0.0:
 		yaw_rate = 0.0
 	yaw += (yaw_rate + trompo) * dt
 	trompo *= exp(-3.5 * dt)
+	var iba := fwd * vf + lat * vl
 	fwd = adelante()
 	lat = izquierda()
+	if es_jugador:
+		# inercia: al girar el morro el coche sigue yendo hacia donde iba, y son las ruedas las que tiran de él
+		# (antes la velocidad giraba con el coche, como si fuera sobre raíles)
+		vf = iba.dot(fwd)
+		vl = iba.dot(lat)
 
 	# agarre lateral
 	var agarre := 1.5 + 3.0 * grip + 6.0 * carga
-	vl *= exp(-agarre * (1.0 - 0.45 * s) * dt * 2.0)
+	if es_jugador:
+		# el agarre de lado tiene tope: si le pides más (o frenas a fondo girando) la zaga se va y derrapa de verdad
+		var tope_lat := (clampf(grip, 0.2, 2.5) * 1.28 + 4.0 * carga) * G
+		if v > 7.0 and freno > 0.3 and absf(giro) > 0.35:
+			tope_lat *= 1.0 - 0.5 * freno
+		var quita := vl * (1.0 - exp(-agarre * (1.0 - 0.45 * s) * dt * 2.0))
+		vl -= clampf(quita, -tope_lat * dt, tope_lat * dt)
+		if absf(vl) > 2.5:
+			vf -= signf(vf) * minf(absf(vf), absf(vl) * 0.35 * dt)      # arrastrar goma frena
+	else:
+		vl *= exp(-agarre * (1.0 - 0.45 * s) * dt * 2.0)
+	derrape = lerpf(derrape, absf(vl), minf(1.0, dt * 10.0))
 	lat_acel = vf * yaw_rate
+	if es_jugador:
+		# lo que vuelca es la fuerza de las ruedas, y esa tiene tope: resbalando no se vuelca
+		var maximo := (clampf(grip, 0.2, 2.5) * 1.28 + 4.0 * carga) * G
+		lat_acel = clampf(lat_acel, -maximo, maximo)
+	if en_linea:
+		_tumbada = lerpf(_tumbada, clampf(-atan(lat_acel / G), -0.95, 0.95), minf(1.0, dt * 6.0))
 
 	# viento lateral
 	var empuje := Vector3(viento.x, 0.0, viento.y) * (0.03 * float(st["viento_k"]))
@@ -886,7 +957,13 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 		en_suelo = false
 		vel.y = vy_aire * (1.0 + float(st.get("salto", 0.0)) if vy_aire > 0.0 else 1.0)
 		pos.y = h2 + 0.02
-		giro_aire = lat * (0.25 + 0.04 * v / 10.0)
+		if es_jugador:
+			# sigue girando como venía (una rampa lo levanta de morro) y, mientras el eje de atrás aún pisa, el morro cae:
+			# cuanto más despacio y más largo es el coche, más tiempo cae
+			var cae := _caida_morro() * batalla * 0.5 / v * 0.7
+			giro_aire = lat * (clampf(cae, 0.0, 1.0) - clampf(_vel_cabeceo, -1.4, 1.2) * 0.8) + fwd * clampf(-lat_acel * 0.012, -0.25, 0.25)
+		else:
+			giro_aire = lat * (0.25 + 0.04 * v / 10.0)
 	else:
 		vel.y = vy_pend
 		pos.y = h2
@@ -896,9 +973,11 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 
 	# vuelcos por curva y por ladera
 	var umbral: float = float(st["umbral_vuelco"]) + carga * 6.0
+	if es_jugador:
+		umbral += 9.0          # antes de volcar, derrapa: da tiempo a corregir
 	var lado_pend := h_lat - h
 	if absf(lat_acel) > umbral and v > 3.0:
-		vuelco += signf(lat_acel) * (absf(lat_acel) - umbral) * dt * 0.9
+		vuelco += signf(lat_acel) * (absf(lat_acel) - umbral) * dt * (0.38 if es_jugador else 0.9)
 		if aviso_t <= 0.0:
 			avisar("¡A DOS RUEDAS!", 0.6)
 	elif absf(lado_pend) > 0.72 + 0.12 * float(st["antivuelco"]) and absf(lado_pend) < 1.15:
@@ -915,12 +994,49 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	_orientar()
 
 
+## rad/s² con que baja el morro si el eje de delante se queda en el aire (un coche corto cae antes que un autobús)
+func _caida_morro() -> float:
+	var a := batalla * 0.5
+	var k2 := (semi + radio_c) * (semi + radio_c) * 0.36 + 0.15
+	return G * a / (k2 + a * a)
+
+
+## El coche descansa en la recta más alta que pasa por dos de sus ejes con el centro en medio: en una cresta se balancea
+## sobre el eje que toca, un autobús hace de puente y un 8x8 reparte. Guarda la pendiente y lo que sube o baja el centro.
+func _apoyar(t: Terreno, fwd: Vector3, h: float) -> void:
+	var hs := PackedFloat32Array()
+	for z in ejes:
+		hs.push_back(h + clampf(t.altura(pos.x + fwd.x * z, pos.z + fwd.z * z) - h, -1.3 * absf(z) - 0.3, 1.3 * absf(z) + 0.3))
+	var mejor := -INF
+	var pend := 0.0
+	for i in ejes.size():
+		if ejes[i] < 0.0:
+			continue
+		for j in ejes.size():
+			if ejes[j] >= 0.0:
+				continue
+			var p := (hs[i] - hs[j]) / (ejes[i] - ejes[j])
+			var y0 := hs[j] - ejes[j] * p
+			if y0 > mejor:
+				mejor = y0
+				pend = p
+	if mejor == -INF:
+		apoyo = 0.0
+		_pend_ejes = 0.0
+		return
+	_pend_ejes = clampf(pend, -1.5, 1.5)
+	apoyo = clampf(mejor - h, -0.35, 0.6)
+
+
 func _orientar() -> void:
 	var f := adelante()
 	var up := normal_suelo
 	var x := up.cross(f).normalized()
 	var z := x.cross(up).normalized()
-	var inclin := clampf(-lat_acel * 0.03, -0.14, 0.14) + vuelco * 0.9
+	# un coche se tumba hacia fuera de la curva; una moto, hacia dentro
+	var inclin := clampf(lat_acel * 0.014, -0.12, 0.12) + vuelco * 0.9
+	if en_linea:
+		inclin = _tumbada + vuelco * 0.9
 	base = Basis(x, up, z) * Basis(Vector3(0, 0, 1), inclin)
 
 
@@ -970,12 +1086,13 @@ func _paso_aire(dt: float, t: Terreno, viento: Vector2) -> void:
 		pos.x -= vel.x * dt
 		pos.z -= vel.z * dt
 		_chocar_pared(t, pos.x + vel.x * dt, pos.z + vel.z * dt)
-	levantado = maxf(0.0, levantado - dt)
 	var gl := giro_aire.length()
 	if gl > 0.01:
 		base = Basis(giro_aire / gl, gl * dt) * base
 		base = base.orthonormalized()
-	giro_aire *= exp(-0.25 * dt)
+	if es_jugador and not volando:
+		_equilibrio_aire(dt)
+	giro_aire *= exp(-(0.7 if es_jugador else 0.25) * dt)
 	# cometa: en el aire se puede girar el coche
 	var ag := float(st.get("aire_giro", 0.0))
 	if ag > 0.0 and absf(giro) > 0.05:
@@ -988,6 +1105,23 @@ func _paso_aire(dt: float, t: Terreno, viento: Vector2) -> void:
 	if pos.y <= h:
 		pos.y = h
 		_aterrizar(t, -vel.y)
+
+
+## En el aire el coche es una veleta: el morro sigue la trayectoria. Gas y freno lo mueven (las ruedas girando
+## empujan al revés): gas = morro arriba, freno = morro abajo, y la dirección lo ladea un poco.
+func _equilibrio_aire(dt: float) -> void:
+	var vh := Vector2(vel.x, vel.z).length()
+	var traza := atan2(vel.y, maxf(vh, 3.0)) * 0.75
+	var morro := asin(clampf(base.z.y, -1.0, 1.0))
+	var boca_abajo := base.y.y < 0.1
+	if not boca_abajo:
+		var veleta := 1.2 + 2.2 * float(st["carga"]) + vh * 0.02
+		giro_aire -= base.x * (traza - morro) * veleta * dt
+		giro_aire -= base.z * base.x.y * 1.1 * dt
+		giro_aire -= base.x * giro_aire.dot(base.x) * minf(1.0, 1.7 * dt)
+	var ruedas_k := clampf(1000.0 / maxf(300.0, masa_kg()), 0.25, 1.5) * (2.4 if en_linea else 1.15)
+	giro_aire += base.x * (freno - gas * 0.55) * ruedas_k * dt
+	giro_aire += Vector3.UP * -giro * 0.5 * dt
 
 
 func _aterrizar(t: Terreno, impacto: float) -> void:
@@ -1024,7 +1158,21 @@ func _aterrizar(t: Terreno, impacto: float) -> void:
 	if Vector2(f.x, f.z).length() > 0.1:
 		yaw = atan2(f.x, f.z)
 	vuelco = 0.0
+	var b_aire := base
 	_orientar()
+	# cae como venga: lo que le falta para asentarse se lo come la suspensión en vez de enderezarse de golpe
+	var dif := base.inverse() * b_aire
+	resto_cab = clampf(-dif.z.y, -0.55, 0.55)
+	resto_bal = clampf(dif.x.y, -0.5, 0.5)
+	if es_jugador and not suave and impacto > 3.5:
+		# rebota: con buenos amortiguadores casi nada; si cae de un eje, el otro da el latigazo
+		var bote := clampf(0.3 - 0.04 * float(st["susp"]), 0.05, 0.3) * impacto
+		if bote > 0.9:
+			en_suelo = false
+			vel.y = minf(bote, 4.5)
+			pos.y += 0.03
+			giro_aire = izquierda() * clampf(-resto_cab * 2.6, -1.3, 1.3)
+			resto_cab *= 0.4
 
 
 func _chocar_pared(t: Terreno, x: float, z: float) -> void:
@@ -1232,7 +1380,7 @@ func recibir(efecto: String, extra := Vector3.ZERO) -> void:
 
 
 func transformacion() -> Transform3D:
-	var o := pos - Vector3(0, hundido, 0)
+	var o := pos - Vector3(0, hundido - (apoyo if en_suelo and volcado_t <= 0.0 else 0.0), 0)
 	if volcado_t > 0.0:
 		o += Vector3(0, 1.45, 0)
 	return Transform3D(base, o)

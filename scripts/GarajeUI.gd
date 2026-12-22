@@ -167,6 +167,22 @@ func _previa(cambio: Callable) -> Dictionary:
 	return p
 
 
+var _ir_a_lo_mio := true
+
+## Al entrar en una sección se marca lo que llevas puesto (tu coche), no lo primero de la lista
+func _marcar_lo_mio() -> void:
+	if not _ir_a_lo_mio:
+		return
+	_ir_a_lo_mio = false
+	if seccion != "CARROCERÍA":
+		return
+	for i in _items.size():
+		if str(_items[i]["precio"]) in ["MONTADA", "MONTADO"]:
+			sel = i
+			_seguir_sel = true
+			return
+
+
 func _construir_items() -> void:
 	var r := _ranura()
 	var cfg := _cfg()
@@ -632,6 +648,7 @@ func _cambiar_seccion(s: String) -> void:
 	donar_a = -1
 	seccion = s
 	sel = 0
+	_ir_a_lo_mio = true
 	slot_abierto = -1
 	_scroll = 0
 	_seguir_sel = true
@@ -685,6 +702,7 @@ func _process(dt: float) -> void:
 	if _items_t <= 0.0 or _items.is_empty():
 		_items_t = 1.0
 		_construir_items()
+		_marcar_lo_mio()
 		_clave_dibujo = ""
 	var si := secs.find(seccion)
 	var sel_antes := sel

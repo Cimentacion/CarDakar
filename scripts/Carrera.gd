@@ -10,6 +10,7 @@ signal pide_disparo(d: Dictionary)
 
 const Suspension := preload("res://scripts/Suspension.gd")
 const Sombras := preload("res://scripts/Sombras.gd")
+const Remolque := preload("res://scripts/Remolque.gd")
 const Roturas := preload("res://scripts/Roturas.gd")
 const Malla3 := preload("res://scripts/Malla.gd")
 const DURACION := 60.0
@@ -237,6 +238,16 @@ func _medir(c: CocheSim, info: Dictionary) -> void:
 	var ancho := float(info.get("ancho", 1.7))
 	c.radio_c = maxf(0.6, ancho * 0.5 + 0.05)
 	c.semi = maxf(0.0, largo * 0.5 - c.radio_c + 0.08)
+	var zs: Array = []
+	for p: Vector3 in info.get("ruedas", []):
+		if not zs.any(func(q): return absf(q - p.z) < 0.05):
+			zs.append(p.z)
+	zs.sort()
+	zs.reverse()
+	if zs.size() >= 2 and zs[0] > 0.1 and zs[-1] < -0.1:
+		c.ejes = PackedFloat32Array(zs)
+		c.batalla = zs[0] - zs[-1]
+	c.en_linea = (info.get("ruedas", []) as Array).size() == 2 and bool(info.get("ruedas_visibles", true))
 	c.alto_capo = minf(float(info.get("capo", float(info.get("techo", 1.5)) * 0.62)), 2.6) + 0.05
 
 
@@ -294,6 +305,33 @@ func _crear_multimesh() -> void:
 		mir.layers = CAPA_RIVALES
 		add_child(mir)
 		grupos_ruedas[rt] = {"mm": mmr, "mi": mir}
+	for c: CocheSim in ia:
+		var idr := Remolque.de(c.cfg)
+		if idr == "":
+			continue
+		c.rem = Remolque.new()
+		c.rem.empezar(idr)
+		if not grupos_rem.has(idr):
+			grupos_rem[idr] = {"n": 0}
+		grupos_rem[idr]["n"] = int(grupos_rem[idr]["n"]) + 1
+	for idr in grupos_rem.keys():
+		var mmk := MultiMesh.new()
+		mmk.transform_format = MultiMesh.TRANSFORM_3D
+		mmk.use_custom_data = true
+		mmk.use_colors = true
+		mmk.mesh = Remolque.malla(idr)
+		mmk.instance_count = int(grupos_rem[idr]["n"])
+		mmk.visible_instance_count = 0
+		for k in mmk.instance_count:
+			mmk.set_instance_color(k, Color.WHITE)
+			mmk.set_instance_custom_data(k, Color(0, 1, 0, 0))
+		var mik := MultiMeshInstance3D.new()
+		mik.multimesh = mmk
+		mik.material_override = ModeloCoche.material_ia()
+		mik.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mik.layers = CAPA_RIVALES
+		add_child(mik)
+		grupos_rem[idr] = {"mm": mmk, "mi": mik, "n": 0}
 	# de lejos cada rival se pinta con la malla sencilla de su carrocería (ruedas incluidas, sin piezas)
 	for c: CocheSim in ia:
 		var tc: String = str(c.cfg.get("carroceria", "utilitario"))
@@ -342,9 +380,12 @@ func _crear_visual(c: CocheSim) -> void:
 		viejo["marcador"].queue_free()
 		if viejo.has("chorro"):
 			viejo["chorro"].queue_free()
+		if viejo.has("remolque"):
+			viejo["remolque"].queue_free()
 	var cfg_vis: Dictionary = c.cfg.duplicate()
 	cfg_vis["garrafas"] = []   # las garrafas del techo van sueltas, con física
 	cfg_vis["_susp_viva"] = true   # y los amortiguadores se mueven
+	cfg_vis["_sin_remolque"] = true   # el remolque va aparte, enganchado
 	var nodo := ModeloCoche.construir(cfg_vis)
 	_poner_capas(nodo, 1 << (14 + c.jugador % 4))
 	# faros: solo de noche o con tormenta (el alcance depende de las luces que hayas comprado)
@@ -453,6 +494,17 @@ func _crear_visual(c: CocheSim) -> void:
 	v["susp"] = Suspension.new()
 	v["rec"] = _recorrido(info)
 	_medir(c, info)
+	c.rem = null
+	var idr := Remolque.de(c.cfg)
+	if idr != "":
+		c.rem = Remolque.new()
+		c.rem.empezar(idr)
+		var mr2 := MeshInstance3D.new()
+		mr2.mesh = Remolque.malla(idr)
+		mr2.material_override = ModeloCoche.material_pintura(Color.html(str(c.cfg.get("c1", "c83a24"))), Color.html(str(c.cfg.get("c2", "e8e2d0"))), 0)
+		mr2.layers = 1 << (14 + c.jugador % 4)
+		add_child(mr2)
+		v["remolque"] = mr2
 	if bool(info.get("con_patas", false)):
 		# coches levantados: un amortiguador con su muelle por rueda, que se estira y se encoge
 		var ms := MultiMesh.new()
@@ -519,6 +571,7 @@ var publico: Publico
 var banderas: Banderas
 var _tick := 0
 var grupos_lejos := {}
+var grupos_rem := {}              # remolques de los rivales
 var mm_puntos: MultiMesh
 var _max_cerca := 10 if Datos.graficos_bajos else (16 if OS.has_feature("mobile") else 22)
 var mi_puntos: MultiMeshInstance3D
@@ -761,6 +814,7 @@ func _physics_process(dt: float) -> void:
 			_ruta(c)
 	_q = _pt("paso+ruta", _q)
 	_choques()
+	_choques_remolques()
 	_q = _pt("choques", _q)
 	_arrastrar_ganchos(dt)
 	_despistes()
@@ -952,7 +1006,7 @@ func _choques() -> void:
 					var n := Vector3(dx / d, 0, dz / d) if d > 0.001 else Vector3(1, 0, 0)
 					var kc := 0.0 if c.remoto else (1.0 if o.remoto else 0.5)
 					var ko := 0.0 if o.remoto else (1.0 if c.remoto else 0.5)
-					var meter := min_d - d
+					var meter := maxf(0.0, min_d - d - 0.02) * 0.8
 					c.pos -= n * meter * kc
 					o.pos += n * meter * ko
 					var rel := (o.vel - c.vel).dot(n)
@@ -1026,6 +1080,98 @@ func _choques() -> void:
 						# (con tope: dos piezas de empujar juntas mandaban al otro a 500 km/h)
 						c.vel -= n * minf(28.0, imp * mo * kc * 2.0 * clampf(po / pc, 0.2, 4.0))
 						o.vel += n * minf(28.0, imp * mc * ko * 2.0 * clampf(pc / po, 0.2, 4.0))
+						# rozarse también frena: chapa contra chapa
+						var tg := Vector3(-n.z, 0, n.x)
+						var roce := clampf((o.vel - c.vel).dot(tg) * 0.12, -1.6, 1.6)
+						if kc > 0.0:
+							c.vel += tg * roce * kc * 2.0 * mo / (mc + mo)
+						if ko > 0.0:
+							o.vel -= tg * roce * ko * 2.0 * mc / (mc + mo)
+						if rel < -8.0:
+							_encontronazo(c, o, n, -rel, mo / mc, kc > 0.0)
+							_encontronazo(o, c, -n, -rel, mc / mo, ko > 0.0)
+
+
+## Los remolques de los jugadores (y los de los rivales que se ven) también ocupan sitio: quien se los come rebota,
+## y el remolque se va de lado y tira del coche
+func _choques_remolques() -> void:
+	for c: CocheSim in coches:
+		if c.rem == null or not c.rem._listo or c.volcado_t > 0.0:
+			continue
+		var m: Remolque = c.rem
+		var semi := float(m.t["largo"]) * 0.5 - float(m.t["ancho"]) * 0.5
+		var rad := float(m.t["ancho"]) * 0.5
+		var p := m.centro()
+		var u := Vector3(m.base.z.x, 0, m.base.z.z).normalized()
+		var vistos := {c: true}
+		var n0 := maxi(1, int(ceil(semi * 2.0 / 4.0)))
+		for k in n0 + 1:
+			var q := p + u * lerpf(-semi, semi, float(k) / n0)
+			var cx := int(floor(q.x / CELDA))
+			var cz := int(floor(q.z / CELDA))
+			for ox in range(-1, 2):
+				for oz in range(-1, 2):
+					var lista = _rejilla.get(Vector2i(cx + ox, cz + oz))
+					if lista == null:
+						continue
+					for o: CocheSim in lista:
+						if vistos.has(o) or (o.remoto and c.remoto):
+							continue
+						vistos[o] = true
+						var min_d := rad + o.radio_c
+						var dx := o.pos.x - p.x
+						var dz := o.pos.z - p.z
+						if absf(o.pos.y - p.y) > 2.2:
+							continue
+						var w := o.base.z
+						var b0 := u.x * w.x + u.z * w.z
+						var d0 := u.x * dx + u.z * dz
+						var e0 := w.x * dx + w.z * dz
+						var den := 1.0 - b0 * b0
+						var ta := clampf((d0 - b0 * e0) / den, -semi, semi) if den > 0.02 else clampf(d0 * 0.5, -semi, semi)
+						var tb := clampf(ta * b0 - e0, -o.semi, o.semi)
+						ta = clampf(tb * b0 + d0, -semi, semi)
+						dx += w.x * tb - u.x * ta
+						dz += w.z * tb - u.z * ta
+						var d2 := dx * dx + dz * dz
+						if d2 >= min_d * min_d or d2 < 0.0001:
+							continue
+						var d := sqrt(d2)
+						var n := Vector3(dx / d, 0, dz / d)
+						var rel := (o.vel - c.vel).dot(n)
+						if not o.remoto:
+							o.pos += n * (min_d - d) * 0.8
+							if rel < 0.0:
+								o.vel -= n * rel * 1.1
+								if rel < -6.0:
+									o.danar((-rel - 6.0) / 7.0, -n, 0.3)
+									o.golpe = maxf(o.golpe, clampf(-rel / 14.0, 0.2, 1.0))
+									o.golpe_dir = -n
+						# el golpe hace girar el remolque sobre la bola
+						if rel < -1.0:
+							var brazo := float(m.t["d"]) - float(m.t["centro"]) - ta
+							var lado := Vector3(u.z, 0, -u.x).dot(n)
+							m.w = clampf(m.w + lado * -rel * brazo * 0.05 * minf(1.5, float(o.st["masa"]) / maxf(0.5, float(m.t["kg"]) / 900.0)), -2.5, 2.5)
+							if not c.remoto:
+								c.vel += n * rel * 0.12
+								c.golpe = maxf(c.golpe, clampf(-rel / 25.0, 0.0, 0.7))
+
+
+## Golpe serio de `por` a `c` (n apunta de c a por): de lado lo tumba y, si es más pesado, lo levanta del suelo
+func _encontronazo(c: CocheSim, _por: CocheSim, n: Vector3, fuerza: float, peso: float, mio: bool) -> void:
+	if not mio or not c.en_suelo or c.volcado_t > 0.0:
+		return
+	var k := (fuerza - 8.0) * clampf(peso, 0.25, 2.5)
+	var de_lado := n.dot(c.izquierda())
+	# empujado hacia −n: se va sobre las ruedas de ese lado
+	if absf(de_lado) > 0.5:
+		c.vuelco = clampf(c.vuelco + signf(de_lado) * k * 0.035 / maxf(0.6, float(c.st["umbral_vuelco"]) / 6.0), -0.95, 0.95)
+	if k > 7.0 and c.levantado <= 0.0:
+		c.en_suelo = false
+		c.levantado = 1.0
+		c.vel.y = clampf(k * 0.16, 1.0, 4.2)
+		c.pos.y += 0.05
+		c.giro_aire = Vector3.UP.cross(-n) * clampf(k * 0.05, 0.2, 1.1)
 
 
 ## Aspirador de gasolina: pegado detrás de otro le va sacando el combustible
@@ -1586,6 +1732,16 @@ func _process_real(dt: float) -> void:
 				if not silueta and d_cam >= dreal:
 					_poner_sombra(c, tr, info)
 				_poner_luz(c, tr, info, 1.0)
+			if c.rem != null:
+				if d_cam < 115.0 * 115.0:
+					c.rem.paso(c, tr, -(c.semi + c.radio_c - 0.08), terreno, dt)
+					var gr: Dictionary = grupos_rem[c.rem.id]
+					(gr["mm"] as MultiMesh).set_instance_transform(int(gr["n"]), c.rem.transformacion())
+					gr["n"] = int(gr["n"]) + 1
+					if _sombras and d_cam >= dreal:
+						_sombra_remolque(c)
+				else:
+					c.rem._listo = false
 			var lejos := d_cam >= dl and not silueta
 			if lejos and not grupos_lejos.has(g["carro"]):
 				lejos = false
@@ -1650,6 +1806,8 @@ func _process_real(dt: float) -> void:
 		if not clima.sol.shadow_enabled or dentro:
 			for c: CocheSim in jugadores_coches:
 				_poner_sombra(c, c.transformacion(), (visuales[c.jugador]["nodo"] as Node3D).get_meta("info"))
+				if c.rem != null:
+					_sombra_remolque(c)
 		if _luces:
 			for c: CocheSim in jugadores_coches:
 				_poner_luz(c, c.transformacion(), (visuales[c.jugador]["nodo"] as Node3D).get_meta("info"), clampf(0.7 + 0.35 * float(c.st.get("luz", 0.5)), 0.7, 2.2))
@@ -1660,6 +1818,10 @@ func _process_real(dt: float) -> void:
 			_luces.multimesh.visible_instance_count = _n_luz
 			_luces.visible = _n_luz > 0
 			_n_luz = 0
+	for gr: Dictionary in grupos_rem.values():
+		(gr["mm"] as MultiMesh).visible_instance_count = int(gr["n"])
+		(gr["mi"] as MultiMeshInstance3D).visible = int(gr["n"]) > 0
+		gr["n"] = 0
 	if mm_puntos:
 		mm_puntos.visible_instance_count = n_pun
 		mi_puntos.visible = n_pun > 0
@@ -1676,6 +1838,11 @@ func _process_real(dt: float) -> void:
 		var info: Dictionary = nodo.get_meta("info")
 		var sus: Suspension = v["susp"]
 		var rec: float = v["rec"]
+		if c.rem != null:
+			var tira: float = c.rem.paso(c, c.transformacion(), -(c.semi + c.radio_c - 0.08), terreno, dt)
+			if c.en_suelo and not c.remoto and estado == "corriendo":
+				c.trompo = clampf(c.trompo + tira * dt, -1.2, 1.2)
+			(v["remolque"] as Node3D).transform = c.rem.transformacion()
 		var post := c.transformacion() * sus.paso(c, dt, rec)
 		nodo.transform = post
 		v["marcador"].position = c.pos + Vector3(0, float(v["techo"]) + 1.6, 0)
@@ -1921,12 +2088,12 @@ func _crear_sombras() -> void:
 	m.set_shader_parameter("tinte", Vector3(clima.color_sombra.r, clima.color_sombra.g, clima.color_sombra.b))
 	m.set_shader_parameter("fuerza", clima.fuerza_sombra)
 	m.render_priority = -1
-	_sombras = Sombras.grupo(Sombras.malla(), m, coches.size())
+	_sombras = Sombras.grupo(Sombras.malla(), m, coches.size() + 24)
 	_sombras.layers = CAPA_RIVALES
 	add_child(_sombras)
 	if _somb_real:
 		# en el ordenador el mapa de sombras puede con todos: la sombra es la de verdad, también de unos coches sobre otros
-		for g: Dictionary in grupos_ia.values() + grupos_ruedas.values() + grupos_lejos.values():
+		for g: Dictionary in grupos_ia.values() + grupos_ruedas.values() + grupos_lejos.values() + grupos_rem.values():
 			(g["mi"] as MultiMeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	else:
 		# en el móvil, los más cercanos proyectan su propia malla (alas, vela, llantas…) aplastada contra el suelo
@@ -2000,8 +2167,22 @@ func _poner_sombra(c: CocheSim, tr: Transform3D, info: Dictionary) -> void:
 	var n := c.normal_suelo if c.en_suelo else Vector3.UP
 	var h := _alto_sombra(c, tr, n)
 	var mm := _sombras.multimesh
+	if _n_som >= mm.instance_count:
+		_crecer(mm, _n_som + 8)
 	mm.set_instance_transform(_n_som, tr * Transform3D(Basis().scaled(Vector3(float(info["ancho"]), float(info["techo"]), float(info["largo"]))), Vector3.ZERO))
 	mm.set_instance_custom_data(_n_som, Color(n.x, n.y, n.z, h))
+	_n_som += 1
+
+
+func _sombra_remolque(c: CocheSim) -> void:
+	var m: Remolque = c.rem
+	var t: Dictionary = m.t
+	var mm := _sombras.multimesh
+	if _n_som >= mm.instance_count:
+		_crecer(mm, _n_som + 8)
+	var n: Vector3 = m.base.y
+	mm.set_instance_transform(_n_som, Transform3D(m.base, m.centro()) * Transform3D(Basis().scaled(Vector3(float(t["ancho"]), float(t["alto"]), float(t["largo"]))), Vector3.ZERO))
+	mm.set_instance_custom_data(_n_som, Color(n.x, n.y, n.z, maxf(0.0, m.pos.y - terreno.altura(m.pos.x, m.pos.z))))
 	_n_som += 1
 
 
@@ -2052,6 +2233,7 @@ func _romper_visual(c: CocheSim, v: Dictionary, id: String) -> void:
 	var cfg_vis: Dictionary = c.cfg.duplicate(true)
 	cfg_vis["garrafas"] = []
 	cfg_vis["_susp_viva"] = true
+	cfg_vis["_sin_remolque"] = true
 	_roturas.append({"c": c, "v": v, "cfg": cfg_vis, "antes": antes, "id": id, "listo": false})
 	var p := nodo.global_transform * Vector3(0, float(v["techo"]) * 0.6, 0)
 	if id == "cristales":

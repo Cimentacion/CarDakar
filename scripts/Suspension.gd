@@ -72,12 +72,20 @@ func paso(c: CocheSim, dt: float, rec: float) -> Transform3D:
 				ob += h * 0.2 * (1.0 if k < 2 else -1.0)
 				ob_r += h * 0.36 * (-1.0 if k % 2 == 0 else 1.0)
 				ob_y -= h * 0.25
+	# acaba de caer torcido: se endereza sobre los muelles
+	if c.resto_cab != 0.0 or c.resto_bal != 0.0:
+		cab += c.resto_cab
+		bal += c.resto_bal
+		c.resto_cab = 0.0
+		c.resto_bal = 0.0
+		_ancho = 0.55
+	_ancho = move_toward(_ancho, 0.14, dt * 0.9)
 	vcab += (-90.0 * (cab - ob) - 7.0 * vcab) * dt
-	cab = clampf(cab + vcab * dt, -0.13, 0.13)
+	cab = clampf(cab + vcab * dt, -_ancho, _ancho)
 	# --- balanceo: lo que se tumba en las curvas ya lo da la física; aquí solo el vaivén al volver
-	var ob2 := clampf(c.lat_acel * -0.004, -0.05, 0.05) * k_rec + ob_r
+	var ob2 := (clampf(c.lat_acel * 0.005, -0.06, 0.06) * k_rec if not c.en_linea else 0.0) + ob_r
 	vbal += (-85.0 * (bal - ob2) - 5.5 * vbal) * dt
-	bal = clampf(bal + vbal * dt, -0.12, 0.12)
+	bal = clampf(bal + vbal * dt, -_ancho, _ancho)
 	# --- golpes: sacudida
 	if c.golpe > _golpe + 0.12:
 		vbal += randf_range(-1.0, 1.0) * c.golpe * 1.7
@@ -88,6 +96,7 @@ func paso(c: CocheSim, dt: float, rec: float) -> Transform3D:
 
 
 var _v_ant := 0.0
+var _ancho := 0.14            # topes del cabeceo y el balanceo (más abiertos recién caído)
 
 
 func _tr() -> Transform3D:

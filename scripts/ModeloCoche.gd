@@ -538,6 +538,42 @@ const TAM_RUEDA := {"balonas": 1.18, "macizas": 0.9, "avion": 1.1, "carretilla":
 const DE_CAMION := ["camion", "cisterna", "autobus", "camion_minero"]
 
 
+## Aparta los ejes para que las ruedas de radio r no se toquen. Devuelve [z de cada rueda, radio que cabe]
+static func separa_ejes(zs: Array, r: float, largo: float) -> Array:
+	var ejes: Array = []
+	for z in zs:
+		if not ejes.any(func(q): return absf(q - z) < 0.05):
+			ejes.append(z)
+	if ejes.size() < 2:
+		return [zs, r]
+	ejes.sort()
+	var viejos := ejes.duplicate()
+	var cabe := largo + r * 0.5
+	r = minf(r, (cabe / (ejes.size() - 1) - 0.05) / 2.06)
+	var hueco := r * 2.06 + 0.05
+	for _v in 40:
+		var quieto := true
+		for i in ejes.size() - 1:
+			var falta: float = hueco - (ejes[i + 1] - ejes[i])
+			if falta > 0.002:
+				ejes[i] -= falta * 0.5
+				ejes[i + 1] += falta * 0.5
+				quieto = false
+		if quieto:
+			break
+	# si se ha salido más por un lado que por el otro, se centra
+	var de_mas := maxf(0.0, ejes[-1] - cabe * 0.5) - maxf(0.0, -cabe * 0.5 - ejes[0])
+	for i in ejes.size():
+		ejes[i] -= de_mas
+	var nuevos: Array = []
+	for z in zs:
+		for i in viejos.size():
+			if absf(viejos[i] - z) < 0.05:
+				nuevos.append(ejes[i])
+				break
+	return [nuevos, r]
+
+
 ## Puntas del amortiguador de la rueda p: [en el chasis, en el buje]
 static func anclaje(p: Vector3, info: Dictionary) -> Array:
 	var r0: float = info["radio_base"]
@@ -601,6 +637,11 @@ static func _cuerpo(s: RefCounted, cfg: Dictionary, detalle: bool) -> Dictionary
 	var monster := int(niv.get("monster", 0)) > 0
 	if monster:
 		r *= 1.9
+	# seis, ocho ruedas… con ruedas grandes se metían unas dentro de otras: los ejes se separan y, si no caben, la rueda se queda en lo que cabe
+	var sep := separa_ejes((info["ruedas"] as Array).map(func(p): return p.z), r, float(info["largo"]))
+	r = sep[1]
+	for k in (info["ruedas"] as Array).size():
+		info["ruedas"][k].z = sep[0][k]
 	var gorda := r > r0 * 1.12 and not SIN_SUSP.has(tipo)
 	# la carrocería sube lo justo para que la rueda quepa entera: las que tienen paso de rueda lo agrandan y las demás suben el doble
 	var sube := maxf(0.0, r - r0) * (1.0 if tipo in ["buggy", "moto_engranaje", "transformer"] else 2.0)
@@ -904,7 +945,9 @@ static func _cuerpo_base(s: RefCounted, cfg: Dictionary, q: Array, detalle: bool
 				"borde": [[3.65, 0.55], [3.2, 0.78], [2.6, 1.02], [1.9, 1.32], [1.3, 1.55], [0.6, 1.66], [-3.65, 1.66]],
 				"secc": [[3.65, M.LISA]], "tramos": [[3.65, 0.6, M.LISA, 0.0], [0.6, -3.65, M.LISA, 0.0]]}
 			if _mult_rueda(cfg) > 1.001:
-				F = Fichas.K.adapta(F, r * _mult_rueda(cfg))
+				var sep := separa_ejes(F["ejes"], r * _mult_rueda(cfg), 7.2)
+				F["ejes"] = sep[0]
+				F = Fichas.K.adapta(F, sep[1])
 				info["sube_arco"] = F["_sube"]
 			Fichas.K.coche(s, F, [], detalle)
 			for lado in [1.0, -1.0]:
@@ -1517,6 +1560,7 @@ static func malla_ia_cfg(cfg: Dictionary) -> ArrayMesh:
 		c["slots"] = (cfg.get("slots", []) as Array).duplicate()
 		c["arma"] = ""
 		c["quitado"] = []
+		c["_sin_remolque"] = true      # el remolque va aparte, articulado
 		c["_dorsal"] = hash(f) % 97
 		var info := _cuerpo(s, c, true)
 		var m: ArrayMesh = s.malla()

@@ -232,7 +232,7 @@ static func _pieza(s: RefCounted, id: String, cfg: Dictionary, info: Dictionary)
 			info["boca_canon"] = Vector3(0, y, z0 - 2.7)
 			(info["escapes"] as Array).append(Vector3(0, y, z0 - 2.7))
 		"pack_carbon", "remolque_gasolina", "remolque_10000":
-			_remolque(s, id, info, base)
+			_remolque(s, id, info, base, "coche" if cfg.get("_sin_remolque", false) else "todo")
 		"pack_vapor":
 			var c := Vector3(0, te + 0.4, -L * 0.22)
 			M.t(s, c + Vector3(0, 0, -0.65), c + Vector3(0, 0, 0.65), 0.42, 0.42, Color(0.24, 0.24, 0.26), 18)
@@ -517,10 +517,21 @@ static func _alas(s: RefCounted, id: String, info: Dictionary, base: float) -> v
 		M.b(s, Vector3(0, te + 0.4, z - 0.38), Vector3(0.075, 0.86, 0.14), ROJO)
 
 
-static func _remolque(s: RefCounted, id: String, info: Dictionary, base: float) -> void:
+## parte: "todo" (taller), "coche" (solo lo que va montado en el coche) o "remolque" (lo que va detrás, articulado)
+static func _remolque(s: RefCounted, id: String, info: Dictionary, base: float, parte := "todo") -> void:
+	if parte != "remolque" and id == "pack_carbon":
+		var tc: float = info["techo"]
+		M.t(s, Vector3(0, tc - 0.05, -0.2), Vector3(0, tc + 1.3, -0.2), 0.2, 0.17, Color(0.16, 0.15, 0.15), 14)
+		M.t(s, Vector3(0, tc + 1.3, -0.2), Vector3(0, tc + 1.52, -0.2), 0.2, 0.32, Color(0.12, 0.11, 0.11), 14)
+		M.t(s, Vector3(0, tc + 0.4, -0.2), Vector3(0, tc + 0.5, -0.2), 0.21, 0.21, COBRE, 14, M.CROMO_C)
+		info["escapes"] = [Vector3(0, tc + 1.6, -0.2)]
+	if parte == "coche":
+		# la bola del enganche
+		M.t(s, Vector3(0, base * 0.85, -float(info["largo"]) * 0.5 + 0.2), Vector3(0, 0.45, -float(info["largo"]) * 0.5 - 0.1), 0.05, 0.05, HIERRO, 8)
+		M.bola(s, Vector3(0, 0.47, -float(info["largo"]) * 0.5 - 0.1), Vector3(0.07, 0.07, 0.07), ACERO, 8)
+		return
 	var L: float = info["largo"]
 	var A: float = info["ancho"]
-	var te: float = info["techo"]
 	var zt := -L * 0.5
 	if id == "remolque_10000":
 		# semirremolque cisterna: tanque pulido larguísimo con aros, pasarela, patas y dos ejes dobles
@@ -571,10 +582,6 @@ static func _remolque(s: RefCounted, id: String, info: Dictionary, base: float) 
 			M.t(s, f + Vector3(lado * 0.23, 0.55, 0), f + Vector3(0.12 + lado * 0.05, 0.4, 0.4 + lado * 0.12), 0.06, 0.05, Color(0.2, 0.28, 0.5), 6)
 		M.t(s, f + Vector3(0.12, 0.5, 0.1), f + Vector3(0.12, 0.3, 0.85), 0.022, 0.022, MADERA, 6, M.MADERA)
 		M.co(s, f + Vector3(0.12, 0.27, 1.0), Vector3(0.13, 0, 0), Vector3(0, 0.012, 0), Vector3(0, -0.03, 0.17), ACERO, M.METAL)
-		M.t(s, Vector3(0, te - 0.05, -0.2), Vector3(0, te + 1.3, -0.2), 0.2, 0.17, Color(0.16, 0.15, 0.15), 14)
-		M.t(s, Vector3(0, te + 1.3, -0.2), Vector3(0, te + 1.52, -0.2), 0.2, 0.32, Color(0.12, 0.11, 0.11), 14)
-		M.t(s, Vector3(0, te + 0.4, -0.2), Vector3(0, te + 0.5, -0.2), 0.21, 0.21, COBRE, 14, M.CROMO_C)
-		info["escapes"] = [Vector3(0, te + 1.6, -0.2)]
 	else:
 		M.b(s, Vector3(0, 0.66, zc), Vector3(A * 0.7, 0.14, lr), NEGRO)
 		M.t(s, Vector3(0, 1.3, zc + lr * 0.42), Vector3(0, 1.3, zc - lr * 0.42), 0.6, 0.6, Color(0.95, 0.96, 0.98), 20, M.METAL)
