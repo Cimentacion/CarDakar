@@ -13,6 +13,7 @@ const FARO := Color(1, 0.95, 0.75)
 const INTERIOR := Color(0.16, 0.13, 0.11)
 
 const M := preload("res://scripts/Malla.gd")
+const Clasico := preload("res://scripts/Clasico.gd")
 const Fichas := preload("res://scripts/Fichas.gd")
 const Piezas := preload("res://scripts/Piezas.gd")
 
@@ -252,6 +253,9 @@ static func malla_rueda_tipo(tipo: String, lados := 16) -> ArrayMesh:
 		s.u = ar[Mesh.ARRAY_TEX_UV]
 		s.ix = ar[Mesh.ARRAY_INDEX]
 	match tipo:
+		"radios":
+			# alta y estrecha: ocupa dos tercios del ancho de una normal
+			Clasico.rueda(s, Vector3.ZERO, ejx, 1.0, 0.68, 20 if lados >= 14 else 12)
 		"carruaje":
 			# aro de hierro, pinas de madera, radios torneados y buje
 			for f in [[0.18, 1.0, 0.95, Color(0.35, 0.35, 0.37), M.METAL], [0.17, 0.95, 0.82, Color.WHITE, M.MADERA]]:
@@ -670,6 +674,11 @@ static func _cuerpo_base(s: RefCounted, cfg: Dictionary, q: Array, detalle: bool
 	var r := 0.4
 	var info := {"ruedas": [], "radio": r, "ancho_rueda": 0.3, "techo": 1.5, "escapes": [], "largo": 3.8, "ancho": 1.7}
 	match tipo:
+		"berlina31":
+			info = Clasico.cuerpo(s, q, detalle)
+			if q.has("capo"):
+				_motor_visto(s, 1.2, 0.62, cfg)
+			return info
 		"buggy":
 			r = 0.5
 			var y0 := 0.5
@@ -1398,6 +1407,7 @@ static func construir(cfg: Dictionary, col_jugador := Color(-1, 0, 0)) -> Node3D
 	if info.has("reactores"):
 		raiz.set_meta("reactores", info["reactores"])
 	raiz.set_meta("techo", info["techo"])
+	raiz.set_meta("info", info)
 	return raiz
 
 

@@ -1,6 +1,10 @@
 class_name Icono
 extends Control
-## Dibujo vectorial de una pieza (sin imágenes): turbo, inyector, rueda, motor, alerón, mina...
+## Icono de una pieza. Casi todas salen de texturas/iconos.png (fotos de los modelos 3D, ver pruebas/Iconos.gd);
+## si no está ahí, se dibuja a mano con formas: tostada, bragas, camiseta…
+
+const Atlas := preload("res://scripts/IconosAtlas.gd")
+static var _tex: Texture2D
 
 var tipo := "motor":
 	set(v):
@@ -26,6 +30,14 @@ static func pintar(ci: CanvasItem, tipo: String, color: Color, r: Rect2) -> void
 	if s < 4.0:
 		return
 	var o := r.position + (r.size - Vector2(s, s)) * 0.5
+	var casilla: int = Atlas.MAPA.get(tipo, -1)
+	if casilla >= 0:
+		if _tex == null:
+			_tex = load("res://texturas/iconos.png")
+		# la foto ya lleva sus colores; del color pedido solo se usa lo apagado o transparente que venga
+		var luz := clampf(maxf(color.r, maxf(color.g, color.b)) * 1.05, 0.35, 1.0)
+		ci.draw_texture_rect_region(_tex, Rect2(o, Vector2(s, s)), Rect2((casilla % Atlas.COLS) * Atlas.LADO + 0.5, (casilla / Atlas.COLS) * Atlas.LADO + 0.5, Atlas.LADO - 1.0, Atlas.LADO - 1.0), Color(luz, luz, luz, color.a))
+		return
 	var c := color
 	var os := c.darkened(0.55)
 	var lw := maxf(1.5, s * 0.045)

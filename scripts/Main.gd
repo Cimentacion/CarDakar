@@ -37,14 +37,16 @@ var b_nueva: Button
 var b_jugar_aqui: Button
 var b_salir: Button
 var _tam_ui := Vector2.ZERO
-var _demo_t := 0.0
 var _res_t := 0.0
 var _prep_lista := true      # el taller de la siguiente carrera ya está generado (online se genera de fondo)
 var _quiere_taller := false  # ha pulsado IR AL TALLER y espera a que se genere
 var _preparando := false
 var _lan_auto := {}          # partida encontrada en la wifi: {"codigo", "t"} cuenta atrás para entrar sola
 var _lan_rechazadas: Array = []
-var _seguir_demo: CocheSim
+var escaparate: Variant       # Taller3D.gd con el coche del jugador 1
+var _escap_t := 0.0
+var _toque_n := 0   # TODO-TESTEO
+var _calentar := 0            # cuadros que faltan para apagar el mundo de la carrera en el taller
 var _garaje_toque := -1
 var _ultimo_tam := Vector2.ZERO
 
@@ -164,12 +166,16 @@ func _ready() -> void:
 					rv["coche"]["niv"]["aleron"] = rl.randi_range(0, 4)
 			for r3 in Datos.ranuras:
 				for k2 in r3["coche"]["niv"].keys():
-					if Datos.nivel_def(k2).get("sec", "") in ["CASA", "LOCURAS", "AERO"]:
+					if Datos.nivel_def(k2).get("sec", "") in ["ARMAS", "LOCURAS", "AERO"]:
 						r3["coche"]["niv"][k2] = 0
 				if OS.get_environment("PYC_MOTOR") != "":
 					r3["coche"]["motor"] = OS.get_environment("PYC_MOTOR")
 					r3["coche"]["niv"]["caja"] = 6
 					r3["coche"]["niv"]["deposito"] = 3
+				if OS.get_environment("PYC_SLOTS") != "":
+					var ps0 := OS.get_environment("PYC_SLOTS").split(",")
+					for k3 in (r3["coche"]["slots"] as Array).size():
+						r3["coche"]["slots"][k3] = ps0[k3] if k3 < ps0.size() else ""
 				if OS.get_environment("PYC_CARRO") != "":
 					r3["coche"]["carroceria"] = OS.get_environment("PYC_CARRO")
 				for k in pl.split(","):
@@ -188,6 +194,11 @@ func _ready() -> void:
 # ------------------------------------------------------------------ UI fija
 
 func _crear_ui() -> void:
+	# detrás del menú, de la sala y de la pantalla de carga: tu coche en el taller (antes corría una carrera de demostración)
+	escaparate = preload("res://scripts/Taller3D.gd").new()
+	escaparate.con_cartel = false
+	escaparate.nivel = GarajeUI.nivel_taller(Datos.ranuras[0])
+	ui.add_child(escaparate)
 	menu = Control.new()
 	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -301,7 +312,7 @@ func _crear_ui() -> void:
 
 	# sala de espera
 	lobby = Panel.new()
-	lobby.add_theme_stylebox_override("panel", _caja(Color(0.07, 0.05, 0.04, 0.9)))
+	lobby.add_theme_stylebox_override("panel", _caja(Color(0.012, 0.014, 0.02, 0.4)))
 	lobby.set_anchors_preset(Control.PRESET_FULL_RECT)
 	lobby.visible = false
 	ui.add_child(lobby)
@@ -369,15 +380,15 @@ func _maquetar() -> void:
 	_poner(b_jugar_aqui, Vector2(40, 410), Vector2(minf(col_izq, 440.0), 64))
 	_poner(panel_online, Vector2(W - 476, 205), Vector2(450, 250))
 	_poner(l_menu_info, Vector2(20, H - 96), Vector2(W - 40, 90))
-	_poner(l_lobby, Vector2(0, 50), Vector2(W, 440))
-	_poner(b_empezar, Vector2(W * 0.5 - 160, H - 160), Vector2(320, 64))
+	_poner(l_lobby, Vector2(0, 50), Vector2(W * 0.62, 440))
+	_poner(b_empezar, Vector2(W * 0.31 - 160, H - 160), Vector2(320, 64))
 	_poner(b_salir, Vector2(20, H - 70), Vector2(160, 50))
-	_poner(b_inv_wa, Vector2(W * 0.5 - 330, H - 250), Vector2(320, 60))
-	_poner(b_inv_copiar, Vector2(W * 0.5 + 10, H - 250), Vector2(320, 60))
+	_poner(b_inv_wa, Vector2(W * 0.31 - 330, H - 250), Vector2(320, 60))
+	_poner(b_inv_copiar, Vector2(W * 0.31 + 10, H - 250), Vector2(320, 60))
 	_poner(l_res, Vector2(40, 24), Vector2(W * 0.6, H * 0.6))
 	_poner(l_res_jug, Vector2(W - 540, 40), Vector2(520, H * 0.7))
 	_poner(l_mercado, Vector2(40, H - 230), Vector2(W * 0.6, 220))
-	_poner(cargando, Vector2(0, H * 0.5 - 30), Vector2(W, 60))
+	_poner(cargando, Vector2(0, H * 0.84), Vector2(W, 60))
 
 
 func _poner(c: Control, pos: Vector2, tam: Vector2) -> void:
@@ -555,9 +566,12 @@ func _ir_menu() -> void:
 	_mirar_invitacion()
 	tactil.modo = "oculto"
 	_texto_menu()
-	_nueva_carrera(randi(), Clima.Tipo.DESPEJADO, [], true)
-	_seguir_demo = carrera.ia[randi() % carrera.ia.size()]
-	_crear_vistas([], 1)
+	_limpiar_vistas()
+	if carrera:
+		carrera.queue_free()
+		carrera = null
+	audio.carrera = null
+	_escap_t = 0.0
 
 
 func _nueva_carrera(semilla: int, tipo: int, jugadores: Array, demo: bool, rivales: Array = []) -> void:
@@ -603,6 +617,7 @@ func _iniciar_carrera() -> void:
 	_esperando = false
 	cargando.visible = false
 	for v in vistas:
+		v["sv"].disable_3d = false
 		if v["garaje"]:
 			v["garaje"].visible = false
 		v["hud"].mostrar_carrera(true)
@@ -645,6 +660,7 @@ func _iniciar_carrera() -> void:
 func _entrar_garaje() -> void:
 	estado = Estado.GARAJE
 	_listo_previo = false
+	_calentar = 12        # unos cuadros con la carrera detrás (compila sus shaders) y luego se apaga
 	for v in vistas:
 		if v["garaje"]:
 			v["garaje"].visible = true
@@ -664,11 +680,17 @@ func _entrar_garaje() -> void:
 			var antes := int(Datos.ranuras[gd.ranura_idx]["dinero"])
 			_donar(gd, int(pd[0]), int(pd[1]))
 			printerr("DONACION antes=%d despues=%d" % [antes, int(Datos.ranuras[gd.ranura_idx]["dinero"])]))
+	if OS.get_environment("PYC_OFERTA") != "":   # TODO-TESTEO: "tipo:ref,tipo:ref" fuerza ofertas en la chatarrería
+		var fo := OS.get_environment("PYC_OFERTA").split(",")
+		for k in fo.size():
+			var qo := fo[k].split(":")
+			var fd: Dictionary = Datos.carroceria(qo[1]) if qo[0] == "carroceria" else Datos.ruedas(qo[1])
+			Datos.chatarra[k] = {"tipo": qo[0], "ref": qo[1], "nombre": fd["nombre"], "precio": int(fd["precio"]), "id": "p%d" % k, "vendido": ""}
 	var ps := OS.get_environment("PYC_SECCION")   # TODO-TESTEO
 	if ps != "":
 		for v in vistas:
 			if v["garaje"]:
-				var q := ps.split(":")
+				var q := ps.split(";")[0].split(":")
 				v["garaje"].seccion = q[0]
 				if q.size() > 1:
 					v["garaje"].slot_abierto = int(q[1])
@@ -1339,7 +1361,7 @@ func _crear_vistas(indices: Array, n: int) -> void:
 			carrera.add_child(p)
 			parts.append(p)
 		vistas.append({"cont": cont, "sv": sv, "cam": cam, "hud": hud, "garaje": garaje, "coche": coche,
-			"parts": parts, "cam_pos": Vector3.ZERO, "orbita": float(i) * 1.3, "nueva": true})
+			"parts": parts, "cam_pos": Vector3.ZERO, "nueva": true})
 	var seguidos: Array = []
 	for v in vistas:
 		seguidos.append(v["coche"])
@@ -1386,6 +1408,25 @@ func _colocar_vistas() -> void:
 
 var _perf_t := 0.0
 
+
+## Tu coche dando vueltas detrás del menú, la sala y la carga. En el resto de pantallas no gasta nada
+func _mover_escaparate(dt: float) -> void:
+	escaparate.visible = estado in [Estado.MENU, Estado.LOBBY, Estado.CARGANDO]
+	if not escaparate.visible:
+		return
+	_escap_t -= dt
+	if _escap_t <= 0.0:
+		_escap_t = 1.0
+		escaparate.poner(Datos.ranuras[0]["coche"])
+	match estado:
+		Estado.MENU:
+			escaparate.hueco_rel = Rect2(0.4, 0.14, 0.3, 0.68)
+		Estado.LOBBY:
+			escaparate.hueco_rel = Rect2(0.62, 0.16, 0.36, 0.66)
+		_:
+			escaparate.hueco_rel = Rect2(0.25, 0.14, 0.5, 0.6)
+
+
 func _process(dt: float) -> void:
 	_lan_menu(dt)
 	_donaciones_pendientes(dt)
@@ -1404,19 +1445,19 @@ func _process(dt: float) -> void:
 		_ultimo_online = l_online.text
 		menu_ui.online_txt = l_online.text
 	_colocar_vistas()
+	_mover_escaparate(dt)
 	match estado:
 		Estado.MENU:
 			_menu_entrada()
-			_demo_t -= dt
-			if _demo_t <= 0.0 and carrera and not carrera.clasificacion.is_empty():
-				_demo_t = 9.0
-				_seguir_demo = carrera.clasificacion[randi() % mini(30, carrera.clasificacion.size())]
-				if vistas.size() > 0:
-					vistas[0]["nueva"] = true
 		Estado.LOBBY:
 			if modo == "host" and _prueba_online != "" and orden.size() >= int(OS.get_environment("PYC_JUGADORES") if OS.get_environment("PYC_JUGADORES") != "" else "2"):   # TODO-TESTEO
 				_host_empezar()
 		Estado.GARAJE:
+			if _calentar > 0:
+				_calentar -= 1
+				if _calentar == 0:
+					for v in vistas:
+						v["sv"].disable_3d = true
 			if modo == "local":
 				var todos := not vistas.is_empty()
 				for v in vistas:
@@ -1550,55 +1591,27 @@ func _camaras(dt: float) -> void:
 		var cam: Camera3D = v["cam"]
 		var c: CocheSim = v["coche"]
 		if c == null:
-			c = _seguir_demo
-		if c == null:
 			continue
 		var p := c.pos
-		if estado == Estado.GARAJE:
-			v["orbita"] += dt * 0.35
-			var o: float = v["orbita"]
-			# encuadra el coche en la vitrina del garaje (hueco transparente del fondo)
-			var g: GarajeUI = v["garaje"]
-			var dist := 5.8
-			var hx := -2.2
-			var vy := 0.0
-			if g and g.vitrina.size.x > 1.0 and g.size.y > 1.0:
-				var vr: Rect2 = g.vitrina
-				var tanh := tan(deg_to_rad(cam.fov) * 0.5)
-				var frac_h := vr.size.y / g.size.y
-				var frac_w := vr.size.x / g.size.x * g.size.x / g.size.y
-				dist = clampf(maxf(6.0 / (2.0 * tanh * frac_h), 9.5 / (2.0 * tanh * maxf(0.05, frac_w))), 4.0, 80.0)
-				var half_h := dist * tanh
-				var half_w := half_h * g.size.x / g.size.y
-				hx = -(vr.get_center().x / g.size.x - 0.5) * 2.0 * half_w
-				vy = ((vr.get_center().y - vr.size.y * 0.08) / g.size.y - 0.5) * 2.0 * half_h
-			var cp := p + Vector3(sin(o) * dist * 0.8, dist * 0.62, cos(o) * dist * 0.8)
-			cam.global_position = cp
-			cam.look_at(p + Vector3(0, 0.8, 0))
-			cam.h_offset = hx
-			cam.v_offset = vy
-			cam.cull_mask = (0x3FF & ~Carrera.CAPA_RIVALES) | (1 << (10 + vistas.find(v))) | (1 << (14 + c.jugador % 4))
-		else:
-			cam.h_offset = 0.0
-			cam.v_offset = 0.0
-			cam.cull_mask = 0x3FF | (1 << (10 + vistas.find(v))) | Carrera.CAPAS_HUMANOS
-			var f := Vector3(sin(c.yaw), 0, cos(c.yaw))
-			var deseada := p - f * 8.5 + Vector3(0, 3.6, 0)
-			if v["nueva"]:
-				v["cam_pos"] = deseada
-				v["nueva"] = false
-			var cp2: Vector3 = v["cam_pos"]
-			cp2 = cp2.lerp(deseada, 1.0 - exp(-4.0 * dt))
-			var suelo := carrera.terreno.altura(cp2.x, cp2.z) + 1.4
-			cp2.y = maxf(cp2.y, suelo)
-			v["cam_pos"] = cp2
-			var temblor := Vector3.ZERO
-			if c.golpe > 0.0:
-				temblor = Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * c.golpe * 0.6
-			cam.global_position = cp2 + temblor
-			var mira := p + f * 3.0 + Vector3(0, 1.3, 0)
-			if cam.global_position.distance_to(mira) > 0.5:
-				cam.look_at(mira)
+		# en el taller la cámara de la carrera ya espera en la salida: así se carga ese terreno
+		cam.cull_mask = 0x3FF | (1 << (10 + vistas.find(v))) | Carrera.CAPAS_HUMANOS
+		var f := Vector3(sin(c.yaw), 0, cos(c.yaw))
+		var deseada := p - f * 8.5 + Vector3(0, 3.6, 0)
+		if v["nueva"]:
+			v["cam_pos"] = deseada
+			v["nueva"] = false
+		var cp2: Vector3 = v["cam_pos"]
+		cp2 = cp2.lerp(deseada, 1.0 - exp(-4.0 * dt))
+		var suelo := carrera.terreno.altura(cp2.x, cp2.z) + 1.4
+		cp2.y = maxf(cp2.y, suelo)
+		v["cam_pos"] = cp2
+		var temblor := Vector3.ZERO
+		if c.golpe > 0.0:
+			temblor = Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * c.golpe * 0.6
+		cam.global_position = cp2 + temblor
+		var mira := p + f * 3.0 + Vector3(0, 1.3, 0)
+		if cam.global_position.distance_to(mira) > 0.5:
+			cam.look_at(mira)
 		# partículas de clima alrededor de la cámara, empujadas por el viento
 		var w := carrera.clima.viento
 		var w3 := Vector3(w.x, 0, w.y)
@@ -1627,9 +1640,34 @@ func _capturar(dt: float) -> void:
 		return
 	if estado == Estado.GARAJE:
 		_captura_t += dt
-		if _captura_t > 4.0 and OS.get_environment("PYC_GARAJE") != "":
-			get_viewport().get_texture().get_image().save_png("%s/garaje.png" % _captura)
-			get_tree().quit()
+		if OS.get_environment("PYC_TOQUES") != "" and _toque_n < OS.get_environment("PYC_TOQUES").split(";").size():   # TODO-TESTEO: "seg:x:y[:x2:y2];…" toca o arrastra el dedo
+			var tq := OS.get_environment("PYC_TOQUES").split(";")[_toque_n].split(":")
+			if _captura_t > float(tq[0]):
+				_toque_n += 1
+				var gt: GarajeUI = vistas[0]["garaje"]
+				var pa := Vector2(float(tq[1]), float(tq[2])) * gt.size
+				gt.tocar(pa)
+				var pb := Vector2(float(tq[3]), float(tq[4])) * gt.size if tq.size() > 4 else pa
+				if tq.size() > 4:
+					for k in 6:
+						gt.mover(pa.lerp(pb, (k + 1) / 6.0))
+				gt.soltar(pb)
+				printerr("TOQUE %s -> %s sel=%d giro=%.2f dinero=%d scroll=%d" % [tq, gt.seccion, gt.sel, gt.taller.giro, int(Datos.ranuras[0]["dinero"]), gt._scroll])
+		if _captura_t > (float(OS.get_environment("PYC_GARAJE")) if float(OS.get_environment("PYC_GARAJE")) > 1.0 else 4.0) and OS.get_environment("PYC_GARAJE") != "":
+			# PYC_SECCION="A:slot:sel;B;C" saca una captura de cada una: garaje.png, garaje1.png…
+			get_viewport().get_texture().get_image().save_png("%s/garaje%s.png" % [_captura, str(_captura_n) if _captura_n > 0 else ""])
+			_captura_n += 1
+			var lista := OS.get_environment("PYC_SECCION").split(";")
+			if _captura_n >= lista.size():
+				get_tree().quit()
+				return
+			_captura_t = 1.6
+			for v in vistas:
+				if v["garaje"]:
+					var q := lista[_captura_n].split(":")
+					v["garaje"]._cambiar_seccion(q[0])
+					v["garaje"].slot_abierto = int(q[1]) if q.size() > 1 else -1
+					v["garaje"].sel = int(q[2]) if q.size() > 2 else 0
 		return
 	if estado != Estado.CARRERA and estado != Estado.RESULTADOS and estado != Estado.GARAJE:
 		return

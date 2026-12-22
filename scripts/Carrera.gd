@@ -191,7 +191,8 @@ func _crear_multimesh() -> void:
 	for c: CocheSim in ia:
 		var tipo := ModeloCoche.firma_ia(c.cfg)
 		if not grupos_ia.has(tipo):
-			grupos_ia[tipo] = {"coches": [], "cfg": c.cfg}
+			# "carro" se apunta aquí: el rival puede comprar otro coche mientras aún se ve esta carrera (resultados)
+			grupos_ia[tipo] = {"coches": [], "cfg": c.cfg, "carro": str(c.cfg.get("carroceria", "utilitario"))}
 		grupos_ia[tipo]["coches"].append(c)
 	var cuantas := {}
 	for tipo in grupos_ia.keys():
@@ -1319,7 +1320,7 @@ func _process_real(dt: float) -> void:
 			for f: Vector3 in _focos_cam:
 				d_cam = minf(d_cam, c.pos.distance_squared_to(f))
 			var lejos := d_cam >= dl
-			if lejos and not grupos_lejos.has(str(c.cfg.get("carroceria", "utilitario"))):
+			if lejos and not grupos_lejos.has(g["carro"]):
 				lejos = false
 			if lejos:
 				mm.set_instance_transform(i, cero)
@@ -1330,7 +1331,7 @@ func _process_real(dt: float) -> void:
 					mm_puntos.set_instance_color(n_pun, Color.WHITE)
 					n_pun += 1
 					continue
-				var tc: String = str(c.cfg.get("carroceria", "utilitario"))
+				var tc: String = g["carro"]
 				var gl: Dictionary = grupos_lejos[tc]
 				var mml: MultiMesh = gl["mm"]
 				var j: int = usados[tc]

@@ -78,7 +78,7 @@ func _hacer_fotos() -> void:
 		if actual:
 			actual.queue_free()
 		var cfg := Datos.coche_nuevo(ej[1])
-		cfg["c1"] = COLS[i % COLS.size()].to_html(false)
+		cfg["c1"] = COLS[i % COLS.size()].to_html(false) if OS.get_environment("PYC_COL") == "" else OS.get_environment("PYC_COL")
 		cfg["ruedas"] = ej[2]
 		if OS.get_environment("PYC_GARRAFA") == "":
 			cfg["garrafas"] = []
