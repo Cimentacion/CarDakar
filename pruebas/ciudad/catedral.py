@@ -125,10 +125,11 @@ def exterior(m):
     for s in (-1, 1):
         ux = V3(0, 0, 1) if s < 0 else V3(0, 0, -1); xn, xl = s * (pl.COL + 1.4), s * (pl.NAVE + 1.6); zv = [476 + pl.VANO * (k + .5) for k in range(n)]
         for (xx, h0, h1, arr, y0, w) in ((xn, H_L + 1, H_N, 24.4, 19.6, 5.2), (xl, -4, H_L - 1.5, 9.4, 4.0, 4.4)):
-            hu = [Polygon(mueve(ojiva(w, arr, 9, 1.0, y0), (z - 540) * (1 if s < 0 else -1))) for z in zv if not (zc0 - 3 < z < zc1 + 3)]; a, b = (zb - 540, ze - 540) if s < 0 else (540 - ze, 540 - zb); m.panel(box(a, h0, b, h1).difference(unary_union(hu)), V3(xx, Y, 540), ux, V3(0, 1, 0), 'sillar', PI, fondo=.8)
+            hu = [Polygon(mueve(ojiva(w, arr, 9, 1.0, y0), (z - 540) * (1 if s < 0 else -1))) for z in zv if not (zc0 - 3 < z < zc1 + 3)]; a, b = (zb - 540, ze - 540) if s < 0 else (540 - ze, 540 - zb); cr = box(zc0 - 540, h0 - 1, zc1 - 540, h1 + 1) if s < 0 else box(540 - zc1, h0 - 1, 540 - zc0, h1 + 1)          # el crucero queda libre
+            m.panel(box(a, h0, b, h1).difference(unary_union(hu + [cr])), V3(xx, Y, 540), ux, V3(0, 1, 0), 'sillar', PI, fondo=.8)
             for k, z in enumerate(zv):
                 if not (zc0 - 3 < z < zc1 + 3): ventana_g(m, V3(xx, Y, z), ux, w, arr, y0, 'vidriera', uv_vent(k * 5 + (s > 0) * 3), .6, luzcol=VO, traza=False)
-            m.barra(V3(xx + s * .2, Y + h1 - .2, zb), V3(xx + s * .2, Y + h1 - .2, ze), .8, .7, 'sillar', PI)
+            [m.barra(V3(xx + s * .2, Y + h1 - .2, u), V3(xx + s * .2, Y + h1 - .2, v), .8, .7, 'sillar', PI) for u, v in ((zb, zc0), (zc1, ze))]
         # tejados
         T = 'teja'; e = s; f = lambda *q: m.quad(*(q if s < 0 else q[::-1]), T, (.98, .93, .9)); f(V3(s * (pl.COL + 2.2), Y + H_N - .3, zb), V3(s * (pl.COL + 2.2), Y + H_N - .3, ze), V3(0, Y + H_C, ze), V3(0, Y + H_C, zb)); f(V3(xl + s * .8, Y + H_L - 1.8, zb + 12), V3(xl + s * .8, Y + H_L - 1.8, ze), V3(xn, Y + H_L + 3.6, ze), V3(xn, Y + H_L + 3.6, zb + 12))
         # arbotantes
@@ -334,35 +335,48 @@ def interior_mallas():
     tt = np.linspace(0, 1, 9); X = np.array([[V3(math.cos(a) * R0 * (1 - u), Y + SV + (CV + .5 - SV) * arco_v(1 - u), ze + math.sin(a) * R0 * (1 - u)) for a in np.linspace(0, math.pi, 22)] for u in tt]); m.rejilla(X, None, np.stack([X[..., 0] / 5, X[..., 2] / 5], 2), (1, 1, 1), 'boveda', dentro=True)
     for a in an: q = [V3(math.cos(a) * R0 * (1 - u), Y + SV - .15 + (CV + .5 - SV) * arco_v(1 - u), ze + math.sin(a) * R0 * (1 - u)) for u in tt]; [m.barra(u, v, .3, .34, 'oro') for u, v in zip(q[:-1], q[1:])]
     # ---- plataforma del altar sobre la boca de la rampa
-    za = pl.ZALT; ya = Y + 1.2; fl = suelo(za); w = 10.95; bo = Polygon([(-w, fl - Y - .5), (w, fl - Y - .5)] + [(x, y + fl - Y) for x, y in ojiva(2 * w, 6.2, 13, .62)[2:]]); m.panel(box(-w, fl - Y - .5, w, 1.2).difference(bo), V3(0, Y, za), V3(-1, 0, 0), V3(0, 1, 0), 'oro', (1, .9, .78)); q = [V3(-x, fl + y, za - .25) for x, y in ojiva(2 * w - .5, 6.2, 17, .62)[2:]]; [m.barra(a, b, .55, .6, 'sillar', PI) for a, b in zip(q[:-1], q[1:])]
+    za = pl.ZALT; ya = Y + 1.2; fl = suelo(za); w = 10.95; bo = Polygon([(-w, fl - Y - .5), (w, fl - Y - .5)] + [(x, y + fl - Y) for x, y in perfil(za, 13)[2:]]); m.panel(box(-w, fl - Y - .5, w, 1.2).difference(bo), V3(0, Y, za), V3(-1, 0, 0), V3(0, 1, 0), 'oro', (1, .9, .78)); q = [V3(-x, fl + y, za - .25) for x, y in perfil(za, 17, 2 * w - .5)[2:]]; [m.barra(a, b, .55, .6, 'sillar', PI) for a, b in zip(q[:-1], q[1:])]
+    cl = fl + max(y for _, y in perfil(za, 13)); m.caja(-.62, .62, cl - .55, cl + 1.25, za - .82, za - .02, 'sillar', (1, .95, .86))          # clave del arco, por debajo de la cornisa
+    m.barra(V3(-C + .2, ya - .28, za - .2), V3(C - .2, ya - .28, za - .2), .62, .56, 'sillar', (1.12, 1.05, .95)); m.barra(V3(-C + .2, ya - .74, za - .1), V3(C - .2, ya - .74, za - .1), .36, .34, 'oro')
     m.quad(V3(-C, ya, za), V3(-C, ya, ze + 1), V3(C, ya, ze + 1), V3(C, ya, za), 'marmol', uv=[(0, 0), (0, 2), (3, 2), (3, 0)]); m.tris([[V3(math.cos(a) * C, ya, ze + 1 + math.sin(a) * C), V3(0, ya, ze + 1), V3(math.cos(b) * C, ya, ze + 1 + math.sin(b) * C)][::1] for a, b in zip(np.linspace(0, math.pi, 13)[:-1], np.linspace(0, math.pi, 13)[1:])], 'marmol'); balaustrada(m, V3(-C + .6, ya, za + .3), V3(C - .6, ya, za + .3)); m.caja(-3.4, 3.4, ya, ya + 1.5, 600.2, 602.4, 'marmol', (1, .97, .94)); m.caja(-3.7, 3.7, ya + 1.5, ya + 1.75, 599.9, 602.7, 'oro'); [candelabro(m, x, 601.3, ya + 1.75, 1.1) for x in (-2.8, -1.8, 1.8, 2.8)]; retablo(m, 609.0, ya)
     for s in (-1, 1): candelabro(m, s * 6, za + 2, ya, 3.4); LUCES.append((s * 6, ya + 4.4, za + 1.4, 6, 4.2, 2, 22.0)); estatua(m, V3(s * 9.4, ya, za + 1.4), 2.3, (1, .88, .6), 'liso', math.pi, alas=True, espada=True)
     # ---- lámparas y haces de luz
     for z in (482.0, 494.0, 506.0, 530.0, 542.0): lampara(m, 0, z, Y + 15.5)
     for k in range(6):
-        z = 470 + V * k; s = -1; a = V3(s * (C - 1.4), Y + 28, z - 1.9), V3(s * (C - 1.4), Y + 28, z + 1.9); yb = suelo(z + 3); x1 = 7.5; q = [V3(x1, yb + .3, z + 1.2), V3(x1, yb + .3, z + 6.6)]; hz.quad(a[0], a[1], q[1], q[0], 'haz', [(.40, .46, .80), (.95, .72, .42)][k % 2], uv=[(0, 0), (1, 0), (1, 1), (0, 1)]); hz.quad(a[0] - V3(0, 6, 0), a[1] - V3(0, 6, 0), q[1] - V3(6, 0, 0), q[0] - V3(6, 0, 0), 'haz', [(.36, .42, .74), (.9, .62, .4)][k % 2], uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
-    for i in range(6): a = i * math.pi / 3; d = V3(math.cos(a), 0, math.sin(a)); hz.quad(c + d * 2.2 + V3(0, CV + 17, 0), c - d * 2.2 + V3(0, CV + 17, 0), c - d * 7.5 + V3(0, -9, 0), c + d * 7.5 + V3(0, -9, 0), 'haz', (.62, .60, .52), uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
+        z = 470 + V * k; s = -1; a = V3(s * (C - 1.4), Y + 28, z - 1.9), V3(s * (C - 1.4), Y + 28, z + 1.9); yb = suelo(z + 3); x1 = 7.5; q = [V3(x1, yb + .3, z + 1.2), V3(x1, yb + .3, z + 6.6)]; hz.quad(a[0], a[1], q[1], q[0], 'haz', apaga([(.40, .46, .80), (.95, .72, .42)][k % 2]), uv=[(0, 0), (1, 0), (1, 1), (0, 1)]); hz.quad(a[0] - V3(0, 6, 0), a[1] - V3(0, 6, 0), q[1] - V3(6, 0, 0), q[0] - V3(6, 0, 0), 'haz', apaga([(.36, .42, .74), (.9, .62, .4)][k % 2]), uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
+    for i in range(6): a = i * math.pi / 3; d = V3(math.cos(a), 0, math.sin(a)); hz.quad(c + d * 2.2 + V3(0, CV + 17, 0), c - d * 2.2 + V3(0, CV + 17, 0), c - d * 7.5 + V3(0, -9, 0), c + d * 7.5 + V3(0, -9, 0), 'haz', apaga((.62, .60, .52)), uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
     # ---- túnel bajo el altar
     tunel(m); return m, hz
 
 
+def perfil(z, n, ancho=21.9):
+    """Sección del túnel: en la boca es más baja, para caber debajo del altar, y coge altura según baja la rampa"""
+    g = float(np.clip((z - pl.ZALT) / 22.0, 0, 1)); a = np.array(ojiva(ancho, 3.6, n, .2)); b = np.array(ojiva(ancho, 6.2, n, .62)); return [tuple(q) for q in a * (1 - g) + b * g]
+
+
+def apaga(c):
+    """Los haces de luz se deshacen antes de tocar el suelo: si no, su borde se marca en la alfombra"""
+    c = np.array(c) * 1.25; return np.array([c, c, c * 0, c * 0])
+
+
 def tunel(m):
     """Del altar a la caverna: bóveda apuntada de sillería con nervios, nichos con calaveras y antorchas; hacia el final se vuelve roca"""
-    za, zb = pl.ZALT, pl.ZT1 + 2; zs = np.arange(za, zb + .1, 3.0); w = 10.95; rng = np.random.default_rng(3); pf = ojiva(2 * w, 6.2, 9, .62)[1:]; pf = [(w, -.4)] + pf[1:] + [(-w, -.4)]; rough = lambda z: np.clip((z - 668) / 34, 0, 1)
-    ang = [a for a in pf]; nr = {}
+    za, zb = pl.ZALT, pl.ZT1 + 2; zs = np.arange(za, zb + .1, 3.0); w = 10.95; rng = np.random.default_rng(3); sec = lambda z: [(w, -.4)] + perfil(z, 9)[2:] + [(-w, -.4)]; rough = lambda z: np.clip((z - 668) / 34, 0, 1)
+    secs = {}
     def pt(k, z):
-        x, y = ang[k]; g = rough(z)
+        if z not in secs: secs[z] = sec(z)
+        ang = secs[z]; x, y = ang[k]; g = rough(z)
         if g > 0 and 0 < k < len(ang) - 1: h = math.sin(k * 12.9 + z * .7) * .9 + math.sin(k * 5.3 - z * .37) * .8; r = 1 + g * (.05 + .05 * h); x, y = x * r, y * r + g * .4
         elif g > 0: x *= 1 + .06 * g
         return V3(x, suelo(z) + y, z)
     for z0, z1 in zip(zs[:-1], zs[1:]):
         g = rough((z0 + z1) / 2); mat = 'sillar' if g < .3 else 'roca'; col = np.array((.80, .70, .58)) if g < .3 else np.array((.62, .48, .40))
-        for k in range(len(ang) - 1):
+        for k in range(len(sec(za)) - 1):
             a, b, c, d = pt(k, z0), pt(k, z1), pt(k + 1, z1), pt(k + 1, z0); y = [(q[1] - suelo(q[2])) for q in (a, b, c, d)]; m.quad(a, b, c, d, mat, col)
     for z in (681.0, 690.0, 699.0):             # donde la sillería ya es roca siguen las antorchas
         for s in (-1, 1): antorcha(m, V3(s * (w - .1), suelo(z) + 4.4, z), V3(-s, 0, 0), 1.35)
     for z in np.arange(za + 8, 676, 8.0):
-        q = [V3(x * .985, suelo(z) + y - .1, z) for x, y in pf]; [m.barra(a, b, .7, .55, 'sillar', PI) for a, b in zip(q[:-1], q[1:])]
+        q = [V3(x * .985, suelo(z) + y - .1, z) for x, y in sec(z)]; [m.barra(a, b, .7, .55, 'sillar', PI) for a, b in zip(q[:-1], q[1:])]
         for s in (-1, 1):
             antorcha(m, V3(s * (w - .25), suelo(z) + 4.2, z), V3(-s, 0, 0), 1.0)
             for f in range(2):             # nichos con calaveras entre nervio y nervio
