@@ -5,14 +5,17 @@ extends RefCounted
 ## (avance por la ruta, lateral), así las paredes y los caminos siguen las curvas de la ruta.
 
 enum { NINGUNO, MEGADUNAS, ACANTILADO, MONTANAS, DESFILADERO, RIO, CUEVA, CRATER, SALTOS, PANTANO, CORNISA, FABRICAS,
-	AERODROMO, GASOLINERA, VIA_TREN, OASIS, EOLICO, TORMENTA, VALLE, CIUDAD }
+	AERODROMO, GASOLINERA, VIA_TREN, OASIS, EOLICO, TORMENTA, VALLE, CIUDAD, TORRE, MONOLITOS }
 const Ciudad := preload("res://scripts/Ciudad.gd")
 const Gruta := preload("res://scripts/Gruta.gd")
+const Torre := preload("res://scripts/Torre.gd")
+const Monolitos := preload("res://scripts/Monolitos.gd")
+const ENTEROS := [CIUDAD, CUEVA, TORRE]          # biomas modelados de una pieza, cada uno en su recta
 const NOMBRES := ["", "DUNAS GIGANTES", "ACANTILADO", "MONTAÑAS", "DESFILADERO", "RÍO VERDE", "GRUTA DE CRISTAL", "CRÁTER", "ZONA DE SALTOS", "PANTANO",
 	"CORNISA DEL PRECIPICIO", "FÁBRICAS ABANDONADAS", "AERÓDROMO ABANDONADO", "GASOLINERA", "PASO A NIVEL", "CANTERAS SUBTERRÁNEAS", "PARQUE EÓLICO",
-	"TORMENTA DE ARENA", "VALLE VERDE", "CIUDAD AMURALLADA"]
-const LARGOS := [0.0, 680.0, 430.0, 760.0, 660.0, 640.0, 1010.0, 0.0, 580.0, 620.0, 720.0, 1250.0, 760.0, 380.0, 420.0, 1980.0, 720.0, 600.0, 1500.0, 1384.0]
-const FUNDIDO := [0.0, 120.0, 90.0, 170.0, 150.0, 130.0, 45.0, 160.0, 90.0, 120.0, 130.0, 90.0, 100.0, 70.0, 80.0, 100.0, 120.0, 90.0, 150.0, 45.0]
+	"TORMENTA DE ARENA", "VALLE VERDE", "CIUDAD AMURALLADA", "LA TORRE", "DESIERTO DE LOS MONOLITOS"]
+const LARGOS := [0.0, 680.0, 430.0, 760.0, 660.0, 640.0, 1010.0, 0.0, 580.0, 620.0, 720.0, 1250.0, 760.0, 380.0, 420.0, 1980.0, 720.0, 600.0, 1500.0, 1384.0, 1080.0, 1040.0]
+const FUNDIDO := [0.0, 120.0, 90.0, 170.0, 150.0, 130.0, 45.0, 160.0, 90.0, 120.0, 130.0, 90.0, 100.0, 70.0, 80.0, 100.0, 120.0, 90.0, 150.0, 45.0, 45.0, 110.0]
 const VIA_V := 8.6             # medio ancho del asfalto en el valle
 const RAIL_V := 9.9            # donde van los quitamiedos
 var normal_barrera := Vector2.ZERO    # normal del último quitamiedos contra el que se ha chocado
@@ -40,6 +43,7 @@ var b_z := INF
 var b_tipo := NINGUNO
 var b_ti := -1
 var b_peso := 0.0
+var llano := false       # true = altura() sin los monolitos (para apoyarlos)
 var b_a := 0.0
 var b_l := 0.0
 var b_tr: Dictionary = {}
@@ -96,9 +100,17 @@ func construir(r: Ruta, semilla: int, zonas_mapa: Array = []) -> void:
 		Gruta.preparar(trg, r)
 		lista.append(trg)
 		fijos.append([g0 - 40.0, g0 + LARGOS[CUEVA] + 40.0])
+	if not r.torre.is_empty():
+		var t0 := float(r.torre["a0"])
+		var trt := {"tipo": TORRE, "a0": t0, "a1": t0 + LARGOS[TORRE], "f": FUNDIDO[TORRE]}
+		Torre.preparar(trt, r)
+		lista.append(trt)
+		fijos.append([t0 - 40.0, t0 + LARGOS[TORRE] + 40.0])
 	fijos.sort_custom(func(p, q): return p[0] < q[0])
 	while a < largo - 300.0:
 		var orden: Array = zonas_mapa.duplicate() if not zonas_mapa.is_empty() else [MEGADUNAS, ACANTILADO, MONTANAS, DESFILADERO, RIO, SALTOS, PANTANO]
+		if lista.size() == int(not r.crater.is_empty()) and posmod(semilla * 31 + 7, 100) < 45 and OS.get_environment("PYC_ZONA1") == "":
+			orden.push_front(MONOLITOS)          # muchas veces, lo primero
 		while orden.has(CUEVA):
 			orden.erase(CUEVA)          # la gruta la coloca la ruta, en su recta
 		for i in range(orden.size() - 1, 0, -1):
@@ -108,7 +120,7 @@ func construir(r: Ruta, semilla: int, zonas_mapa: Array = []) -> void:
 			orden[j] = tmp
 		if orden[0] == ultimo:
 			orden.push_back(orden.pop_front())
-		if OS.get_environment("PYC_ZONA1") != "" and not OS.get_environment("PYC_ZONA1") in ["19", "6"] and lista.size() < 2:   # TODO-TESTEO
+		if OS.get_environment("PYC_ZONA1") != "" and not OS.get_environment("PYC_ZONA1") in ["19", "6", "20"] and lista.size() < 2:   # TODO-TESTEO
 			orden.push_front(int(OS.get_environment("PYC_ZONA1")))
 		var cabe := false
 		for t: int in orden:
@@ -172,6 +184,8 @@ func _extra(tr: Dictionary, rng: RandomNumberGenerator) -> void:
 		DESFILADERO:
 			tr["alto"] = rng.randf_range(85.0, 115.0)
 			tr["ancho"] = rng.randf_range(19.0, 25.0)
+		MONOLITOS:
+			Monolitos.preparar(tr, ruta, rng)
 		CORNISA:
 			tr["lado"] = 1.0 if rng.randf() < 0.5 else -1.0     # lado del precipicio
 			tr["amp"] = rng.randf_range(18.0, 28.0)
@@ -560,6 +574,22 @@ func altura(x: float, z: float, h: float) -> float:
 			b_blanda = 0.02 if zg > -6.0 and zg < Gruta.Z_BOCA + 6.0 else 0.12
 			b_rio = 99.0
 			return Gruta.altura(zg, l, h)
+		MONOLITOS:
+			# arena roja casi llana con lomas largas; de ella salen las laderas y las paredes
+			var hm := h * 0.22 + n_monte.get_noise_2d(x * 0.45, z * 0.45) * 2.6 + n_monte2.get_noise_2d(x * 0.8, z * 0.8) * 0.7 + 1.0
+			var base := lerpf(h, hm, w)
+			b_blanda = 0.16
+			b_verde = 0.0
+			if llano:
+				return base
+			var re := Monolitos.relieve(tr, x, z)
+			b_roca = clampf(re.x * 0.12 + re.y * 0.1, 0.0, 0.95)
+			return base + re.x + re.y
+		TORRE:
+			var zt := a - float(tr["M"])
+			b_roca = 0.9 if zt > Torre.Z0 + 2.0 and zt < Torre.Z1 - 2.0 and absf(l) < 200.0 else 0.0
+			b_blanda = 0.02 if zt > -20.0 else 0.12
+			return Torre.altura(zt, l, h)
 		CRATER:
 			# cráter de 1000 m: fondo hundido, pared interior larga (por donde va la ruta) y borde que sobresale
 			var c: Vector2 = tr["c"]
@@ -915,6 +945,12 @@ func cerca_de_puente(x: float, z: float) -> bool:
 							rp = rp.expand(ruta.punto(ap, la))
 						ap += 10.0
 					_cajas_puente.append(rp.grow(4.0))
+			if int(tr["tipo"]) == TORRE:
+				var rt := Rect2(ruta.punto(float(tr["M"]) - 12.0, 0.0), Vector2.ZERO)
+				for at in [-12.0, 440.0, 880.0]:
+					for la in [-46.0, 46.0]:
+						rt = rt.expand(ruta.punto(float(tr["M"]) + at, la))
+				_cajas_puente.append(rt)
 			if int(tr["tipo"]) == ACANTILADO:
 				var hw: float = tr["ancho"] * 0.5 + 8.0
 				var a_c: float = float(tr["ac"]) + float(tr["lp"]) * float(tr["sesgo"])
@@ -932,6 +968,8 @@ func cerca_de_puente(x: float, z: float) -> bool:
 ## Altura del puente de piedra (para la física), o -INF si (x, z) no está encima
 func puente(x: float, z: float) -> float:
 	evaluar(x, z)
+	if b_tipo == TORRE:
+		return Torre.tablero(b_l, b_a - float(b_tr["M"]))
 	if b_tipo == OASIS and b_peso >= 0.5:
 		return cubierta_cantera(b_tr, b_a, b_l)
 	if b_tipo != ACANTILADO or b_peso < 0.5:
@@ -966,7 +1004,7 @@ func carril_ia(av: float, carril: float, pw: float, vmax: float) -> float:
 	# el valle se ve venir: todos a la carretera antes del embudo
 	var sig := tramo_en(av + 190.0)
 	var ya := tramo_en(av)
-	if not ya.is_empty() and (int(ya["tipo"]) == CUEVA or int(ya["tipo"]) == CIUDAD):
+	if not ya.is_empty() and int(ya["tipo"]) in ENTEROS:
 		sig = ya          # hasta salir por la otra boca se sigue el camino de dentro
 	if not sig.is_empty() and int(sig["tipo"]) == VALLE:
 		carril = clampf(carril, -5.8, 5.8)
@@ -981,6 +1019,11 @@ func carril_ia(av: float, carril: float, pw: float, vmax: float) -> float:
 		var zg := av - float(sig["M"])
 		carril_preciso = zg > -60.0 and zg < Gruta.Z_BOCA + 6.0
 		return Gruta.carril(Gruta.camino_de(carril), zg) + clampf(fmod(carril * 7.31, 7.4), -3.7, 3.7)
+	elif not sig.is_empty() and int(sig["tipo"]) == TORRE:
+		# todos al viaducto antes del abismo, y dentro cada uno por su lado del guardián
+		var zt := av - float(sig["M"])
+		carril_preciso = zt > -75.0 and zt < Torre.Z1 + 4.0
+		return Torre.carril(Torre.camino_de(carril), zt) + clampf(fmod(carril * 7.31, 5.6), -2.8, 2.8)
 	var tr := tramo_en(av)
 	if tr.is_empty():
 		return carril
@@ -1029,10 +1072,15 @@ func carril_ia(av: float, carril: float, pw: float, vmax: float) -> float:
 	return carril
 
 
+## El guion que lleva cada bioma de una pieza
+static func modulo(tipo: int) -> GDScript:
+	return Ciudad if tipo == CIUDAD else (Gruta if tipo == CUEVA else Torre)
+
+
 ## Sin banderas en la grieta
 func hueco(av: float, la: float) -> bool:
 	var tr := tramo_en(av)
-	if not tr.is_empty() and int(tr["tipo"]) in [CUEVA, CORNISA, FABRICAS, AERODROMO, GASOLINERA, OASIS, VIA_TREN, VALLE, CIUDAD]:
+	if not tr.is_empty() and int(tr["tipo"]) in [CUEVA, CORNISA, FABRICAS, AERODROMO, GASOLINERA, OASIS, VIA_TREN, VALLE, CIUDAD, TORRE]:
 		return true
 	if tr.is_empty() or int(tr["tipo"]) != ACANTILADO:
 		return false

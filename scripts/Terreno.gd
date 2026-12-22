@@ -152,6 +152,14 @@ func altura(x: float, z: float) -> float:
 	return h
 
 
+## Altura del suelo sin contar los monolitos (donde se apoyan)
+func base_llana(x: float, z: float) -> float:
+	tramos.llano = true
+	var h := _altura_con(x, z, zonas(x, z))
+	tramos.llano = false
+	return h
+
+
 ## Vector4(altura, blandura 0..1, agarre del suelo, rugosidad)
 func muestra(x: float, z: float) -> Vector4:
 	var zw := zonas(x, z)
@@ -176,7 +184,7 @@ func muestra(x: float, z: float) -> Vector4:
 			var via := absf(tramos.b_l) < Tramos.RAIL_V
 			rug = lerpf(rug, 0.02 if via else 0.3, w)
 			mu = lerpf(mu, 1.25 if via else 0.88, w)
-		if tramos.b_tipo == Tramos.CIUDAD:
+		if tramos.b_tipo == Tramos.CIUDAD or tramos.b_tipo == Tramos.TORRE:
 			# adoquín y losas: agarre bueno y un traqueteo leve
 			rug = lerpf(rug, 0.09, w)
 			mu = lerpf(mu, 1.12, w)
@@ -663,6 +671,10 @@ func _trozo(k: Vector2i, lod: int) -> Node3D:
 					c_roca = Color(0.64, 0.42, 0.27)
 				elif tp == Tramos.CUEVA:
 					c_roca = Color(0.62, 0.45, 0.33)
+				elif tp == Tramos.MONOLITOS:
+					c_roca = Color(0.70, 0.38, 0.25)
+				elif tp == Tramos.TORRE:
+					c_roca = Color(0.58, 0.32, 0.23).lerp(Color(0.34, 0.22, 0.22), clampf(-h / 60.0, 0.0, 1.0))
 				elif tp == Tramos.CRATER:
 					c_roca = Color(0.42, 0.34, 0.3)
 				elif tp == Tramos.SALTOS:
@@ -676,6 +688,10 @@ func _trozo(k: Vector2i, lod: int) -> Node3D:
 				var c_barro := Color(0.27, 0.23, 0.14).lerp(Color(0.33, 0.3, 0.17), clampf(vm + 0.5, 0.0, 1.0)) * (1.0 + j1 * 0.1)
 				c = c.lerp(c_barro, pw * 0.9)
 				c = c.lerp(Color(0.24, 0.36, 0.13) * (1.0 + vt * 0.15), verde * pw)
+			if tp == Tramos.MONOLITOS and pw > 0.0:
+				# arena roja con manchas claras de arcilla y corros de hierba seca
+				var c_ar := Color(0.70, 0.36, 0.215).lerp(Color(0.80, 0.50, 0.33), clampf(vm * 1.2 + 0.35, 0.0, 1.0)) * (1.0 + j1 * 0.09 + vt * 0.14)
+				c = c.lerp(c_ar, pw * 0.92 * (1.0 - roca))
 			if tp == Tramos.FABRICAS and pw > 0.0:
 				# hormigón sucio con manchas de aceite; la calle principal, asfalto
 				var c_horm := Color(0.46, 0.44, 0.41) * (1.0 + j1 * 0.12 + vm * 0.08)
@@ -772,7 +788,7 @@ func _props(raiz: Node3D, k: Vector2i, x0: float, z0: float) -> void:
 	var cz := zonas(x0 + 32.0, z0 + 32.0)
 	var bt := tramos.b_tipo
 	var bw := tramos.b_peso
-	if bt == Tramos.VALLE and bw > 0.3 or (bt == Tramos.CIUDAD or bt == Tramos.CUEVA) and bw > 0.5:
+	if bt == Tramos.VALLE and bw > 0.3 or (bt in Tramos.ENTEROS) and bw > 0.5:
 		return
 	var n_rocas := int(cz.y * 12.0 + cz.x * 2.0)
 	var n_matas := int(cz.x * 5.0 + cz.z * 2.0)
@@ -786,6 +802,10 @@ func _props(raiz: Node3D, k: Vector2i, x0: float, z0: float) -> void:
 	elif bt == Tramos.RIO:
 		n_rocas = int(n_rocas * (1.0 - bw * 0.7))
 		n_matas = int(n_matas * (1.0 - bw))
+	elif bt == Tramos.MONOLITOS:
+		n_matas = 0
+		n_rocas = int(n_rocas * (1.0 - bw * 0.5))
+		_salvias(raiz, r, x0, z0, bw)
 	if bw > 0.2 and bt == Tramos.RIO:
 		_props_rio(raiz, r, x0, z0, bw)
 	for tipo in 2:
@@ -1244,8 +1264,10 @@ func _construir_tramos() -> void:
 				_valles.append({"tr": tr, "obras": null})
 			Tramos.FABRICAS:
 				_construir_fabricas(tr)
-			Tramos.CIUDAD, Tramos.CUEVA:
-				var G = Ciudad if int(tr["tipo"]) == Tramos.CIUDAD else Gruta
+			Tramos.MONOLITOS:
+				Tramos.Monolitos.construir(self, tr)
+			Tramos.CIUDAD, Tramos.CUEVA, Tramos.TORRE:
+				var G = Tramos.modulo(int(tr["tipo"]))
 				G.pedir()
 				_ciudades.append({"tr": tr, "mod": G, "faltan": (G.PARTES as Array).duplicate(), "cola": []})
 				if float(tr["a0"]) < 700.0:
@@ -1392,6 +1414,39 @@ func _construir_puente(tr: Dictionary) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	add_child(mi)
+
+
+var _malla_salvia: ArrayMesh
+
+## Matas de salvia por todas partes, cada una de su verde
+func _salvias(raiz: Node3D, r: RandomNumberGenerator, x0: float, z0: float, bw: float) -> void:
+	if _malla_salvia == null:
+		_malla_salvia = Tramos.Monolitos.mata()
+	var tr: Array = []
+	var movil := OS.has_feature("mobile") or calidad_baja
+	for i in int((70 if movil else 150) * bw):
+		var x := x0 + r.randf() * TAM_TROZO
+		var z := z0 + r.randf() * TAM_TROZO
+		if absf(ruta.proyectar(x, z).y) < 6.5 + r.randf() * 6.0 or n_zona2.get_noise_2d(x * 3.0, z * 3.0) < r.randf_range(-0.6, 0.1) or normal(x, z).y < 0.75:
+			continue
+		var e := r.randf_range(0.45, 1.0) * (1.9 if r.randf() < 0.12 else 1.0)
+		tr.append([Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(e, e * r.randf_range(0.7, 1.05), e)), Vector3(x, altura(x, z) - 0.06, z)),
+			[Color(0.36, 0.36, 0.22), Color(0.50, 0.48, 0.33), Color(0.27, 0.29, 0.17), Color(0.62, 0.50, 0.30)][r.randi() % 4] * r.randf_range(0.8, 1.15)])
+	if tr.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = _malla_salvia
+	mm.instance_count = tr.size()
+	for i in tr.size():
+		mm.set_instance_transform(i, tr[i][0])
+		mm.set_instance_color(i, tr[i][1])
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = 150.0 if movil else 230.0
+	raiz.add_child(mi)
 
 
 func _props_rio(raiz: Node3D, r: RandomNumberGenerator, x0: float, z0: float, bw: float) -> void:

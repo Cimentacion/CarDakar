@@ -17,6 +17,8 @@ var ciudad: Dictionary = {}           # recta larguísima para la ciudad amurall
 const LARGO_CIUDAD := 1384.0
 var gruta: Dictionary = {}            # otra recta larga para la montaña de la gruta de cristal: {a0}
 const LARGO_GRUTA := 1010.0
+var torre: Dictionary = {}            # y otra para la torre: {a0}
+const LARGO_TORRE := 1080.0
 const RADIO_CRATER := 400.0           # la ruta va por la pared interior de un cráter de 1000 m
 
 
@@ -31,26 +33,26 @@ func construir(semilla: int, angulo0: float) -> void:
 	var plan: Array = [[250.0, 0.0]]
 	var total := 250.0
 	var crater_en := rng.randf_range(1700.0, 4200.0) if rng.randf() < 0.7 else -1.0
-	# la ciudad y la gruta van en su propia recta: unas veces nada más salir y otras después del primer bioma
+	# los biomas de una pieza (ciudad, gruta y torre) van cada uno en su recta: uno nada más salir o tras el primer bioma,
+	# y en algunas carreras otro distinto más adelante
 	var az := posmod(semilla * 7919 + 13, 100)
 	var tarde := rng.randf_range(850.0, 1100.0)
-	var ciudad_en := 0.0 if az < 32 else (tarde if az >= 60 and az < 74 else -1.0)
-	var gruta_en := 0.0 if az >= 32 and az < 60 else (tarde if az >= 74 and az < 90 else (2300.0 if az < 14 else -1.0))
+	var cuales := ["torre", "gruta", "ciudad"]
+	var primero: String = cuales[0 if az % 10 < 4 else (1 if az % 10 < 7 else 2)]
+	var enteros: Array = []          # [nombre, a partir de qué metro]
+	if az < 80:
+		enteros.append([primero, 0.0 if az < 48 else tarde])
+	if az < 30:
+		enteros.append([cuales[(cuales.find(primero) + 1 + az % 2) % 3], 2300.0])
 	if OS.get_environment("PYC_ZONA1") != "":   # TODO-TESTEO
-		ciudad_en = 0.0 if OS.get_environment("PYC_ZONA1") == "19" else -1.0
-		gruta_en = 0.0 if OS.get_environment("PYC_ZONA1") == "6" else -1.0
+		enteros = [[{"19": "ciudad", "6": "gruta", "20": "torre"}[OS.get_environment("PYC_ZONA1")], 0.0]] if OS.get_environment("PYC_ZONA1") in ["19", "6", "20"] else []
 	while total < LARGO:
-		if ciudad_en >= 0.0 and total >= ciudad_en:
-			ciudad_en = -1.0
-			ciudad = {"a0": total + 24.0}
-			plan.append([LARGO_CIUDAD + 60.0, 0.0])
-			total += LARGO_CIUDAD + 60.0
-			continue
-		if gruta_en >= 0.0 and total >= gruta_en:
-			gruta_en = -1.0
-			gruta = {"a0": total + 24.0}
-			plan.append([LARGO_GRUTA + 60.0, 0.0])
-			total += LARGO_GRUTA + 60.0
+		if not enteros.is_empty() and total >= float(enteros[0][1]):
+			var cual: String = (enteros.pop_front() as Array)[0]
+			var lar: float = {"ciudad": LARGO_CIUDAD, "gruta": LARGO_GRUTA, "torre": LARGO_TORRE}[cual]
+			set(cual, {"a0": total + 24.0})
+			plan.append([lar + 60.0, 0.0])
+			total += lar + 60.0
 			continue
 		if crater_en > 0.0 and total >= crater_en:
 			# el cráter: una curva de 115° con radio 400 m por dentro de su pared

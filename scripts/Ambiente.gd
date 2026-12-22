@@ -217,7 +217,7 @@ func _plantar(e: Dictionary, x: int, z: int) -> void:
 	var m := terreno.muestra(px, pz)
 	var tipo := terreno.tramos.b_tipo if terreno.tramos.b_peso > 0.35 else Tramos.NINGUNO
 	var campo := terreno.n_zona2.get_noise_2d(px * 3.0, pz * 3.0) * 0.5 + 0.5      # manchas de más y de menos
-	if not tipo in [Tramos.CIUDAD, Tramos.CUEVA, Tramos.FABRICAS, Tramos.AERODROMO, Tramos.OASIS, Tramos.ACANTILADO, Tramos.CORNISA, Tramos.PANTANO] and m.x > Tramos.NIVEL_AGUA + 0.4:
+	if not tipo in [Tramos.TORRE, Tramos.CIUDAD, Tramos.CUEVA, Tramos.FABRICAS, Tramos.AERODROMO, Tramos.OASIS, Tramos.ACANTILADO, Tramos.CORNISA, Tramos.PANTANO] and m.x > Tramos.NIVEL_AGUA + 0.4:
 		y = m.x
 		var p := (0.75 if m.y < 0.5 else 0.28) * smoothstep(0.25, 0.7, campo) + (0.35 if tipo == Tramos.RIO else 0.0)
 		hierba = c < p
@@ -402,7 +402,7 @@ func _mover_rodadoras(dt: float, focos: Array, coches: Array) -> void:
 			var q := Vector2(f.x, f.z) - wn * _rng.randf_range(35.0, 75.0) + lat
 			p = Vector3(q.x, terreno.altura(q.x, q.y) + 0.5, q.y)
 			e["v"] = Vector3(wn.x, 0, wn.y) * 3.0
-			e["viva"] = p.y > Tramos.NIVEL_AGUA + 0.8 and not terreno.tramos.b_tipo in [Tramos.CUEVA, Tramos.OASIS, Tramos.VALLE, Tramos.CIUDAD]
+			e["viva"] = p.y > Tramos.NIVEL_AGUA + 0.8 and not terreno.tramos.b_tipo in [Tramos.TORRE, Tramos.CUEVA, Tramos.OASIS, Tramos.VALLE, Tramos.CIUDAD]
 			if not e["viva"]:
 				continue
 		var v: Vector3 = e["v"]

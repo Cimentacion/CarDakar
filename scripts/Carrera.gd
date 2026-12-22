@@ -73,6 +73,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	_noche_puesta = _noche_coches
 	_polvo_coches = (terreno.mapa.get("fesh", Color(0.62, 0.48, 0.32)) as Color).lerp(terreno.mapa.get("erg", Color(0.62, 0.48, 0.32)), 0.5)
 	ModeloCoche.ambiente(_noche_coches, _polvo_coches)
+	Torre.noche({Clima.Tipo.NOCHE: 1.0, Clima.Tipo.TORMENTA: 0.45}.get(clima.tipo, 0.0))
 	Ciudad.noche({Clima.Tipo.NOCHE: 1.0, Clima.Tipo.TORMENTA: 0.5}.get(clima.tipo, 0.0))
 	var arena: Color = (terreno.mapa.get("erg", Color(0.85, 0.69, 0.48)) as Color)
 	var noche_k: float = {Clima.Tipo.NOCHE: 0.32, Clima.Tipo.TORMENTA: 0.6}.get(clima.tipo, 1.0)
@@ -1215,7 +1216,7 @@ func _physics_process(dt: float) -> void:
 					parados[kq] = int(parados.get(kq, 0)) + 1
 			for cq: CocheSim in coches:
 				if absf(cq.vf) < 2.0 and tiempo > 40.0 and not (terreno.ruta.ciudad.is_empty() and terreno.ruta.gruta.is_empty()):
-					var en_g := terreno.ruta.ciudad.is_empty()
+					var en_g := terreno.ruta.ciudad.is_empty() and not terreno.ruta.gruta.is_empty()
 					var mm := float(terreno.ruta.gruta["a0"]) + 90.0 if en_g else float(terreno.ruta.ciudad["a0"]) + 112.0
 					printerr("  QUIETO x=%.1f z=%.1f giro=%.0f volc=%.1f gas=%.1f motor=%s sem=%.1f sd=%.1f atasc=%s" % [cq.lateral, cq.avance - mm, rad_to_deg(wrapf(cq.yaw - terreno.ruta.rumbo(mm), -PI, PI)), cq.volcado_t, cq.gas, cq.motor_on, cq.semi, (Gruta.pared(cq.lateral, cq.avance - mm) if en_g else Ciudad.pared(cq.lateral, cq.avance - mm)).x, cq.atascado()])
 			avs.sort()
@@ -1522,14 +1523,15 @@ func _rail_valle() -> void:
 var _t_chispa := 0.0
 const Ciudad := preload("res://scripts/Ciudad.gd")
 const Gruta := preload("res://scripts/Gruta.gd")
+const Torre := preload("res://scripts/Torre.gd")
 
 
 ## Casas, murallas, pilares, bordes del submundo y paredes de la gruta: no se atraviesan ni saltando ni a 500 km/h
 func _muros_ciudad() -> void:
 	for tr: Dictionary in terreno.tramos.lista:
-		if not int(tr["tipo"]) in [Tramos.CIUDAD, Tramos.CUEVA]:
+		if not int(tr["tipo"]) in Tramos.ENTEROS:
 			continue
-		var G = Ciudad if int(tr["tipo"]) == Tramos.CIUDAD else Gruta
+		var G = Tramos.modulo(int(tr["tipo"]))
 		var a0 := float(tr["a0"])
 		var a1 := float(tr["a1"])
 		var o: Vector2 = tr["o"]
@@ -1539,7 +1541,7 @@ func _muros_ciudad() -> void:
 			if c.remoto or c.avance < a0 or c.avance > a1 or c.rebobina_t > 0.0:
 				continue
 			var zt := c.avance - float(tr["M"])
-			if zt > float(Ciudad.Z_CAT if G == Ciudad else 0.0) and zt < float(G.Z_BOCA):
+			if zt > (Ciudad.Z_CAT if G == Ciudad else (Torre.Z_CARA if G == Torre else 0.0)) and zt < float(G.Z_BOCA):
 				# techo: ni los robots con cohete lo atraviesan
 				var tope := terreno.altura(c.pos.x, c.pos.z) + maxf(0.3, float(G.techo(zt)) - c.alto_total - c.elev)
 				if c.pos.y > tope:
@@ -2144,8 +2146,8 @@ func _luz_cueva(dt: float) -> void:
 	var repartidos := false          # en pantalla partida, unos bajo techo y otros en la calle: manda la luz de fuera
 	var bajo := {}
 	for tc: Dictionary in terreno.tramos.lista:
-		if int(tc["tipo"]) in [Tramos.CIUDAD, Tramos.CUEVA]:
-			var G = Ciudad if int(tc["tipo"]) == Tramos.CIUDAD else Gruta
+		if int(tc["tipo"]) in Tramos.ENTEROS:
+			var G = Tramos.modulo(int(tc["tipo"]))
 			var zmin := INF
 			var zmax := -INF
 			for c: CocheSim in jugadores_coches:
@@ -2189,6 +2191,17 @@ func _luz_cueva(dt: float) -> void:
 						clima.luz_ciudad = 1.0
 						clima.niebla_dentro = Color(0.22, 0.14, 0.07)
 						clima.color_ciudad = Color(1.0, 0.84, 0.68).lerp(Color(1.0, 0.62, 0.44), smoothstep(600.0, 740.0, zc))
+			if int(tq2["tipo"]) == Tramos.TORRE:
+				var zt := c.avance - float(tq2["M"])
+				if zt > -700.0 and zt < 240.0 or zt > 600.0 and zt < 900.0:
+					desp = 0.85          # la torre se ve desde lejísimos
+				if not repartidos and Torre.bajo_techo(zt, c.lateral):
+					dentro = 1.0
+					calido = 1.0
+					clima.luz_ciudad = 1.0
+					var nt := 1.0 if clima.tipo == Clima.Tipo.NOCHE else 0.0
+					clima.color_ciudad = Torre.luz(zt).lerp(Color(0.42, 0.52, 0.86), nt)
+					clima.niebla_dentro = Color(0.55, 0.52, 0.50).lerp(Color(0.10, 0.12, 0.20), nt)
 			if int(tq2["tipo"]) == Tramos.CUEVA:
 				var zg := c.avance - float(tq2["M"])
 				if zg > -400.0 and zg < 40.0:
