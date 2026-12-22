@@ -253,6 +253,14 @@ func crear(d: Dictionary) -> void:
 		_oid += 1
 		oid = _oid * 8 + (1 if autoridad else 0)
 		d["oid"] = oid
+	if d["tipo"] == "para":
+		# no es un objeto: es un coche que ha abierto el paracaídas
+		var cp := _coche(int(d["dueno"]))
+		if cp != null:
+			carrera.abrir_paracaidas(cp)
+		if autoridad:
+			evento.emit({"t": "arma_fx", "op": "crear", "d": d})
+		return
 	var nodo := _visual_casa(d["tipo"], int(d.get("prenda", 0))) if d["tipo"] in DE_CASA else _visual(d["tipo"])
 	add_child(nodo)
 	nodo.global_position = d["pos"]

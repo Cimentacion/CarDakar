@@ -69,6 +69,9 @@ const CARROCERIAS := [
 	{"id": "moto_engranaje", "nombre": "Chasis de moto alta", "precio": 3500, "peso": 380, "cda": 0.45, "estab": 0.35, "arena": 0.85, "viento": 1.2,
 		"dos_ruedas": true, "pend_k": 0.55, "umbral_k": 0.55,
 		"desc": "Dos ruedas enormes y la cabina arriba del todo. Se cae bastante más que un coche, pero sube cuestas como nadie. Las ruedas engranaje se compran aparte."},
+	{"id": "avispon", "nombre": "Moto Avispón 3000", "precio": 14000, "peso": 260, "cda": 0.3, "estab": 1.2, "arena": 0.7, "viento": 0.8, "raro": true,
+		"hp_x": 1.25, "top_x": 1.1, "umbral_k": 0.8, "estela": true,
+		"desc": "Una moto del futuro con aguijón: larga, bajísima y con dos turbinas. A partir de 25 km/h deja detrás una estela de luz de tu color: al que la cruza le da un calambre y pierde media velocidad."},
 	{"id": "transformer", "nombre": "Robot transformable (10 m)", "precio": 60000, "peso": 14000, "cda": 2.0, "estab": 2.5, "arena": 0.5, "viento": 0.2,
 		"camina": true, "hp_x": 3.0, "top_x": 0.12, "consumo_x": 6.0, "umbral_k": 1.6,
 		"desc": "Un robot de 10 metros que va andando: no gasta ruedas ni se atasca, pero es lento y se bebe el combustible a lo loco."},
@@ -344,9 +347,15 @@ const NIVELES := [
 	{"id": "frenos_disco", "sec": "CHASIS", "nombre": "Frenos de disco ventilados", "icono": "embrague", "max": 1, "base": 170, "peso": 6, "ia": 0.3, "raro": false,
 		"fx": {"freno_x": 1.5},
 		"desc": "Frena un 50 % más."},
-	{"id": "paracaidas", "sec": "CHASIS", "nombre": "Paracaídas de frenado", "icono": "aleron", "max": 1, "base": 380, "peso": 12, "ia": 0.06, "raro": true,
-		"fx": {"freno_x": 2.2, "cda_x": 1.05},
-		"desc": "Como los dragsters: frenas el doble."},
+	{"id": "paracaidas", "sec": "CHASIS", "nombre": "Paracaídas de frenado", "icono": "aleron", "max": 1, "base": 700, "peso": 12, "ia": 0.05, "raro": true,
+		"excluye": ["paracaidas_techo"], "fx": {"para": 1.0},
+		"desc": "Botón PARACAÍDAS: se abre detrás de golpe y te clava, como en los dragsters: de 200 a 60 km/h en un par de segundos. Un solo uso por carrera (en el taller se vuelve a plegar)."},
+	{"id": "paracaidas_techo", "sec": "CHASIS", "nombre": "Paracaídas de techo (tres copas)", "icono": "aleron", "max": 1, "base": 1600, "peso": 26, "ia": 0.02, "raro": true,
+		"excluye": ["paracaidas"], "fx": {"para": 2.0},
+		"desc": "Botón PARACAÍDAS: tres copas salen del techo. En el suelo frena algo menos que el trasero, pero en un salto te baja despacio, recto y sin un rasguño. Un solo uso por carrera."},
+	{"id": "estela_luz", "sec": "LOCURAS", "nombre": "Estela de luz", "icono": "tecnico", "max": 1, "base": 4200, "peso": 20, "ia": 0.03, "raro": true,
+		"fx": {"estela": 1.0},
+		"desc": "Dejas una cinta de luz de tu color detrás. El que la cruza se lleva un calambre: pierde media velocidad y se le va el coche. De noche es una locura."},
 	{"id": "splitter", "sec": "AERO", "nombre": "Labio delantero", "icono": "difusor", "max": 1, "base": 110, "peso": 4, "ia": 0.3, "raro": false,
 		"fx": {"carga": 0.12, "cda_x": 1.02},
 		"desc": "Pega el morro al suelo a mucha velocidad."},
@@ -620,7 +629,7 @@ const NIVELES := [
 const FX_SUMA := ["hp", "susp", "umbral", "dep_l", "carga", "planeo", "giro", "bajos", "salto", "rebufo", "salida",
 	"regen", "fiab", "solar", "aire_giro", "luz_gasto", "luz_ancha", "carbon", "vapor", "rampa",
 	"nitro", "nitro_cargas", "vuelo", "electrico", "gancho", "vuelo_libre", "cabrestante", "dinamo", "ancla_giro", "flota_globo", "distrae", "eyectable",
-	"rebota", "surf", "despierta", "aspira"]
+	"rebota", "surf", "despierta", "aspira", "para", "estela"]
 
 
 func locuras_fx(cfg: Dictionary) -> Dictionary:
@@ -1256,6 +1265,7 @@ func stats(cfg: Dictionary) -> Dictionary:
 		"cabrestante": float(lx["cabrestante"]) > 0.0, "dinamo": float(lx["dinamo"]) > 0.0, "ancla_giro": float(lx["ancla_giro"]) > 0.0,
 		"flota_globo": float(lx["flota_globo"]), "distrae": float(lx["distrae"]) > 0.0 or bool(car.get("distrae", false)),
 		"cacharro": cacharro_de(cfg), "rebota": float(lx["rebota"]) > 0.0, "surf": float(lx["surf"]) > 0.0,
+		"para": int(lx["para"]), "estela": float(lx["estela"]) > 0.0 or bool(car.get("estela", false)),
 		"despierta": float(lx["despierta"]) > 0.0, "aspira": float(lx["aspira"]) > 0.0,
 		"eyectable": float(lx["eyectable"]) > 0.0, "ataud": str(cfg["carroceria"]) == "funebre",
 		"pincha": bool(r.get("pincha", false)), "sin_ruedas": str(r.get("visual", "")) == "ninguna" or bool(car.get("orugas_propias", false)) or bool(car.get("camina", false)),

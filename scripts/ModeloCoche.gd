@@ -16,6 +16,7 @@ const M := preload("res://scripts/Malla.gd")
 const Clasico := preload("res://scripts/Clasico.gd")
 const Fichas := preload("res://scripts/Fichas.gd")
 const Piezas := preload("res://scripts/Piezas.gd")
+const Avispon := preload("res://scripts/Avispon.gd")
 
 static var _shader: Shader
 static var _mat_ia: ShaderMaterial
@@ -532,7 +533,7 @@ static func _motor_visto(s: RefCounted, zc: float, y: float, cfg: Dictionary) ->
 # ------------------------------------------------------------------ carrocerías
 
 ## Cuánto sube la carrocería por nivel de suspensión (los que no tienen, no suben)
-const SIN_SUSP := ["cosechadora", "camion_minero", "tanque_ligero", "tanque_medio", "tanque_pesado", "moto_engranaje", "transformer"]
+const SIN_SUSP := ["cosechadora", "camion_minero", "tanque_ligero", "tanque_medio", "tanque_pesado", "moto_engranaje", "avispon", "transformer"]
 ## Tamaño de la rueda según el neumático
 const TAM_RUEDA := {"balonas": 1.18, "macizas": 0.9, "avion": 1.1, "carretilla": 0.55, "carruaje": 1.7, "oruga": 1.05, "oruga_gigante": 1.6, "tren": 1.1, "tractor": 1.5}
 const DE_CAMION := ["camion", "cisterna", "autobus", "camion_minero"]
@@ -644,7 +645,7 @@ static func _cuerpo(s: RefCounted, cfg: Dictionary, detalle: bool) -> Dictionary
 		info["ruedas"][k].z = sep[0][k]
 	var gorda := r > r0 * 1.12 and not SIN_SUSP.has(tipo)
 	# la carrocería sube lo justo para que la rueda quepa entera: las que tienen paso de rueda lo agrandan y las demás suben el doble
-	var sube := maxf(0.0, r - r0) * (1.0 if tipo in ["buggy", "moto_engranaje", "transformer"] else 2.0)
+	var sube := maxf(0.0, r - r0) * (1.0 if tipo in ["buggy", "moto_engranaje", "avispon", "transformer"] else 2.0)
 	if info.has("sube_arco"):
 		sube = info["sube_arco"]
 	if monster:
@@ -1279,6 +1280,9 @@ static func _cuerpo_base(s: RefCounted, cfg: Dictionary, q: Array, detalle: bool
 			info["ancho"] = A
 			info["ruedas_visibles"] = false
 			info["orugas_propias"] = true
+		"avispon":
+			Avispon.monta(s, info)
+			r = info["radio"]
 		"moto_engranaje":
 			# dos ruedas enormes en línea, horquillas y la cabina arriba del todo
 			r = 0.85

@@ -70,6 +70,9 @@ func _coche(id: String, i: int) -> Node3D:
 	if id == "berlina31":
 		cfg["c1"] = "1d3f86"
 		cfg["ruedas"] = "radios_clasicas"
+	if id == "avispon":
+		cfg["c1"] = "f2b91e"
+		cfg["ruedas"] = "slicks"
 	var n := ModeloCoche.construir(cfg)
 	for mi: MeshInstance3D in n.find_children("Cuerpo", "MeshInstance3D", true, false):
 		(mi.material_override as ShaderMaterial).set_shader_parameter("suciedad", 0.0)

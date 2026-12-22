@@ -16,6 +16,7 @@ var circulos := {}         # nombre → [centro: Vector2, radio: float] (lo que 
 var con_arma := false
 var con_nitro := false
 var con_gancho := false
+var con_para := false
 var con_cacharro := false
 var coche_arma = null      # el coche del que se enseña la munición en el botón
 
@@ -23,7 +24,7 @@ const COLORES := {
 	"gas": Color(0.35, 0.9, 0.45), "freno": Color(1.0, 0.35, 0.3), "izq": Color(0.95, 0.95, 0.95),
 	"der": Color(0.95, 0.95, 0.95), "motor": Color(1.0, 0.8, 0.3), "repostar": Color(1.0, 0.6, 0.2),
 	"arma": Color(1.0, 0.3, 0.25), "arriba": Color(0.95, 0.95, 0.95), "abajo": Color(0.95, 0.95, 0.95),
-	"aceptar": Color(0.35, 0.9, 0.45), "nitro": Color(0.3, 0.65, 1.0), "gancho": Color(0.95, 0.75, 0.2), "cacharro": Color(0.2, 0.9, 0.85)}
+	"aceptar": Color(0.35, 0.9, 0.45), "nitro": Color(0.3, 0.65, 1.0), "gancho": Color(0.95, 0.75, 0.2), "cacharro": Color(0.2, 0.9, 0.85), "para": Color(1.0, 0.45, 0.35)}
 
 
 func _ready() -> void:
@@ -80,6 +81,9 @@ func _calcular_botones() -> void:
 		if con_gancho:
 			# encima del freno, junto al motor
 			_boton("gancho", Vector2(w - u * 0.44, abajo - u * 0.25), u * 0.05)
+		if con_para:
+			# pegado al freno, que es cuando hace falta
+			_boton("para", Vector2(w - u * 0.45, abajo - u * 0.07), u * 0.052)
 		if con_nitro:
 			# a la izquierda del arma, también al alcance del pulgar derecho
 			_boton("nitro", Vector2(w - u * (0.28 if con_arma else 0.12), abajo - u * 0.25), u * 0.058)
@@ -122,6 +126,7 @@ func _process(_dt: float) -> void:
 						"nitro": t["nitro"] = true
 						"gancho": t["gancho"] = true
 						"cacharro": t["cacharro"] = true
+						"para": t["para"] = true
 	t["giro"] = clampf(t["giro"], -1.0, 1.0)
 	Entrada.tactil = t
 	_toque_nuevo = false
@@ -188,6 +193,18 @@ func _dibujar() -> void:
 				lienzo.draw_arc(c + Vector2(k * 0.55, -k * 1.05), k * 0.2, 0, TAU, 12, blanco, maxf(1.5, r * 0.08), true)
 				if coche_arma != null and coche_arma.enganchado != null:
 					_texto(fuente, "SOLTAR", c + Vector2(0, r * 1.35), r * 0.3, Color(1, 1, 1, 0.85))
+			"para":
+				# copa con sus cuerdas
+				var gast: bool = coche_arma != null and int(coche_arma.para_usos) <= 0
+				var bl := Color(blanco.r, blanco.g, blanco.b, blanco.a * (0.35 if gast else 1.0))
+				var pp := PackedVector2Array()
+				for j in 13:
+					pp.push_back(c + Vector2(cos(PI + PI * j / 12.0) * k * 1.15, sin(PI + PI * j / 12.0) * k * 0.95 - k * 0.05))
+				lienzo.draw_colored_polygon(pp, bl)
+				for j in 4:
+					lienzo.draw_line(c + Vector2(k * 1.1 * (j / 1.5 - 1.0), -k * 0.05), c + Vector2(0, k * 1.15), bl, maxf(1.5, r * 0.05), true)
+				if gast:
+					_texto(fuente, "USADO", c + Vector2(0, r * 1.35), r * 0.3, Color(1, 1, 1, 0.6))
 			"nitro":
 				# rayo
 				lienzo.draw_colored_polygon(PackedVector2Array([c + Vector2(k * 0.25, -k * 1.1), c + Vector2(-k * 0.55, k * 0.15),

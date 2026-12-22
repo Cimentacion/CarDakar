@@ -19,7 +19,8 @@ const VISIBLES := ["pala_excavadora", "placa_dinamo", "cabrestante", "alas_propu
 	"vela", "altavoces", "jacuzzi", "reaccion", "pinchos", "trampolin", "cabra", "lavadora", "muelle_gigante", "defensa", "faros_rally", "blindado",
 	"pack_carbon", "pack_vapor", "remolque_gasolina", "remolque_10000", "remolcador", "bola_demolicion", "ventilador", "ancla", "globo", "antena", "gatito",
 	"organo", "rodillo", "dinosaurio", "confeti", "rueda_gigante", "nevera", "escoba", "radar_rally",
-	"tostadora", "olla", "microondas", "roomba", "vater", "tendedero", "piano", "extintor", "batidora", "colchon_casa", "tabla_planchar", "despertador", "aspiradora"]
+	"tostadora", "olla", "microondas", "roomba", "vater", "tendedero", "piano", "extintor", "batidora", "colchon_casa", "tabla_planchar", "despertador", "aspiradora",
+	"paracaidas", "paracaidas_techo", "estela_luz"]
 
 
 static func pon(s: RefCounted, cfg: Dictionary, info: Dictionary) -> void:
@@ -47,6 +48,24 @@ static func _pieza(s: RefCounted, id: String, cfg: Dictionary, info: Dictionary)
 	var zt := -h                      # la trasera
 	var cap: float = info.get("capo", base + 0.52)            # altura del capó
 	match id:
+		"paracaidas":
+			# el saco del paracaídas, atado atrás, con su anilla
+			var yb := base + 0.42
+			M.t(s, Vector3(-0.2, yb, zt - 0.16), Vector3(0.2, yb, zt - 0.16), 0.15, 0.15, Color(0.75, 0.13, 0.08), 12, M.CUERO, M.CUERO)
+			for x in [-0.12, 0.12]:
+				M.t(s, Vector3(x - 0.02, yb, zt - 0.16), Vector3(x + 0.02, yb, zt - 0.16), 0.158, 0.158, NEGRO, 12)
+			M.b(s, Vector3(0, yb, zt - 0.02), Vector3(0.3, 0.12, 0.1), HIERRO)
+			M.b(s, Vector3(0, yb - 0.12, zt - 0.3), Vector3(0.05, 0.12, 0.02), Color(1.0, 0.8, 0.1))
+		"paracaidas_techo":
+			# tres sacos detrás del techo
+			for x in [-0.36, 0.0, 0.36]:
+				M.t(s, Vector3(x * A * 0.55, te + 0.03, -L * 0.16 - 0.26), Vector3(x * A * 0.55, te + 0.03, -L * 0.16 + 0.14), 0.13, 0.13, Color(0.86, 0.42, 0.06), 10, M.CUERO, M.CUERO)
+			M.b(s, Vector3(0, te - 0.03, -L * 0.16 - 0.06), Vector3(A * 0.62, 0.05, 0.12), HIERRO)
+		"estela_luz":
+			# dos emisores con su rejilla encendida
+			for x in [-A * 0.26, A * 0.26]:
+				M.t(s, Vector3(x, base + 0.12, zt - 0.16), Vector3(x, base + 0.12, zt + 0.06), 0.11, 0.13, NEGRO, 12)
+				M.t(s, Vector3(x, base + 0.12, zt - 0.17), Vector3(x, base + 0.12, zt - 0.155), 0.08, 0.08, Color(0.35, 0.95, 1.0, 0.75), 12, M.LISA, M.LISA)
 		"chimenea":
 			info["escapes"] = [Vector3(-A * 0.4, te + 1.35, -L * 0.18), Vector3(A * 0.4, te + 1.35, -L * 0.18)]
 			for x in [-A * 0.4, A * 0.4]:

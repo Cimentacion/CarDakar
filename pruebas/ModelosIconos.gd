@@ -587,6 +587,31 @@ static func pieza(s: RefCounted, id: String) -> bool:
 		"frenos_disco":
 			disco(s, 0.5, ALU)
 			M.redonda(s, V(0.4, 0.22, 0.02), V(0.3, 0.5, 0.3), 0.08, ROJO)
+		"estela_luz":
+			# una cinta de luz en curva que sale de su emisor
+			var na := 14
+			for i in na:
+				var pa := []
+				for q in 2:
+					var f := float(i + q) / na
+					var an := lerpf(-0.25, 2.1, f)
+					pa.append(Vector3(cos(an) * 0.62 - 0.1, -0.1, sin(an) * 0.62 - 0.3))
+				for w in [[0.0, 0.05, Color(0.95, 1.0, 1.0, 0.75)], [0.05, 0.4, Color(0.05, 0.62, 1.0, 0.75)], [0.4, 0.45, Color(0.95, 1.0, 1.0, 0.75)]]:
+					s.cuad(pa[0] + Vector3(0, w[0], 0), pa[1] + Vector3(0, w[0], 0), pa[1] + Vector3(0, w[1], 0), pa[0] + Vector3(0, w[1], 0), w[2], M.LISA, pa[0] + Vector3(0.1, 0, 0.3))
+			M.t(s, V(0.5, 0.12, -0.56), V(0.5, 0.12, -0.36), 0.27, 0.24, OSC, 18)
+		"paracaidas_techo":
+			for q in 3:
+				var cp: Vector3 = [V(-0.42, 0.1, 0.1), V(0.42, 0.1, 0.1), V(0, 0.36, -0.3)][q]
+				for k in 8:
+					var a := k * TAU / 8.0
+					var b := (k + 1) * TAU / 8.0
+					var col := Color(1.0, 0.55, 0.1) if k % 2 == 0 else BLAN
+					var pr := [[0.42, 0.0], [0.38, 0.14], [0.24, 0.25], [0.04, 0.29]]
+					for j in 3:
+						s.cuad(cp + V(cos(a) * pr[j][0], pr[j][1], sin(a) * pr[j][0]), cp + V(cos(b) * pr[j][0], pr[j][1], sin(b) * pr[j][0]),
+							cp + V(cos(b) * pr[j + 1][0], pr[j + 1][1], sin(b) * pr[j + 1][0]), cp + V(cos(a) * pr[j + 1][0], pr[j + 1][1], sin(a) * pr[j + 1][0]), col, M.LISA, V(cos(a + 0.4), 0.8, sin(a + 0.4)))
+					M.t(s, cp + V(cos(a) * 0.41, 0, sin(a) * 0.41), V(0, -0.62), 0.011, 0.011, BLAN, 4, M.LISA)
+			M.b(s, V(0, -0.64), V(0.3, 0.16, 0.2), OSC)
 		"paracaidas":
 			for k in 8:
 				var a := k * TAU / 8.0

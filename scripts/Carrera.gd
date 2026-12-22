@@ -11,6 +11,8 @@ signal pide_disparo(d: Dictionary)
 const Suspension := preload("res://scripts/Suspension.gd")
 const Sombras := preload("res://scripts/Sombras.gd")
 const Remolque := preload("res://scripts/Remolque.gd")
+const EstelaLuz := preload("res://scripts/EstelaLuz.gd")
+const Paracaidas := preload("res://scripts/Paracaidas.gd")
 const Roturas := preload("res://scripts/Roturas.gd")
 const Malla3 := preload("res://scripts/Malla.gd")
 const DURACION := 60.0
@@ -196,6 +198,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	for f in grupos_ia.keys():
 		for c: CocheSim in grupos_ia[f]["coches"]:
 			_medir(c, grupos_ia[f]["info"])
+			_pon_estela(c)
 	# el público con sus pancartas (con los motes de los pilotos; los humanos salen más)
 	var nombres: Array = []
 	for c: CocheSim in coches:
@@ -231,6 +234,54 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 					(q as GPUParticles3D).emitting = true
 	if demo:
 		estado = "corriendo"
+
+
+var _estela_luz: EstelaLuz = null
+var _paracas: Array = []
+
+
+func _pon_estela(c: CocheSim) -> void:
+	if not bool(c.st.get("estela", false)):
+		if _estela_luz != null:
+			_estela_luz.quita(c)
+		return
+	if _estela_luz == null:
+		_estela_luz = EstelaLuz.new()
+		add_child(_estela_luz)
+	_estela_luz.quita(c)
+	_estela_luz.pon(c)
+
+
+## Lo abre el que lo lleva; a los demás les llega por la red como un disparo más
+func abrir_paracaidas(c: CocheSim) -> void:
+	for p in _paracas:
+		if p.coche == c and not p.suelto:
+			return
+	if not c.es_jugador and not _cerca_camara(c.pos, 130.0):
+		return
+	var n := Paracaidas.new()
+	add_child(n)
+	n.abrir(c, maxi(1, int(c.st.get("para", 1))))
+	n.global_position = c.pos
+	_paracas.append(n)
+
+
+func _cerca_camara(p: Vector3, d: float) -> bool:
+	for f: Vector3 in _focos_cam:
+		if p.distance_squared_to(f) < d * d:
+			return true
+	return false
+
+
+func _mover_paracas(dt: float) -> void:
+	for i in range(_paracas.size() - 1, -1, -1):
+		var p = _paracas[i]
+		var c: CocheSim = p.coche
+		if not c.remoto and c.para_t < 0.0:
+			p.soltar()
+		if not p.paso(c.transformacion(), dt):
+			p.queue_free()
+			_paracas.remove_at(i)
 
 
 func _medir(c: CocheSim, info: Dictionary) -> void:
@@ -494,6 +545,7 @@ func _crear_visual(c: CocheSim) -> void:
 	v["susp"] = Suspension.new()
 	v["rec"] = _recorrido(info)
 	_medir(c, info)
+	_pon_estela(c)
 	c.rem = null
 	var idr := Remolque.de(c.cfg)
 	if idr != "":
@@ -586,6 +638,8 @@ var _perf_n := 0
 var _log_tramo := OS.get_environment("PYC_TRAMO") != ""   # TODO-TESTEO
 var _test_recto := OS.get_environment("PYC_ATROPELLO") != ""   # TODO-TESTEO
 var _test_usa := OS.get_environment("PYC_USA").split(",", false)   # TODO-TESTEO: segundos en los que el bot pulsa CACHARRO
+var _test_altos := OS.get_environment("PYC_ALTOS") != ""   # TODO-TESTEO
+var _test_para := float(OS.get_environment("PYC_PARA")) if OS.get_environment("PYC_PARA") != "" else 0.0   # TODO-TESTEO
 var _test_gancho := OS.get_environment("PYC_GANCHO") != ""   # TODO-TESTEO
 var _test_rompe := OS.get_environment("PYC_ROMPE").split(",", false)
 var _test_apreton := OS.get_environment("PYC_APRETON") != ""   # TODO-TESTEO
@@ -686,6 +740,14 @@ func _physics_process(dt: float) -> void:
 			_ia_decidir(c, dt)
 			c.disparar = c.arma != ""
 			_ia_cacharro(c, dt * 4.0)
+			if _test_para > 0.0 and absf(tiempo - _test_para) < dt * 0.6:
+				c.vel = c.adelante() * 50.0 + Vector3(0, 9.0 if int(c.st["para"]) == 2 else 0.0, 0)
+				if int(c.st["para"]) == 2:
+					c.en_suelo = false
+				c.usar_para()
+				printerr("PARA t=%.1f v=%.1f" % [tiempo, c.vf])
+			if c.para_t >= 0.0 and _test_para > 0.0 and int(tiempo * 4.0) != int((tiempo - dt) * 4.0):
+				printerr("  para %.2f v=%.1f y=%.1f" % [c.para_t, Vector2(c.vel.x, c.vel.z).length(), c.pos.y - terreno.altura(c.pos.x, c.pos.z)])
 			if _test_usa.size() > 0:
 				c.usa_cacharro = false
 				for tr in OS.get_environment("PYC_RECIBE").split(",", false):      # "efecto:segundo:extra"
@@ -716,6 +778,8 @@ func _physics_process(dt: float) -> void:
 				_gancho(c)
 			if Entrada.pulsado(dev, "cacharro"):
 				c.usa_cacharro = true
+			if Entrada.pulsado(dev, "para"):
+				c.usar_para()
 	_q = _pt("entrada", _q)
 	# cada cuántos pasos se simula cada rival (los lejos de todas las cámaras, menos)
 	var focos_lod: Array = []
@@ -753,6 +817,8 @@ func _physics_process(dt: float) -> void:
 				c.usar_nitro()
 			if c.cacharro != "":
 				_ia_cacharro(c, dt * c.cada_lod)
+			if c.para_usos > 0 and c.freno > 0.7 and c.vf > 34.0 and c.en_suelo:
+				c.usar_para()
 		else:
 			c.gas = 0.0
 			c.freno = 1.0
@@ -797,6 +863,14 @@ func _physics_process(dt: float) -> void:
 				if c.rotura_t <= 0.0:
 					c.rotura_t = -1.0
 					c.romper_motor()
+			if c.para_ev:
+				c.para_ev = false
+				abrir_paracaidas(c)
+				var dp := {"tipo": "para", "pos": c.pos, "vel": Vector3.ZERO, "dueno": c.id}
+				if armas.autoridad:
+					armas.crear(dp)
+				else:
+					pide_disparo.emit(dp)
 			if c.suelta != "":
 				for d2: Dictionary in armas.soltar(c):
 					if armas.autoridad:
@@ -815,6 +889,25 @@ func _physics_process(dt: float) -> void:
 	_q = _pt("paso+ruta", _q)
 	_choques()
 	_choques_remolques()
+	if _test_altos and int(tiempo * 2.0) != int((tiempo - dt) * 2.0):   # TODO-TESTEO
+		var na := 0
+		var mx := 0.0
+		var qn := ""
+		for ca: CocheSim in ia:
+			var al2 := ca.pos.y - terreno.altura(ca.pos.x, ca.pos.z)
+			if al2 > 3.0:
+				na += 1
+			if al2 > mx:
+				mx = al2
+				qn = "%s vy=%.1f av=%s" % [ca.cfg["carroceria"], ca.vel.y, ca.aviso]
+		printerr("ALTOS t=%.1f n=%d max=%.1f %s" % [tiempo, na, mx, qn])
+	if _estela_luz != null:
+		for cr: Array in _estela_luz.cruces(_rejilla, CELDA):
+			var tocado: CocheSim = cr[0]
+			if tocado.calambre_t <= 0.0:
+				tocado.recibir("calambre")
+				if _cerca_camara(tocado.pos, 70.0):
+					_echar_chispas(tocado.pos + Vector3(0, 0.6, 0))
 	_q = _pt("choques", _q)
 	_arrastrar_ganchos(dt)
 	_despistes()
@@ -1676,6 +1769,10 @@ func _process(dt: float) -> void:
 
 func _process_real(dt: float) -> void:
 	_luz_cueva(dt)
+	if _estela_luz != null:
+		_estela_luz.paso(dt, _focos_cam)
+	if not _paracas.is_empty():
+		_mover_paracas(dt)
 	var n_rue := {}
 	for rt in grupos_ruedas.keys():
 		n_rue[rt] = 0

@@ -153,6 +153,10 @@ func _ready() -> void:
 				r2["coche"]["slots"] = ["turbo_g", "iny_avion", "turbo_g", "iny_avion", "culata", "intercooler", "levas", "bomba", "inyector"].slice(0, r2["coche"]["slots"].size())
 				r2["coche"]["niv"]["carenado"] = 5
 				r2["coche"]["niv"]["deposito"] = 8
+		if OS.get_environment("PYC_COLOR") != "":   # TODO-TESTEO: "c1,c2"
+			for rc in Datos.ranuras:
+				rc["coche"]["c1"] = OS.get_environment("PYC_COLOR").split(",")[0]
+				rc["coche"]["c2"] = OS.get_environment("PYC_COLOR").split(",")[1]
 		var pl := OS.get_environment("PYC_LOCURAS")   # TODO-TESTEO: "monster,cohete" al jugador; "ia" se las pone a los rivales
 		if pl != "":
 			var rl := RandomNumberGenerator.new()
@@ -166,7 +170,7 @@ func _ready() -> void:
 					rv["coche"]["niv"]["aleron"] = rl.randi_range(0, 4)
 			for r3 in Datos.ranuras:
 				for k2 in r3["coche"]["niv"].keys():
-					if Datos.nivel_def(k2).get("sec", "") in ["ARMAS", "LOCURAS", "AERO"]:
+					if Datos.nivel_def(k2).get("sec", "") in ["ARMAS", "LOCURAS", "AERO"] or ModeloCoche.LOCURAS_VISIBLES.has(k2) or k2.begins_with("paracaidas"):
 						r3["coche"]["niv"][k2] = 0
 				if OS.get_environment("PYC_MOTOR") != "":
 					r3["coche"]["motor"] = OS.get_environment("PYC_MOTOR")
@@ -179,7 +183,7 @@ func _ready() -> void:
 				if OS.get_environment("PYC_CARRO") != "":
 					r3["coche"]["carroceria"] = OS.get_environment("PYC_CARRO")
 				for k in pl.split(","):
-					if k != "ia":
+					if k != "ia" and k != "-":
 						r3["coche"]["niv"][k] = 1
 		_preparar_local(int(partes[1]) if partes.size() > 1 else -1)
 	else:
@@ -646,6 +650,7 @@ func _iniciar_carrera() -> void:
 	tactil.con_arma = false
 	tactil.con_nitro = false
 	tactil.con_gancho = false
+	tactil.con_para = false
 	tactil.con_cacharro = false
 	for c: CocheSim in carrera.jugadores_coches:
 		if not c.remoto:
@@ -653,6 +658,7 @@ func _iniciar_carrera() -> void:
 			tactil.con_arma = c.arma != ""
 			tactil.con_nitro = int(c.st.get("nitro_cargas", 0)) > 0
 			tactil.con_gancho = bool(c.st.get("gancho", false))
+			tactil.con_para = int(c.st.get("para", 0)) > 0
 			tactil.con_cacharro = c.cacharro != ""
 			break
 

@@ -167,6 +167,10 @@ var sale_t := 0.0             # los rivales no arrancan todos a la vez
 # bulto del coche para los choques: una cápsula de radio `radio_c` y medio largo `semi` (la pone Carrera con las medidas del modelo)
 var semi := 1.2
 var rem = null                # Remolque.gd si lleva algo enganchado
+var calambre_t := 0.0         # acaba de cruzar una estela de luz (mientras dure no le da otra)
+var para_usos := 0            # paracaídas sin abrir
+var para_t := -1.0            # segundos desde que se abrió (-1 = plegado)
+var para_ev := false          # se acaba de abrir: Carrera lo dibuja y avisa a los demás
 var trompo := 0.0             # giro de más por un golpe en una esquina (rad/s); no cuenta para volcar
 var radio_c := 0.88
 var alto_capo := 1.0          # por dónde salen las llamas
@@ -210,6 +214,10 @@ func configurar(c: Dictionary) -> void:
 	nitro_cargas = int(st.get("nitro_cargas", 0))
 	nitro_t = 0.0
 	vuelo_t = float(st.get("vuelo", 0.0))
+	para_usos = 1 if int(st.get("para", 0)) > 0 else 0
+	para_t = -1.0
+	para_ev = false
+	calambre_t = 0.0
 	cacharro = str(st.get("cacharro", ""))
 	cach_usos = int((Datos.nivel_def(cacharro).get("cacharro", {}) as Dictionary).get("usos", 0)) if cacharro != "" else 0
 	cach_cd = 0.0
@@ -225,6 +233,59 @@ func configurar(c: Dictionary) -> void:
 	surf_t = 0.0
 	resta = 99.0
 	alarma = false
+
+
+## Botón PARACAÍDAS: un uso por carrera
+func usar_para() -> void:
+	if int(st.get("para", 0)) <= 0 or para_t >= 0.0 or volcado_t > 0.0:
+		return
+	if para_usos <= 0:
+		avisar("Paracaídas ya usado", 0.7)
+		return
+	if Vector2(vel.x, vel.z).length() < 6.0 and en_suelo:
+		avisar("Vas muy despacio para abrirlo", 0.7)
+		return
+	para_usos -= 1
+	para_t = 0.0
+	para_ev = true
+	_son(240.0, 0.1, 0.0)
+
+
+func _paracaidas(dt: float) -> void:
+	var antes := para_t
+	para_t += dt
+	var alto := int(st.get("para", 0)) == 2
+	var v := Vector2(vel.x, vel.z).length()
+	# se abre en un cuarto de segundo: el tirón se nota
+	var k := smoothstep(0.14, 0.36, para_t)
+	if antes < 0.3 and para_t >= 0.3:
+		golpe = 1.0
+		golpe_dir = adelante()
+		_son(95.0, 0.22, 0.0)
+	var peso := clampf(sqrt(1000.0 / maxf(250.0, masa_kg())), 0.5, 1.35)
+	var fr := minf(46.0, 6.0 + v * 0.92) * k * peso * (0.72 if alto and en_suelo else 1.0)
+	if v > 0.5:
+		var q := maxf(0.0, v - fr * dt) / v
+		vel.x *= q
+		vel.z *= q
+		# tira de la zaga: el coche se pone recto con lo que lleva
+		var rumbo := atan2(vel.x, vel.z)
+		if absf(wrapf(rumbo - yaw, -PI, PI)) < 1.8:
+			yaw = lerp_angle(yaw, rumbo, minf(1.0, k * 2.4 * dt))
+			trompo *= exp(-6.0 * dt)
+	vuelco = move_toward(vuelco, 0.0, dt * 1.5)
+	if not en_suelo:
+		if alto:
+			# las tres copas: bajas a 4 m/s y derecho
+			vel.y = lerpf(vel.y, maxf(vel.y, -4.0), minf(1.0, k * 7.0 * dt))
+			var plano := Basis(Vector3.UP, atan2(base.z.x, base.z.z))
+			base = base.orthonormalized().slerp(plano, minf(1.0, k * 3.0 * dt))
+			giro_aire *= exp(-5.0 * dt)
+		else:
+			vel.y *= exp(-0.5 * k * dt)
+	var fin := (v < 5.0 and en_suelo and para_t > 0.6) or para_t > (3.4 if en_suelo else 9.0) or volcado_t > 0.0
+	if fin:
+		para_t = -1.0
 
 
 ## Botón CACHARRO: olla, tostadora, batidora… Lo que afecta a tu coche se hace aquí; lo que se suelta en la
@@ -688,6 +749,9 @@ func paso(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> void:
 			avisar("CABRESTANTE", 0.6)
 	_temperatura(dt)
 	_combustible(dt)
+	calambre_t = maxf(0.0, calambre_t - dt)
+	if para_t >= 0.0:
+		_paracaidas(dt)
 	if volcado_t > 0.0:
 		_paso_volcado(dt, t)
 		return
@@ -955,7 +1019,10 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	pos.z = nz
 	if vy_aire > vy_suelo + 2.0 and v > 4.0:
 		en_suelo = false
-		vel.y = vy_aire * (1.0 + float(st.get("salto", 0.0)) if vy_aire > 0.0 else 1.0)
+		# los muelles suman un empujón, no multiplican (con tres piezas de salto la gente acababa a 40 m de altura)
+		vel.y = vy_aire + (clampf(vy_aire * float(st.get("salto", 0.0)), 0.0, 4.5) if vy_aire > 0.0 else 0.0)
+		if not es_jugador:
+			vel.y = minf(vel.y, 11.0)
 		pos.y = h2 + 0.02
 		if es_jugador:
 			# sigue girando como venía (una rampa lo levanta de morro) y, mientras el eje de atrás aún pisa, el morro cae:
@@ -1304,6 +1371,16 @@ func recibir(efecto: String, extra := Vector3.ZERO) -> void:
 			tapado = ["bragas", "calzoncillos", "camiseta"][int(extra.x) % 3]
 			tapado_t = 3.2
 			avisar({"bragas": "¡UNAS BRAGAS EN EL PARABRISAS!", "calzoncillos": "¡LOS CALZONCILLOS DEL ABUELO!", "camiseta": "¡NO VES NADA!"}[tapado], 1.4)
+		"calambre":
+			vel.x *= 0.52
+			vel.z *= 0.52
+			lento_t = 0.7
+			trompo += randf_range(0.5, 1.0) * (1.0 if randf() < 0.5 else -1.0)
+			golpe = maxf(golpe, 0.7)
+			calambre_t = 2.5
+			avisar("¡CALAMBRAZO!", 0.9)
+			for k in 4:
+				_son(randf_range(1500.0, 3000.0), 0.03, k * 0.035)
 		"apagon":
 			apagon_t = 2.5
 			motor_on = false
