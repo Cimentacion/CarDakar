@@ -97,6 +97,14 @@ func vacia() -> bool:
 
 
 func malla() -> ArrayMesh:
+	var m := ArrayMesh.new()
+	if not ix.is_empty():
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, matrices())
+	return m
+
+
+## Las matrices sueltas: se pueden preparar en otro hilo y subirlas luego a la gráfica
+func matrices() -> Array:
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = v
@@ -104,10 +112,52 @@ func malla() -> ArrayMesh:
 	a[Mesh.ARRAY_COLOR] = c
 	a[Mesh.ARRAY_TEX_UV] = u
 	a[Mesh.ARRAY_INDEX] = ix
-	var m := ArrayMesh.new()
-	if not ix.is_empty():
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return a
+
+
+## La deja centrada en su propio medio y devuelve dónde estaba ese medio (para que una pieza suelta gire sobre sí misma)
+func centrar() -> Vector3:
+	if v.is_empty():
+		return Vector3.ZERO
+	var caja := AABB(v[0], Vector3.ZERO)
+	for p in v:
+		caja = caja.expand(p)
+	var m := caja.get_center()
+	for i in v.size():
+		v[i] -= m
 	return m
+
+
+## Amortiguador con su muelle entre a (chasis) y b1 (rueda). fino = con la espiral de verdad
+static func amortiguador(s: RefCounted, a: Vector3, b1: Vector3, r := 0.075, fino := false) -> void:
+	t(s, a, a.lerp(b1, 0.55), r * 0.62, r * 0.62, Color(0.18, 0.18, 0.2), 8, METAL)
+	t(s, a.lerp(b1, 0.5), b1, r * 0.3, r * 0.3, C_CROMO, 6)
+	var col := Color(0.95, 0.55, 0.08)
+	if not fino:
+		for k in 5:
+			var p0 := a.lerp(b1, 0.1 + k * 0.17)
+			t(s, p0, p0.lerp(b1, 0.07), r * 1.15, r * 1.15, col, 8, LISA)
+		return
+	var eje := (b1 - a)
+	var l := eje.length()
+	eje /= maxf(0.001, l)
+	var x := eje.cross(Vector3(0, 0, 1)).normalized()
+	var z := x.cross(eje)
+	var n := 40
+	var pp := PackedVector3Array()
+	var tt := PackedVector2Array()
+	for i in n + 1:
+		var u := float(i) / n
+		var an := u * TAU * 5.0
+		var d := x * cos(an) + z * sin(an)
+		var c0 := a + eje * l * (0.08 + 0.84 * u) + d * r * 1.35
+		for q in 5:
+			var g := TAU * q / 4.0
+			pp.push_back(c0 + (d * cos(g) + eje * sin(g)) * r * 0.36)
+			tt.push_back(uv(LISA, 0.5, 0.5))
+	var am := float(n / 2) / n * TAU * 5.0
+	var gm := TAU * 2.0 / 4.0
+	s.piel(pp, tt, 5, n + 1, col, (x * cos(am) + z * sin(am)) * cos(gm) + eje * sin(gm))
 
 
 ## Copia otra malla aquí dentro, movida
@@ -472,7 +522,7 @@ static func bola(s: RefCounted, c0: Vector3, r: Vector3, col: Color, lados := 10
 			pp.push_back(c0 + Vector3(sin(a) * cos(g) * r.x, cos(a) * r.y, sin(a) * sin(g) * r.z))
 			tt.push_back(uv(k, absf(fposmod(float(i) / lados * 2.0, 2.0) - 1.0), float(j) / (an - 1)))
 	var base: int = s.v.size()
-	s.piel(pp, tt, lados + 1, an, cc, Vector3(0, 0, 1))
+	s.piel(pp, tt, lados + 1, an, cc, (pp[(an / 2) * (lados + 1) + (lados + 1) / 2] - c0).normalized())
 	# normales exactas (los polos y la costura salían con marca)
 	for i in pp.size():
 		var d := (pp[i] - c0) / (r * r)
@@ -499,6 +549,7 @@ static func redonda(s: RefCounted, c0: Vector3, t0: Vector3, rad: float, col: Co
 	var punto := func(x: float, z: float, y: float, enc: float) -> Vector3:
 		var ky := (y - y0) / maxf(0.01, y1 - y0)
 		return Vector3(c0.x + signf(x) * maxf(0.0, absf(x) - enc), y, c0.z + signf(z) * maxf(0.0, absf(z) - enc) - (sf * ky * maxf(0.0, z / hz) - sb * ky * maxf(0.0, -z / hz)))
+	var bordes := [[[], [], [], []], [[], [], [], []]]      # contorno de abajo y de arriba, cara a cara
 	# cuatro caras, cada una de esquina a esquina con su parte de curva
 	for f in 4:
 		var dirn: Vector3 = [Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(0, 0, -1)][f]
@@ -523,6 +574,9 @@ static func redonda(s: RefCounted, c0: Vector3, t0: Vector3, rad: float, col: Co
 				tt.push_back(uv(k, float(q[0]) / (2.0 * ha) + 0.5, 1.0 - (float(fl[0]) - y0) / (y1 - y0)))
 		var base: int = s.v.size()
 		s.piel(pp, tt, nu, filas.size(), cc, dirn)
+		for i in nu - 1:
+			bordes[0][f].append(pp[i])
+			bordes[1][f].append(pp[(filas.size() - 1) * nu + i])
 		# las esquinas comparten la normal a 45° con la cara de al lado, y el borde de arriba mira al cielo
 		for j in filas.size():
 			for e in [0, nu - 1]:
@@ -536,10 +590,21 @@ static func redonda(s: RefCounted, c0: Vector3, t0: Vector3, rad: float, col: Co
 	for q in 2:
 		var yy := y1 if q == 0 else y0
 		var enc := rt if q == 0 else 0.0
-		var esq: Array = []
-		for w in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
-			esq.append(punto.call(w.x * hx, w.y * hz, yy, enc))
-		s.cuad(esq[0], esq[1], esq[2], esq[3], cc if q == 0 else _tono(cc, 0.4), kk[3], Vector3.UP if q == 0 else Vector3.DOWN)
+		# el mismo contorno que los costados: ni asoman esquinas ni quedan huecos en la curva
+		var n := Vector3.UP if q == 0 else Vector3.DOWN
+		var cq := cc if q == 0 else _tono(cc, 0.4)
+		var i0: int = s.v.size()
+		var borde: Array = bordes[1 if q == 0 else 0]
+		var tot := 0
+		for f in [0, 3, 2, 1]:
+			for p: Vector3 in borde[f]:
+				s.v.push_back(p)
+				s.n.push_back(n)
+				s.c.push_back(cq)
+				s.u.push_back(uv(kk[3], (p.x - c0.x) / (2.0 * hx) + 0.5, 0.5 - (p.z - c0.z) / (2.0 * hz)))
+				tot += 1
+		for i in tot - 2:
+			s._tri_ix(i0, i0 + 1 + i, i0 + 2 + i, n)
 
 
 ## Tira doblada (parachoques, faldones): recorrido en planta y perfil [hacia fuera, alto]
@@ -579,7 +644,9 @@ static func rueda(s: RefCounted, c0: Vector3, eje: Vector3, r: float, ancho: flo
 			var d := x * cos(an) + y * sin(an)
 			pp.push_back(c0 + eje * (float(fl[0]) * ancho) + d * r * float(fl[1]))
 			tt.push_back(uv(banda, float(fl[0]) + 0.5, absf(fposmod(float(i) / lados * 4.0, 2.0) - 1.0)))
-	s.piel(pp, tt, lados + 1, 4, Color.WHITE, x)
+	# hacia dónde mira el punto del medio (con esto se decide el lado bueno: antes salían del revés)
+	var am := TAU * float((lados + 1) / 2) / lados
+	s.piel(pp, tt, lados + 1, 4, Color.WHITE, x * cos(am) + y * sin(am))
 	var k := cara_rueda(cara)
 	for lado in [-1.0, 1.0]:
 		var nn = eje * lado

@@ -5,6 +5,8 @@ extends Node3D
 
 enum Tipo {DESPEJADO, VENDAVAL, ARENA, TORMENTA, NOCHE}
 const NOMBRES := ["Despejado", "Vendaval", "Tormenta de arena", "Tormenta eléctrica", "Noche"]
+# hora del día (con cielo despejado o vendaval): cambia el sol, el cielo y el largo de las sombras
+const HORAS := ["mañana", "mediodía", "tarde", "atardecer"]
 const CONSEJOS := ["Sol y calor. Ideal para correr.",
 	"Rachas fuertes: el viento te empuja de lado.",
 	"Visibilidad mínima y remolinos que te sacan volando. El lastre y el antivuelco ayudan.",
@@ -12,6 +14,9 @@ const CONSEJOS := ["Sol y calor. Ideal para correr.",
 	"De noche no se ve nada sin faros. Compra luces en CARROCERÍA: las largas ven más lejos."]
 
 var tipo := Tipo.DESPEJADO
+var hora := -1
+var fuerza_sombra := 0.62                        # sombras pintadas de los rivales
+var fuerza_faros := 0.0                          # manchas de luz de los faros de los rivales (noche y tormentas)
 var terreno: Terreno
 var rng := RandomNumberGenerator.new()
 var entorno: Environment
@@ -57,6 +62,8 @@ uniform vec3 bruma : source_color = vec3(0.96, 0.88, 0.74);
 uniform vec3 col_nubes : source_color = vec3(0.95, 0.96, 1.0);
 uniform vec3 suelo : source_color = vec3(0.6, 0.55, 0.5);
 uniform float nubes = 0.35;
+uniform float brasa = 0.0;
+uniform float estrellas = 0.0;
 float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float ruido(vec2 p) {
 	vec2 i = floor(p);
@@ -93,6 +100,17 @@ void sky() {
 		// sol
 		float s = max(dot(d, LIGHT0_DIRECTION), 0.0);
 		c += LIGHT0_COLOR * (pow(s, 900.0) * 3.0 + pow(s, 14.0) * 0.18 + pow(s, 3.0) * 0.05) * (1.0 - cl * 0.7);
+		if (estrellas > 0.0) {
+			vec2 e = vec2(atan(d.x, d.z) * 38.0, asin(clamp(y, -1.0, 1.0)) * 44.0);
+			vec2 ce = floor(e);
+			float hs = h1(ce);
+			float r = length(fract(e) - vec2(0.3 + 0.4 * h1(ce + 7.0), 0.3 + 0.4 * h1(ce + 3.0)));
+			c += vec3(0.8, 0.88, 1.0) * estrellas * step(0.72, hs) * smoothstep(0.09 * hs, 0.0, r) * (hs - 0.6) * 3.0 * smoothstep(0.02, 0.25, y) * (1.0 - cl);
+		}
+		// atardecer: el horizonte arde alrededor del sol
+		vec2 hd = normalize(d.xz + vec2(1e-5));
+		float ha = max(0.0, dot(hd, normalize(LIGHT0_DIRECTION.xz + vec2(1e-5))));
+		c += brasa * vec3(1.0, 0.42, 0.12) * pow(ha, 5.0) * exp(-y * 6.0) * 0.55;
 		COLOR = c;
 	}
 }
@@ -137,7 +155,17 @@ func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 	add_child(we)
 
 	sol = DirectionalLight3D.new()
-	sol.rotation = Vector3(deg_to_rad(-27), rng.randf() * TAU, 0)   # sol bajo: sombras largas en las dunas
+	# el sol cae siempre de lado o algo de frente: las sombras cruzan la pista y se ve el relieve de las dunas
+	var lado_sol := 1.0 if rng.randf() < 0.5 else -1.0
+	var abre := rng.randf()
+	hora = rng.randi() % 4
+	if Datos.compatible and hora == 3:
+		hora = 2          # el cielo liso del modo compatible no da para un atardecer
+	var h_env := OS.get_environment("PYC_HORA")   # TODO-TESTEO
+	if h_env != "":
+		hora = int(h_env)
+	var rumbo := terreno.ruta.rumbo(0.0)
+	sol.rotation = Vector3(deg_to_rad(-30), rumbo + lado_sol * lerpf(0.9, 2.1, abre), 0)
 	sol.shadow_enabled = sombras
 	sol.directional_shadow_max_distance = 45.0
 	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -145,8 +173,32 @@ func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 
 	match tipo:
 		Tipo.DESPEJADO:
-			_cielo(Color(0.08, 0.27, 0.7), Color(0.72, 0.84, 0.95), Color(1.0, 0.88, 0.72), 0.95, Color(0.84, 0.8, 0.74), 0.0016,
-				Color(0.3, 0.55, 0.9), Color(0.96, 0.88, 0.74), 0.35)
+			match hora:
+				0:
+					_cielo(Color(0.1, 0.33, 0.74), Color(0.78, 0.88, 0.95), Color(1.0, 0.91, 0.76), 0.95, Color(0.86, 0.84, 0.78), 0.0017,
+						Color(0.36, 0.62, 0.92), Color(1.0, 0.93, 0.8), 0.45)
+					sol.rotation.x = deg_to_rad(-32.0)
+				1:
+					_cielo(Color(0.05, 0.22, 0.66), Color(0.68, 0.83, 0.96), Color(1.0, 0.97, 0.9), 1.0, Color(0.82, 0.82, 0.8), 0.0014,
+						Color(0.24, 0.52, 0.92), Color(0.9, 0.9, 0.86), 0.3)
+					sol.rotation.x = deg_to_rad(-56.0)
+				2:
+					_cielo(Color(0.1, 0.24, 0.58), Color(0.94, 0.82, 0.66), Color(1.0, 0.84, 0.62), 1.05, Color(0.86, 0.72, 0.54), 0.0019,
+						Color(0.4, 0.55, 0.8), Color(1.0, 0.76, 0.46), 0.5)
+					sol.rotation.x = deg_to_rad(-19.0)
+					_luz_suelo(0.45)
+					entorno.adjustment_saturation = 1.02
+				3:
+					_cielo(Color(0.07, 0.12, 0.36), Color(0.96, 0.6, 0.4), Color(1.0, 0.66, 0.42), 1.15, Color(0.7, 0.47, 0.4), 0.0022,
+						Color(0.4, 0.34, 0.56), Color(1.0, 0.5, 0.24), 0.65)
+					_luz_suelo(0.2)
+					entorno.adjustment_saturation = 1.0
+					if cielo:
+						cielo.set_shader_parameter("brasa", 1.0)
+					# el sol, casi de frente y pegado al horizonte
+					sol.rotation = Vector3(deg_to_rad(-10.0), rumbo + lado_sol * lerpf(0.22, 0.6, abre), 0)
+					entorno.ambient_light_energy = 0.8
+					fuerza_faros = 0.22
 			fuerza_base = 1.5
 			amplitud_racha = 1.5
 		Tipo.VENDAVAL:
@@ -157,6 +209,8 @@ func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 		Tipo.ARENA:
 			_cielo(Color(0.5, 0.36, 0.24), Color(0.84, 0.56, 0.3), Color(1.0, 0.7, 0.4), 0.6, Color(0.78, 0.5, 0.26), 0.02,
 				Color(0.7, 0.48, 0.28), Color(0.86, 0.58, 0.3), 0.9)
+			fuerza_sombra = 0.35
+			fuerza_faros = 0.2
 			fuerza_base = 13.0
 			amplitud_racha = 14.0
 			entorno.ambient_light_energy = 0.6
@@ -167,15 +221,22 @@ func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 			amplitud_racha = 6.0
 			mult_agarre = 0.85
 			terreno.poner_mojado(0.8)
+			fuerza_sombra = 0.35
+			fuerza_faros = 0.2
 			entorno.ambient_light_energy = 0.55
 		Tipo.NOCHE:
 			# luna alta y fría, casi sin luz ambiente: sin faros se ve muy poco
-			_cielo(Color(0.005, 0.012, 0.04), Color(0.05, 0.07, 0.13), Color(0.5, 0.6, 0.95), 0.13, Color(0.02, 0.025, 0.045), 0.0045,
-				Color(0.02, 0.03, 0.07), Color(0.07, 0.08, 0.13), 0.25)
+			_cielo(Color(0.03, 0.06, 0.16), Color(0.14, 0.2, 0.34), Color(0.55, 0.68, 1.0), 0.42, Color(0.07, 0.095, 0.17), 0.0036,
+				Color(0.07, 0.11, 0.24), Color(0.17, 0.21, 0.34), 0.25)
+			if cielo:
+				cielo.set_shader_parameter("estrellas", 1.0)
+			_luz_suelo(0.0)
 			sol.rotation = Vector3(deg_to_rad(-55), sol.rotation.y, 0)
 			fuerza_base = 2.0
 			amplitud_racha = 2.0
-			entorno.ambient_light_energy = 0.04
+			fuerza_sombra = 0.5
+			fuerza_faros = 0.42
+			entorno.ambient_light_energy = 0.3
 			entorno.tonemap_exposure = 0.95
 	_energia_sol = sol.light_energy
 	color_niebla = entorno.fog_light_color
@@ -189,6 +250,12 @@ func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 	_rayo_nodo.visible = false
 	_rayo_nodo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_rayo_nodo)
+
+
+## Cuánta franja naranja saca la arena donde el sol le da rasante (con el sol ya naranja sobraba)
+func _luz_suelo(k: float) -> void:
+	if terreno.material is ShaderMaterial:
+		terreno.material.set_shader_parameter("borde_k", k)
 
 
 func _cielo(arriba: Color, horizonte: Color, luz: Color, energia: float, niebla: Color, densidad: float,
@@ -233,7 +300,7 @@ func _cielo(arriba: Color, horizonte: Color, luz: Color, energia: float, niebla:
 
 
 func nombre() -> String:
-	return NOMBRES[tipo]
+	return NOMBRES[tipo] + (" · " + HORAS[hora] if tipo == Tipo.DESPEJADO and hora >= 0 else "")
 
 
 ## Partículas privadas que siguen a cada cámara
@@ -261,14 +328,14 @@ func _process(dt: float) -> void:
 	if destello > 0.0:
 		destello = maxf(0.0, destello - dt * 5.0)
 	sol.light_energy = (_energia_sol + destello * 3.5) * (1.0 - 0.9 * interior)
-	entorno.fog_light_color = color_niebla.lerp(Color(0.8, 0.85, 1.0), destello * 0.6).lerp(Color(0.05, 0.1, 0.22).lerp(Color(0.22, 0.14, 0.07), calido), interior).lerp(Color(0.72, 0.55, 0.35), polvo)
+	entorno.fog_light_color = color_niebla.lerp(Color(0.8, 0.85, 1.0), destello * 0.6).lerp(Color(0.05, 0.1, 0.22).lerp(Color(0.22, 0.14, 0.07), calido), interior).lerp(Color(0.72, 0.55, 0.35) if tipo != Tipo.NOCHE else Color(0.15, 0.13, 0.13), polvo)
 	if polvo > 0.01 or despeje > 0.001 or absf(entorno.fog_density - _densidad_base) > 0.0001:
 		entorno.fog_density = _densidad_base * (1.0 - 0.75 * despeje) + polvo * 0.035
 	if interior > 0.01:
 		# bajo el techo de la cueva: luz ambiente azul y tenue
 		entorno.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		entorno.ambient_light_color = Color(0.55, 0.62, 0.75).lerp(Color(0.18, 0.32, 0.75).lerp(Color(1.0, 0.7, 0.42), calido), interior)
-		entorno.ambient_light_energy = lerpf(float(_amb_base[2]), 0.55, interior)
+		entorno.ambient_light_energy = lerpf(float(_amb_base[2]), 0.78 - 0.23 * calido, interior)
 	elif entorno.ambient_light_source != _amb_base[0] or entorno.ambient_light_energy != _amb_base[2]:
 		entorno.ambient_light_source = _amb_base[0]
 		entorno.ambient_light_color = _amb_base[1]

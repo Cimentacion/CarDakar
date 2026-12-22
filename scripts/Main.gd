@@ -1597,6 +1597,9 @@ func _camaras(dt: float) -> void:
 		cam.cull_mask = 0x3FF | (1 << (10 + vistas.find(v))) | Carrera.CAPAS_HUMANOS
 		var f := Vector3(sin(c.yaw), 0, cos(c.yaw))
 		var deseada := p - f * 8.5 + Vector3(0, 3.6, 0)
+		if not _test_cam.is_empty():   # TODO-TESTEO: PYC_CAMARA="ángulo:distancia:altura"
+			deseada = p - f.rotated(Vector3.UP, deg_to_rad(float(_test_cam[0]))) * float(_test_cam[1]) + Vector3(0, float(_test_cam[2]), 0)
+			v["cam_pos"] = deseada
 		if v["nueva"]:
 			v["cam_pos"] = deseada
 			v["nueva"] = false
@@ -1609,7 +1612,7 @@ func _camaras(dt: float) -> void:
 		if c.golpe > 0.0:
 			temblor = Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * c.golpe * 0.6
 		cam.global_position = cp2 + temblor
-		var mira := p + f * 3.0 + Vector3(0, 1.3, 0)
+		var mira := p + f * (3.0 if _test_cam.is_empty() else 0.0) + Vector3(0, 1.3 if _test_cam.is_empty() else 0.8, 0)
 		if cam.global_position.distance_to(mira) > 0.5:
 			cam.look_at(mira)
 		# partículas de clima alrededor de la cámara, empujadas por el viento
@@ -1624,9 +1627,34 @@ func _camaras(dt: float) -> void:
 				pm.initial_velocity_max = w3.length() * 1.4
 
 
+var _test_cam := OS.get_environment("PYC_CAMARA").split(":", false)
+# TODO-TESTEO: PYC_FOTOS="3.5,7.1" fotos en esos segundos de carrera, dibujando solo los fotogramas de alrededor (con --fixed-fps)
+var _fotos := Array(OS.get_environment("PYC_FOTOS").split(",", false)).map(func(x): return float(x))
+var _foto_n := 0
+
+
+func _capturar_rapido() -> void:   # TODO-TESTEO
+	if carrera == null or (estado != Estado.CARRERA and estado != Estado.RESULTADOS):
+		RenderingServer.render_loop_enabled = false
+		return
+	if _foto_n >= _fotos.size():
+		get_tree().quit()
+		return
+	var falta := float(_fotos[_foto_n]) - carrera.tiempo
+	RenderingServer.render_loop_enabled = falta < 0.11
+	if falta <= 0.0:
+		get_viewport().get_texture().get_image().save_png("%s/cap_%02d.png" % [_captura, _foto_n])
+		var c: CocheSim = carrera.jugadores_coches[mi_indice if modo != "local" else 0]
+		print("CAP %d t=%.1f puesto=%d prog=%.1f kmh=%.1f rotas=%s" % [_foto_n, carrera.tiempo, c.puesto, c.progreso, c.kmh(), c.rotas])
+		_foto_n += 1
+
+
 # TODO-TESTEO: capturas automáticas de la vista
 func _capturar(dt: float) -> void:
 	if _captura == "":
+		return
+	if not _fotos.is_empty():
+		_capturar_rapido()
 		return
 	if OS.get_environment("PYC_MENU") != "":   # TODO-TESTEO: capturas del menú y la sala
 		_captura_t += dt

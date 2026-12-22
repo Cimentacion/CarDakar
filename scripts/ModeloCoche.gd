@@ -34,6 +34,7 @@ static func shader() -> Shader:
 		_shader = Shader.new()
 		_shader.code = """
 shader_type spatial;
+render_mode cull_disabled;      // por las rendijas, los capós abiertos y las lunas rotas se ve el interior, no el paisaje
 uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
 uniform bool usar_custom = false;
 uniform vec3 c1 : source_color = vec3(0.8, 0.2, 0.1);
@@ -92,6 +93,12 @@ void fragment() {
 		ROUGHNESS = mix(0.95, 0.08, brillo) + polvo * 0.5;
 		if (abs(COLOR.a - 0.75) < 0.03) { EMISSION = base * (0.12 + noche * 1.6); }
 		polvo *= 0.75;
+	}
+	if (!FRONT_FACING) {
+		// la chapa por dentro es oscura; velas, palas y lonas se ven por los dos lados
+		base = COLOR.a < 0.5 ? vec3(0.022, 0.021, 0.02) : base * 0.6;
+		METALLIC = 0.0;
+		ROUGHNESS = 1.0;
 	}
 	ALBEDO = mix(base, color_polvo, polvo);
 }
@@ -512,20 +519,41 @@ const TAM_RUEDA := {"balonas": 1.18, "macizas": 0.9, "avion": 1.1, "carretilla":
 const DE_CAMION := ["camion", "cisterna", "autobus", "camion_minero"]
 
 
+## Puntas del amortiguador de la rueda p: [en el chasis, en el buje]
+static func anclaje(p: Vector3, info: Dictionary) -> Array:
+	var r0: float = info["radio_base"]
+	var d := signf(p.x) if absf(p.x) > 0.01 else 0.0
+	var xb := absf(p.x) - float(info["ancho_rueda"]) * 0.5 - 0.1
+	return [Vector3(d * (xb - 0.12), r0 + 0.3 + float(info["sube"]), p.z), Vector3(d * xb, p.y + 0.02, p.z)]
+
+
+## Cuánto crece la rueda respecto a la de serie del coche
+static func _mult_rueda(cfg: Dictionary) -> float:
+	return float(TAM_RUEDA.get(cfg.get("ruedas", "serie"), 1.0)) * (1.9 if int((cfg.get("niv", {}) as Dictionary).get("monster", 0)) > 0 else 1.0)
+
+
 ## Carrocería pelada (sin piezas): se monta una vez por tipo y luego se copia
 static func _base(cfg: Dictionary, detalle: bool) -> Array:
 	var tipo: String = cfg.get("carroceria", "utilitario")
+	var mult := _mult_rueda(cfg)
+	var rr := 0.0
 	var q: Array = (cfg.get("quitado", []) as Array).duplicate() if detalle else []
 	q.sort()
 	var clave := "%s|%s|%s" % [tipo, detalle, ",".join(q)]
 	if q.has("capo") or tipo == "buggy":
 		clave += "|" + ",".join(cfg.get("slots", []))
+	if mult > 1.001:
+		clave += "|r%.2f" % mult
+		if Fichas.CON_FICHA.has(tipo):
+			rr = float(Fichas.ficha(tipo)["r"]) * mult
 	if not _bases.has(clave):
 		var sb := M.new()
 		sb.simple = not detalle
 		var inf := {}
 		if Fichas.CON_FICHA.has(tipo):
-			inf = Fichas.monta(sb, tipo, q, detalle)
+			inf = Fichas.monta(sb, tipo, q, detalle, rr)
+			if rr > 0.0:
+				inf["sube_arco"] = Fichas.ficha_rueda(tipo, rr)["_sube"]
 			if q.has("capo"):
 				var F := Fichas.ficha(tipo)
 				var zb: float = F["cab"]["zb"] if F.has("cab") else 0.4
@@ -555,12 +583,17 @@ static func _cuerpo(s: RefCounted, cfg: Dictionary, detalle: bool) -> Dictionary
 	if monster:
 		r *= 1.9
 	var gorda := r > r0 * 1.12 and not SIN_SUSP.has(tipo)
-	var sube := maxf(0.0, r - r0) * (1.3 if gorda else 1.0) + (0.35 if monster else 0.0)
+	# la carrocería sube lo justo para que la rueda quepa entera: las que tienen paso de rueda lo agrandan y las demás suben el doble
+	var sube := maxf(0.0, r - r0) * (1.0 if tipo in ["buggy", "moto_engranaje", "transformer"] else 2.0)
+	if info.has("sube_arco"):
+		sube = info["sube_arco"]
+	if monster:
+		sube = maxf(sube, (r - r0) * 1.3 + 0.35)
 	var alza := 0.0 if SIN_SUSP.has(tipo) else 0.03 * float(niv.get("suspension", 0))
 	s.suma(bs[0], Transform3D(Basis(), Vector3(0, sube + alza, 0)))
 	if detalle:
 		var ad := M.new()
-		Fichas.adhesivos(ad, tipo, int(cfg.get("_dorsal", hash(str(cfg.get("c1", "")) + tipo) % 97)))
+		Fichas.adhesivos(ad, tipo, int(cfg.get("_dorsal", hash(str(cfg.get("c1", "")) + tipo) % 97)), cfg.get("quitado", []))
 		if not ad.vacia():
 			s.suma(ad, Transform3D(Basis(), Vector3(0, sube + alza, 0)))
 	var con_patas := sube > 0.05
@@ -569,7 +602,7 @@ static func _cuerpo(s: RefCounted, cfg: Dictionary, detalle: bool) -> Dictionary
 	for p in info["ruedas"]:
 		var x: float = p.x * (1.0 + (0.22 if monster else 0.0))
 		if (gorda or monster) and Fichas.CON_FICHA.has(tipo):
-			x += signf(p.x) * float(info["ancho_rueda"]) * 0.7      # las ruedas enormes salen por fuera de la aleta
+			x += signf(p.x) * float(info["ancho_rueda"]) * (0.55 if monster else 0.3)      # las ruedas enormes asoman por fuera de la aleta
 		ruedas.append(Vector3(x, r, p.z))
 	info["ruedas"] = ruedas
 	info["radio"] = r
@@ -657,12 +690,14 @@ static func _cuerpo(s: RefCounted, cfg: Dictionary, detalle: bool) -> Dictionary
 			M.b(s, Vector3(0, yv * 0.5, zv + 0.2), Vector3(0.15, yv, 0.15), GRIS)
 	elif rt != "propias":
 		info["ruedas_visibles"] = true
-	if con_patas:
-		# amortiguadores y largueros a la vista entre la carrocería y las ruedas
+	info["con_patas"] = con_patas and info.get("ruedas_visibles", true)
+	if con_patas and not cfg.get("_susp_viva", false):
+		# amortiguadores con su muelle y ejes a la vista entre la carrocería y las ruedas
 		for p in ruedas:
-			var arriba := r0 + 0.25 + sube
-			M.b(s, Vector3(p.x * 0.8, (r + arriba) * 0.5, p.z), Vector3(0.14, maxf(0.1, arriba - r), 0.14), Color(0.85, 0.55, 0.1))
-			M.b(s, Vector3(p.x * 0.45, r, p.z), Vector3(absf(p.x) * 0.9, 0.1, 0.1), GRIS)
+			var an := anclaje(p, info)
+			if detalle:
+				M.amortiguador(s, an[0], an[1])
+			M.t(s, Vector3(p.x * 0.05, r + 0.04, p.z), Vector3(p.x * 0.92, r, p.z), 0.05, 0.05, GRIS, 6)
 	if detalle:
 		_extras(s, cfg, info)
 	return info
@@ -845,10 +880,13 @@ static func _cuerpo_base(s: RefCounted, cfg: Dictionary, q: Array, detalle: bool
 		"tren_bala":
 			# morro larguísimo en curva, ventanillas en fila, franja y pantógrafo
 			r = 0.42
-			var F := {"L": 7.3, "W": 2.12, "r": r, "yb": 0.3, "ejes": [2.0, 0.2, -1.6, -2.9], "arco": -0.1, "hueco": 0.4, "rf": 2.6, "rr": 0.2, "cf": 0.86, "cr": 0.05,
+			var F := {"L": 7.3, "W": 2.12, "r": r, "yb": 0.3, "ejes": [1.75, 0.15, -1.5, -2.95], "arco": 0.07, "hueco": 0.42, "rf": 2.6, "rr": 0.2, "cf": 0.86, "cr": 0.05,
 				"incl_f": 0.5, "incl_r": 0.0, "bajo": 0.1, "cint": 0.24, "corona": 0.13, "arqueo": 0.18, "labio": 0.0, "cel_cola": M.LISA,
 				"borde": [[3.65, 0.55], [3.2, 0.78], [2.6, 1.02], [1.9, 1.32], [1.3, 1.55], [0.6, 1.66], [-3.65, 1.66]],
 				"secc": [[3.65, M.LISA]], "tramos": [[3.65, 0.6, M.LISA, 0.0], [0.6, -3.65, M.LISA, 0.0]]}
+			if _mult_rueda(cfg) > 1.001:
+				F = Fichas.K.adapta(F, r * _mult_rueda(cfg))
+				info["sube_arco"] = F["_sube"]
 			Fichas.K.coche(s, F, [], detalle)
 			for lado in [1.0, -1.0]:
 				for zz in [0.45, -0.25, -0.95, -1.65, -2.35, -3.05]:
@@ -872,8 +910,10 @@ static func _cuerpo_base(s: RefCounted, cfg: Dictionary, q: Array, detalle: bool
 			M.t(s, Vector3(0, 1.9, -1.2), Vector3(0, 2.25, -1.75), 0.03, 0.03, GRIS, 6)
 			M.t(s, Vector3(0, 2.25, -1.75), Vector3(0, 2.6, -1.2), 0.025, 0.025, GRIS, 6)
 			M.b(s, Vector3(0, 2.62, -1.2), Vector3(1.2, 0.05, 0.08), CROMO)
-			info["ruedas"] = [Vector3(0.85, r, 2.0), Vector3(-0.85, r, 2.0), Vector3(0.85, r, 0.2), Vector3(-0.85, r, 0.2),
-				Vector3(0.85, r, -1.6), Vector3(-0.85, r, -1.6), Vector3(0.85, r, -2.9), Vector3(-0.85, r, -2.9)]
+			info["ruedas"] = []
+			for z in F["ejes"]:
+				info["ruedas"].append(Vector3(0.88, r, z))
+				info["ruedas"].append(Vector3(-0.88, r, z))
 			info["escapes"] = []
 			info["ancho_rueda"] = 0.26
 			info["largo"] = 7.2
@@ -1079,29 +1119,37 @@ static func _cuerpo_base(s: RefCounted, cfg: Dictionary, q: Array, detalle: bool
 			# autobús urbano de 12 m: caja redondeada, ventanillas en fila, puertas, letrero y aire acondicionado
 			r = 0.5
 			var y0 := 0.6
-			M.redonda(s, Vector3(0, y0 + 1.22, 0), Vector3(2.5, 2.6, 11.6), 0.32, Color(1, 1, 1, 0), [], 0.16, 0.05)
+			# bajos con sus pasos de rueda recortados y, encima, la caja con las ventanillas
+			var F := {"L": 11.6, "W": 2.5, "r": r, "yb": 0.42, "ejes": [3.72, -3.2], "arco": 0.09, "hueco": 0.46, "rf": 0.32, "rr": 0.32, "cf": 0.32, "cr": 0.32,
+				"incl_f": 0.0, "incl_r": 0.0, "bajo": 0.03, "cint": 0.0, "corona": 0.0, "arqueo": 0.0, "labio": 0.05, "labio_col": OSCURO, "cel_cola": M.LISA,
+				"borde": [[5.8, 1.62], [-5.8, 1.62]], "secc": [[5.8, M.LISA]]}
+			if _mult_rueda(cfg) > 1.001:
+				F = Fichas.K.adapta(F, r * _mult_rueda(cfg))
+				info["sube_arco"] = F["_sube"]
+			Fichas.K.coche(s, F, [], detalle)
+			M.redonda(s, Vector3(0, 2.36, 0), Vector3(2.5, 1.52, 11.6), 0.32, Color(1, 1, 1, 0), [], 0.1, 0.05)
 			info["techo"] = y0 + 2.52
 			for lado in [-1.0, 1.0]:
 				var x: float = lado * 1.256
-				for k in 9:
-					var z := 4.35 - k * 1.15
-					if lado > 0.0 and k in [0, 4]:
+				for z in [4.97, 3.72, 2.57, 1.42, 0.27, -0.88, -2.03, -3.18, -4.33]:
+					if lado > 0.0 and z in [4.97, 0.27]:
 						# puertas de dos hojas
 						for m in 2:
-							var zz := z + 0.27 - m * 0.54
-							s.cuad(Vector3(x, y0 + 0.1, zz + 0.26), Vector3(x, y0 + 0.1, zz - 0.26), Vector3(x, y0 + 2.1, zz - 0.26), Vector3(x, y0 + 2.1, zz + 0.26), Color.WHITE, M.VIDRIO, Vector3(lado, 0, 0))
+							var zz: float = z + 0.27 - m * 0.54
+							s.cuad(Vector3(x, 0.55, zz + 0.26), Vector3(x, 0.55, zz - 0.26), Vector3(x, y0 + 2.1, zz - 0.26), Vector3(x, y0 + 2.1, zz + 0.26), Color.WHITE, M.VIDRIO, Vector3(lado, 0, 0))
 						continue
 					s.cuad(Vector3(x, y0 + 1.1, z + 0.55 * lado), Vector3(x, y0 + 1.1, z - 0.55 * lado), Vector3(x, y0 + 2.05, z - 0.55 * lado), Vector3(x, y0 + 2.05, z + 0.55 * lado), Color.WHITE,
-						M.VENTANA if k % 2 == 0 else M.VIDRIO, Vector3(lado, 0, 0))
-				# franja y publicidad del costado, pasos de rueda
-				s.cuad(Vector3(x, y0 + 0.42, 1.9 * lado), Vector3(x, y0 + 0.42, -1.9 * lado), Vector3(x, y0 + 0.98, -1.9 * lado), Vector3(x, y0 + 0.98, 1.9 * lado), Color.WHITE, M.pegatina(2 if lado > 0 else 7), Vector3(lado, 0, 0))
-				M.b(s, Vector3(lado * 1.25, y0 + 0.02, 0), Vector3(0.03, 0.22, 11.0), OSCURO)
-				for zz in [3.9, -3.0]:
-					M.t(s, Vector3(lado * 1.2, r, zz), Vector3(lado * 1.254, r, zz), r * 1.28, r * 1.28, Color(0.03, 0.03, 0.035), 18)
+						M.VENTANA if int(absf(z) * 10.0) % 2 == 0 else M.VIDRIO, Vector3(lado, 0, 0))
+				# publicidad del costado y franja oscura de abajo entre las ruedas
+				var zc := -1.45 if lado > 0.0 else 0.3
+				var me := 1.0 if lado > 0.0 else 2.1
+				s.cuad(Vector3(x, 1.06, zc + me * lado), Vector3(x, 1.06, zc - me * lado), Vector3(x, 1.56, zc - me * lado), Vector3(x, 1.56, zc + me * lado), Color.WHITE, M.pegatina(2 if lado > 0 else 7), Vector3(lado, 0, 0))
+				var rz := Fichas.K._radio_arco(F) + 0.06
+				M.b(s, Vector3(lado * 1.236, 0.5, (3.72 - 3.2) * 0.5), Vector3(0.03, 0.16, 3.72 + 3.2 - rz * 2.0), OSCURO)
 				M.t(s, Vector3(lado * 1.2, y0 + 2.0, 5.6), Vector3(lado * 1.5, y0 + 1.85, 5.95), 0.03, 0.03, OSCURO, 6)
 				M.b(s, Vector3(lado * 1.5, y0 + 1.6, 5.97), Vector3(0.22, 0.42, 0.08), OSCURO)
-			M.b(s, Vector3(0, y0 + 1.45, 5.74), Vector3(2.15, 1.25, 0.1), Color.WHITE, 0.08, 0.0, 0.05, false, M.PARABRISAS)
-			M.b(s, Vector3(0, y0 + 2.22, 5.68), Vector3(1.7, 0.27, 0.1), Color(1, 1, 1, 0.75), 0.02, 0.0, 0.0, false, M.pegatina(3))
+			M.b(s, Vector3(0, y0 + 1.47, 5.78), Vector3(2.15, 0.9, 0.09), Color.WHITE, 0.08, 0.0, 0.05, false, M.PARABRISAS)
+			M.b(s, Vector3(0, y0 + 2.18, 5.75), Vector3(1.7, 0.27, 0.1), Color(1, 1, 1, 0.75), 0.02, 0.0, 0.0, false, M.pegatina(3))
 			for xx in [-0.9, 0.9]:
 				M.b(s, Vector3(xx, y0 + 0.42, 5.8), Vector3(0.42, 0.22, 0.05), FARO)
 				M.b(s, Vector3(xx * 1.15, y0 + 1.0, -5.8), Vector3(0.16, 0.5, 0.05), ROJO, 0, 0, 0, false, M.PILOTO_V)
@@ -1112,7 +1160,7 @@ static func _cuerpo_base(s: RefCounted, cfg: Dictionary, q: Array, detalle: bool
 			M.b(s, Vector3(0, y0 + 0.75, -5.81), Vector3(1.7, 0.6, 0.04), Color.WHITE, 0, 0, 0, false, M.RADIADOR)
 			M.redonda(s, Vector3(0, y0 + 2.62, 1.6), Vector3(1.6, 0.32, 2.4), 0.14, Color(0.9, 0.9, 0.92))
 			M.redonda(s, Vector3(0, y0 + 2.62, -2.6), Vector3(1.6, 0.32, 2.0), 0.14, Color(0.9, 0.9, 0.92))
-			info["ruedas"] = [Vector3(1.17, r, 3.9), Vector3(-1.17, r, 3.9), Vector3(1.17, r, -3.0), Vector3(-1.17, r, -3.0)]
+			info["ruedas"] = [Vector3(1.05, r, 3.72), Vector3(-1.05, r, 3.72), Vector3(1.05, r, -3.2), Vector3(-1.05, r, -3.2)]
 			info["escapes"] = [Vector3(-0.9, y0 + 0.1, -5.9)]
 			info["ancho_rueda"] = 0.36
 			info["largo"] = 11.8
@@ -1290,10 +1338,11 @@ static func _extras(s: RefCounted, cfg: Dictionary, info: Dictionary) -> void:
 		for lado in [-1.0, 1.0]:
 			M.co(s, Vector3(lado * ancho * 0.475, yy + 0.05, zz), Vector3(0.012, 0, 0), Vector3(0, 0.15, 0), Vector3(0, 0, cu * 0.5 + 0.06), Color(0.85, 0.14, 0.09), M.LISA)
 			M.t(s, Vector3(lado * ancho * 0.3, yy - 0.38, zz + 0.12), Vector3(lado * ancho * 0.28, yy + 0.01, zz), 0.03, 0.025, OSCURO, 8)
+	var su := float(info.get("sube", 0.0))
 	if int(niv.get("carenado", 0)) > 0:
-		M.b(s, Vector3(0, float(info["radio_base"]) * 0.72, largo * 0.5 + 0.04), Vector3(ancho * 0.92, 0.035, 0.34), Color.WHITE, 0.08, 0.0, 0.06, false, M.CARBONO)
+		M.b(s, Vector3(0, su + float(info["radio_base"]) * 0.72, largo * 0.5 + 0.04), Vector3(ancho * 0.92, 0.035, 0.34), Color.WHITE, 0.08, 0.0, 0.06, false, M.CARBONO)
 		for lado in [-1.0, 1.0]:
-			M.co(s, Vector3(lado * ancho * 0.505, float(info["radio_base"]) * 0.85, 0), Vector3(0.022, 0, 0), Vector3(0, 0.07, 0), Vector3(0, 0, largo * 0.17), Color.WHITE, M.CARBONO)
+			M.co(s, Vector3(lado * ancho * 0.505, su + float(info["radio_base"]) * 0.85, 0), Vector3(0.022, 0, 0), Vector3(0, 0.07, 0), Vector3(0, 0, largo * 0.17), Color.WHITE, M.CARBONO)
 	var av := int(niv.get("antivuelco", 0))
 	if av >= 2 and cfg.get("carroceria", "") != "buggy":
 		# jaula exterior de tubos: arcos delante y detrás unidos por arriba

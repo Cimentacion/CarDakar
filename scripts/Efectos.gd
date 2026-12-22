@@ -245,6 +245,36 @@ static func explosion(grande: bool) -> GPUParticles3D:
 	return p
 
 
+## Chispas de un golpe: rayitas naranjas que salen disparadas y caen
+static func chispas() -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.amount = 26
+	p.lifetime = 0.55
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.local_coords = false
+	p.emitting = false
+	p.visibility_aabb = AABB(Vector3(-8, -4, -8), Vector3(16, 10, 16))
+	var m := ParticleProcessMaterial.new()
+	m.direction = Vector3(0, 0.7, 0)
+	m.spread = 75.0
+	m.initial_velocity_min = 4.0
+	m.initial_velocity_max = 13.0
+	m.gravity = Vector3(0, -14, 0)
+	m.scale_min = 0.5
+	m.scale_max = 1.3
+	m.color_ramp = _rampa(Color(1.0, 0.85, 0.45, 1.0), Color(1.0, 0.25, 0.05, 0.0))
+	p.process_material = m
+	var q := QuadMesh.new()
+	q.size = Vector2(0.09, 0.09)
+	var mt := _mat_billboard(tex_suave())
+	mt.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	q.material = mt
+	p.draw_pass_1 = q
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
+
+
 ## Vapor blanco de las tuberías (Pack Vapor)
 static func vapor(cantidad := 48) -> GPUParticles3D:
 	var p := humo(cantidad)

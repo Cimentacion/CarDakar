@@ -55,6 +55,13 @@ static func rueda(s: RefCounted, c: Vector3, eje: Vector3, r: float, ancho: floa
 				var db := x * cos(b) + y * sin(b)
 				s.cuad(c + n * h * float(q[1]) + da * r * float(q[0]), c + n * h * float(q[1]) + db * r * float(q[0]),
 					c + n * h * float(q[3]) + db * r * float(q[2]), c + n * h * float(q[3]) + da * r * float(q[2]), q[4], M.LISA, n + da * (0.2 if q[4] == GOMA else -0.4))
+		# el aro por dentro: se ve entre los radios
+		for i in lados:
+			var a := TAU * i / lados
+			var b := TAU * (i + 1) / lados
+			var da := (x * cos(a) + y * sin(a)) * r * 0.6
+			var db := (x * cos(b) + y * sin(b)) * r * 0.6
+			s.cuad(c + n * h * 0.62 + da, c + n * h * 0.62 + db, c + db, c + da, CREMA.darkened(0.25), M.LISA, -(da + db))
 		# radios: van del tambor a la llanta cruzándose de dos en dos
 		var nr := 10 if lados > 16 else 8
 		for i in nr:

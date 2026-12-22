@@ -59,7 +59,7 @@ static func ficha(tipo: String) -> Dictionary:
 				"cab": {"zb": 1.05, "zf": 0.3, "zt": -0.75, "zl": -1.3, "y": 1.56, "ci": 0.2, "tum": 0.16, "curva": 0.2, "curva_t": 0.1, "cel_techo": M.LISA, "trasera_chapa": true,
 					"vent": [["p", 0.06], ["c", 0.95], ["p", 0.45]]}}
 		"barchetta":
-			F = {"L": 4.05, "W": 1.72, "r": 0.38, "yb": 0.32, "ejes": [1.3, -1.28], "arco": 0.06, "rf": 0.7, "rr": 0.6, "cf": 0.36, "cr": 0.32,
+			F = {"L": 4.05, "W": 1.72, "r": 0.38, "yb": 0.32, "ejes": [1.3, -1.28], "arco": 0.085, "rf": 0.7, "rr": 0.6, "cf": 0.36, "cr": 0.32,
 				"incl_f": 0.3, "incl_r": 0.16, "bajo": 0.12, "cint": 0.16, "corona": 0.09, "ens": 0.04, "labio": 0.02,
 				"borde": [[2.02, 0.58], [1.7, 0.74], [1.25, 0.86], [0.5, 0.78], [-0.3, 0.76], [-1.2, 0.88], [-1.7, 0.8], [-2.02, 0.66]],
 				"secc": [[2.02, M.LISA], [0.45, M.LISA], [-0.75, M.LISA]], "cel_cola": M.LISA,
@@ -89,9 +89,20 @@ static func ficha(tipo: String) -> Dictionary:
 	return F
 
 
+## La ficha con los pasos de rueda hechos para una rueda de radio rr
+static func ficha_rueda(tipo: String, rr: float) -> Dictionary:
+	var clave := "%s|%.3f" % [tipo, rr]
+	if not _fichas.has(clave):
+		_fichas[clave] = K.adapta(ficha(tipo), rr)
+	return _fichas[clave]
+
+
 ## Monta el coche `tipo` en la malla y devuelve dónde van ruedas, escapes, techo…
-static func monta(s: RefCounted, tipo: String, q: Array, det: bool) -> Dictionary:
-	var F := ficha(tipo)
+static func monta(s: RefCounted, tipo: String, q: Array, det: bool, rr := 0.0) -> Dictionary:
+	var F := ficha(tipo) if rr <= 0.0 else ficha_rueda(tipo, rr)
+	if q.has("puertas"):
+		F = F.duplicate(false)
+		F["_sin_puertas"] = true
 	K.coche(s, F, q, det)
 	var W: float = F["W"]
 	var L: float = F["L"]
@@ -297,8 +308,6 @@ static func monta(s: RefCounted, tipo: String, q: Array, det: bool) -> Dictionar
 						pp.push_back(Vector3(k * (0.6 - v * 0.05), 0.85 + v * 0.2, 0.5 + 0.1 * (1.0 - k * k) - v * 0.12))
 						tt.push_back(M.uv(M.VIDRIO, 0.5 + 0.5 * k, 1.0 - v))
 				s.piel(pp, tt, 5, 2, Color(1, 1, 1), Vector3(0, 0, 1))
-				var pp2 := pp.duplicate()
-				s.piel(pp2, tt, 5, 2, Color(0.8, 0.85, 0.9), Vector3(0, 0, -1))
 			M.b(s, Vector3(0.29, 0.98, -0.98), Vector3(0.36, 0.22, 0.6), Color.WHITE, 0.0, 0.5, 0.06, true)
 			M.t(s, Vector3(0.12, 0.86, -0.74), Vector3(0.14, 1.24, -0.76), 0.022, 0.022, M.C_CROMO, 8)
 			M.t(s, Vector3(0.46, 0.86, -0.74), Vector3(0.44, 1.24, -0.76), 0.022, 0.022, M.C_CROMO, 8)
@@ -421,12 +430,12 @@ static func _helados(s: RefCounted, F: Dictionary, q: Array, det: bool, info: Di
 
 
 ## Dorsal en las puertas y pegatinas de patrocinadores (cambian según el número)
-static func adhesivos(s: RefCounted, tipo: String, num: int) -> void:
+static func adhesivos(s: RefCounted, tipo: String, num: int, q := []) -> void:
 	if not CON_FICHA.has(tipo) or tipo == "funebre":
 		return
 	var F := ficha(tipo)
 	var yb: float = F["yb"]
-	for lado in [1.0, -1.0]:
+	for lado in ([1.0, -1.0] if not q.has("puertas") else []):
 		match tipo:
 			"prototipo":
 				K.pegatina(s, F, lado, 0.12, 0.74, 0.42, 0.42, M.dorsal(num))
@@ -444,7 +453,7 @@ static func adhesivos(s: RefCounted, tipo: String, num: int) -> void:
 				K.pegatina(s, F, lado, z, (yb + y1) * 0.5 - 0.02, 0.36, 0.36, M.dorsal(num))
 				var ze: float = F["ejes"][1]
 				K.pegatina(s, F, lado, ze - float(F["r"]) - 0.02 - 0.1 if tipo == "pickup" else lerpf(z, ze, 0.52), y1 - 0.16, 0.4, 0.1, M.pegatina(num + int(lado)))
-	if F.has("cab") and tipo in ["utilitario", "ranchera", "cajon", "pickup"]:
+	if F.has("cab") and tipo in ["utilitario", "ranchera", "cajon", "pickup"] and not q.has("techo"):
 		# tira de patrocinador arriba del parabrisas y número en el techo
 		var y: float = F["cab"]["y"] + 0.004
 		var zt := (float(F["cab"]["zf"]) + float(F["cab"]["zt"])) * 0.5

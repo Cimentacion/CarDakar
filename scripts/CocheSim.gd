@@ -4,6 +4,7 @@ extends RefCounted
 ## Fuerza = potencia / velocidad, limitada por el agarre; frenan el aire, la rodadura y la arena.
 ## El modelo mira hacia +Z. lat = eje +X local del coche (su izquierda).
 
+const Roturas := preload("res://scripts/Roturas.gd")
 const G := 9.8
 const TAM_RED := 15
 
@@ -109,6 +110,15 @@ var calor_ext := 1.0
 var _caliente_t := 0.0
 var _planas_antes := 0
 
+# piezas arrancadas en esta carrera (la configuración guardada no se toca: cfg pasa a ser una copia)
+var ruedas_fuera: Array = [false, false, false, false]
+var rotas: Array = []
+var cola_rotas: Array = []    # recién rotas: las recoge Carrera para pintarlas ("rueda0"… o el id de la pieza)
+var trastos: Array = []       # los tres trastos que pueden salir volando
+var _vida := {}
+var _cfg_copia := false
+var _rotura_ms := 0
+
 # cacharros de casa (botón CACHARRO)
 var cacharro := ""
 var cach_usos := 0            # usos que quedan (-1 = sin límite)
@@ -145,6 +155,17 @@ var ia_t := 0.0
 var ia_sentido := 1.0
 var ia_nervio := 0.0
 var ia_carril := 0.0
+var golpe_visto := 0.0
+var golpe_dir := Vector3.ZERO      # por dónde le han dado (para las chispas)
+var susp = null               # Suspension.gd de los rivales que se ven de cerca (solo dibujo)
+var cuelga := 0.0             # lo que cuelgan sus ruedas en el aire
+var giro_rueda := 0.0
+var ia_esquiva := 0.0         # radianes que se aparta de los coches de alrededor
+var sale_t := 0.0             # los rivales no arrancan todos a la vez
+# bulto del coche para los choques: una cápsula de radio `radio_c` y medio largo `semi` (la pone Carrera con las medidas del modelo)
+var semi := 1.2
+var trompo := 0.0             # giro de más por un golpe en una esquina (rad/s); no cuenta para volcar
+var radio_c := 0.88
 
 
 func configurar(c: Dictionary) -> void:
@@ -153,6 +174,12 @@ func configurar(c: Dictionary) -> void:
 	combustible = float(st["deposito"])
 	desgaste = float(c.get("desgaste", 0.0))
 	ruedas_dano = [0.0, 0.0, 0.0, 0.0]
+	ruedas_fuera = [false, false, false, false]
+	rotas = []
+	cola_rotas = []
+	_vida = {}
+	_cfg_copia = false
+	trastos = Roturas.trastos(c) if es_jugador else []
 	fuga = 0.0
 	fuga_t = 0.0
 	temp = 0.45
@@ -352,6 +379,86 @@ func danar(fuerza: float, dir := Vector3.ZERO, deposito_k := 1.0) -> void:
 		fuga_t = maxf(fuga_t, randf_range(5.0, 9.0))
 		if antes <= 0.0:
 			avisar("¡FUGA EN EL DEPÓSITO!", 2.0)
+	if es_jugador:
+		_desmontar(fuerza, dir, i)
+
+
+## Un golpe afloja lo que tenga por ese lado; cuando no aguanta más, sale volando
+func _desmontar(fuerza: float, dir: Vector3, i: int) -> void:
+	if fuerza < 0.12 or Time.get_ticks_msec() - _rotura_ms < 700:
+		return
+	if dir != Vector3.ZERO and float(ruedas_dano[i]) >= 1.0 and not ruedas_fuera[i] and not bool(st.get("sin_ruedas", false)) \
+			and planas() < 4 and ruedas_fuera.count(true) < 2 and randf() < 0.15 + fuerza * 0.3:
+		ruedas_fuera[i] = true
+		cola_rotas.append("rueda%d" % i)
+		_rotura_ms = Time.get_ticks_msec()
+		avisar("¡SE TE HA IDO UNA RUEDA!", 2.2)
+		return
+	var zona := "alto"
+	if dir != Vector3.ZERO:
+		var d := dir.dot(adelante())
+		zona = "del" if d > 0.6 else ("tra" if d < -0.6 else "lat")
+	var hay: Array = []
+	var frente: Array = []
+	for id in Roturas.chapa(cfg) + trastos.filter(func(x): return not rotas.has(x)):
+		if Roturas.zonas(id).has(zona):
+			hay.append(id)
+			if zona == "del" and Roturas.DELANTE.has(id):
+				frente.append(id)
+	if not frente.is_empty():
+		hay = frente          # la pala o la defensa se lleva el golpe antes que la chapa
+	if hay.is_empty():
+		return
+	var id2: String = hay[randi() % hay.size()]
+	_vida[id2] = float(_vida.get(id2, 0.0)) + fuerza * randf_range(0.35, 0.8)
+	if float(_vida[id2]) >= Roturas.aguante(id2):
+		perder(id2)
+		avisar(Roturas.texto(id2), 2.0)
+
+
+func perder(id: String) -> void:
+	if rotas.has(id):
+		return
+	if not _cfg_copia:
+		cfg = cfg.duplicate(true)
+		_cfg_copia = true
+	Roturas.quitar(cfg, id)
+	st = Datos.stats(cfg)
+	if cacharro == id:
+		cacharro = ""
+		cach_usos = 0
+	rotas.append(id)
+	cola_rotas.append(id)
+	_rotura_ms = Time.get_ticks_msec()
+
+
+## Lo roto en 12 bits (4 ruedas, 5 de chapa y 3 trastos) para que los demás lo vean
+func bits_rotas() -> int:
+	var b := 0
+	for k in 4:
+		if ruedas_fuera[k]:
+			b |= 1 << k
+	for k in Roturas.CHAPA.size():
+		if rotas.has(Roturas.CHAPA[k]):
+			b |= 16 << k
+	for k in trastos.size():
+		if rotas.has(trastos[k]):
+			b |= 512 << k
+	return b
+
+
+func poner_bits_rotas(b: int) -> void:
+	for k in 4:
+		var f := (b & (1 << k)) != 0
+		if f and not ruedas_fuera[k]:
+			cola_rotas.append("rueda%d" % k)
+		ruedas_fuera[k] = f
+	for k in Roturas.CHAPA.size():
+		if (b & (16 << k)) != 0:
+			perder(Roturas.CHAPA[k])
+	for k in trastos.size():
+		if (b & (512 << k)) != 0:
+			perder(trastos[k])
 
 
 func _temperatura(dt: float) -> void:
@@ -499,10 +606,11 @@ func _ruedas(dt: float, rug: float) -> void:
 			# el repuesto va a la rueda más rota; si ninguna está tocada, renueva el desgaste como antes
 			var peor := 0
 			for k in 4:
-				if float(ruedas_dano[k]) > float(ruedas_dano[peor]):
+				if float(ruedas_dano[k]) + (1.0 if ruedas_fuera[k] else 0.0) > float(ruedas_dano[peor]) + (1.0 if ruedas_fuera[peor] else 0.0):
 					peor = k
 			if float(ruedas_dano[peor]) > 0.35:
 				ruedas_dano[peor] = 0.0
+				ruedas_fuera[peor] = false
 				avisar("¡Rueda cambiada!", 1.0)
 			else:
 				desgaste = 0.0
@@ -743,7 +851,8 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	yaw_rate = lerpf(yaw_rate, objetivo, minf(1.0, float(st["giro_resp"]) * dt))
 	if cambiando_t > 0.0:
 		yaw_rate = 0.0
-	yaw += yaw_rate * dt
+	yaw += (yaw_rate + trompo) * dt
+	trompo *= exp(-3.5 * dt)
 	fwd = adelante()
 	lat = izquierda()
 
@@ -946,6 +1055,7 @@ func _chocar_pared(t: Terreno, x: float, z: float) -> void:
 			v /= 0.85
 		elif imp > 9.0:
 			golpe = maxf(golpe, clampf(imp / 20.0, 0.3, 1.0))
+			golpe_dir = Vector3(-n.x, 0.0, -n.y)
 			danar((imp - 9.0) * 0.08, Vector3(-n.x, 0.0, -n.y), 0.25)
 			if aviso_t <= 0.0:
 				avisar("¡PARED!", 0.7)
@@ -972,6 +1082,8 @@ func volcar() -> void:
 		lanzar(Vector3(0, 11.0, 0), Vector3.ZERO, "¡ASIENTO EYECTABLE!")
 		return
 	volcado_t = 2.8 * float(st.get("vuelco_k", 1.0))
+	if es_jugador and not remoto:
+		_desmontar(randf_range(0.8, 1.6) * float(st.get("blindaje", 1.0)), Vector3.ZERO, 0)
 	vueltas_dadas += 1
 	en_suelo = true
 	vel *= 0.4
@@ -1140,6 +1252,8 @@ func empaquetar(a: PackedFloat32Array) -> void:
 	for k in 4:
 		if estado_rueda(k) >= 1.0:
 			flags |= 256 << k
+	if es_jugador:
+		flags |= bits_rotas() << 12
 	a.append_array([pos.x, pos.y, pos.z, vel.x, vel.y, vel.z, q.x, q.y, q.z, q.w, rpm, float(flags), giro, hundido, combustible])
 
 
@@ -1159,6 +1273,8 @@ func desempaquetar(a: PackedFloat32Array, i: int) -> void:
 	fuga = 0.2 if (f & 128) != 0 else 0.0
 	for k in 4:
 		ruedas_dano[k] = 1.0 if (f & (256 << k)) != 0 else 0.0
+	if es_jugador:
+		poner_bits_rotas(f >> 12)
 	giro = a[i + 12]
 	hundido = a[i + 13]
 	combustible = a[i + 14]

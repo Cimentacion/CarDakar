@@ -130,7 +130,6 @@ static func _pieza(s: RefCounted, id: String, cfg: Dictionary, info: Dictionary)
 						tt.push_back(M.uv(M.LONA, u, 1.0 - j))
 				var col := BLANCO if k % 2 == 0 else ROJO
 				s.piel(pp, tt, 4, 2, col, Vector3(1, 0, 0))
-				s.piel(pp, tt, 4, 2, col * 0.85, Vector3(-1, 0, 0))
 			M.b(s, Vector3(0.01, te + 3.15, 0.05), Vector3(0.015, 0.16, 0.36), ROJO)
 		"altavoces":
 			for x in [-0.42, 0.42]:
@@ -386,7 +385,6 @@ static func _delante(s: RefCounted, id: String, info: Dictionary, base: float, c
 					pp.push_back(Vector3(x, base + 0.3 + sin(a) * 0.55, z - cos(a) * 0.36 + 0.34))
 					tt.push_back(M.uv(M.PANEL, 0.0 if x < 0.0 else 1.0, 1.0 - j / 4.0))
 			s.piel(pp, tt, 2, 5, AMARILLO, Vector3(0, 0, 1))
-			s.piel(pp, tt, 2, 5, AMARILLO * 0.7, Vector3(0, 0, -1))
 			for lado in [-1.0, 1.0]:
 				M.co(s, Vector3(lado * w, base + 0.28, z + 0.1), Vector3(0.025, 0, 0), Vector3(0, 0.5, 0), Vector3(0, 0, 0.24), AMARILLO * 0.85)
 				M.t(s, Vector3(lado * A * 0.3, base + 0.1, h - 0.1), Vector3(lado * A * 0.3, base + 0.15, z), 0.07, 0.07, NEGRO, 8)
@@ -490,7 +488,7 @@ static func _alas(s: RefCounted, id: String, info: Dictionary, base: float) -> v
 				tt.push_back(M.uv(M.PANEL, float(f), i / 5.0))
 		var col := alu if id != "alas" else Color(0.93, 0.9, 0.82)
 		var b0: int = s.v.size()
-		s.piel(pp, tt, 6, 2, col, Vector3(0, 1, 0))
+		s.piel(pp, tt, 6, 2, col, Vector3(0, 0, -1))      # (el punto del medio es el borde de atrás)
 		for k in range(b0, s.v.size()):      # la panza mira abajo y el lomo arriba
 			var i := (k - b0) % 6
 			s.n[k] = Vector3(0, 1, 0.3 if i <= 1 else -0.12).normalized() if i in [1, 2] else (Vector3(0, 0.2, 1) if i in [0, 5] else (Vector3(0, 0.3, -1) if i == 3 else Vector3.DOWN)).normalized()

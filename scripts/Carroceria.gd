@@ -49,7 +49,8 @@ static func _pos(F: Dictionary, z: float, y: float) -> Vector3:
 	var ens: float = F.get("ens", 0.0)
 	if ens > 0.0:
 		for ze in F["ejes"]:
-			var d := Vector2(z - float(ze), y - float(F["r"])).length() - _radio_arco(F)
+			var rh := _alto_arco(F)
+			var d := Vector2((z - float(ze)) * rh / _radio_arco(F), y - float(F["r"])).length() - rh
 			var e := clampf(1.0 - maxf(0.0, d) / 0.28, 0.0, 1.0)
 			x += ens * e * e * (3.0 - 2.0 * e)
 	var df: float = F["L"] * 0.5 - z
@@ -61,8 +62,58 @@ static func _pos(F: Dictionary, z: float, y: float) -> Vector3:
 	return Vector3(x, y, zz)
 
 
+## Medio largo del paso de rueda (el alto va aparte, en _alto_arco: con ruedas grandes es una elipse)
 static func _radio_arco(F: Dictionary) -> float:
+	return float(F.get("arco_z", float(F["r"]) + float(F.get("arco", 0.09))))
+
+
+static func _alto_arco(F: Dictionary) -> float:
 	return float(F["r"]) + float(F.get("arco", 0.09))
+
+
+## Copia la ficha con los pasos de rueda a la medida de una rueda de radio rr y dice en "_sube" cuánto hay que
+## levantar la carrocería para que la rueda quepa entera (antes las ruedas grandes atravesaban la chapa).
+static func adapta(F: Dictionary, rr: float) -> Dictionary:
+	var G := F.duplicate(false)
+	var r: float = F["r"]
+	var d := rr - r
+	G["_sube"] = maxf(0.0, d)
+	if d < 0.005:
+		return G
+	var gap := maxf(0.075, float(F.get("arco", 0.09)))
+	var h: float = float(F["L"]) * 0.5
+	var ej: Array = F["ejes"]
+	var rz_max := 9.0
+	for z in ej:
+		rz_max = minf(rz_max, h - absf(z) - 0.05)
+		for z2 in ej:
+			if z2 != z:
+				rz_max = minf(rz_max, absf(float(z2) - float(z)) * 0.5 - 0.02)
+	var sub := d
+	while true:
+		var cy := rr - sub               # centro de la rueda visto desde la carrocería
+		var ry := cy + rr + gap - r      # alto que necesita el arco
+		var tope := 9.0
+		var rz := 0.0
+		for i in 13:
+			var y := lerpf(float(F["yb"]), cy + rr * 0.985, i / 12.0)
+			var f := sqrt(maxf(0.02, 1.0 - pow(clampf((y - r) / ry, 0.0, 1.0), 2.0)))
+			if y > r:
+				rz = maxf(rz, sqrt(maxf(0.0, rr * rr - (y - cy) * (y - cy))) / f + 0.03)
+			else:
+				rz = maxf(rz, sqrt(maxf(0.0, rr * rr - (y - cy) * (y - cy))) + 0.045)
+		var rz2 := minf(rz, rz_max)
+		for z in ej:
+			for i in range(-6, 7):
+				var u := i / 6.5
+				tope = minf(tope, (_interp(F["borde"], float(z) + u * rz2) - 0.07 - r) / sqrt(1.0 - u * u))
+		if (ry <= tope and rz <= rz_max + 0.005) or sub > d * 2.0 + 0.35:
+			G["arco"] = minf(ry, tope) - r
+			G["arco_z"] = rz2
+			G["_sube"] = sub
+			return G
+		sub += 0.02
+	return G
 
 
 ## Altura del borde de abajo del costado en z (sube por encima de la rueda)
@@ -72,7 +123,7 @@ static func _bajo(F: Dictionary, z: float) -> float:
 	for ze in F["ejes"]:
 		var d := absf(z - float(ze))
 		if d < R:
-			y = maxf(y, float(F["r"]) + sqrt(R * R - d * d))
+			y = maxf(y, float(F["r"]) + _alto_arco(F) * sqrt(1.0 - (d / R) * (d / R)))
 	return minf(y, _interp(F["borde"], z) - 0.05)
 
 
@@ -86,7 +137,7 @@ static func _estaciones(F: Dictionary, det: bool) -> Array:
 		zs.append(h - rf * (1.0 - sin(deg_to_rad(a))))
 		zs.append(-h + rr * (1.0 - sin(deg_to_rad(a))))
 	var R := _radio_arco(F)
-	var a0 := asin(clampf((float(F["yb"]) - float(F["r"])) / R, -0.6, 0.95))
+	var a0 := asin(clampf((float(F["yb"]) - float(F["r"])) / _alto_arco(F), -0.6, 0.95))
 	var np := 8 if det else 4
 	for ze in F["ejes"]:
 		for i in np + 1:
@@ -138,14 +189,29 @@ static func coche(s: RefCounted, F: Dictionary, q: Array, det: bool) -> void:
 	M.co(s, Vector3(0, yb + 0.12, (f0 + f1) * 0.5), Vector3(W * 0.5 - float(F.get("hueco", 0.36)), 0, 0), Vector3(0, 0.1, 0), Vector3(0, 0, (f0 - f1) * 0.5), NEGRO, M.PLASTICO)
 
 
-static func _costados(s: RefCounted, F: Dictionary, zs: Array, det: bool) -> void:
+## solo: "" = todo · "puertas" = nada más que las puertas (para cuando salen volando); un_lado: 0 los dos
+static func _costados(s: RefCounted, F: Dictionary, zs: Array, det: bool, solo := "", un_lado := 0.0) -> void:
+	var sin_p: bool = F.get("_sin_puertas", false)
 	var filas: Array = FILAS if det else FILAS_L
 	var secc: Array = F["secc"]
 	var yb: float = F["yb"]
-	for lado in [1.0, -1.0]:
+	for lado in ([1.0, -1.0] if un_lado == 0.0 else [un_lado]):
 		for k in secc.size():
+			var es_p: bool = secc[k][1] == M.PUERTA
+			if (solo == "puertas") != es_p and (solo == "puertas" or sin_p):
+				continue
 			var z0: float = secc[k][0]
 			var z1: float = secc[k + 1][0] if k + 1 < secc.size() else -F["L"] * 0.5
+			if es_p and sin_p and solo == "":
+				# sin puerta: queda el estribo y el marco negro alrededor del hueco
+				for zz in [z0, z1]:
+					var pa := _pos(F, zz, yb + 0.02)
+					var pb := _pos(F, zz, _interp(F["borde"], zz) - 0.01)
+					var dz: float = -0.03 if zz == z0 else 0.03
+					s.cuad(Vector3(pa.x * lado, pa.y, pa.z), Vector3(pb.x * lado, pb.y, pb.z), Vector3((pb.x - 0.12) * lado, pb.y, pb.z + dz), Vector3((pa.x - 0.12) * lado, pa.y, pa.z + dz), NEGRO, M.PLASTICO, Vector3(lado, 0, 0))
+				var pe := _pos(F, (z0 + z1) * 0.5, yb)
+				M.co(s, Vector3((pe.x - 0.07) * lado, yb + 0.07, (z0 + z1) * 0.5), Vector3(0.07, 0, 0), Vector3(0, 0.07, 0), Vector3(0, 0, (z0 - z1) * 0.5), M.PINTA, M.LISA)
+				continue
 			var usa: Array = zs.filter(func(z): return z <= z0 + 0.013 and z >= z1 - 0.013)
 			var nu := usa.size()
 			if nu < 2:
@@ -175,7 +241,8 @@ static func _costados(s: RefCounted, F: Dictionary, zs: Array, det: bool) -> voi
 static func _arcos(s: RefCounted, F: Dictionary, det: bool) -> void:
 	var R := _radio_arco(F)
 	var r: float = F["r"]
-	var a0 := asin(clampf((float(F["yb"]) - r) / R, -0.6, 0.95))
+	var ry := _alto_arco(F)
+	var a0 := asin(clampf((float(F["yb"]) - r) / ry, -0.6, 0.95))
 	var np := 8 if det else 4
 	var hueco: float = F.get("hueco", 0.36)
 	var labio: float = F.get("labio", 0.035)
@@ -187,7 +254,7 @@ static func _arcos(s: RefCounted, F: Dictionary, det: bool) -> void:
 			for i in np + 1:
 				var a := lerpf(a0, PI - a0, float(i) / np)
 				var z := float(ze) + R * cos(a)
-				var y := maxf(float(F["yb"]), r + R * sin(a))
+				var y := maxf(float(F["yb"]), r + ry * sin(a))
 				y = minf(y, _interp(F["borde"], z) - 0.05)
 				var P := _pos(F, z, y)
 				fuera.push_back(Vector3(P.x * lado, y, P.z))
@@ -294,7 +361,7 @@ static func _tapas_arriba(s: RefCounted, F: Dictionary, zs: Array, q: Array, det
 		# menos cortes a lo largo: con las puntas y tres o cuatro por medio basta
 		var pocas: Array = []
 		for z in usa:
-			if pocas.is_empty() or float(pocas[-1]) - z > (0.09 if det else 0.5) or z == usa[-1]:
+			if pocas.is_empty() or float(pocas[-1]) - z > (0.09 if det else (0.5 if h - absf(z) > 0.4 else 0.06)) or z == usa[-1]:
 				pocas.append(z)
 		var hueco: float = tr[3]
 		for lado in ([0.0] if hueco <= 0.0 else [-1.0, 1.0]):
@@ -346,7 +413,7 @@ static func _cabina(s: RefCounted, F: Dictionary, q: Array, det: bool) -> void:
 			var u0 := acc / total
 			acc += float(w[1])
 			var u1 := acc / total
-			if w[0] == "c" and sin_cristal:
+			if w[0] == "c" and (sin_cristal or _en_puerta(F, lerpf(zb, zl, (u0 + u1) * 0.5))):
 				continue
 			var cris: bool = w[0] == "c" or w[0] == "k"
 			var v0 := 0.0
@@ -441,8 +508,19 @@ static func _cabina(s: RefCounted, F: Dictionary, q: Array, det: bool) -> void:
 		for j in zz3.size():
 			for e in [0, ks3.size() - 1]:
 				s.n[base + j * ks3.size() + e] = (s.n[base + j * ks3.size() + e] + Vector3(signf(ks3[e]), 0, 0)).normalized()
-	if sin_techo or sin_cristal:
+	if sin_techo or sin_cristal or F.get("_sin_puertas", false):
 		_interior(s, F, q)
+
+
+## ¿Esta ventanilla va en una puerta que ya no está?
+static func _en_puerta(F: Dictionary, z: float) -> bool:
+	if not F.get("_sin_puertas", false):
+		return false
+	var secc: Array = F["secc"]
+	for k in secc.size():
+		if secc[k][1] == M.PUERTA and z < float(secc[k][0]) + 0.1 and z > (float(secc[k + 1][0]) if k + 1 < secc.size() else -9.0):
+			return true
+	return false
 
 
 static func _abomba_techo(k: float) -> float:
@@ -566,6 +644,8 @@ static func pegatina(s: RefCounted, F: Dictionary, lado: float, z: float, y: flo
 
 
 static func retrovisores(s: RefCounted, F: Dictionary, z: float, y: float, col := NEGRO) -> void:
+	if F.get("_sin_puertas", false):
+		return
 	var P := _pos(F, z, _interp(F["borde"], z))
 	for lado in [1.0, -1.0]:
 		M.b(s, Vector3(lado * (P.x + 0.1), y, z), Vector3(0.17, 0.12, 0.09), col, 0.02, 0.0, 0.02, col.a < 0.5)
