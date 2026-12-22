@@ -628,7 +628,7 @@ func _trozo(k: Vector2i, lod: int) -> Node3D:
 
 func _props(raiz: Node3D, k: Vector2i, x0: float, z0: float) -> void:
 	if _malla_roca == null:
-		_malla_roca = _hacer_roca(mapa.get("roca", Color(0.52, 0.42, 0.33)))
+		_malla_roca = _hacer_roca((mapa.get("cara", Color(0.6, 0.42, 0.25)) as Color).lerp(Color(0.5, 0.44, 0.38), 0.45))
 		_malla_mata = _hacer_mata()
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(Vector3i(k.x, k.y, semilla))
@@ -819,7 +819,7 @@ static func _hacer_mata() -> ArrayMesh:
 	var c := PackedColorArray()
 	var r := RandomNumberGenerator.new()
 	r.seed = 12
-	for k in 34:
+	for k in 24:
 		var a := r.randf() * TAU
 		var e := r.randf_range(0.25, 1.25)
 		var d := Vector3(cos(a) * sin(e), cos(e), sin(a) * sin(e))
@@ -859,9 +859,9 @@ static func _malla_cactus() -> ArrayMesh:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var c := PackedColorArray()
-	_columna(v, n, c, [Vector3(0, -0.2, 0), Vector3(0, 1.4, 0), Vector3(0.03, 2.9, 0), Vector3(0.05, 3.75, 0)], 0.3, 14)
-	_columna(v, n, c, [Vector3(0.18, 1.35, 0), Vector3(0.72, 1.5, 0.05), Vector3(0.86, 1.95, 0.05), Vector3(0.87, 2.75, 0.05)], 0.19, 10)
-	_columna(v, n, c, [Vector3(-0.18, 1.8, 0), Vector3(-0.6, 1.95, -0.08), Vector3(-0.72, 2.3, -0.08), Vector3(-0.72, 3.15, -0.08)], 0.17, 10)
+	_columna(v, n, c, [Vector3(0, -0.2, 0), Vector3(0, 1.4, 0), Vector3(0.03, 2.9, 0), Vector3(0.05, 3.75, 0)], 0.3, 10)
+	_columna(v, n, c, [Vector3(0.18, 1.35, 0), Vector3(0.72, 1.5, 0.05), Vector3(0.86, 1.95, 0.05), Vector3(0.87, 2.75, 0.05)], 0.19, 6)
+	_columna(v, n, c, [Vector3(-0.18, 1.8, 0), Vector3(-0.6, 1.95, -0.08), Vector3(-0.72, 2.3, -0.08), Vector3(-0.72, 3.15, -0.08)], 0.17, 6)
 	var m := Ambiente._junta(v, n, c)
 	m.surface_set_material(0, _mat_color(false))
 	return m

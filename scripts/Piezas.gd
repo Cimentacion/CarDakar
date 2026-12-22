@@ -57,12 +57,16 @@ static func _pieza(s: RefCounted, id: String, cfg: Dictionary, info: Dictionary)
 			M.b(s, Vector3(0, yb, zt - 0.02), Vector3(0.3, 0.12, 0.1), HIERRO)
 			M.b(s, Vector3(0, yb - 0.12, zt - 0.3), Vector3(0.05, 0.12, 0.02), Color(1.0, 0.8, 0.1))
 		"paracaidas_techo":
-			# tres sacos detrás del techo
+			# tres sacos detrás del techo (en la moto, sobre la cola)
+			if str(cfg.get("carroceria", "")) == "avispon":
+				te = 1.3
 			for x in [-0.36, 0.0, 0.36]:
 				M.t(s, Vector3(x * A * 0.55, te + 0.03, -L * 0.16 - 0.26), Vector3(x * A * 0.55, te + 0.03, -L * 0.16 + 0.14), 0.13, 0.13, Color(0.86, 0.42, 0.06), 10, M.CUERO, M.CUERO)
 			M.b(s, Vector3(0, te - 0.03, -L * 0.16 - 0.06), Vector3(A * 0.62, 0.05, 0.12), HIERRO)
 		"estela_luz":
-			# dos emisores con su rejilla encendida
+			# dos emisores con su rejilla encendida (la moto ya trae los suyos)
+			if str(cfg.get("carroceria", "")) == "avispon":
+				return
 			for x in [-A * 0.26, A * 0.26]:
 				M.t(s, Vector3(x, base + 0.12, zt - 0.16), Vector3(x, base + 0.12, zt + 0.06), 0.11, 0.13, NEGRO, 12)
 				M.t(s, Vector3(x, base + 0.12, zt - 0.17), Vector3(x, base + 0.12, zt - 0.155), 0.08, 0.08, Color(0.35, 0.95, 1.0, 0.75), 12, M.LISA, M.LISA)

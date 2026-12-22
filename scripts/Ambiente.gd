@@ -35,7 +35,7 @@ func preparar(t: Terreno, c: Clima, n_cam: int, baja: bool) -> void:
 	_mat_h = _shader(SH_HIERBA)
 	_mat_p = _shader(SH_HIERBA)
 	_mat_p.set_shader_parameter("mueve", 0.0)
-	var seca: Color = (t.mapa.get("hierba", Color(0.72, 0.6, 0.33)) as Color)
+	var seca: Color = (t.mapa.get("hierba", Color(0.6, 0.5, 0.31)) as Color)
 	_mat_h.set_shader_parameter("tinte", seca)
 	_mat_p.set_shader_parameter("tinte", (t.mapa.get("erg", Color(0.7, 0.5, 0.33)) as Color).lerp(Color(0.5, 0.42, 0.36), 0.55))
 	for i in n_cam:
@@ -115,11 +115,11 @@ func _malla_hierba() -> ArrayMesh:
 	var c := PackedColorArray()
 	var r := RandomNumberGenerator.new()
 	r.seed = 5
-	var hojas := 9 if _baja else 15
+	var hojas := 11 if _baja else 20
 	for k in hojas:
 		var a := TAU * k / hojas + r.randf() * 0.5
 		var d := Vector3(cos(a), 0, sin(a))
-		var l := Vector3(-d.z, 0, d.x) * r.randf_range(0.022, 0.04)
+		var l := Vector3(-d.z, 0, d.x) * r.randf_range(0.014, 0.027)
 		var alto := r.randf_range(0.32, 0.72)
 		var ab := r.randf_range(0.16, 0.5)
 		var p0 := d * 0.05
@@ -127,7 +127,7 @@ func _malla_hierba() -> ArrayMesh:
 		var p2 := d * (0.05 + ab) + Vector3(0, alto * r.randf_range(0.75, 1.0), 0)
 		var c0 := Color(0.5, 0.46, 0.4)
 		var c1 := Color(0.95, 0.93, 0.85)
-		var c2 := Color(1.25, 1.18, 1.0)
+		var c2 := Color(1.1, 1.06, 0.95)
 		for q in [[p0 - l, c0], [p0 + l, c0], [p1 + l * 0.8, c1], [p0 - l, c0], [p1 + l * 0.8, c1], [p1 - l * 0.8, c1], [p1 - l * 0.8, c1], [p1 + l * 0.8, c1], [p2, c2]]:
 			v.push_back(q[0])
 			c.push_back(q[1])
@@ -227,7 +227,7 @@ func _plantar(e: Dictionary, x: int, z: int) -> void:
 			if absf(terreno.ruta.proyectar(px, pz).y) < 4.6 or absf(terreno.altura(px + 1.0, pz) - y) > 0.8:
 				hierba = false
 				piedras = false
-	var t := (0.65 + 0.85 * d)
+	var t := (0.5 + 0.6 * d)
 	var ba := Basis(Vector3.UP, c * 40.0)
 	(e["mm"] as MultiMesh).set_instance_transform(k, Transform3D(ba.scaled(Vector3(t, t, t)), Vector3(px, y - 0.03, pz)) if hierba else nada)
 	(e["mm2"] as MultiMesh).set_instance_transform(k, Transform3D(ba.scaled(Vector3(t, t, t)), Vector3(px, y, pz)) if piedras else nada)
@@ -530,7 +530,7 @@ func velocidad(i: int, v: float, extra: float, dt: float) -> void:
 	if i >= _rayas.size():
 		return
 	var e: Array = _rayas[i]
-	var f := smoothstep(24.0, 72.0, v) * 0.5 + extra * 0.3
+	var f := smoothstep(24.0, 72.0, v) * 0.75 + extra * 0.3
 	(e[0] as Node3D).visible = f > 0.02
 	e[2] = fmod(float(e[2]) + v * dt * 1.25, 46000.0)
 	if f > 0.02:

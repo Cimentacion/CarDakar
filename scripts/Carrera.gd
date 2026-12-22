@@ -227,7 +227,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 		for c: CocheSim in jugadores_coches:
 			if not c.remoto:
 				n_cam += 1
-		ambiente.preparar(terreno, clima, maxi(1, n_cam), Datos.graficos_bajos or OS.has_feature("mobile"))
+		ambiente.preparar(terreno, clima, maxi(1, n_cam), Datos.graficos_bajos or OS.has_feature("mobile") or OS.get_environment("PYC_MOVIL") != "")
 	for i in 14:
 		var h := Efectos.humo(28)
 		h.emitting = false
@@ -692,6 +692,7 @@ var _log_tramo := OS.get_environment("PYC_TRAMO") != ""   # TODO-TESTEO
 var _test_recto := OS.get_environment("PYC_ATROPELLO") != ""   # TODO-TESTEO
 var _test_usa := OS.get_environment("PYC_USA").split(",", false)   # TODO-TESTEO: segundos en los que el bot pulsa CACHARRO
 var _test_altos := OS.get_environment("PYC_ALTOS") != ""   # TODO-TESTEO
+var _test_vel := float(OS.get_environment("PYC_VEL")) if OS.get_environment("PYC_VEL") != "" else 0.0   # TODO-TESTEO
 var _test_para := float(OS.get_environment("PYC_PARA")) if OS.get_environment("PYC_PARA") != "" else 0.0   # TODO-TESTEO
 var _test_gancho := OS.get_environment("PYC_GANCHO") != ""   # TODO-TESTEO
 var _test_rompe := OS.get_environment("PYC_ROMPE").split(",", false)
@@ -793,6 +794,10 @@ func _physics_process(dt: float) -> void:
 			_ia_decidir(c, dt)
 			c.disparar = c.arma != ""
 			_ia_cacharro(c, dt * 4.0)
+			if _test_vel > 0.0 and tiempo > 5.0:   # TODO-TESTEO: va a esa velocidad (m/s)
+				var fv := c.adelante()
+				c.vel.x = fv.x * _test_vel
+				c.vel.z = fv.z * _test_vel
 			if _test_para > 0.0 and absf(tiempo - _test_para) < dt * 0.6:
 				c.vel = c.adelante() * 50.0 + Vector3(0, 9.0 if int(c.st["para"]) == 2 else 0.0, 0)
 				if int(c.st["para"]) == 2:
@@ -1243,6 +1248,8 @@ func _choques() -> void:
 func _choques_remolques() -> void:
 	for c: CocheSim in coches:
 		if c.rem == null or not c.rem._listo or c.volcado_t > 0.0:
+			continue
+		if not c.es_jugador and not _cerca_camara(c.pos, 55.0):
 			continue
 		var m: Remolque = c.rem
 		var semi := float(m.t["largo"]) * 0.5 - float(m.t["ancho"]) * 0.5
@@ -1853,7 +1860,7 @@ func _process_real(dt: float) -> void:
 			ds2.sort()
 			if not ds2.is_empty():
 				dsil = maxf(dsil, ds2[mini(_max_silueta if _focos_cam.size() <= 2 else 5, ds2.size()) - 1])
-		dsil = minf(dsil, 40.0 * 40.0)
+		dsil = minf(dsil, 26.0 * 26.0)
 	var dreal := 41.0 * 41.0 if _somb_real else 0.0
 	var dp := 130.0 * 130.0
 	var n_pun := 0
@@ -2318,7 +2325,7 @@ func _crecer(mm: MultiMesh, n: int) -> void:
 
 
 var _n_sil := {}
-var _max_silueta := 6 if Datos.graficos_bajos else 9      # rivales con sombra exacta (los más cercanos a cada cámara)
+var _max_silueta := 3 if Datos.graficos_bajos else 5      # rivales con sombra exacta (los más cercanos a cada cámara)
 var _somb_real := false
 
 

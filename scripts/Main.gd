@@ -690,8 +690,8 @@ func _entrar_garaje() -> void:
 		var fo := OS.get_environment("PYC_OFERTA").split(",")
 		for k in fo.size():
 			var qo := fo[k].split(":")
-			var fd: Dictionary = Datos.carroceria(qo[1]) if qo[0] == "carroceria" else Datos.ruedas(qo[1])
-			Datos.chatarra[k] = {"tipo": qo[0], "ref": qo[1], "nombre": fd["nombre"], "precio": int(fd["precio"]), "id": "p%d" % k, "vendido": ""}
+			var fd: Dictionary = Datos.carroceria(qo[1]) if qo[0] == "carroceria" else (Datos.ruedas(qo[1]) if qo[0] == "ruedas" else Datos.nivel_def(qo[1]))
+			Datos.chatarra[k] = {"tipo": qo[0], "ref": qo[1], "nombre": fd["nombre"], "precio": int(fd.get("precio", fd.get("base", 0))), "id": "p%d" % k, "vendido": ""}
 	var ps := OS.get_environment("PYC_SECCION")   # TODO-TESTEO
 	if ps != "":
 		for v in vistas:
@@ -1624,6 +1624,8 @@ func _camaras(dt: float) -> void:
 			v["cam_pos"] = deseada
 			v["nueva"] = false
 		var cp2: Vector3 = v["cam_pos"]
+		# va con el coche: antes, a 270 km/h, se quedaba 20 m atrás y el coche se veía enano
+		cp2 += Vector3(c.vel.x, 0, c.vel.z) * dt * lerpf(0.5, 0.94, smoothstep(6.0, 40.0, vk))
 		cp2 = cp2.lerp(deseada, 1.0 - exp(-4.0 * dt))
 		var suelo := carrera.terreno.altura(cp2.x, cp2.z) + 1.4
 		cp2.y = maxf(cp2.y, suelo)

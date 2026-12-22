@@ -272,12 +272,13 @@ static func _arco(s: RefCounted, r: RandomNumberGenerator) -> void:
 			if i == m:
 				q = pp[pp.size() - m]
 			pp.push_back(q)
-			tt.push_back(M.uv(M.LISA, 0.5, 0.5))
-	s.piel(pp, tt, m + 1, n, ARENISCA, Vector3(0, 0, 1))
+			tt.push_back(M.uv(M.CARTON, 0.5, 0.5))
+	var am := TAU * float((m + 1) / 2) / m
+	s.piel(pp, tt, m + 1, n, ARENISCA, Vector3(0, cos(am), sin(am)))
 	# color a capas según la altura
 	for i in s.v.size():
 		var k := 0.8 + 0.22 * (0.5 + 0.5 * sin(s.v[i].y * 2.6 + sin(s.v[i].x) * 0.7)) + 0.06 * sin(s.v[i].y * 7.0)
 		s.c[i] = Color(ARENISCA.r * k, ARENISCA.g * k * 0.96, ARENISCA.b * k * 0.9)
 	for k in 8:
 		var l := 1.0 if k % 2 == 0 else -1.0
-		M.bola(s, Vector3(l * r.randf_range(5.0, 9.5), 0.2, r.randf_range(-3.5, 3.5)), Vector3(r.randf_range(0.5, 1.4), r.randf_range(0.4, 0.9), r.randf_range(0.5, 1.2)), M._tono(ARENISCA, r.randf_range(0.7, 0.95)), 7, M.LISA)
+		M.bola(s, Vector3(l * r.randf_range(5.0, 9.5), 0.2, r.randf_range(-3.5, 3.5)), Vector3(r.randf_range(0.5, 1.4), r.randf_range(0.4, 0.9), r.randf_range(0.5, 1.2)), M._tono(ARENISCA, r.randf_range(0.6, 0.85)), 7, M.CARTON)

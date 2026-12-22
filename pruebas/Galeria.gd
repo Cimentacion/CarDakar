@@ -77,6 +77,23 @@ func _hacer_fotos() -> void:
 		var ej: Array = ejemplos[i]
 		if actual:
 			actual.queue_free()
+		if str(ej[1]).begins_with("hito_"):
+			# cosas grandes del desierto: "hito_avion"
+			var idh := str(ej[1]).substr(5)
+			var mh := MeshInstance3D.new()
+			mh.mesh = preload("res://scripts/Hitos.gd").malla(idh)
+			mh.material_override = ModeloCoche.material_rueda()
+			actual = Node3D.new()
+			actual.add_child(mh)
+			add_child(actual)
+			printerr("MALLA %s %d triángulos" % [idh, mh.mesh.get_faces().size() / 3])
+			var dh := 24.0 if idh != "radiofaro" else 32.0
+			cam.position = Vector3(-dh * 0.55, dh * 0.3, dh * 0.7) * cerca
+			cam.look_at(Vector3(0, 2.0 if idh != "radiofaro" else 7.0, 0))
+			for f in 4:
+				await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/%02d.png" % [salida, i])
+			continue
 		var cfg := Datos.coche_nuevo(ej[1])
 		cfg["c1"] = COLS[i % COLS.size()].to_html(false) if OS.get_environment("PYC_COL") == "" else OS.get_environment("PYC_COL")
 		cfg["ruedas"] = ej[2]
