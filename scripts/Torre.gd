@@ -92,8 +92,8 @@ static func bajo_techo(z: float, x: float) -> bool:
 
 ## Color de la luz que da en los coches en cada parte de la torre
 static func luz(z: float) -> Color:
-	var cs := [[Z_CARA, Color(0.85, 0.87, 0.92)], [255.0, Color(0.72, 0.70, 0.72)], [310.0, Color(1.0, 0.94, 0.84)], [366.0, Color(0.74, 0.74, 0.78)],
-		[400.0, Color(0.95, 0.94, 0.92)], [452.0, Color(1.15, 1.1, 1.0)], [505.0, Color(0.95, 0.94, 0.92)], [538.0, Color(0.72, 0.72, 0.76)], [590.0, Color(1.0, 0.95, 0.86)], [Z_BOCA, Color(0.95, 0.96, 1.0)]]
+	var cs := [[Z_CARA, Color(0.98, 0.97, 0.96)], [252.0, Color(0.74, 0.75, 0.82)], [284.0, Color(0.74, 0.74, 0.77)], [302.0, Color(1.04, 1.0, 0.93)], [328.0, Color(1.04, 1.0, 0.93)], [346.0, Color(0.76, 0.74, 0.74)],
+		[400.0, Color(0.84, 0.82, 0.80)], [424.0, Color(1.08, 1.03, 0.94)], [500.0, Color(1.16, 1.10, 1.0)], [544.0, Color(0.98, 0.95, 0.89)], [592.0, Color(1.17, 1.11, 1.0)], [Z_BOCA, Color(1.06, 1.03, 0.97)]]
 	for i in range(1, cs.size()):
 		if z < float(cs[i][0]):
 			return (cs[i - 1][1] as Color).lerp(cs[i][1], clampf(inverse_lerp(float(cs[i - 1][0]), float(cs[i][0]), z), 0.0, 1.0))
@@ -125,6 +125,12 @@ static func ver(tr: Dictionary, zmin: float, zmax: float) -> void:
 			g.visible = zmin < Z_BOCA + 60.0 and zmax > Z_CARA - 330.0
 		elif String(g.name) == "piel":
 			g.visible = zmin < Z_CARA + 22.0 or zmax > Z_BOCA - 22.0
+			if g.visible:          # la mitad que da la espalda a todas las cámaras no se manda a dibujar
+				for mi: MeshInstance3D in g.get_children():
+					var zc: float = mi.get_meta("zc")
+					var v := (zc < Z_CENTRO + 75.0 or zmax > Z_CENTRO) and (zc > Z_CENTRO - 75.0 or zmin < Z_CENTRO)
+					if mi.visible != v:
+						mi.visible = v
 
 
 # ------------------------------------------------------------------ paredes y caminos
@@ -294,4 +300,5 @@ static func _coloca(raiz: Node3D, m: ArrayMesh, grupo: String) -> void:
 		g = Node3D.new()
 		g.name = grupo
 		raiz.add_child(g)
+	mi.set_meta("zc", m.get_aabb().get_center().z)
 	g.add_child(mi)

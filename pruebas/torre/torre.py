@@ -9,7 +9,7 @@ from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 from malla import *
 import planot as pl; from planot import suelo, ancho; from ruido import ruido3
-ESCALA.update(azulejo=6.0, losa=9.0, ladrillo=8.0, sillar=9.0, sil_g=26.0, k_sil_g=40.0, k_ladrillo=24.0, k_roja=20.0, roja=8.0, roja_g=19.0, cenefa=4.0, mosaico=1.0, tela=4.0, escombro=8.0, lad_g=19.0)
+ESCALA.update(azulejo=6.0, losa=6.6, ladrillo=8.0, sillar=9.0, sil_g=26.0, k_sil_g=40.0, k_ladrillo=24.0, k_roja=20.0, roja=8.0, roja_g=19.0, cenefa=4.0, mosaico=1.0, tela=4.0, escombro=8.0, lad_g=19.0)
 R = np.random.default_rng(31); U = lambda a, b: R.uniform(a, b); LUC = []; B = (1.0, .985, .95); RJ = (1.0, .97, .94); OSC = (.30, .24, .23); FON = -74.0
 SOL = V3(-400, 900, 262)             # de dónde viene el sol que entra por la boca rota (se hornea)
 CZ, RE, RI, NB = 445.0, 214.0, 200.0, 24     # centro de la torre, radio de fuera y de dentro, paños
@@ -135,9 +135,9 @@ def bloque(m, p, w, h, d, mat='ladrillo', giro=None):
 # ------------------------------------------------------------ fuera
 def tablero(m, z0, z1, paso=6.0, borde=1.3):
     """Calzada de losas con bordillo rojo y pretil a trozos"""
-    zs = np.linspace(z0, z1, int((z1 - z0) / paso) + 1)
+    zs = cortes(z0, z1)
     for a, b in zip(zs[:-1], zs[1:]):
-        for u0, u1 in ((-1, -.5), (-.5, 0), (0, .5), (.5, 1)): q = [V3(ancho(a) * u0, suelo(a) + .08, a), V3(ancho(b) * u0, suelo(b) + .08, b), V3(ancho(b) * u1, suelo(b) + .08, b), V3(ancho(a) * u1, suelo(a) + .08, a)]; m.quad(*q, 'losa', np.array(B) * U(.84, .92), uv=[(v[0] / 9, v[2] / 9) for v in q])
+        for u0, u1 in ((-1, -.5), (-.5, 0), (0, .5), (.5, 1)): q = [V3(ancho(a) * u0, suelo(a) + .08, a), V3(ancho(b) * u0, suelo(b) + .08, b), V3(ancho(b) * u1, suelo(b) + .08, b), V3(ancho(a) * u1, suelo(a) + .08, a)]; m.quad(*q, 'losa', np.array(B) * U(.84, .92), uv=uvl(q, (a + b) / 2))
         for s in (-1, 1): f = lambda z, d, y: V3(s * (ancho(z) + d), suelo(z) + y, z); q = [f(a, 0, .08), f(b, 0, .08), f(b, borde, .3), f(a, borde, .3)]; m.quad(*(q if s < 0 else q)[::(1 if s > 0 else -1)], 'roja', RJ)
 
 
@@ -214,6 +214,8 @@ def piel(m):
         if h.is_empty: continue
         canto(m, h, RE, rb, 'sillar', (.80, .76, .73) if cl in ('ciego', 'portal') else (.62, .57, .55), hueco=True, sin=lambda a, b: max(a[1], b[1]) < -79); fo = h if pasa is None else h.difference(pasa)
         curvo(m, fo, rb, 'sil_g' if cl in ('ciego', 'portal') else 'roja_g', (.86, .82, .78) if cl in ('ciego', 'portal') else OSC)
+        if pasa is None and cl in ('columnas', 'arcos') and R.random() < .62 and not BR.intersects(po):          # hogueras y candiles que se ven de noche
+            y0 = po.bounds[1]; [curvo(m, vano(c + d, 2.6, y0 + 1.2, y0 + U(7, 13), 5), rb + .3, 'ventana', (1, 1, 1)) for d in ((-8, 8) if R.random() < .5 else (0, -9))]
         if pasa is not None and cl != 'portal': canto(m, pasa.intersection(h), rb, 205, 'ladrillo', (.7, .65, .62), hueco=True)
         fuera_br = lambda s, y: not shapely.contains_xy(BR, s, y) and shapely.contains_xy(PIEL0, s, y)
         if cl == 'portal':
@@ -248,8 +250,8 @@ def piel(m):
 def fuera():
     v, m = Malla(), Malla(); viaducto(v, -8.0, pl.ZF + 1); viaducto(v, pl.ZS - 1, pl.ZV + 6)
     for z in (-12.0, pl.ZV + 11):       # restos de una columnata en cada orilla
-        for s, h, ro in ((-1, 26, False), (1, 13, True)): columna(v, s * 23, z, 2.3, h, .3, ro)
-        for s, h in ((1, 21), (-1, 7)): columna(v, s * 32, z + 9 * (1 if z > 0 else -1), 2.3, h, .3, True)
+        for s, h, ro in ((-1, 26, False), (1, 13, True)): columna(v, s * 23, z, 1.8, h, .3, ro)
+        for s, h in ((1, 21), (-1, 7)): columna(v, s * 32, z + 9 * (1 if z > 0 else -1), 1.8, h, .3, True)
         tumbada(v, V3(33, 2.0, z - 4), 2.1, 11, .4); tumbada(v, V3(-41, 2.0, z + 3), 2.1, 8, 2.0)
     for x, z0, z1, a, k in ((56, 4, 172, 4, 1), (-62, 30, 178, 15, 2), (-58, 706, 860, 2, 3), (64, 700, 832, 11, 4), (104, 64, 170, 27, 5), (-112, 716, 850, 21, 6)): ruina(v, x, z0, z1, a, k)
     piel(m); return v, m
@@ -266,10 +268,15 @@ def brumas():
 
 
 # ------------------------------------------------------------ dentro
+_ofs = np.random.default_rng(8).random(400)
+def uvl(q, z): d = _ofs[int(math.floor(z / 6.6)) % 400]; return [(v[0] / 6.6 + d, v[2] / 6.6) for v in q]          # cada fila de losas, corrida al azar: así no se ve el dibujo repetido
+def cortes(z0, z1): k = [k * 2.2 for k in range(math.ceil(z0 / 2.2 + .15), math.floor(z1 / 2.2 - .15) + 1)]; return [z0] + k + [z1]
+
+
 def suelo_losa(m, x0, x1, z0, z1, paso=3.0, dy=.08, mat='losa'):
-    xs, zs = np.linspace(x0, x1, max(2, round((x1 - x0) / paso) + 1)), np.linspace(z0, z1, max(2, round((z1 - z0) / paso) + 1))
+    xs, zs = np.linspace(x0, x1, max(2, round((x1 - x0) / paso) + 1)), cortes(z0, z1)
     for a, b in zip(zs[:-1], zs[1:]):
-        for c, d in zip(xs[:-1], xs[1:]): q = [V3(c, suelo(a) + dy, a), V3(c, suelo(b) + dy, b), V3(d, suelo(b) + dy, b), V3(d, suelo(a) + dy, a)]; m.quad(*q, mat, B, uv=[(v[0] / 9, v[2] / 9) for v in q])
+        for c, d in zip(xs[:-1], xs[1:]): q = [V3(c, suelo(a) + dy, a), V3(c, suelo(b) + dy, b), V3(d, suelo(b) + dy, b), V3(d, suelo(a) + dy, a)]; m.quad(*q, mat, B, uv=uvl(q, (a + b) / 2))
 
 
 def monton(x, z, sg):
@@ -321,7 +328,7 @@ def sala(m, hz, sg, g, agujeros, enteras):
     P3 = 2.6; xs = np.arange(24.6, 128, P3)
     for l in (-1, 1):
         z0, z1 = (240.0, 460.0) if sg < 0 else (440.0, 652.0); zs = np.arange(z0, z1, P3); XX, ZZ = np.meshgrid(l * xs, zs); Y = Y0 + .06 + monton(XX, ZZ, sg); X = np.stack([XX, Y, ZZ], -1); c = (X[:-1, :-1] + X[1:, 1:]) / 2; ra = np.hypot(c[..., 0], c[..., 2] - CZ); an_ = np.arctan2(np.abs(c[..., 0]), (CZ - c[..., 2]) * -sg); ok = (ra > rin - 1) & (ra < 201) & (an_ < AM + .02); N = np.cross(np.gradient(X, axis=0), np.gradient(X, axis=1)); N /= np.linalg.norm(N, axis=2, keepdims=True); N *= np.where(N[..., 1:2] < 0, -1, 1); i, j = np.nonzero(ok); q = [(i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)]; P = np.stack([X[a, b] for a, b in q], 1)[:, t]; NN = np.stack([N[a, b] for a, b in q], 1)[:, t]; liso = c[i, j, 1] - Y0 < .85
-        for sel, mt, e in ((liso, 'losa', 9.0), (~liso, 'escombro', 8.0)):
+        for sel, mt, e in ((liso, 'losa', 6.6), (~liso, 'escombro', 8.0)):
             T, M_ = P[sel].reshape(-1, 3, 3).copy(), NN[sel].reshape(-1, 3, 3).copy()
             if len(T) == 0: continue
             inv = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])[:, 1] < 0; T[inv] = T[inv][:, ::-1]; M_[inv] = M_[inv][:, ::-1]; m.tris(T, mt, B, M_, T[..., [0, 2]] / e)
@@ -380,9 +387,9 @@ def pozo(m, hz):
         for s in (-1, 1):
             o, ux = V3(s * w, 0, 0), V3(0, 0, -s); q = lambda z: -s * z; c = (z0 + z1) / 2; L_ = z1 - z0; po = Polygon([(q(z0), y - 26), (q(z0), y + .1), (q(z1), y + .1), (q(z1), y - 26)]).buffer(0); cu = Polygon([(q(c) + L_ * .46 * math.cos(t), y - 27 + 23.5 * math.sin(t)) for t in np.linspace(0, math.pi, 15)] + [(q(c) - L_ * .46, y - 30), (q(c) + L_ * .46, y - 30)]); m.panel(po.difference(cu), o, ux, V3(0, 1, 0), 'sillar', B, fondo=2 * w if s > 0 else 0, mat_f='ladrillo', col_f=(.75, .72, .7)); z = z0
             while z < z1 - .5: l = min(g.uniform(1.4, 4.0), z1 - z); f = g.random(); f < .8 and m.caja(*sorted((s * (w - .1), s * (w + .8))), y - .8, y + (g.uniform(.3, .9) if f < .4 else g.uniform(.9, 2.0)), z, z + l, 'roja' if g.random() < .3 else 'sillar', np.array(B) * g.uniform(.84, 1.02)); z += l
-    rs, Na = [pl.PED - 1, 14, 19, 24, 29, 33.5, pl.PLAT], 48; T2 = lambda p: (.5 + (p[0] - gx) / (2 * pl.PLAT), .5 + (p[2] - gz) / (2 * pl.PLAT)); f = lambda r, k, dy=.1: V3(gx + r * math.cos(k * math.tau / Na), y + dy, gz + r * math.sin(k * math.tau / Na))
+    rs, Na = [pl.PED - 1, 14, 19, 24.4, 28.5, 32.8, pl.PLAT], 48; T2 = lambda p: (.5 + (p[0] - gx) / 50.0, .5 + (p[2] - gz) / 50.0); f = lambda r, k, dy=.1: V3(gx + r * math.cos(k * math.tau / Na), y + dy, gz + r * math.sin(k * math.tau / Na))
     for k in range(Na):
-        for r0, r1 in zip(rs[:-1], rs[1:]): q = [f(r0, k), f(r0, k + 1), f(r1, k + 1), f(r1, k)]; m.quad(*q, 'mosaico', B, uv=[T2(v) for v in q])
+        for r0, r1 in zip(rs[:-1], rs[1:]): q = [f(r0, k), f(r0, k + 1), f(r1, k + 1), f(r1, k)]; mo = r1 < 24.5; m.quad(*q, 'mosaico' if mo else 'losa', B, uv=[T2(v) if mo else (v[0] / 6.6, v[2] / 6.6) for v in q])
         if abs(f(pl.PLAT, k + .5)[0]) > 15.5: h = g.uniform(.3, .7) if g.random() < .6 else g.uniform(.9, 2.2); q = [f(pl.PLAT, k, 0), f(pl.PLAT, k + 1, 0), f(pl.PLAT, k + 1, h), f(pl.PLAT, k, h)]; c = np.array(B) * g.uniform(.82, 1.0); mt = 'roja' if g.random() < .35 else 'sillar'; m.quad(*q[::-1], mt, c); m.quad(f(pl.PLAT + 1.2, k, h), f(pl.PLAT + 1.2, k + 1, h), f(pl.PLAT, k + 1, h), f(pl.PLAT, k, h), mt, c)if np.cross(f(pl.PLAT + 1.2, k + 1, h) - f(pl.PLAT + 1.2, k, h), f(pl.PLAT, k + 1, h) - f(pl.PLAT + 1.2, k, h))[1] > 0 else m.quad(f(pl.PLAT, k, h), f(pl.PLAT, k + 1, h), f(pl.PLAT + 1.2, k + 1, h), f(pl.PLAT + 1.2, k, h), mt, c); m.quad(f(pl.PLAT + 1.2, k, h), f(pl.PLAT + 1.2, k, -2.4), f(pl.PLAT + 1.2, k + 1, -2.4), f(pl.PLAT + 1.2, k + 1, h), mt, c * .9)
     m.torno([(24, FON - 14 - y), (17, -52), (15, -30), (19, -17), (29, -7), (pl.PLAT + 1.1, -2.4)], (gx, y, gz), 24, 'ladrillo', B); [m.torno([(r_, h - 1), (r_ + 1.2, h - .6), (r_ + 1.2, h + .6), (r_, h + 1)], (gx, y, gz), 24, 'roja', RJ, liso=False) for r_, h in ((16.2, -46), (15.2, -30), (22, -13.5))]
     pilar(m, g)
