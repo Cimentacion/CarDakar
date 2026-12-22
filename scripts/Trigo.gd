@@ -5,6 +5,7 @@ extends Node3D
 const M := preload("res://scripts/Malla.gd")
 const Piezas := preload("res://scripts/Piezas.gd")
 const Efectos := preload("res://scripts/Efectos.gd")
+const Bombarda := preload("res://scripts/Bombarda.gd")
 const DURA := 7.0               # segundos que tarda en vaciarse
 const PESA := 10000.0           # lo que nota el motor (la carga entera no la movería nadie)
 const Z_BISAGRA := -11.9        # bisagra trasera del volquete, desde la bola
@@ -77,10 +78,10 @@ static func volquete(s: RefCounted, zt: float, base: float, parte := 0) -> void:
 		for lado in [-1.0, 1.0]:
 			M.b(s, Vector3(lado * w, (y0 + y1) * 0.5, zm), Vector3(0.07, y1 - y0, lar), verde)
 			for t in 3:
-				M.b(s, Vector3(lado * w, y1 + 0.12 + t * 0.21, zm), Vector3(0.06, 0.18, lar - 0.1), Color(0.60, 0.40, 0.20) * (0.92 + 0.12 * (t % 2)), 0, 0, 0, false, M.CARTON)
+				M.b(s, Vector3(lado * w, y1 + 0.12 + t * 0.21, zm), Vector3(0.06, 0.18, lar - 0.1), Bombarda._q(Color(1.0, 0.95, 0.85), 0.92 + 0.08 * (t % 2)), 0, 0, 0, false, M.MADERA)
 			for k in 9:
 				var z := lerpf(z0 - 0.06, z1 + 0.06, k / 8.0)
-				M.b(s, Vector3(lado * (w + 0.07), (y0 + y2) * 0.5, z), Vector3(0.09, y2 - y0, 0.12), ama if k % 4 == 0 else verde * 0.8)
+				M.b(s, Vector3(lado * (w + 0.07), (y0 + y2) * 0.5, z), Vector3(0.09, y2 - y0, 0.12), ama if k % 4 == 0 else Bombarda._q(verde, 0.8))
 			M.b(s, Vector3(lado * (w + 0.06), y1, zm), Vector3(0.12, 0.1, lar + 0.1), ama)
 			M.b(s, Vector3(lado * (w + 0.06), y0 + 0.04, zm), Vector3(0.12, 0.1, lar + 0.1), ama)
 			# placa con los kilos
@@ -101,7 +102,7 @@ static func volquete(s: RefCounted, zt: float, base: float, parte := 0) -> void:
 ## Una espiga dibujada con bolitas alargadas
 static func espiga(s: RefCounted, p: Vector3, e: float) -> void:
 	var oro := Color(0.93, 0.66, 0.12)
-	M.t(s, p, p + Vector3(0, 0.62 * e, 0), 0.018 * e, 0.014 * e, oro * 0.8, 5)
+	M.t(s, p, p + Vector3(0, 0.62 * e, 0), 0.018 * e, 0.014 * e, Bombarda._q(oro, 0.8), 5)
 	for k in 4:
 		for lado in [-1.0, 1.0]:
 			var q := p + Vector3(lado * 0.055, 0.26 + k * 0.11, 0) * e
@@ -117,7 +118,7 @@ static func copete(s: RefCounted, zt: float) -> void:
 		var b: Vector3 = tri[1] + Vector3(0, 0, zt)
 		var c: Vector3 = tri[2] + Vector3(0, 0, zt)
 		var nn := (c - a).cross(b - a).normalized()
-		s.trian(a, b, c, Color(1.0, 0.98, 0.50) * (0.82 + 0.18 * fposmod(a.x * 7.3 + a.z * 3.1, 1.0)), Rect2(15.05, 13.03, 0.9, 0.3), nn)
+		s.trian(a, b, c, Bombarda._q(Color(1.0, 0.98, 0.50), 0.82 + 0.18 * fposmod(a.x * 7.3 + a.z * 3.1, 1.0)), Rect2(15.05, 13.03, 0.9, 0.3), nn)
 
 
 ## Triángulos del lomo de grano que asoma por encima de la caja (origen en la bola, z hacia delante)

@@ -396,6 +396,8 @@ func _construir_items() -> void:
 			# las de verdad primero (son rarísimas) y luego las cosas de casa
 			for aid in r["armas"]:
 				var a := Datos.arma(aid)
+				if a.is_empty():
+					continue
 				var puesta: bool = cfg["arma"] == aid
 				_items.append(_item(aid, a["nombre"], "%d por carrera · %d kg" % [a["municion"], a["peso"]],
 					"MONTADA" if puesta else "montar",

@@ -15,6 +15,11 @@ const Y_CAN := 2.15
 const CANONES := 12
 
 
+## Mismo color más claro u oscuro (sin tocar el alfa, que en los coches significa «luz»)
+static func _q(c: Color, k: float) -> Color:
+	return Color(c.r * k, c.g * k, c.b * k)
+
+
 static func _p(a: float, k: float, y: float) -> Vector3:
 	return Vector3(sin(a) * RX * k, y, cos(a) * RZ * k)
 
@@ -36,10 +41,10 @@ static func _tablas(s: RefCounted, y0: float, k0: float, y1: float, k1: float, c
 		var t := 0.80 + 0.36 * fposmod(sin(i * 12.9898 + y0 * 7.1) * 43758.5, 1.0)
 		var f := _fuera((a + b) * 0.5) + Vector3(0, (k0 - k1) * 1.4, 0)
 		# una tabla de las del atlas, con la veta de arriba abajo
-		s.cuad(_p(a, k0, y0), _p(a, k1, y1), _p(b, k1, y1), _p(b, k0, y0), col * minf(1.0, t), Rect2(6.04, 4.05 + 0.4 * (i * 7 % 5), 1.92, 0.31), f)
+		s.cuad(_p(a, k0, y0), _p(a, k1, y1), _p(b, k1, y1), _p(b, k0, y0), _q(col, minf(1.0, t)), Rect2(6.04, 4.05 + 0.4 * (i * 7 % 5), 1.92, 0.31), f)
 		# junta oscura entre tablas
 		var d := (_p(b, k0, y0) - _p(a, k0, y0)) * 0.05
-		s.cuad(_p(b, k0 + 0.003, y0) - d, _p(b, k0 + 0.003, y0) + d * 0.2, _p(b, k1 + 0.003, y1) + d * 0.2, _p(b, k1 + 0.003, y1) - d, MAD2 * 0.12, M.PLASTICO, f)
+		s.cuad(_p(b, k0 + 0.003, y0) - d, _p(b, k0 + 0.003, y0) + d * 0.2, _p(b, k1 + 0.003, y1) + d * 0.2, _p(b, k1 + 0.003, y1) - d, _q(MAD2, 0.12), M.PLASTICO, f)
 
 
 static func _fleje(s: RefCounted, y: float, k: float, alto: float, clavos := true, col := HIE) -> void:
@@ -50,7 +55,7 @@ static func _fleje(s: RefCounted, y: float, k: float, alto: float, clavos := tru
 		var e := 0.018
 		s.cuad(_p(a, k + e, y - alto), _p(b, k + e, y - alto), _p(b, k + e, y + alto), _p(a, k + e, y + alto), col, M.PLASTICO, f)
 		s.cuad(_p(a, k + e, y + alto), _p(b, k + e, y + alto), _p(b, k, y + alto), _p(a, k, y + alto), col, M.PLASTICO, Vector3.UP)
-		s.cuad(_p(a, k, y - alto), _p(b, k, y - alto), _p(b, k + e, y - alto), _p(a, k + e, y - alto), col * 0.6, M.PLASTICO, Vector3.DOWN)
+		s.cuad(_p(a, k, y - alto), _p(b, k, y - alto), _p(b, k + e, y - alto), _p(a, k + e, y - alto), _q(col, 0.6), M.PLASTICO, Vector3.DOWN)
 		if clavos:
 			M.bola(s, _p(a, k + e + 0.004, y), Vector3(0.055, 0.055, 0.055), Color(0.42, 0.42, 0.45), 6, M.METAL)
 
@@ -66,9 +71,9 @@ static func cuerpo(s: RefCounted, info: Dictionary) -> void:
 	for i in N:
 		var a := TAU * i / N
 		var b := TAU * (i + 1) / N
-		s.cuad(_p(a, 0.98, 2.80), _p(b, 0.98, 2.80), _p(b, 1.13, 2.72), _p(a, 1.13, 2.72), MAD2 * 0.55, MA, Vector3.DOWN)
-	_tablas(s, 2.72, 1.13, 3.80, 0.70, MAD * 0.92)
-	_tablas(s, 3.80, 0.70, 4.72, 0.34, MAD * 1.04, 2)
+		s.cuad(_p(a, 0.98, 2.80), _p(b, 0.98, 2.80), _p(b, 1.13, 2.72), _p(a, 1.13, 2.72), _q(MAD2, 0.55), MA, Vector3.DOWN)
+	_tablas(s, 2.72, 1.13, 3.80, 0.70, _q(MAD, 0.92))
+	_tablas(s, 3.80, 0.70, 4.72, 0.34, _q(MAD, 1.04), 2)
 	_fleje(s, 3.80, 0.70, 0.06)
 	_fleje(s, 2.76, 1.125, 0.05, false)
 	# costillas de hierro que bajan por el tejado
@@ -78,7 +83,7 @@ static func cuerpo(s: RefCounted, info: Dictionary) -> void:
 			M.t(s, t[0], t[1], 0.055, 0.05, HIE, 6, M.METAL)
 	# suelo y ejes
 	for i in N:
-		s.trian(Vector3(0, 1.0, 0), _p(TAU * i / N, 1.03, 1.0), _p(TAU * (i + 1) / N, 1.03, 1.0), MAD2 * 0.4, MA, Vector3.DOWN)
+		s.trian(Vector3(0, 1.0, 0), _p(TAU * i / N, 1.03, 1.0), _p(TAU * (i + 1) / N, 1.03, 1.0), _q(MAD2, 0.4), MA, Vector3.DOWN)
 	for z: float in [2.0, 0.0, -2.0]:
 		M.t(s, Vector3(-1.9, 0.95, z), Vector3(1.9, 0.95, z), 0.13, 0.13, MAD2, 8, MA)
 	# portas redondas de los cañones, con su aro de hierro y clavos; entre una y otra, un escudo del color del coche
@@ -103,7 +108,7 @@ static func cuerpo(s: RefCounted, info: Dictionary) -> void:
 		M.bola(s, c + f * 0.09, Vector3(0.13, 0.13, 0.13), BRO, 10, M.METAL)
 	# puerta trasera con herrajes y escalerilla
 	var pz := -RZ * 1.03
-	M.b(s, Vector3(0, 1.72, pz), Vector3(0.95, 1.5, 0.12), MAD2 * 0.9, 0, 0, 0, false, MA)
+	M.b(s, Vector3(0, 1.72, pz), Vector3(0.95, 1.5, 0.12), _q(MAD2, 0.9), 0, 0, 0, false, MA)
 	for y: float in [1.2, 2.2]:
 		M.b(s, Vector3(0, y, pz - 0.075), Vector3(0.95, 0.1, 0.04), HIE, 0, 0, 0, false, M.METAL)
 	M.t(s, Vector3(0.3, 1.7, pz - 0.07), Vector3(0.3, 1.7, pz - 0.12), 0.09, 0.09, BRO, 10, M.METAL)
@@ -116,14 +121,14 @@ static func cuerpo(s: RefCounted, info: Dictionary) -> void:
 		M.t(s, Vector3(0, 1.115 - k * 0.012, rz + 0.12 + k * 0.32), Vector3(0, 1.11 - k * 0.012, rz + 0.2 + k * 0.32), 0.245, 0.245, HIE, 12, M.METAL)
 	M.bola(s, Vector3(0, 1.16, rz + 1.20), Vector3(0.36, 0.37, 0.40), BRO, 14, M.METAL)
 	M.t(s, Vector3(0, 1.10, rz + 1.40), Vector3(0, 0.98, rz + 1.70), 0.29, 0.20, BRO, 12, M.METAL)
-	M.bola(s, Vector3(0, 0.98, rz + 1.70), Vector3(0.20, 0.17, 0.10), BRO * 0.92, 10, M.METAL)
+	M.bola(s, Vector3(0, 0.98, rz + 1.70), Vector3(0.20, 0.17, 0.10), _q(BRO, 0.92), 10, M.METAL)
 	for l: float in [-1.0, 1.0]:
 		var an := Vector3(l * 0.2, 1.42, rz + 1.10)
 		for k in 7:
 			var t0 := k * 0.62
 			var t1 := (k + 1) * 0.62
 			var q := func(t: float) -> Vector3: return Vector3(l * (0.30 + 0.085 * t), 1.14 + 0.40 * cos(t) * (1.0 - t * 0.12), rz + 1.05 - 0.40 * sin(t) * (1.0 - t * 0.12))
-			M.t(s, q.call(t0) if k > 0 else an, q.call(t1), 0.155 - k * 0.017, 0.138 - k * 0.017, BRO * 0.80, 9, M.METAL)
+			M.t(s, q.call(t0) if k > 0 else an, q.call(t1), 0.155 - k * 0.017, 0.138 - k * 0.017, _q(BRO, 0.80), 9, M.METAL)
 		M.bola(s, Vector3(l * 0.23, 1.26, rz + 1.45), Vector3(0.06, 0.05, 0.05), Color(1.0, 0.25, 0.08, 0.75), 8, M.LISA)
 	# torreta almenada
 	M.t(s, Vector3(0, 4.62, 0), Vector3(0, 5.18, 0), 0.98, 1.06, MAD, 14, MA)
@@ -133,7 +138,7 @@ static func cuerpo(s: RefCounted, info: Dictionary) -> void:
 		var a := TAU * i / 9.0
 		var c := Vector3(sin(a) * 1.12, 5.22, cos(a) * 1.12)
 		var u := Vector3(cos(a), 0, -sin(a))
-		M.co(s, c + Vector3(0, 0.20, 0), u * 0.37, Vector3(0, 0.20, 0), Vector3(sin(a), 0, cos(a)) * 0.06, MAD * (0.9 + 0.2 * (i % 2)), MA)
+		M.co(s, c + Vector3(0, 0.20, 0), u * 0.37, Vector3(0, 0.20, 0), Vector3(sin(a), 0, cos(a)) * 0.06, _q(MAD, (0.9 + 0.2 * (i % 2))), MA)
 		if i % 2 == 0:
 			M.co(s, c + Vector3(0, 0.54, 0), u * 0.21, Vector3(0, 0.16, 0), Vector3(sin(a), 0, cos(a)) * 0.06, MAD, MA)
 	# el vigía: cota de malla, yelmo con penacho y catalejo
@@ -187,14 +192,14 @@ static func tubos(s: RefCounted) -> void:
 		var f := _fuera(a)
 		var d := (f + Vector3(0, 0.05, 0)).normalized()
 		# bombarda corta y gorda: tubo con anillos y boca redonda de labio grueso
-		M.t(s, c, c + d * 0.72, 0.30, 0.255, BRO * 0.80, 16, M.METAL)
+		M.t(s, c, c + d * 0.72, 0.30, 0.255, _q(BRO, 0.80), 16, M.METAL)
 		for k in 3:
 			var q := c + d * (0.36 + k * 0.17)
 			M.t(s, q, q + d * 0.055, 0.31, 0.31, BRO, 16, M.METAL)
 		var b := c + d * 0.72
 		M.t(s, b, b + d * 0.10, 0.27, 0.36, BRO, 18, M.METAL)
-		M.t(s, b + d * 0.10, b + d * 0.24, 0.36, 0.36, BRO * 1.05, 18, M.METAL)
-		M.t(s, b + d * 0.24, b + d * 0.28, 0.36, 0.30, BRO * 1.1, 18, M.METAL)
+		M.t(s, b + d * 0.10, b + d * 0.24, 0.36, 0.36, _q(BRO, 1.05), 18, M.METAL)
+		M.t(s, b + d * 0.24, b + d * 0.28, 0.36, 0.30, _q(BRO, 1.1), 18, M.METAL)
 		M.t(s, b + d * 0.275, b + d * 0.285, 0.235, 0.235, Color(0.02, 0.02, 0.02), 16, M.PLASTICO, M.PLASTICO)
 
 
@@ -221,7 +226,7 @@ static func rueda(s: RefCounted) -> void:
 		var q := Vector3(0, cos(b), sin(b))
 		s.cuad(p - e * 0.5, q - e * 0.5, q + e * 0.5, p + e * 0.5, HIE, M.METAL, p + q)
 		for l: float in [-1.0, 1.0]:
-			s.cuad(p * 0.86 + e * l * 0.5, q * 0.86 + e * l * 0.5, q + e * l * 0.5, p + e * l * 0.5, HIE * 1.15, M.METAL, e * l)
+			s.cuad(p * 0.86 + e * l * 0.5, q * 0.86 + e * l * 0.5, q + e * l * 0.5, p + e * l * 0.5, _q(HIE, 1.15), M.METAL, e * l)
 	for l: float in [-1.0, 1.0]:
 		# cinco tablones y dos travesaños
 		for k in 5:
@@ -231,7 +236,7 @@ static func rueda(s: RefCounted) -> void:
 			var w1 := sqrt(maxf(0.0, 0.7396 - y1 * y1))
 			var ym := clampf(0.0, y0, y1)
 			var wm := sqrt(maxf(0.0, 0.7396 - ym * ym))
-			var c = MAD * [0.86, 1.08, 0.95, 1.14, 0.9][k]
+			var c = _q(MAD, [0.86, 1.08, 0.95, 1.14, 0.9][k])
 			var x := e * l * 0.46
 			s.cuad(x + Vector3(0, y0, -w0), x + Vector3(0, y0, w0), x + Vector3(0, ym, wm), x + Vector3(0, ym, -wm), c, Rect2(6.04, 4.05 + 0.4 * k, 1.92, 0.31), e * l)
 			s.cuad(x + Vector3(0, ym, -wm), x + Vector3(0, ym, wm), x + Vector3(0, y1, w1), x + Vector3(0, y1, -w1), c, Rect2(6.04, 4.05 + 0.4 * k, 1.92, 0.31), e * l)

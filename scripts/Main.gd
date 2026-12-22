@@ -147,6 +147,8 @@ func _ready() -> void:
 			if q.size() > 4:
 				r2["armas"] = [q[4]]
 				r2["coche"]["arma"] = q[4]
+			for kn in OS.get_environment("PYC_NIV").split(",", false):          # piezas puestas también en las pruebas online
+				r2["coche"]["niv"][kn] = 1
 	_prueba = OS.get_environment("PYC_PRUEBA")
 	_prueba_online = OS.get_environment("PYC_ONLINE")
 	_captura = OS.get_environment("PYC_CAPTURA")

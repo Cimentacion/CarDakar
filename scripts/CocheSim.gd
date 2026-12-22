@@ -735,7 +735,7 @@ func _usos_de(id: String) -> int:
 
 ## Con las ruedas metidas en el trigo (k = cuánto): se clava, patina y las gomas revientan
 func en_trigo(k: float, dt: float) -> void:
-	var f := exp(-(0.35 + 0.95 * k) * dt)
+	var f := exp(-(0.35 + 0.95 * k) * clampf((absf(vf) - 4.5) / 7.0, 0.0, 1.0) * dt)          # despacio siempre se sale
 	vel.x *= f
 	vel.z *= f
 	trompo = clampf(trompo + randf_range(-3.2, 3.2) * k * dt, -1.2, 1.2)
