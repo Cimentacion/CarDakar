@@ -77,6 +77,9 @@ var _arrastrando := false
 var _scroll_ini := 0
 var _seguir_sel := true
 var _confirmar_t := 0.0
+var grande := false              # la sección abierta llena la pantalla de piezas (el coche se ve en el panel de la derecha)
+var _cols_g := 1
+var _r_ver := Rect2()
 
 
 func _ready() -> void:
@@ -647,6 +650,7 @@ func _cambiar_seccion(s: String) -> void:
 	donando = false
 	donar_a = -1
 	seccion = s
+	grande = true
 	sel = 0
 	_ir_a_lo_mio = true
 	slot_abierto = -1
@@ -713,12 +717,21 @@ func _process(dt: float) -> void:
 		_cambiar_seccion(secs[(si + 1) % secs.size()])
 	for lado in ["izq", "der"]:
 		if Entrada.pulsado(dispositivo, lado):
-			if not _saltar_columna(lado == "der"):
+			var dx := 1 if lado == "der" else -1
+			if grande and (sel % _cols_g) + dx >= 0 and (sel % _cols_g) + dx < _cols_g and sel + dx < _items.size():
+				sel += dx
+			elif grande or not _saltar_columna(lado == "der"):
 				_cambiar_seccion(secs[(si + (1 if lado == "der" else -1) + secs.size()) % secs.size()])
-	if Entrada.pulsado(dispositivo, "arriba"):
-		sel = (sel - 1 + _items.size()) % _items.size()
-	if Entrada.pulsado(dispositivo, "abajo"):
-		sel = (sel + 1) % _items.size()
+	if grande and _cols_g > 1:
+		if Entrada.pulsado(dispositivo, "arriba"):
+			sel = maxi(0, sel - _cols_g) if sel >= _cols_g else _items.size() - 1
+		if Entrada.pulsado(dispositivo, "abajo"):
+			sel = mini(_items.size() - 1, sel + _cols_g) if sel < _items.size() - 1 else 0
+	else:
+		if Entrada.pulsado(dispositivo, "arriba"):
+			sel = (sel - 1 + _items.size()) % _items.size()
+		if Entrada.pulsado(dispositivo, "abajo"):
+			sel = (sel + 1) % _items.size()
 	if sel != sel_antes:
 		_seguir_sel = true
 		_confirmar_t = 0.0
@@ -734,6 +747,8 @@ func _process(dt: float) -> void:
 			listo = false
 		elif _items[sel].get("garrafa", false):
 			_vender_garrafa()
+		elif grande:
+			grande = false
 	if Entrada.pulsado(dispositivo, "aceptar"):
 		_comprar()
 	if Entrada.pulsado(dispositivo, "motor"):
@@ -743,7 +758,7 @@ func _process(dt: float) -> void:
 	if _mensaje_t > 0.0:
 		_mensaje_t -= dt
 	_mover_taller(dt)
-	var cd := "%s|%d|%d|%d|%s|%d|%s|%s" % [seccion, slot_abierto, sel, _scroll, listo, donar_a, _confirmar_t > 0.0, size]
+	var cd := "%s|%d|%d|%d|%s|%d|%s|%s|%s" % [seccion, slot_abierto, sel, _scroll, listo, donar_a, _confirmar_t > 0.0, size, grande]
 	if cd != _clave_dibujo or _mensaje_t > 0.0:
 		_clave_dibujo = cd
 		lienzo.queue_redraw()
@@ -792,6 +807,11 @@ func pulsar(p: Vector2) -> void:
 		return
 	if _r_listo.has_point(p):
 		listo = not listo
+		return
+	if _r_ver.has_point(p) or (grande and _r_coche.has_point(p)):
+		grande = not grande
+		_scroll = 0
+		_seguir_sel = true
 		return
 	# las etiquetas que apuntan al coche abren su pestaña
 	for q in _r_etiquetas:
@@ -1053,9 +1073,10 @@ func _pintar() -> void:
 
 	# el fondo se apaga hacia los bordes: la vista se va al coche
 	var osc := Color(0.012, 0.014, 0.02)
-	_grad_h(Rect2(0, 0, s.x * 0.26, s.y), Color(osc.r, osc.g, osc.b, 0.92), Color(osc.r, osc.g, osc.b, 0.0))
-	_grad_h(Rect2(s.x * 0.52, 0, s.x * 0.48, s.y), Color(osc.r, osc.g, osc.b, 0.0), Color(osc.r, osc.g, osc.b, 0.9))
-	_grad_v(Rect2(0, s.y * 0.55, s.x, s.y * 0.45), Color(osc.r, osc.g, osc.b, 0.0), Color(osc.r, osc.g, osc.b, 0.85))
+	if not grande:
+		_grad_h(Rect2(0, 0, s.x * 0.26, s.y), Color(osc.r, osc.g, osc.b, 0.92), Color(osc.r, osc.g, osc.b, 0.0))
+		_grad_h(Rect2(s.x * 0.52, 0, s.x * 0.48, s.y), Color(osc.r, osc.g, osc.b, 0.0), Color(osc.r, osc.g, osc.b, 0.9))
+		_grad_v(Rect2(0, s.y * 0.55, s.x, s.y * 0.45), Color(osc.r, osc.g, osc.b, 0.0), Color(osc.r, osc.g, osc.b, 0.85))
 
 	# ---- cabecera
 	var hh := 46.0 * e
@@ -1109,14 +1130,37 @@ func _pintar() -> void:
 	var R := Rect2(m, y0, s.x - 2.0 * m, s.y - y0 - m)
 	var cw := 178.0 * e
 	var pw := clampf((R.size.x - cw - 2.0 * m) * 0.38, 372.0 * e, 440.0 * e)
+	_r_ver = Rect2()
+	if grande:
+		# el coche se ve por una ventana arriba del panel de datos; el resto va oscuro para leer bien
+		var pd := Rect2(R.end.x - pw, R.position.y, pw, R.size.y)
+		var vent := Rect2(pd.position, Vector2(pw, pd.size.y * 0.36))
+		var f := Color(0.022, 0.026, 0.035, 0.97)
+		lienzo.draw_rect(Rect2(0, hh + cinta, vent.position.x, s.y - hh - cinta), f)
+		lienzo.draw_rect(Rect2(vent.position.x, hh + cinta, s.x - vent.position.x, vent.position.y - hh - cinta), f)
+		lienzo.draw_rect(Rect2(vent.end.x, vent.position.y, s.x - vent.end.x, vent.size.y), f)
+		lienzo.draw_rect(Rect2(vent.position.x, vent.end.y, s.x - vent.position.x, s.y - vent.end.y), f)
+		_caja(vent, Color(0, 0, 0, 0), Color(1, 1, 1, 0.22), 8.0, 1.5)
+		_r_coche = vent.grow(-6.0 * e)
+		if not previa.is_empty() and str(it["precio"]) != "QUITAR":
+			var wq := _ancho("ASÍ QUEDARÍA", 13) + 22.0 * e
+			_pildora(Rect2(vent.position + Vector2(8, 8) * e, Vector2(wq, 22.0 * e)), "ASÍ QUEDARÍA", 13, AMBAR, TINTA)
+		_pintar_pestanas(secs, Rect2(R.position, Vector2(cw, R.size.y)))
+		_pintar_catalogo(Rect2(R.position.x + cw + m, R.position.y, R.size.x - cw - pw - 2.0 * m, R.size.y), cfg, previa)
+		_pintar_datos(Rect2(pd.position.x, vent.end.y + 6.0 * e, pw, pd.end.y - vent.end.y - 6.0 * e), it, t, tn)
+		_pintar_mensaje(s, hh + cinta, m)
+		return
 	_pintar_pestanas(secs, Rect2(R.position, Vector2(cw, R.size.y)))
 	_pintar_centro(Rect2(R.position.x + cw + m, R.position.y, R.size.x - cw - pw - 2.0 * m, R.size.y), cfg, previa)
 	_pintar_datos(Rect2(R.end.x - pw, R.position.y, pw, R.size.y), it, t, tn)
 
-	# ---- aviso
+	_pintar_mensaje(s, hh + cinta, m)
+
+
+func _pintar_mensaje(s: Vector2, y_cab: float, m: float) -> void:
 	if _mensaje_t > 0.0:
 		var w := minf(_ancho(_mensaje, 20) + 44.0 * e, s.x - 2.0 * m)
-		var rr := Rect2(s.x * 0.5 - w * 0.5, hh + cinta + 6.0 * e, w, 40.0 * e)
+		var rr := Rect2(s.x * 0.5 - w * 0.5, y_cab + 6.0 * e, w, 40.0 * e)
 		var a := clampf(_mensaje_t * 3.0, 0.0, 1.0)
 		_caja(rr, Color(AMBAR.r, AMBAR.g, AMBAR.b, a), Color(0, 0, 0, 0.5 * a), 20.0, 2.0)
 		_txt_en(rr.grow_individual(-12.0 * e, 0, -12.0 * e, 0), _mensaje, 20, Color(TINTA.r, TINTA.g, TINTA.b, a), HORIZONTAL_ALIGNMENT_CENTER)
@@ -1231,6 +1275,12 @@ func _pintar_centro(c: Rect2, cfg: Dictionary, previa: Dictionary) -> void:
 		var wa := _ancho(ta, 14) + 26.0 * e
 		_pildora(Rect2(_r_coche.get_center().x - wa * 0.5, _r_coche.end.y - 24.0 * e, wa, 24.0 * e), ta, 14, AMBAR, TINTA)
 	_pintar_tarjetas(zona, bahia)
+	# volver a la lista grande
+	var tg := "VER TODAS LAS PIEZAS"
+	var wg := _ancho(tg, 14) + 26.0 * e
+	_r_ver = Rect2(_r_coche.get_center().x - wg * 0.5, y1 + 2.0 * e, wg, 30.0 * e)
+	_caja(_r_ver, Color(0.1, 0.12, 0.16, 0.95), AMBAR, 6.0, 1.5)
+	_txt_en(_r_ver, tg, 14, AMBAR, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 ## Qué lleva montado, con una línea que apunta a su sitio en el coche. Tocar una etiqueta abre su pestaña.
@@ -1377,6 +1427,159 @@ func _pintar_mezcla(rm: Rect2, cfg: Dictionary, previa: Dictionary) -> void:
 	lienzo.draw_rect(Rect2(pos.call(mz) - 3.0 * e, barra.position.y - 5.0 * e, 6.0 * e, barra.size.y + 10.0 * e), Color.WHITE)
 
 
+## Sección en grande: toda la zona central llena de fichas (12 o más a la vez)
+func _pintar_catalogo(c: Rect2, cfg: Dictionary, previa: Dictionary) -> void:
+	var hc := 34.0 * e
+	var y := c.position.y
+	if seccion == "MOTOR":
+		_pintar_mezcla(Rect2(c.position.x, y, c.size.x, 46.0 * e), cfg, previa)
+		y += 52.0 * e
+	var n := _items.size()
+	var gap := 7.0 * e
+	var zona := Rect2(c.position.x, y + hc + 4.0 * e, c.size.x, c.end.y - y - hc - 4.0 * e)
+	var barra := 9.0 * e
+	_cols_g = clampi(int((zona.size.x - barra) / (204.0 * e)), 1, 8)
+	var filas := maxi(1, int((zona.size.y + gap) / (102.0 * e + gap)))
+	var ch := (zona.size.y - gap * (filas - 1)) / filas
+	# si hay pocas, fichas más grandes: la combinación que mejor llena el hueco
+	var mejor := 0.0
+	for cc in range(1, clampi(int(zona.size.x / (204.0 * e)), 1, 8) + 1):
+		var ff := int(ceil(float(n) / cc))
+		var w1 := minf((zona.size.x - gap * (cc - 1)) / cc, 330.0 * e)
+		var h1 := minf((zona.size.y - gap * (ff - 1)) / ff, minf(w1 * 0.8, 236.0 * e))
+		if h1 >= 102.0 * e and minf(w1, h1 * 1.7) > mejor - 12.0 * e:
+			mejor = maxf(mejor, minf(w1, h1 * 1.7))
+			_cols_g = cc
+			filas = ff
+			ch = h1
+	var filas_tot := int(ceil(float(n) / _cols_g))
+	if _seguir_sel:
+		var fs := sel / _cols_g
+		if fs < _scroll:
+			_scroll = fs
+		if fs >= _scroll + filas:
+			_scroll = fs - filas + 1
+	_scroll = clampi(_scroll, 0, maxi(0, filas_tot - filas))
+	var hay_mas := filas_tot > filas
+	var cw := (zona.size.x - (barra + gap if hay_mas else 0.0) - gap * (_cols_g - 1)) / _cols_g
+	if mejor > 0.0:
+		cw = minf(cw, 330.0 * e)
+	_r_zona = zona
+	_paso_fila = ch + gap
+
+	# ---- cabecera: cuántas hay, flechas y botón de ver el coche
+	var tv := "VER COCHE" if seccion != "MOTOR" else "VER MOTOR"
+	var wv := _ancho(tv, 15) + 48.0 * e
+	_r_ver = Rect2(c.end.x - wv, y, wv, hc - 2.0 * e)
+	_caja(_r_ver, Color(0.12, 0.14, 0.18), Color(1, 1, 1, 0.25), 6.0, 1.0)
+	_icono("m:" + str(cfg["motor"]) if seccion == "MOTOR" else "c:" + str(cfg["carroceria"]), Rect2(_r_ver.position + Vector2(5, 2) * e, Vector2(28, 28) * e))
+	_txt_en(Rect2(_r_ver.position.x + 36.0 * e, _r_ver.position.y, wv - 42.0 * e, _r_ver.size.y), tv, 15, TEXTO)
+	_r_arriba = Rect2()
+	_r_abajo = Rect2()
+	var x_fin := _r_ver.position.x - 8.0 * e
+	if hay_mas:
+		_r_abajo = Rect2(x_fin - 42.0 * e, y, 42.0 * e, hc - 2.0 * e)
+		_r_arriba = Rect2(x_fin - 90.0 * e, y, 42.0 * e, hc - 2.0 * e)
+		for q in [[_r_arriba, -1.0, _scroll > 0], [_r_abajo, 1.0, _scroll + filas < filas_tot]]:
+			var rf: Rect2 = q[0]
+			_caja(rf, Color(0.12, 0.14, 0.18), Color(1, 1, 1, 0.16), 6.0, 1.0)
+			var cf := rf.get_center()
+			var d: float = float(q[1]) * 6.0 * e
+			lienzo.draw_colored_polygon(PackedVector2Array([cf + Vector2(-9.0 * e, -d), cf + Vector2(9.0 * e, -d), cf + Vector2(0, d)]), AMBAR if q[2] else Color(1, 1, 1, 0.16))
+		x_fin = _r_arriba.position.x - 8.0 * e
+	var c_sec: Color = Datos.COLOR_SECCION.get(seccion, Color.WHITE)
+	lienzo.draw_rect(Rect2(c.position.x, y + 5.0 * e, 4.0 * e, hc - 12.0 * e), c_sec)
+	var tit := "ELIGE PIEZA PARA EL SLOT %d" % (slot_abierto + 1) if slot_abierto >= 0 else seccion
+	_txt_cabe(Rect2(c.position.x + 12.0 * e, y, x_fin - c.position.x - 14.0 * e, hc - 2.0 * e), "%s  ·  %d" % [tit, n], 18, TEXTO)
+
+	# ---- fichas
+	for f in filas:
+		for k2 in _cols_g:
+			var i := (_scroll + f) * _cols_g + k2
+			if i >= n:
+				break
+			var rr := Rect2(zona.position.x + k2 * (cw + gap), zona.position.y + f * (ch + gap), cw, ch)
+			_r_tarjetas.append([rr, i])
+			_ficha(rr, _items[i], i == sel)
+	if hay_mas:
+		var rb := Rect2(zona.end.x - barra, zona.position.y, barra, zona.size.y)
+		_caja(rb, Color(1, 1, 1, 0.07), Color(0, 0, 0, 0), 4.0)
+		var hb := maxf(26.0 * e, rb.size.y * filas / filas_tot)
+		_caja(Rect2(rb.position.x, rb.position.y + (rb.size.y - hb) * _scroll / maxf(1.0, filas_tot - filas), barra, hb), AMBAR, Color(0, 0, 0, 0), 4.0)
+
+
+## Quita palabras del final hasta que quepa en esas líneas
+func _recorta(t: String, fs: int, ancho: float, lineas: int) -> String:
+	var tope := _font.get_height(fs) * (lineas + 0.4)
+	if _font.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, ancho, fs).y <= tope:
+		return t
+	while t.contains(" "):
+		t = t.substr(0, t.rfind(" ")).rstrip(" .,;:(")
+		if _font.get_multiline_string_size(t + "…", HORIZONTAL_ALIGNMENT_LEFT, ancho, fs).y <= tope:
+			break
+	return t + "…"
+
+
+## Ficha grande: dibujo, nombre en dos líneas, qué hace y precio
+func _ficha(rr: Rect2, it: Dictionary, elegida: bool) -> void:
+	var puede: bool = it["puede"]
+	var pr := _precio_texto(it)
+	var mia := str(pr[0]) in ["PUESTA", "PUESTO"]
+	var fondo := Color(0.22, 0.17, 0.05) if elegida else (Color(0.05, 0.15, 0.145) if mia else Color(0.082, 0.094, 0.12))
+	_caja(rr, fondo, AMBAR if elegida else (Color(TEAL.r, TEAL.g, TEAL.b, 0.7) if mia else Color(1, 1, 1, 0.13)), 8.0, 3.0 if elegida else 1.5)
+	var p := 7.0 * e
+	var alto_pie := 27.0 * e
+	var alta := rr.size.y > 150.0 * e
+	var ics := minf(rr.size.y - alto_pie - 2.0 * p - 2.0 * e, rr.size.x * (0.4 if not alta else 0.38))
+	if alta:
+		ics = minf(ics, rr.size.y * 0.5)
+	var ir := Rect2(rr.position + Vector2(p, p), Vector2(ics, ics))
+	_azulejo(it["icono"], ir, not puede and str(it["precio"]).begins_with("VENDIDO"))
+	if str(it["nombre"]).begins_with("Color"):
+		_caja(Rect2(ir.end.x - 20.0 * e, ir.end.y - 20.0 * e, 22.0 * e, 22.0 * e), it["col_icono"], Color.WHITE, 11.0, 2.0)
+	var tx := ir.end.x + 8.0 * e
+	var tw := rr.end.x - tx - p
+	# nombre: hasta tres líneas si hacen falta
+	var tam := 16.5 if not alta else 20.0
+	var nom := str(it["nombre"])
+	for w in nom.split(" "):
+		while tam > 11.5 and _ancho(w, tam) > tw:
+			tam -= 0.5
+	var fs := _fs(tam)
+	var al := _font.get_height(fs)
+	var maxl := maxi(1, int((ics + 4.0 * e) / al))
+	while tam > 11.5 and _font.get_multiline_string_size(nom, HORIZONTAL_ALIGNMENT_LEFT, tw, fs).y > al * maxl + 1.0:
+		tam -= 0.5
+		fs = _fs(tam)
+		al = _font.get_height(fs)
+		maxl = maxi(1, int((ics + 4.0 * e) / al))
+	var lin := clampi(int(round(_font.get_multiline_string_size(nom, HORIZONTAL_ALIGNMENT_LEFT, tw, fs).y / al)), 1, maxl)
+	lienzo.draw_multiline_string(_font, Vector2(tx, ir.position.y + _font.get_ascent(fs) + maxf(0.0, (ics - lin * al) * 0.28)), nom, HORIZONTAL_ALIGNMENT_LEFT, tw, fs, lin, TEXTO)
+	if alta:
+		# hay sitio: lo que hace, contado
+		var dsc := str(it.get("desc", ""))
+		if dsc.begins_with("VA EN") and dsc.contains("\n"):
+			dsc = dsc.substr(dsc.find("\n") + 1)
+		var fd := _fs(13.5)
+		var ad := _font.get_height(fd)
+		var hd := rr.end.y - alto_pie - 8.0 * e - ir.end.y - 5.0 * e
+		var ld := int(hd / ad)
+		if dsc != "" and ld > 0:
+			dsc = _recorta(dsc, fd, rr.size.x - 2.0 * p, ld)
+			lienzo.draw_multiline_string(_font, Vector2(rr.position.x + p, ir.end.y + 5.0 * e + _font.get_ascent(fd)), dsc, HORIZONTAL_ALIGNMENT_LEFT, rr.size.x - 2.0 * p, fd, ld, Color(0.84, 0.88, 0.93))
+	# pie: lo que hace a la izquierda y el precio a la derecha
+	var yp := rr.end.y - alto_pie - 4.0 * e
+	var wp := 0.0
+	if pr[0] != "":
+		wp = minf(_ancho(pr[0], 16) + 16.0 * e, rr.size.x - 2.0 * p)
+		var rp := Rect2(rr.end.x - p - wp, yp, wp, alto_pie)
+		_caja(rp, pr[1], Color(0, 0, 0, 0), 5.0)
+		_txt_cabe(rp.grow_individual(-4.0 * e, 0, -4.0 * e, 0), pr[0], 16, pr[2], HORIZONTAL_ALIGNMENT_CENTER)
+	var wl := rr.size.x - 2.0 * p - wp - 6.0 * e
+	if wl > 30.0 * e:
+		_txt_cabe(Rect2(rr.position.x + p, yp, wl, alto_pie), str(it["linea"]), 13.5, GRIS, HORIZONTAL_ALIGNMENT_LEFT, 0.85)
+
+
 func _pintar_tarjetas(zona: Rect2, bahia: bool) -> void:
 	var lista: Array = []
 	for i in _items.size():
@@ -1514,7 +1717,10 @@ func _pintar_datos(P: Rect2, it: Dictionary, t: Dictionary, tn: Dictionary) -> v
 	if dsc != "":
 		var fs_d := _fs(14.5)
 		var alto_l := _font.get_height(fs_d)
-		var lin := clampi(int(ceil(_font.get_multiline_string_size(dsc, HORIZONTAL_ALIGNMENT_LEFT, w, fs_d).y / alto_l - 0.1)), 1, 7)
+		# que siempre quepan los seis datos de debajo
+		var caben := clampi(int((fin - y - 2.0 * 47.0 * e - 22.0 * e) / alto_l), 1, 7)
+		dsc = _recorta(dsc, fs_d, w, caben)
+		var lin := clampi(int(ceil(_font.get_multiline_string_size(dsc, HORIZONTAL_ALIGNMENT_LEFT, w, fs_d).y / alto_l - 0.1)), 1, caben)
 		lienzo.draw_multiline_string(_font, Vector2(x, y + _font.get_ascent(fs_d)), dsc, HORIZONTAL_ALIGNMENT_LEFT, w, fs_d, lin, Color(0.88, 0.91, 0.95))
 		y += lin * alto_l + 8.0 * e
 
