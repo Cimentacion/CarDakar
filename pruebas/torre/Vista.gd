@@ -39,7 +39,7 @@ func _ready() -> void:
 			var kk: Array = r.get_meta("k%d" % (r.get_meta("mallas") as Array).find(m))
 			if OS.get_environment("SOLO") != "" and kk[0] != OS.get_environment("SOLO"):
 				continue
-			if kk[0] == "det":
+			if kk[0] == "det" or (OS.get_environment("SIN") != "" and kk[0] == OS.get_environment("SIN")):
 				mi.visibility_range_end = 130.0
 			add_child(mi)
 		print(nom, " tri=", tri)

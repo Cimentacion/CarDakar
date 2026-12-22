@@ -36,8 +36,8 @@ def oclusion(p, n, ocl, k=48, alcance=22.0, rng=np.random.default_rng(1)):
     print('oclusión', len(P), 'puntos', round(time.time() - t, 1), 's'); return R[inv].reshape(-1, 3)
 
 
-def irradiancia(p, n, alb, emi, luces, ocl_p, rebotes=2, k=40, rng=np.random.default_rng(2)):
-    """luces: (N, 8) = x y z r g b radio dir_y(0 = todas). alb (T,3) y emi (T,3) por triángulo de p. Devuelve luz (T, 3, 3)"""
+def irradiancia(p, n, alb, emi, luces, ocl_p, rebotes=2, k=40, rng=np.random.default_rng(2), cielo=None):
+    """luces: (N, 8) = x y z r g b radio dir_y(0 = todas). alb (T,3) y emi (T,3) por triángulo de p. cielo(d) = lo que llega de donde no hay nada. Devuelve luz (T, 3, 3)"""
     i, inv = unicos(p, n); P, N = p.reshape(-1, 3)[i], n.reshape(-1, 3)[i]; cen = np.repeat(p.mean(1), 3, 0)[i]; P = P + (cen - P) * .04 + N * .07; s = escena(ocl_p); L = np.zeros((len(P), 3)); t = time.time(); luces = np.asarray(luces, float)
     for l in luces:
         d = l[:3] - P; r = np.linalg.norm(d, axis=1); c = np.einsum('ij,ij->i', d, N) / np.maximum(r, .01); m = np.nonzero((r < l[6]) & (c > .01))[0]
@@ -48,7 +48,7 @@ def irradiancia(p, n, alb, emi, luces, ocl_p, rebotes=2, k=40, rng=np.random.def
     for b in range(rebotes):
         rad = np.zeros((ocl_n, 3)); rad[:T] = emi + alb * acum[inv].reshape(-1, 3, 3).mean(1); I = np.zeros_like(L)
         for a in range(0, len(P), 40000):
-            q = P[a:a + 40000]; d = hemis(N[a:a + 40000], k, rng); h = s.run(np.repeat(q, k, 0).astype(np.float32), d.reshape(-1, 3).astype(np.float32), query='INTERSECT'); I[a:a + 40000] = np.where((h >= 0)[:, None], rad[np.maximum(h, 0)], 0).reshape(-1, k, 3).mean(1)
+            q = P[a:a + 40000]; d = hemis(N[a:a + 40000], k, rng); h = s.run(np.repeat(q, k, 0).astype(np.float32), d.reshape(-1, 3).astype(np.float32), query='INTERSECT'); I[a:a + 40000] = np.where((h >= 0)[:, None], rad[np.maximum(h, 0)], 0 if cielo is None else cielo(d.reshape(-1, 3))).reshape(-1, k, 3).mean(1)
         acum = D + I; print('rebote', b + 1, round(time.time() - t, 1), 's')
     return acum[inv].reshape(-1, 3, 3)
 

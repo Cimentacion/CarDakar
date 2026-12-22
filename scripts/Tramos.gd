@@ -587,7 +587,7 @@ func altura(x: float, z: float, h: float) -> float:
 			return base + re.x + re.y
 		TORRE:
 			var zt := a - float(tr["M"])
-			b_roca = 0.9 if zt > Torre.Z0 + 2.0 and zt < Torre.Z1 - 2.0 and absf(l) < 200.0 else 0.0
+			b_roca = 0.9 if zt > Torre.Z0 + 2.0 and zt < Torre.Z1 - 2.0 and absf(l) < 330.0 else 0.0
 			b_blanda = 0.02 if zt > -20.0 else 0.12
 			return Torre.altura(zt, l, h)
 		CRATER:

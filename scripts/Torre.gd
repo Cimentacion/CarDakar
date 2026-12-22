@@ -1,6 +1,6 @@
 extends RefCounted
-## La torre: viaducto sobre el abismo, fachada colosal, nave de columnas, pozo con el guardián, galería abierta y viaducto de salida.
-## Azulejo y ladrillo blancos con piedra roja. Modelado, luz de dentro y plano hechos de antemano (pruebas/torre/*.py → modelos/torre_*.res).
+## La torre: un cilindro colosal en ruinas. Viaducto sobre el abismo, brecha de entrada, sala de columnas con la bóveda medio hundida,
+## pozo redondo con el pilar de la escalera, segunda sala ya sin techo y viaducto de salida. Sillares y azulejo blancos con piedra roja. Modelado, luz de dentro y plano hechos de antemano (pruebas/torre/*.py → modelos/torre_*.res).
 ## Coordenadas propias: z = metros desde el arranque del viaducto, x = lateral (+ izquierda). La ruta va recta en todo el bioma.
 
 const ANTES := 100.0            # metros de llano antes del viaducto
@@ -13,6 +13,7 @@ const Z0 := -4.0                # el tablero va de aquí…
 const Z1 := 872.0               # …hasta aquí
 const Z_CARA := 230.0           # fachada
 const Z_BOCA := 660.0           # puerta de atrás
+const Z_CENTRO := 445.0         # eje del cilindro
 const FONDO := -76.0
 const PARTES := ["ext", "in"]
 
@@ -54,7 +55,8 @@ static func suelo(z: float) -> float:
 
 ## El terreno: llano en las dos orillas y, en medio, el abismo del que sale la torre. Por encima va el tablero (puente)
 static func altura(z: float, x: float, h: float) -> float:
-	var al := absf(x)
+	# el abismo se ensancha alrededor de la torre, que es redonda y tiene 430 m de lado a lado
+	var al := absf(x) - 122.0 * (1.0 - smoothstep(165.0, 345.0, absf(z - Z_CENTRO)))
 	if z <= Z0:
 		return lerpf(h, suelo(z), smoothstep(-ANTES, -30.0, z) * (1.0 - smoothstep(170.0, 235.0, al)))
 	if z >= Z1:
@@ -79,9 +81,9 @@ static func tablero(x: float, z: float) -> float:
 static func techo(z: float) -> float:
 	if z < Z_CARA or z > Z_BOCA:
 		return 999.0
-	if z < 252.0 or z > 640.0 or (z > 360.0 and z < 374.0) or (z > 530.0 and z < 542.0):
-		return 36.0
-	return 60.0 if z < 534.0 else 38.0
+	if z < 248.0 or z > 642.0 or (z > 356.0 and z < 372.0) or (z > 532.0 and z < 548.0):
+		return 42.0
+	return 52.0 if z < 360.0 else (60.0 if z < 534.0 else 90.0)
 
 
 static func bajo_techo(z: float, x: float) -> bool:
@@ -114,13 +116,15 @@ static func corrige_camara(tr: Dictionary, p: Vector3) -> Vector3:
 	return Vector3(p.x + n.x, p.y, p.z + n.y)
 
 
-## Desde bien dentro no se dibuja lo de fuera, y desde lejos no se dibuja lo de dentro
+## Desde bien dentro no se dibuja la piel de fuera, y desde lejos no se dibujan las salas
 static func ver(tr: Dictionary, zmin: float, zmax: float) -> void:
 	if not tr.has("raiz"):
 		return
 	for g: Node3D in (tr["raiz"] as Node3D).get_children():
 		if String(g.name) == "in" or String(g.name) == "in_haz":
 			g.visible = zmin < Z_BOCA + 60.0 and zmax > Z_CARA - 330.0
+		elif String(g.name) == "piel":
+			g.visible = zmin < Z_CARA + 22.0 or zmax > Z_BOCA - 22.0
 
 
 # ------------------------------------------------------------------ paredes y caminos
@@ -195,7 +199,7 @@ static func material(nom: String) -> Material:
 		m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 		if nom.begins_with("i_") or t in ["luz", "cielo", "nube"]:
 			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED          # por dentro la luz ya va pintada
-		var arch: String = {"azulejo": "t_azulejo", "losa": "t_losa", "ladrillo": "t_ladrillo", "lad_g": "t_ladrillo", "roja": "t_roja", "roja_g": "t_roja", "cenefa": "t_cenefa",
+		var arch: String = {"azulejo": "t_azulejo", "losa": "t_losa", "ladrillo": "t_ladrillo", "lad_g": "t_ladrillo", "sillar": "t_sillar", "sil_g": "t_sillar", "escombro": "t_escombro", "roja": "t_roja", "roja_g": "t_roja", "cenefa": "t_cenefa",
 			"mosaico": "t_mosaico", "haz": "haz", "nube": "t_nube"}.get(t, "")
 		if arch != "":
 			m.albedo_texture = _textura("res://texturas/%s.png" % arch)
@@ -248,7 +252,7 @@ static func pedir() -> void:
 	for p: String in PARTES:
 		ResourceLoader.load_threaded_request("res://modelos/torre_%s.res" % p)
 	if _mats.is_empty() and _pedidas.is_empty():
-		for t: String in ["t_azulejo", "t_losa", "t_ladrillo", "t_roja", "t_cenefa", "t_mosaico", "t_nube"]:
+		for t: String in ["t_azulejo", "t_losa", "t_ladrillo", "t_roja", "t_cenefa", "t_mosaico", "t_nube", "t_sillar", "t_escombro"]:
 			var arch := "res://texturas/%s.png" % t
 			if ResourceLoader.load_threaded_request(arch) == OK:
 				_pedidas[arch] = true
@@ -282,8 +286,8 @@ static func _coloca(raiz: Node3D, m: ArrayMesh, grupo: String) -> void:
 	pinta(m)
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
-	mi.visibility_range_end = {"ext": 1000.0 if movil else 1500.0, "in": 460.0, "in_haz": 200.0, "bruma": 1600.0}.get(grupo, 400.0)
-	if grupo != "ext" or movil:
+	mi.visibility_range_end = {"ext": 1000.0 if movil else 1500.0, "piel": 1250.0 if movil else 1700.0, "casco": 900.0 if movil else 1500.0, "in": 460.0, "in_haz": 240.0, "bruma": 1600.0}.get(grupo, 400.0)
+	if not grupo in ["ext", "piel"] or movil:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var g := raiz.get_node_or_null(grupo)
 	if g == null:
