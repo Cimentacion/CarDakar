@@ -45,6 +45,7 @@ uniform float suciedad = 0.35;
 uniform float noche = 0.0;
 uniform vec3 paleta[16];
 uniform vec3 medidas = vec3(-1.0);      // medio ancho, alto y medio largo (0 o menos: no se comprueba)
+uniform float quemado = 0.0;        // 0..1: el morro se tizna con el fuego
 uniform float muy_cerca = 0.0;      // ruedas: a menos de estos metros de la cámara tampoco se dibujan
 varying vec3 lp;
 varying vec3 p1;
@@ -109,6 +110,13 @@ void fragment() {
 		base = COLOR.a < 0.5 ? vec3(0.022, 0.021, 0.02) : base * 0.6;
 		METALLIC = 0.0;
 		ROUGHNESS = 1.0;
+	}
+	if (quemado > 0.0) {
+		float qz = smoothstep(-0.6, 1.3, lp.z + (tx.g - 0.5) * 0.6) * smoothstep(0.25, 0.75, lp.y / max(medidas.y, 0.5));
+		float qq = clamp(quemado * 1.35 * qz, 0.0, 0.94);
+		base = mix(base, vec3(0.012, 0.011, 0.012), qq);
+		polvo *= 1.0 - qq;
+		ROUGHNESS = mix(ROUGHNESS, 1.0, qq);
 	}
 	ALBEDO = mix(base, color_polvo, polvo);
 }

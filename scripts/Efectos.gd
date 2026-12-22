@@ -245,6 +245,74 @@ static func explosion(grande: bool) -> GPUParticles3D:
 	return p
 
 
+## Llamas que salen del capó y se quedan atrás con la velocidad
+static func llamas(cantidad := 34, tam := 1.0) -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.amount = cantidad
+	p.lifetime = 0.62
+	p.local_coords = false
+	p.emitting = false
+	p.visibility_aabb = AABB(Vector3(-25, -6, -25), Vector3(50, 20, 50))
+	var m := ParticleProcessMaterial.new()
+	m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	m.emission_box_extents = Vector3(0.42, 0.06, 0.38) * tam
+	m.direction = Vector3(0, 1, 0)
+	m.spread = 14.0
+	m.initial_velocity_min = 1.6
+	m.initial_velocity_max = 3.4
+	m.gravity = Vector3(0, 3.0, 0)
+	m.scale_min = 0.6 * tam
+	m.scale_max = 1.25 * tam
+	m.scale_curve = _curva(1.0, 0.15)
+	m.color_ramp = _rampa(Color(1.0, 0.62, 0.16, 0.95), Color(0.85, 0.1, 0.0, 0.0))
+	p.process_material = m
+	var q := QuadMesh.new()
+	q.size = Vector2(0.75, 0.95)
+	var mf := _mat_billboard(tex_suave())
+	mf.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mf.render_priority = 10
+	q.material = mf
+	p.draw_pass_1 = q
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
+
+
+## Humo negro y espeso de coche ardiendo o de motor tocado
+static func humo_negro(cantidad := 40) -> GPUParticles3D:
+	var p := humo(cantidad)
+	p.lifetime = 2.2
+	p.emitting = false
+	var m: ParticleProcessMaterial = p.process_material
+	m.initial_velocity_min = 1.6
+	m.initial_velocity_max = 3.2
+	m.gravity = Vector3(0, 1.6, 0)
+	m.scale_min = 0.9
+	m.scale_max = 1.7
+	m.scale_curve = _curva(0.5, 3.6)
+	m.color_ramp = _rampa(Color(0.035, 0.033, 0.035, 0.85), Color(0.14, 0.13, 0.13, 0.0))
+	return p
+
+
+## Nube de polvo y óxido que suelta una pieza al arrancarse
+static func reventon() -> GPUParticles3D:
+	var p := humo(18)
+	p.lifetime = 0.9
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.emitting = false
+	var m: ParticleProcessMaterial = p.process_material
+	m.direction = Vector3(0, 0.5, 0)
+	m.spread = 90.0
+	m.initial_velocity_min = 2.0
+	m.initial_velocity_max = 6.0
+	m.damping_min = 5.0
+	m.damping_max = 8.0
+	m.scale_min = 0.8
+	m.scale_max = 1.5
+	m.color_ramp = _rampa(Color(0.42, 0.33, 0.25, 0.7), Color(0.5, 0.42, 0.34, 0.0))
+	return p
+
+
 ## Chispas de un golpe: rayitas naranjas que salen disparadas y caen
 static func chispas() -> GPUParticles3D:
 	var p := GPUParticles3D.new()

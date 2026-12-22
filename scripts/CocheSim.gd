@@ -156,6 +156,8 @@ var ia_sentido := 1.0
 var ia_nervio := 0.0
 var ia_carril := 0.0
 var golpe_visto := 0.0
+var fuego_t := 0.0            # segundos que le quedan ardiendo (solo dibujo)
+var _volc_visto := false
 var golpe_dir := Vector3.ZERO      # por dónde le han dado (para las chispas)
 var susp = null               # Suspension.gd de los rivales que se ven de cerca (solo dibujo)
 var cuelga := 0.0             # lo que cuelgan sus ruedas en el aire
@@ -166,6 +168,7 @@ var sale_t := 0.0             # los rivales no arrancan todos a la vez
 var semi := 1.2
 var trompo := 0.0             # giro de más por un golpe en una esquina (rad/s); no cuenta para volcar
 var radio_c := 0.88
+var alto_capo := 1.0          # por dónde salen las llamas
 
 
 func configurar(c: Dictionary) -> void:
@@ -374,11 +377,8 @@ func danar(fuerza: float, dir := Vector3.ZERO, deposito_k := 1.0) -> void:
 	if not bool(st.get("sin_ruedas", false)) and randf() < clampf(0.15 + fuerza * 0.3, 0.0, 0.9):
 		ruedas_dano[i] = minf(1.0, float(ruedas_dano[i]) + fuerza * randf_range(0.25, 0.6))
 	if randf() < clampf(fuerza * 0.16 * deposito_k * float(st.get("fuga_k", 1.0)), 0.0, 0.6):
-		var antes := fuga
 		fuga = minf(0.8, fuga + randf_range(0.12, 0.35) * (0.6 + fuerza * 0.5))
 		fuga_t = maxf(fuga_t, randf_range(5.0, 9.0))
-		if antes <= 0.0:
-			avisar("¡FUGA EN EL DEPÓSITO!", 2.0)
 	if es_jugador:
 		_desmontar(fuerza, dir, i)
 
@@ -392,7 +392,6 @@ func _desmontar(fuerza: float, dir: Vector3, i: int) -> void:
 		ruedas_fuera[i] = true
 		cola_rotas.append("rueda%d" % i)
 		_rotura_ms = Time.get_ticks_msec()
-		avisar("¡SE TE HA IDO UNA RUEDA!", 2.2)
 		return
 	var zona := "alto"
 	if dir != Vector3.ZERO:
@@ -413,7 +412,6 @@ func _desmontar(fuerza: float, dir: Vector3, i: int) -> void:
 	_vida[id2] = float(_vida.get(id2, 0.0)) + fuerza * randf_range(0.35, 0.8)
 	if float(_vida[id2]) >= Roturas.aguante(id2):
 		perder(id2)
-		avisar(Roturas.texto(id2), 2.0)
 
 
 func perder(id: String) -> void:
@@ -495,7 +493,6 @@ func _temperatura(dt: float) -> void:
 		_caliente_t += dt
 		if _caliente_t > 5.0 and not roto_en_carrera:
 			romper_motor()
-			avisar("¡MOTOR FUNDIDO!  rinde un 30 % menos", 3.0)
 	else:
 		_caliente_t = maxf(0.0, _caliente_t - dt)
 
@@ -630,7 +627,6 @@ func _ruedas(dt: float, rug: float) -> void:
 	pinchado = n > 0
 	if n > _planas_antes:
 		golpe = 0.6
-		avisar("¡PINCHAZO!  pulsa RUEDAS" if repuestos > 0 else "¡PINCHAZO! y sin repuesto…", 2.5)
 	_planas_antes = n
 
 
@@ -640,7 +636,6 @@ func romper_motor() -> void:
 	roto_en_carrera = true
 	roto = true
 	golpe = 0.8
-	avisar("¡MOTOR ROTO!  rinde un 30 % menos", 3.0)
 
 
 # ------------------------------------------------------------------ paso
@@ -1071,7 +1066,7 @@ func volcar() -> void:
 		caldera_rota = true
 		danar(2.5)
 		vel *= 0.3
-		lanzar(Vector3(randf_range(-4, 4), 17.0, randf_range(-4, 4)), Vector3(randf_range(-4, 4), randf_range(-3, 3), randf_range(-4, 4)), "¡LA CALDERA HA REVENTADO!")
+		lanzar(Vector3(randf_range(-4, 4), 17.0, randf_range(-4, 4)), Vector3(randf_range(-4, 4), randf_range(-3, 3), randf_range(-4, 4)), "")
 		return
 	if bool(st.get("eyectable", false)):
 		# asiento eyectable: sales disparado con el coche y caes de pie
@@ -1171,7 +1166,7 @@ func recibir(efecto: String, extra := Vector3.ZERO) -> void:
 			lento_t = 1.0
 			if not bool(st.get("sin_ruedas", false)):
 				ruedas_dano[int(extra.x) % 4] = 1.0
-			avisar("¡EL ROBOT TE HA MORDIDO UNA RUEDA!", 1.6)
+			avisar("¡EL ROBOT TE HA MORDIDO!", 1.2)
 		"charco":
 			if resbala_t <= 0.0 and en_suelo and absf(vf) > 4.0:
 				resbala_t = 2.0
@@ -1199,7 +1194,7 @@ func recibir(efecto: String, extra := Vector3.ZERO) -> void:
 			combustible = maxf(0.0, combustible - 1.5)
 			fuga = minf(0.8, fuga + 0.4)
 			fuga_t = maxf(fuga_t, 7.0)
-			avisar("¡TE HAN AGUJEREADO EL DEPÓSITO!", 1.2)
+			avisar("¡TE HAN DADO!", 0.8)
 		"escopeta":
 			vel.x *= 0.85
 			vel.z *= 0.85

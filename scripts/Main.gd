@@ -1641,7 +1641,7 @@ func _capturar_rapido() -> void:   # TODO-TESTEO
 		get_tree().quit()
 		return
 	var falta := float(_fotos[_foto_n]) - carrera.tiempo
-	RenderingServer.render_loop_enabled = falta < 0.11
+	RenderingServer.render_loop_enabled = falta < maxf(0.11, float(OS.get_environment("PYC_PREVIO")))      # segundos de dibujo antes de la foto (humo y fuego)
 	if falta <= 0.0:
 		get_viewport().get_texture().get_image().save_png("%s/cap_%02d.png" % [_captura, _foto_n])
 		var c: CocheSim = carrera.jugadores_coches[mi_indice if modo != "local" else 0]

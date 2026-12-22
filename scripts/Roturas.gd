@@ -11,8 +11,6 @@ const K := preload("res://scripts/Carroceria.gd")
 # orden fijo: cada una es un bit en el online (16 en adelante); las tres últimas son los tres primeros trastos que lleve
 const CHAPA := ["paragolpes", "capo", "puertas", "cristales", "aleron"]
 const AGUANTE := {"paragolpes": 1.0, "capo": 1.4, "puertas": 1.3, "cristales": 0.9, "aleron": 1.2}
-const TEXTO := {"paragolpes": "¡ADIÓS PARAGOLPES!", "capo": "¡SE VA EL CAPÓ!", "puertas": "¡TE QUEDAS SIN PUERTAS!",
-	"cristales": "¡CRISTALES ROTOS!", "aleron": "¡ADIÓS ALERÓN!"}
 const DELANTE := ["pala", "pala_excavadora", "remolcador", "rodillo", "defensa", "cabrestante", "gancho", "ventilador", "cuernos", "faros_rally", "pinchos"]
 # estas van soldadas (o el coche no anda sin ellas)
 const FIJAS := ["monster", "blindado", "pack_carbon", "pack_vapor", "pack_electrico", "remolque_gasolina", "remolque_10000", "canon_propulsor", "nitro_lejia", "placa_dinamo"]
@@ -74,12 +72,6 @@ static func quitar(cfg: Dictionary, id: String) -> void:
 			cfg["quitado"].append(id)
 	else:
 		cfg["niv"][id] = 0
-
-
-static func texto(id: String) -> String:
-	if TEXTO.has(id):
-		return TEXTO[id]
-	return "¡PIERDES: %s!" % str(Datos.nivel_def(id).get("nombre", id)).to_upper()
 
 
 ## Se llama en otro hilo: la malla del coche sin la pieza y la de la pieza suelta. t: {cfg, antes, id}

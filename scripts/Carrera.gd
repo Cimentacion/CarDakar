@@ -188,6 +188,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 					c._orientar()
 				break
 	_crear_multimesh()
+	_somb_real = clima.sol.shadow_enabled and not OS.has_feature("mobile") and OS.get_environment("PYC_MOVIL") == ""      # TODO-TESTEO
 	_crear_sombras()
 	for c: CocheSim in jugadores_coches:
 		_crear_visual(c)
@@ -220,6 +221,13 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 		var p0: Vector3 = (jugadores_coches[0] as CocheSim).pos + (jugadores_coches[0] as CocheSim).adelante() * 6.0 - Vector3(0, 4.0, 0)
 		_saltar_trozos(p0, Vector3.ZERO, 2, Color.WHITE)
 		_echar_chispas(p0)
+		_crear_fuegos()
+		_reventar(p0, Vector3.ZERO)
+		for e: Dictionary in _fuegos + _estelas:
+			for q in [e.get("llamas"), e.get("humo"), e.get("p")]:
+				if q != null:
+					(q as GPUParticles3D).global_position = p0
+					(q as GPUParticles3D).emitting = true
 	if demo:
 		estado = "corriendo"
 
@@ -229,6 +237,7 @@ func _medir(c: CocheSim, info: Dictionary) -> void:
 	var ancho := float(info.get("ancho", 1.7))
 	c.radio_c = maxf(0.6, ancho * 0.5 + 0.05)
 	c.semi = maxf(0.0, largo * 0.5 - c.radio_c + 0.08)
+	c.alto_capo = minf(float(info.get("capo", float(info.get("techo", 1.5)) * 0.62)), 2.6) + 0.05
 
 
 func _crear_multimesh() -> void:
@@ -792,13 +801,14 @@ func _physics_process(dt: float) -> void:
 				cj.ruedas_dano[int(q[0].substr(5))] = 1.0
 				cj.ruedas_fuera[int(q[0].substr(5))] = true
 				cj.cola_rotas.append(q[0])
+			elif q[0] == "fuego":
+				cj.fuego_t = 6.0
 			elif q[0] == "volcar":
 				cj.volcar()
 			elif q[0] == "lanzar":
 				cj.lanzar(Vector3(0, 9, 0), Vector3.ZERO)
 			else:
 				cj.perder(q[0])
-				cj.avisar(Roturas.texto(q[0]), 2.0)
 			cj.golpe = 0.7
 			cj.golpe_dir = cj.adelante()
 	if _test_apreton and int(tiempo) != int(tiempo - dt):   # TODO-TESTEO
@@ -976,7 +986,6 @@ func _choques() -> void:
 							var k := (0 if nn.dot(b2.adelante()) < 0.0 else 2) + (0 if izq_b else 1)
 							if float(b2.ruedas_dano[k]) < 1.0:
 								b2.ruedas_dano[k] = 1.0
-								b2.avisar("¡TE HAN RAJADO UNA RUEDA!", 1.2)
 					# parachoques remolcador: al que alcanzas corriendo lo levantas
 					for par2 in [[c, o, n], [o, c, -n]]:
 						var a2: CocheSim = par2[0]
@@ -1536,6 +1545,18 @@ func _process_real(dt: float) -> void:
 			ds.sort()
 			tope = maxf(tope, ds[mini(_max_cerca if _focos_cam.size() <= 2 else 10, ds.size() - 1)])
 		dl = minf(dl, tope)
+	# hasta dónde llegan las sombras exactas
+	var dsil := 0.0
+	if _sombras and not _somb_real:
+		for f: Vector3 in _focos_cam:
+			var ds2 := PackedFloat32Array()
+			for c: CocheSim in ia:
+				ds2.push_back(c.pos.distance_squared_to(f))
+			ds2.sort()
+			if not ds2.is_empty():
+				dsil = maxf(dsil, ds2[mini(_max_silueta if _focos_cam.size() <= 2 else 5, ds2.size()) - 1])
+		dsil = minf(dsil, 40.0 * 40.0)
+	var dreal := 41.0 * 41.0 if _somb_real else 0.0
 	var dp := 130.0 * 130.0
 	var n_pun := 0
 	var cero := Transform3D(Basis().scaled(Vector3.ZERO), Vector3(0, -500, 0))
@@ -1560,10 +1581,12 @@ func _process_real(dt: float) -> void:
 			var d_cam := INF if not _focos_cam.is_empty() else 0.0
 			for f: Vector3 in _focos_cam:
 				d_cam = minf(d_cam, c.pos.distance_squared_to(f))
+			var silueta := d_cam <= dsil
 			if _sombras and d_cam < 122.0 * 122.0:
-				_poner_sombra(c, tr, info)
+				if not silueta and d_cam >= dreal:
+					_poner_sombra(c, tr, info)
 				_poner_luz(c, tr, info, 1.0)
-			var lejos := d_cam >= dl
+			var lejos := d_cam >= dl and not silueta
 			if lejos and not grupos_lejos.has(g["carro"]):
 				lejos = false
 			if lejos:
@@ -1587,7 +1610,10 @@ func _process_real(dt: float) -> void:
 			cerca_g += 1
 			if c.susp == null:
 				c.susp = Suspension.new()
-			mm.set_instance_transform(i, tr * c.susp.paso(c, dt, float(g["rec"])))
+			var tc2: Transform3D = tr * c.susp.paso(c, dt, float(g["rec"]))
+			mm.set_instance_transform(i, tc2)
+			if silueta:
+				_poner_silueta(c, tr, tc2, g["ms"])
 			if con_ruedas:
 				# en el aire las ruedas cuelgan; en el suelo pisan y es la carrocería la que se mueve
 				c.cuelga = lerpf(c.cuelga, float(g["rec"]) * -0.8 if not c.en_suelo and c.volcado_t <= 0.0 else 0.0, minf(1.0, dt * 14.0))
@@ -1596,7 +1622,10 @@ func _process_real(dt: float) -> void:
 				c.giro_rueda = fposmod(c.giro_rueda + c.vf * dt / r, TAU)
 				var nr := 0
 				for p: Vector3 in info["ruedas"]:
-					mmr.set_instance_transform(k_rueda, tr * Transform3D(bd if nr < 2 else bg, p + Vector3(0, c.cuelga, 0)))
+					var trr := tr * Transform3D(bd if nr < 2 else bg, p + Vector3(0, c.cuelga, 0))
+					mmr.set_instance_transform(k_rueda, trr)
+					if silueta:
+						_poner_silueta_rueda(c, tr, trr, grupos_ruedas[g["rt"]]["ms"])
 					k_rueda += 1
 					nr += 1
 		(g["mi"] as MultiMeshInstance3D).visible = cerca_g > 0
@@ -1604,14 +1633,20 @@ func _process_real(dt: float) -> void:
 			n_rue[g["rt"]] = k_rueda
 	if _sombras:
 		# los jugadores solo si no llevan la sombra de verdad
+		for g: Dictionary in grupos_ia.values() + grupos_ruedas.values():
+			if g.has("ms"):
+				var ns: int = _n_sil.get(g["ms"], 0)
+				(g["ms"] as MultiMeshInstance3D).multimesh.visible_instance_count = ns
+				(g["ms"] as MultiMeshInstance3D).visible = ns > 0
+		_n_sil.clear()
 		# dentro de cuevas y canteras no hay sol: la sombra cae a plomo y la llevan todos
 		var dentro := clima.interior > 0.5
 		if dentro != _somb_dentro:
 			_somb_dentro = dentro
 			var ms: ShaderMaterial = _sombras.material_override
 			ms.set_shader_parameter("sol", Vector3(0.08, 1, 0.05) if dentro else clima.sol.global_basis.z.normalized())
-			ms.set_shader_parameter("fuerza", 0.72 if dentro else clima.fuerza_sombra)
 			ms.set_shader_parameter("sube", 0.14 if dentro else 0.03)      # el suelo de la cantera va algo por encima del terreno
+		(_sombras.material_override as ShaderMaterial).set_shader_parameter("fuerza", (0.8 if dentro else clima.fuerza_sombra) * (1.0 - 0.75 * clampf(clima.polvo, 0.0, 1.0)))
 		if not clima.sol.shadow_enabled or dentro:
 			for c: CocheSim in jugadores_coches:
 				_poner_sombra(c, c.transformacion(), (visuales[c.jugador]["nodo"] as Node3D).get_meta("info"))
@@ -1750,6 +1785,7 @@ func _process_real(dt: float) -> void:
 	_bidones_volando(dt)
 	_montar_rotos()
 	_mover_trozos(dt)
+	_mover_fuegos(dt)
 
 	_humo_t -= dt
 	if _humo_t <= 0.0:
@@ -1847,7 +1883,14 @@ func _bidones_volando(dt: float) -> void:
 				vv = Vector3(vv.x * 0.62, absf(vv.y) * 0.32 if absf(vv.y) > 1.0 else 0.0, vv.z * 0.62)
 				s["w"] = w * (0.55 if absf(vv.y) > 0.5 else maxf(0.0, 1.0 - dt * 9.0))
 		s["vel"] = vv
+		if s.has("estela"):
+			var es: Dictionary = s["estela"]
+			(es["p"] as Node3D).global_position = n3.global_position
+			s["estela_t"] = float(s["estela_t"]) - dt
+			if float(s["estela_t"]) <= 0.0:
+				_quitar_estela(s)
 		if float(s["t"]) <= 0.0:
+			_quitar_estela(s)
 			n3.queue_free()
 			_bidones_sueltos.remove_at(k)
 		elif float(s["t"]) < 0.4:
@@ -1862,7 +1905,7 @@ var _trozos: MultiMesh
 var _trozos_v: Array = []         # [pos, vel, eje, giro, ángulo, tiempo, tamaño, suelo]
 var _chispas: Array = []
 var _chispa_n := 0
-const N_TROZOS := 44
+const N_TROZOS := 64
 
 
 # ------------------------------------------------------------------ sombras y luces en el suelo
@@ -1875,13 +1918,22 @@ func _crear_sombras() -> void:
 		return
 	var m := Sombras.material(Sombras.SHADER)
 	m.set_shader_parameter("sol", clima.sol.global_basis.z.normalized())
-	var arena: Color = terreno.mapa.get("erg", Color(0.7, 0.5, 0.3))
-	m.set_shader_parameter("tinte", (arena * 0.3).lerp(Color(0.05, 0.05, 0.12), 0.35 if clima.tipo != Clima.Tipo.NOCHE else 0.9))
+	m.set_shader_parameter("tinte", Vector3(clima.color_sombra.r, clima.color_sombra.g, clima.color_sombra.b))
 	m.set_shader_parameter("fuerza", clima.fuerza_sombra)
 	m.render_priority = -1
 	_sombras = Sombras.grupo(Sombras.malla(), m, coches.size())
 	_sombras.layers = CAPA_RIVALES
 	add_child(_sombras)
+	if _somb_real:
+		# en el ordenador el mapa de sombras puede con todos: la sombra es la de verdad, también de unos coches sobre otros
+		for g: Dictionary in grupos_ia.values() + grupos_ruedas.values() + grupos_lejos.values():
+			(g["mi"] as MultiMeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	else:
+		# en el móvil, los más cercanos proyectan su propia malla (alas, vela, llantas…) aplastada contra el suelo
+		for g: Dictionary in grupos_ia.values():
+			g["ms"] = _grupo_silueta((g["mm"] as MultiMesh).mesh, mini((g["coches"] as Array).size(), _max_silueta))
+		for g: Dictionary in grupos_ruedas.values():
+			g["ms"] = _grupo_silueta((g["mm"] as MultiMesh).mesh, 0)
 	if clima.fuerza_faros > 0.0:
 		var ml := Sombras.material(Sombras.SHADER_LUZ)
 		ml.set_shader_parameter("fuerza", clima.fuerza_faros)
@@ -1890,14 +1942,64 @@ func _crear_sombras() -> void:
 		add_child(_luces)
 
 
+func _grupo_silueta(malla_s: Mesh, n: int) -> MultiMeshInstance3D:
+	var mi := Sombras.grupo(malla_s, _sombras.material_override, n)
+	mi.layers = CAPA_RIVALES
+	add_child(mi)
+	return mi
+
+
+## Altura del coche sobre el suelo en el que cae su sombra
+func _alto_sombra(c: CocheSim, tr: Transform3D, n: Vector3) -> float:
+	if c.volcado_t > 0.0:
+		return tr.origin.dot(n) - c.pos.dot(n)
+	return 0.0 if c.en_suelo else maxf(0.0, tr.origin.y - terreno.altura(tr.origin.x, tr.origin.z))
+
+
+## Sombra con la forma exacta: la misma malla del coche (y sus ruedas) aplastada en la dirección del sol
+func _poner_silueta(c: CocheSim, tr: Transform3D, cuerpo: Transform3D, mi: MultiMeshInstance3D) -> void:
+	var n := c.normal_suelo if c.en_suelo else Vector3.UP
+	var h := _alto_sombra(c, tr, n) + (cuerpo.origin - tr.origin).dot(n)
+	var mm := mi.multimesh
+	var k: int = _n_sil.get(mi, 0)
+	if k >= mm.instance_count:
+		_crecer(mm, k + 4)
+	mm.set_instance_transform(k, cuerpo)
+	mm.set_instance_custom_data(k, Color(n.x, n.y, n.z, h))
+	_n_sil[mi] = k + 1
+
+
+func _poner_silueta_rueda(c: CocheSim, tr: Transform3D, rueda: Transform3D, mi: MultiMeshInstance3D) -> void:
+	var n := c.normal_suelo if c.en_suelo else Vector3.UP
+	var mm := mi.multimesh
+	var k: int = _n_sil.get(mi, 0)
+	if k >= mm.instance_count:
+		_crecer(mm, k + 24)
+	mm.set_instance_transform(k, rueda)
+	mm.set_instance_custom_data(k, Color(n.x, n.y, n.z, _alto_sombra(c, tr, n) + (rueda.origin - tr.origin).dot(n)))
+	_n_sil[mi] = k + 1
+
+
+## Al agrandar un MultiMesh se pierde lo que tenía: se vuelve a poner
+func _crecer(mm: MultiMesh, n: int) -> void:
+	var t: Array = []
+	for i in mm.instance_count:
+		t.append([mm.get_instance_transform(i), mm.get_instance_custom_data(i)])
+	mm.instance_count = n
+	for i in t.size():
+		mm.set_instance_transform(i, t[i][0])
+		mm.set_instance_custom_data(i, t[i][1])
+
+
+var _n_sil := {}
+var _max_silueta := 6 if Datos.graficos_bajos else 9      # rivales con sombra exacta (los más cercanos a cada cámara)
+var _somb_real := false
+
+
 func _poner_sombra(c: CocheSim, tr: Transform3D, info: Dictionary) -> void:
 	var n := c.normal_suelo if c.en_suelo else Vector3.UP
-	var h := 0.0
-	if not c.en_suelo:
-		h = maxf(0.0, tr.origin.y - terreno.altura(tr.origin.x, tr.origin.z))
+	var h := _alto_sombra(c, tr, n)
 	var mm := _sombras.multimesh
-	if c.volcado_t > 0.0:
-		h = tr.origin.dot(n) - c.pos.dot(n)
 	mm.set_instance_transform(_n_som, tr * Transform3D(Basis().scaled(Vector3(float(info["ancho"]), float(info["techo"]), float(info["largo"]))), Vector3.ZERO))
 	mm.set_instance_custom_data(_n_som, Color(n.x, n.y, n.z, h))
 	_n_som += 1
@@ -1938,7 +2040,9 @@ func _romper_visual(c: CocheSim, v: Dictionary, id: String) -> void:
 		raiz.add_child(suelta)
 		var fuera := nodo.global_basis.x.normalized() * signf((v["bases_ruedas"][k] as Vector3).x)
 		_bidones_sueltos.append({"nodo": raiz, "vel": c.vel * 1.05 + fuera * 3.0 + Vector3(0, 4.0, 0), "t": 9.0, "rueda": true, "apoyo": rr, "w": nodo.global_basis.x * (c.vf / rr)})
-		_saltar_trozos(piv.global_position, c.vel, 5, Color(0.12, 0.12, 0.12))
+		_saltar_trozos(piv.global_position, c.vel, 10, Color(0.12, 0.12, 0.12))
+		_reventar(piv.global_position, c.vel)
+		_echar_chispas(piv.global_position)
 		return
 	var antes: Dictionary = c.cfg.duplicate(true)
 	if Roturas.CHAPA.has(id) and id != "aleron":
@@ -1951,9 +2055,14 @@ func _romper_visual(c: CocheSim, v: Dictionary, id: String) -> void:
 	_roturas.append({"c": c, "v": v, "cfg": cfg_vis, "antes": antes, "id": id, "listo": false})
 	var p := nodo.global_transform * Vector3(0, float(v["techo"]) * 0.6, 0)
 	if id == "cristales":
-		_saltar_trozos(p, c.vel, 14, Color(0.7, 0.85, 0.9))
+		_saltar_trozos(p, c.vel, 26, Color(0.7, 0.85, 0.9))
 	else:
-		_saltar_trozos(p, c.vel, 5, Color.html(str(c.cfg.get("c1", "c83a24"))))
+		_saltar_trozos(p, c.vel, 12, Color.html(str(c.cfg.get("c1", "c83a24"))))
+		_reventar(p, c.vel)
+		_echar_chispas(p)
+	# cuantas más piezas ha perdido, más fácil es que se prenda
+	if randf() < 0.25 + 0.15 * c.rotas.size() + (0.35 if c.fuga > 0.0 else 0.0):
+		c.fuego_t = maxf(c.fuego_t, randf_range(4.0, 8.0))
 
 
 ## El coche sin la pieza se monta en otro hilo (en un móvil son varios fotogramas) y aquí solo se cambia la malla
@@ -1998,7 +2107,9 @@ func _montar_rotos() -> void:
 		var caja := ms.get_aabb().size
 		_bidones_sueltos.append({"nodo": mi, "vel": c.vel * 0.72 + fuera + Vector3(randf_range(-1, 1), randf_range(3.5, 6.0), randf_range(-1, 1)), "t": 9.0,
 			"w": Vector3(randf_range(-7, 7), randf_range(-3, 3), randf_range(-6, 6)), "apoyo": clampf(minf(caja.x, minf(caja.y, caja.z)) * 0.5, 0.05, 0.6)})
+		_poner_estela(_bidones_sueltos[-1], c.fuego_t > 0.0)
 	while _bidones_sueltos.size() > 18:
+		_quitar_estela(_bidones_sueltos[0])
 		(_bidones_sueltos[0]["nodo"] as Node3D).queue_free()
 		_bidones_sueltos.pop_front()
 
@@ -2049,6 +2160,9 @@ func _mover_trozos(dt: float) -> void:
 					_saltar_trozos(p, c.vel, 2 + int(c.golpe * 4.0), Color.html(str(c.cfg.get("c1", "c83a24"))) if randf() < 0.6 else Color(0.13, 0.13, 0.14))
 				if c.golpe_dir != Vector3.ZERO:
 					_echar_chispas(p)
+				# un golpe gordo prende el motor (con el depósito goteando, casi seguro)
+				if c.golpe > 0.6 and randf() < (0.6 if c.fuga > 0.0 else 0.22):
+					c.fuego_t = maxf(c.fuego_t, randf_range(3.0, 7.0))
 		c.golpe_visto = c.golpe
 		if c.golpe < 0.05:
 			c.golpe_dir = Vector3.ZERO
@@ -2072,6 +2186,152 @@ func _mover_trozos(dt: float) -> void:
 		_trozos.set_instance_color(i, q[8])
 	while not _trozos_v.is_empty() and float(_trozos_v[0][5]) <= 0.0:
 		_trozos_v.pop_front()
+
+
+# ------------------------------------------------------------------ fuego y humo de los golpes
+
+var _estelas: Array = []          # {p, libre, fuego}: rastro de humo (o de fuego) de las piezas que vuelan
+var _polvazos: Array = []
+var _polvazo_n := 0
+var _fuegos: Array = []           # {llamas, humo, luz, coche}
+var _fuego_mira := 0.0
+var _estreno := 0.8
+
+func _crear_fuegos() -> void:
+	for i in (3 if Datos.graficos_bajos else (4 if OS.has_feature("mobile") else 6)):
+		var ll := Efectos.llamas()
+		var hu := Efectos.humo_negro()
+		add_child(ll)
+		add_child(hu)
+		var luz: OmniLight3D = null
+		if i < 2 and not Datos.graficos_bajos and not Datos.compatible:
+			luz = OmniLight3D.new()
+			luz.light_color = Color(1.0, 0.5, 0.16)
+			luz.omni_range = 8.0
+			luz.light_energy = 0.0
+			luz.shadow_enabled = false
+			luz.visible = false
+			add_child(luz)
+		_fuegos.append({"llamas": ll, "humo": hu, "luz": luz, "coche": null})
+	for i in 4:
+		var con_fuego := i % 2 == 1
+		var e := Efectos.llamas(14, 0.55) if con_fuego else Efectos.humo_negro(16)
+		add_child(e)
+		_estelas.append({"p": e, "libre": true, "fuego": con_fuego})
+	for i in 2:
+		var pv := Efectos.reventon()
+		add_child(pv)
+		_polvazos.append(pv)
+
+
+func _poner_estela(s: Dictionary, ardiendo: bool) -> void:
+	for e: Dictionary in _estelas:
+		if e["libre"] and e["fuego"] == ardiendo:
+			e["libre"] = false
+			s["estela"] = e
+			s["estela_t"] = 2.6
+			(e["p"] as GPUParticles3D).global_position = (s["nodo"] as Node3D).global_position
+			(e["p"] as GPUParticles3D).emitting = true
+			return
+
+
+func _quitar_estela(s: Dictionary) -> void:
+	if s.has("estela"):
+		s["estela"]["libre"] = true
+		(s["estela"]["p"] as GPUParticles3D).emitting = false
+		s.erase("estela")
+
+
+func _reventar(p: Vector3, vel: Vector3) -> void:
+	if _polvazos.is_empty():
+		return
+	var g: GPUParticles3D = _polvazos[_polvazo_n % _polvazos.size()]
+	_polvazo_n += 1
+	g.global_position = p + vel * 0.03
+	g.restart()
+	g.emitting = true
+
+
+## Reparte los fuegos: primero los jugadores y luego los rivales más cercanos que ardan o echen humo
+func _mover_fuegos(dt: float) -> void:
+	if _fuegos.is_empty():
+		return
+	if _estreno > 0.0:
+		_estreno -= dt          # bajo tierra, para que la gráfica los prepare antes de salir
+		if _estreno <= 0.0:
+			for e: Dictionary in _estelas:
+				(e["p"] as GPUParticles3D).emitting = false
+		return
+	for c: CocheSim in coches:
+		c.fuego_t = maxf(0.0, c.fuego_t - dt)
+		# al volcar, a veces se prende
+		var v := c.volcado_t > 0.0
+		if v and not c._volc_visto and randf() < 0.45:
+			c.fuego_t = maxf(c.fuego_t, randf_range(3.0, 6.0))
+		c._volc_visto = v
+	_fuego_mira -= dt
+	if _fuego_mira <= 0.0:
+		_fuego_mira = 0.2
+		var quieren: Array = []
+		for c: CocheSim in coches:
+			var tocado := c.es_jugador and c.rotas.size() >= 3
+			if c.fuego_t <= 0.0 and not c.roto_en_carrera and not tocado:
+				continue
+			var d := 0.0
+			if not c.es_jugador:
+				d = INF
+				for f: Vector3 in _focos_cam:
+					d = minf(d, c.pos.distance_squared_to(f))
+				if d > 140.0 * 140.0:
+					continue
+			quieren.append([d, c])
+		quieren.sort_custom(func(a, b): return a[0] < b[0])
+		var eligidos: Array = quieren.slice(0, _fuegos.size()).map(func(q): return q[1])
+		for e: Dictionary in _fuegos:
+			if e["coche"] != null and not eligidos.has(e["coche"]):
+				e["coche"] = null
+			elif e["coche"] != null:
+				eligidos.erase(e["coche"])
+		for e: Dictionary in _fuegos:
+			if e["coche"] == null and not eligidos.is_empty():
+				e["coche"] = eligidos.pop_front()
+	for e: Dictionary in _fuegos:
+		var c: CocheSim = e["coche"]
+		var ll: GPUParticles3D = e["llamas"]
+		var hu: GPUParticles3D = e["humo"]
+		var luz: OmniLight3D = e["luz"]
+		if c == null:
+			ll.emitting = false
+			hu.emitting = false
+			if luz:
+				luz.visible = false
+			continue
+		var tr := c.transformacion()
+		if c.es_jugador:
+			tr = (visuales[c.jugador]["nodo"] as Node3D).global_transform
+		else:
+			tr.origin += c.vel * c.dt_acum
+		var p := tr * Vector3(0, c.alto_capo, c.semi * 0.72 if c.semi < 2.2 else c.semi + 0.3)
+		var arde := c.fuego_t > 0.0 or c.roto_en_carrera
+		ll.global_position = p
+		hu.global_position = p + Vector3(0, 0.35, 0)
+		ll.emitting = arde
+		ll.amount_ratio = 1.0 if c.fuego_t > 0.0 else 0.45
+		hu.emitting = true
+		hu.amount_ratio = 1.0 if arde else 0.3
+		if luz:
+			luz.visible = arde
+			luz.global_position = p + Vector3(0, 0.7, 0)
+			luz.light_energy = (1.0 if clima.tipo != Clima.Tipo.NOCHE else 1.7) * (1.0 + sin(tiempo * 23.0) * 0.22 + sin(tiempo * 37.0) * 0.16) * (1.0 if c.fuego_t > 0.0 else 0.5)
+	# la chapa se va quemando
+	for c: CocheSim in jugadores_coches:
+		if c.fuego_t > 0.0 or c.roto_en_carrera:
+			var vq: Dictionary = visuales[c.jugador]
+			var q0 := float(vq.get("quemado", 0.0))
+			var q1 := minf(0.9, q0 + dt * 0.14)
+			vq["quemado"] = q1
+			if int(q1 * 30.0) != int(q0 * 30.0):
+				(((vq["nodo"] as Node3D).get_node("Cuerpo") as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("quemado", q1)
 
 
 func _echar_chispas(p: Vector3) -> void:

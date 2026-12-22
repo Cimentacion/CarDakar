@@ -208,6 +208,8 @@ render_mode diffuse_lambert, specular_disabled;
 uniform sampler2D ruido : repeat_enable, filter_linear_mipmap;
 uniform float mojado = 0.0;
 uniform float borde_k = 1.0;
+uniform float sombra_ao = 1.0;      // cuánta luz del cielo llega a lo que está en sombra (menos = sombras más negras)
+uniform vec3 sombra_azul = vec3(0.0);
 uniform vec2 eje = vec2(1.0, 0.0);
 uniform bool baja = false;
 uniform sampler2D tex_arena : source_color, repeat_enable, filter_linear_mipmap;
@@ -345,12 +347,13 @@ void fragment() {
 	float mx = max(c.r, max(c.g, c.b));
 	c *= mix(1.0, (0.5 + (mx - 0.5) * 0.42) / max(mx, 0.001), step(0.5, mx));
 	ALBEDO = c;
+	AO = sombra_ao;
 	ROUGHNESS = mix(0.95, 0.45, mojado);
 }
 // luz de la arena: crestas muy iluminadas, sotavento en sombra fría y una franja naranja saturada en el borde
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
-	float luz = smoothstep(-0.05, 0.6, ndl) * 0.9;
+	float luz = smoothstep(-0.05, 0.6, ndl) * (0.9 + 0.16 * (1.0 - sombra_ao));
 	vec3 borde = vec3(1.0, 0.45, 0.12) * exp(-pow((ndl - 0.08) * 6.0, 2.0)) * 0.55 * borde_k;
 	vec3 sombra = vec3(0.32, 0.36, 0.55) * (1.0 - luz) * 0.35;
 	if (!LIGHT_IS_DIRECTIONAL) {
@@ -360,6 +363,10 @@ void light() {
 		sombra = vec3(0.0);
 	}
 	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * (luz + borde + sombra) / PI;
+	// donde no da el sol (sombras de los coches, sotavento de las dunas) todo tira a azul noche
+	if (LIGHT_IS_DIRECTIONAL) {
+		DIFFUSE_LIGHT += sombra_azul * (1.0 - ATTENUATION * smoothstep(-0.05, 0.12, ndl)) / max(ALBEDO, vec3(0.06));
+	}
 }
 """
 	var nt := NoiseTexture2D.new()

@@ -15,7 +15,8 @@ const CONSEJOS := ["Sol y calor. Ideal para correr.",
 
 var tipo := Tipo.DESPEJADO
 var hora := -1
-var fuerza_sombra := 0.62                        # sombras pintadas de los rivales
+var fuerza_sombra := 0.9                        # sombras pintadas de los rivales
+var color_sombra := Color(0.006, 0.014, 0.036)   # azul noche (lineal)
 var fuerza_faros := 0.0                          # manchas de luz de los faros de los rivales (noche y tormentas)
 var terreno: Terreno
 var rng := RandomNumberGenerator.new()
@@ -238,6 +239,11 @@ func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 			fuerza_faros = 0.42
 			entorno.ambient_light_energy = 0.3
 			entorno.tonemap_exposure = 0.95
+	match tipo:
+		Tipo.DESPEJADO, Tipo.VENDAVAL:
+			_tono_sombra(0.02 if hora != 3 else 0.05, Color(0.05, 0.1, 0.19))
+		Tipo.ARENA, Tipo.TORMENTA:
+			_tono_sombra(0.55, Color(0.07, 0.09, 0.14))
 	_energia_sol = sol.light_energy
 	color_niebla = entorno.fog_light_color
 
@@ -256,6 +262,29 @@ func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 func _luz_suelo(k: float) -> void:
 	if terreno.material is ShaderMaterial:
 		terreno.material.set_shader_parameter("borde_k", k)
+
+
+## Sombras marcadas y azules sobre la arena: ao = luz de cielo que les llega
+var _ao := 1.0
+var _ao_puesto := -1.0
+
+func _tono_sombra(ao: float, azul: Color) -> void:
+	color_sombra = azul
+	_ao = ao
+	_ao_puesto = -1.0
+
+
+## Dentro de cuevas y canteras no hay sol: allí el suelo recibe toda la luz ambiente y nada de azul
+func _aplicar_tono() -> void:
+	var ao := lerpf(_ao, 1.0, interior)
+	if absf(ao - _ao_puesto) < 0.01:
+		return
+	_ao_puesto = ao
+	# (la luz se suma en otra pasada: estos factores la dejan igual que el azul de las sombras pintadas)
+	var azul := Vector3(0.0, color_sombra.g * 0.045, color_sombra.b * 0.075) * (1.0 - interior)
+	if terreno.material is ShaderMaterial:
+		terreno.material.set_shader_parameter("sombra_ao", ao)
+		terreno.material.set_shader_parameter("sombra_azul", azul)
 
 
 func _cielo(arriba: Color, horizonte: Color, luz: Color, energia: float, niebla: Color, densidad: float,
@@ -327,6 +356,7 @@ func _process(dt: float) -> void:
 	# relámpagos
 	if destello > 0.0:
 		destello = maxf(0.0, destello - dt * 5.0)
+	_aplicar_tono()
 	sol.light_energy = (_energia_sol + destello * 3.5) * (1.0 - 0.9 * interior)
 	entorno.fog_light_color = color_niebla.lerp(Color(0.8, 0.85, 1.0), destello * 0.6).lerp(Color(0.05, 0.1, 0.22).lerp(Color(0.22, 0.14, 0.07), calido), interior).lerp(Color(0.72, 0.55, 0.35) if tipo != Tipo.NOCHE else Color(0.15, 0.13, 0.13), polvo)
 	if polvo > 0.01 or despeje > 0.001 or absf(entorno.fog_density - _densidad_base) > 0.0001:

@@ -14,7 +14,7 @@ shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled, skip_vertex_transform;
 stencil_mode read, write, compare_not_equal, 7;
 uniform vec3 sol = vec3(0.3, 0.6, 0.3);
-uniform vec3 tinte : source_color = vec3(0.1, 0.06, 0.05);      // arena de este mapa a oscuras
+uniform vec3 tinte = vec3(0.006, 0.014, 0.036);      // azul noche
 uniform float fuerza = 0.6;
 uniform float sube = 0.03;
 varying float lejos;
