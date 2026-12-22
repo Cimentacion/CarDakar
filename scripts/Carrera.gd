@@ -13,6 +13,7 @@ const Sombras := preload("res://scripts/Sombras.gd")
 const Remolque := preload("res://scripts/Remolque.gd")
 const EstelaLuz := preload("res://scripts/EstelaLuz.gd")
 const Paracaidas := preload("res://scripts/Paracaidas.gd")
+const Ambiente := preload("res://scripts/Ambiente.gd")
 const Roturas := preload("res://scripts/Roturas.gd")
 const Malla3 := preload("res://scripts/Malla.gd")
 const DURACION := 60.0
@@ -69,6 +70,10 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	# los faros brillan de noche y el polvo de los coches es de la arena de este mapa
 	ModeloCoche.ambiente({Clima.Tipo.NOCHE: 1.0, Clima.Tipo.TORMENTA: 0.6, Clima.Tipo.ARENA: 0.45}.get(clima.tipo, 0.0),
 		(terreno.mapa.get("fesh", Color(0.62, 0.48, 0.32)) as Color).lerp(terreno.mapa.get("erg", Color(0.62, 0.48, 0.32)), 0.5))
+	var arena: Color = (terreno.mapa.get("erg", Color(0.85, 0.69, 0.48)) as Color)
+	var noche_k: float = {Clima.Tipo.NOCHE: 0.32, Clima.Tipo.TORMENTA: 0.6}.get(clima.tipo, 1.0)
+	Efectos.color_polvo = arena.lerp(Color(0.95, 0.85, 0.68), 0.45) * Color(noche_k, noche_k, noche_k * 1.1)
+	terreno.poner_nubes({Clima.Tipo.NOCHE: 0.4, Clima.Tipo.ARENA: 0.0, Clima.Tipo.TORMENTA: 0.0}.get(clima.tipo, 0.85))
 	clima.remoto = rol == "cliente"
 	armas = Armas.new()
 	armas.carrera = self
@@ -215,6 +220,14 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	banderas = Banderas.new()
 	add_child(banderas)
 	banderas.construir(terreno, coches, clima)
+	if not Datos.compatible:
+		ambiente = Ambiente.new()
+		add_child(ambiente)
+		var n_cam := 0
+		for c: CocheSim in jugadores_coches:
+			if not c.remoto:
+				n_cam += 1
+		ambiente.preparar(terreno, clima, maxi(1, n_cam), Datos.graficos_bajos or OS.has_feature("mobile"))
 	for i in 14:
 		var h := Efectos.humo(28)
 		h.emitting = false
@@ -238,6 +251,45 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 
 var _estela_luz: EstelaLuz = null
 var _paracas: Array = []
+var _quiere_polvo: Array = []
+var _polvos: Array = []           # [emisor, coche]
+
+
+## Los rivales rápidos de cerca también levantan polvo (6 nubes para los que más se notan; 3 en el móvil flojo)
+func _repartir_polvo() -> void:
+	if _polvos.is_empty():
+		for k in (3 if Datos.graficos_bajos else 6):
+			var p := Efectos.polvo_rival()
+			p.emitting = false
+			add_child(p)
+			_polvos.append([p, null])
+	var quien := {}
+	if not _quiere_polvo.is_empty():
+		_quiere_polvo.sort_custom(func(a, b): return a[0] < b[0])
+		for k in mini(_polvos.size(), _quiere_polvo.size()):
+			quien[_quiere_polvo[k][1]] = _quiere_polvo[k]
+	for e: Array in _polvos:
+		if e[1] != null and not quien.has(e[1]):
+			e[1] = null
+			(e[0] as GPUParticles3D).emitting = false
+		elif e[1] != null:
+			_pon_polvo(e[0], quien[e[1]])
+			quien.erase(e[1])
+	for q in quien.values():
+		for e: Array in _polvos:
+			if e[1] == null:
+				e[1] = q[1]
+				_pon_polvo(e[0], q)
+				break
+	_quiere_polvo.clear()
+
+
+func _pon_polvo(p: GPUParticles3D, q: Array) -> void:
+	var c: CocheSim = q[1]
+	p.global_position = (q[2] as Transform3D) * Vector3(0, 0.25, -float(q[3]))
+	p.emitting = true
+	p.amount_ratio = clampf(0.25 + c.en_arena * 0.5 + c.vf / 50.0, 0.25, 1.0)
+var ambiente: Ambiente = null
 
 
 func _pon_estela(c: CocheSim) -> void:
@@ -299,6 +351,7 @@ func _medir(c: CocheSim, info: Dictionary) -> void:
 		c.ejes = PackedFloat32Array(zs)
 		c.batalla = zs[0] - zs[-1]
 	c.en_linea = (info.get("ruedas", []) as Array).size() == 2 and bool(info.get("ruedas_visibles", true))
+	c.alto_total = float(info.get("techo", 1.6))
 	c.alto_capo = minf(float(info.get("capo", float(info.get("techo", 1.5)) * 0.62)), 2.6) + 0.05
 
 
@@ -1773,6 +1826,8 @@ func _process_real(dt: float) -> void:
 		_estela_luz.paso(dt, _focos_cam)
 	if not _paracas.is_empty():
 		_mover_paracas(dt)
+	if ambiente != null:
+		ambiente.paso(dt, _focos_cam, jugadores_coches, coches)
 	var n_rue := {}
 	for rt in grupos_ruedas.keys():
 		n_rue[rt] = 0
@@ -1867,6 +1922,10 @@ func _process_real(dt: float) -> void:
 			mm.set_instance_transform(i, tc2)
 			if silueta:
 				_poner_silueta(c, tr, tc2, g["ms"])
+			if con_ruedas and ambiente != null and d_cam < 48.0 * 48.0:
+				ambiente.huella(c, tr, info["ruedas"], w, 2.2)
+			if c.en_suelo and d_cam < 75.0 * 75.0 and c.vf > 9.0:
+				_quiere_polvo.append([d_cam - c.vf * 25.0, c, tr, float(info["largo"]) * 0.45])
 			if con_ruedas:
 				# en el aire las ruedas cuelgan; en el suelo pisan y es la carrocería la que se mueve
 				c.cuelga = lerpf(c.cuelga, float(g["rec"]) * -0.8 if not c.en_suelo and c.volcado_t <= 0.0 else 0.0, minf(1.0, dt * 14.0))
@@ -1884,6 +1943,7 @@ func _process_real(dt: float) -> void:
 		(g["mi"] as MultiMeshInstance3D).visible = cerca_g > 0
 		if con_ruedas:
 			n_rue[g["rt"]] = k_rueda
+	_repartir_polvo()
 	if _sombras:
 		# los jugadores solo si no llevan la sombra de verdad
 		for g: Dictionary in grupos_ia.values() + grupos_ruedas.values():
@@ -1964,6 +2024,8 @@ func _process_real(dt: float) -> void:
 			if plana:
 				piv.position.y -= radio * 0.28
 			piv.visible = not (k < 4 and c.ruedas_fuera[k])
+		if ambiente != null and info.get("ruedas_visibles", true):
+			ambiente.huella(c, c.transformacion(), info["ruedas"], float(info["ancho_rueda"]))
 		var chorro: GPUParticles3D = v["chorro"]
 		chorro.emitting = c.fuga > 0.0 and c.combustible > 0.0
 		if chorro.emitting:
@@ -2043,9 +2105,9 @@ func _process_real(dt: float) -> void:
 			pn.global_position = (nz[1] as Marker3D).global_position
 			pn.emitting = c.nitro_t > 0.0
 		var polvo: GPUParticles3D = v["polvo"]
-		polvo.global_position = nodo.global_transform * Vector3(0, 0.2, -1.6)
+		polvo.global_position = nodo.global_transform * Vector3(0, 0.2, -(c.semi + c.radio_c) * 0.8)
 		polvo.emitting = c.en_suelo and (absf(c.vf) > 2.0 or c.patina or (c.atascado() and c.gas > 0.1))
-		polvo.amount_ratio = clampf(0.3 + c.en_arena + absf(c.vf) / 20.0 + (0.5 if c.patina else 0.0), 0.2, 1.0)
+		polvo.amount_ratio = clampf(0.2 + 0.4 * c.en_arena + absf(c.vf) / 45.0 + (0.5 if c.patina else 0.0) + 0.5 * maxf(c.frenando, clampf(c.derrape / 5.0, 0.0, 1.0)), 0.2, 1.0)
 	_bidones_volando(dt)
 	_montar_rotos()
 	_mover_trozos(dt)

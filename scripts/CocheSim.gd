@@ -168,6 +168,7 @@ var sale_t := 0.0             # los rivales no arrancan todos a la vez
 var semi := 1.2
 var rem = null                # Remolque.gd si lleva algo enganchado
 var calambre_t := 0.0         # acaba de cruzar una estela de luz (mientras dure no le da otra)
+var alto_total := 1.6         # del suelo a lo más alto (para la cámara)
 var para_usos := 0            # paracaídas sin abrir
 var para_t := -1.0            # segundos desde que se abrió (-1 = plegado)
 var para_ev := false          # se acaba de abrir: Carrera lo dibuja y avisa a los demás
@@ -233,6 +234,14 @@ func configurar(c: Dictionary) -> void:
 	surf_t = 0.0
 	resta = 99.0
 	alarma = false
+
+
+## Metros de más que necesita la cámara para que quepa todo lo que lleva
+func sitio_camara() -> float:
+	var e := maxf(0.0, semi + radio_c - 2.4) * 0.9 + maxf(0.0, alto_total - 2.6) * 0.75
+	if rem != null:
+		e += 8.5 if rem.id == "remolque_10000" else 2.6
+	return minf(e, 14.0)
 
 
 ## Botón PARACAÍDAS: un uso por carrera
@@ -1004,7 +1013,7 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	# pared (desfiladero, grieta, montaña): no se trepa, se rebota
 	var paso := Vector2(vel.x, vel.z).length() * dt
 	var tope_pared := maxf(1.6, paso * 4.0) if bool(st.get("trepa", false)) else (maxf(0.9, paso * 2.2) if float(st.get("pend_k", 1.0)) < 0.9 else maxf(0.45, paso * 1.3))
-	if h2 - h > tope_pared or t.tramos.choca_barrera(pos.x, pos.z, nx, nz):
+	if h2 - h > tope_pared or t.tramos.choca_barrera(pos.x, pos.z, nx, nz) or t.choca_hito(nx, nz):
 		_chocar_pared(t, nx, nz)
 		nx = pos.x
 		nz = pos.z

@@ -1366,6 +1366,8 @@ func _crear_vistas(indices: Array, n: int) -> void:
 			p.layers = 1 << (10 + i)
 			carrera.add_child(p)
 			parts.append(p)
+		if carrera.ambiente != null and coche != null:
+			carrera.ambiente.rayas_en(cam, 1 << (10 + i))
 		vistas.append({"cont": cont, "sv": sv, "cam": cam, "hud": hud, "garaje": garaje, "coche": coche,
 			"parts": parts, "cam_pos": Vector3.ZERO, "nueva": true})
 	var seguidos: Array = []
@@ -1602,7 +1604,19 @@ func _camaras(dt: float) -> void:
 		# en el taller la cámara de la carrera ya espera en la salida: así se carga ese terreno
 		cam.cull_mask = 0x3FF | (1 << (10 + vistas.find(v))) | Carrera.CAPAS_HUMANOS
 		var f := Vector3(sin(c.yaw), 0, cos(c.yaw))
-		var deseada := p - f * 8.5 + Vector3(0, 3.6, 0)
+		# deprisa la cámara se agacha y se abre; con un coche largo o con remolque se echa atrás para que quepa
+		var vk := Vector2(c.vel.x, c.vel.z).length()
+		var rap: float = lerpf(float(v.get("rap", 0.0)), smoothstep(14.0, 72.0, vk), 1.0 - exp(-2.5 * dt))
+		v["rap"] = rap
+		var empuje := 1.0 if c.nitro_t > 0.0 else 0.0
+		v["emp"] = lerpf(float(v.get("emp", 0.0)), empuje, 1.0 - exp(-5.0 * dt))
+		var frena := (1.0 if c.para_t > 0.2 else c.frenando * 0.45) * smoothstep(8.0, 30.0, vk)
+		v["fre"] = lerpf(float(v.get("fre", 0.0)), frena, 1.0 - exp(-7.0 * dt))
+		var extra := c.sitio_camara()
+		var deseada := p - f * (8.5 + extra - 1.1 * rap - 1.3 * float(v["fre"])) + Vector3(0, 3.6 + extra * 0.32 - 0.75 * rap, 0)
+		cam.fov = 70.0 + 15.0 * rap + 7.0 * float(v["emp"]) - 5.0 * float(v["fre"])
+		if carrera.ambiente != null:
+			carrera.ambiente.velocidad(vistas.find(v), vk, float(v["emp"]), dt)
 		if not _test_cam.is_empty():   # TODO-TESTEO: PYC_CAMARA="ángulo:distancia:altura"
 			deseada = p - f.rotated(Vector3.UP, deg_to_rad(float(_test_cam[0]))) * float(_test_cam[1]) + Vector3(0, float(_test_cam[2]), 0)
 			v["cam_pos"] = deseada
@@ -1617,10 +1631,16 @@ func _camaras(dt: float) -> void:
 		var temblor := Vector3.ZERO
 		if c.golpe > 0.0:
 			temblor = Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * c.golpe * 0.6
+		elif rap > 0.6 and c.en_suelo:
+			temblor = Vector3(randf() - 0.5, randf() - 0.5, 0.0) * (rap - 0.6) * 0.07      # a tope vibra todo un poco
 		cam.global_position = cp2 + temblor
 		var mira := p + f * (3.0 if _test_cam.is_empty() else 0.0) + Vector3(0, 1.3 if _test_cam.is_empty() else 0.8, 0)
 		if cam.global_position.distance_to(mira) > 0.5:
 			cam.look_at(mira)
+			# se tumba un pelo con la curva
+			v["tumba"] = lerpf(float(v.get("tumba", 0.0)), clampf(c.lat_acel * 0.0035, -0.05, 0.05) if c.en_suelo else 0.0, 1.0 - exp(-3.0 * dt))
+			if _test_cam.is_empty():
+				cam.rotate_object_local(Vector3(0, 0, 1), float(v["tumba"]))
 		# partículas de clima alrededor de la cámara, empujadas por el viento
 		var w := carrera.clima.viento
 		var w3 := Vector3(w.x, 0, w.y)

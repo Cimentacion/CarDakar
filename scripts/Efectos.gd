@@ -132,10 +132,22 @@ static func sangre() -> GPUParticles3D:
 	return p
 
 
+static var color_polvo := Color(0.85, 0.69, 0.48)      # el de la arena de este mapa
+
+
+## El de los rivales: menos partículas pero más grandes
+static func polvo_rival() -> GPUParticles3D:
+	var p := polvo()
+	p.amount = 22
+	p.lifetime = 1.7
+	(p.draw_pass_1 as QuadMesh).size = Vector2(1.7, 1.7)
+	return p
+
+
 static func polvo() -> GPUParticles3D:
 	var p := GPUParticles3D.new()
-	p.amount = 40
-	p.lifetime = 1.6
+	p.amount = 60
+	p.lifetime = 1.9
 	p.local_coords = false
 	p.visibility_aabb = AABB(Vector3(-30, -10, -30), Vector3(60, 30, 60))
 	var pm := ParticleProcessMaterial.new()
@@ -148,8 +160,10 @@ static func polvo() -> GPUParticles3D:
 	pm.gravity = Vector3(0, -1.0, 0)
 	pm.damping_min = 1.0
 	pm.damping_max = 2.0
-	pm.scale_curve = _curva(0.5, 2.6)
-	pm.color_ramp = _rampa(Color(0.85, 0.68, 0.45, 0.55), Color(0.85, 0.7, 0.5, 0.0))
+	pm.scale_curve = _curva(0.45, 3.1)
+	pm.scale_min = 0.7
+	pm.scale_max = 1.35
+	pm.color_ramp = _rampa(Color(color_polvo.r, color_polvo.g, color_polvo.b, 0.5), Color(color_polvo.r, color_polvo.g, color_polvo.b, 0.0))
 	p.process_material = pm
 	var q := QuadMesh.new()
 	q.size = Vector2(1.2, 1.2)

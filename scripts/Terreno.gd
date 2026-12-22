@@ -5,6 +5,8 @@ extends Node3D
 ## FESH-FESH (polvo finísimo, te hunde) y CHOTT (salar blanco, plano y resbaladizo).
 ## Las dunas son transversales al viento: ladera suave de barlovento y cara de avalancha empinada.
 
+const Hitos := preload("res://scripts/Hitos.gd")
+const Ambiente := preload("res://scripts/Ambiente.gd")
 const TAM_TROZO := 64.0
 const RADIO := 470.0
 const RADIO_LOD := 230.0
@@ -47,6 +49,7 @@ static var _malla_mata: Mesh
 
 
 func configurar(sem: int, angulo: float) -> void:
+	_malla_roca = null         # cada mapa tiene la piedra de su color
 	semilla = sem
 	mapa = Datos.mapa_de(sem)
 	rng.seed = sem
@@ -210,6 +213,7 @@ uniform float mojado = 0.0;
 uniform float borde_k = 1.0;
 uniform float sombra_ao = 1.0;      // cuánta luz del cielo llega a lo que está en sombra (menos = sombras más negras)
 uniform vec3 sombra_azul = vec3(0.0);
+uniform float nubes = 0.0;          // sombras de nubes que cruzan el desierto
 uniform vec2 eje = vec2(1.0, 0.0);
 uniform bool baja = false;
 uniform sampler2D tex_arena : source_color, repeat_enable, filter_linear_mipmap;
@@ -219,6 +223,7 @@ uniform sampler2D tex_pared : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D tex_estratos : source_color, repeat_enable, filter_linear_mipmap;
 varying vec3 wpos;
 varying vec3 wnor;
+varying float nube;
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnor = NORMAL;
@@ -346,6 +351,7 @@ void fragment() {
 	// lo muy claro (sal, arena pálida) se comprime: al sol se quemaba y se perdía todo el dibujo
 	float mx = max(c.r, max(c.g, c.b));
 	c *= mix(1.0, (0.5 + (mx - 0.5) * 0.42) / max(mx, 0.001), step(0.5, mx));
+	nube = nubes > 0.01 ? nubes * smoothstep(0.5, 0.66, texture(ruido, wpos.xz * 0.0012 + eje * TIME * 0.0085).r) : 0.0;
 	ALBEDO = c;
 	AO = sombra_ao;
 	ROUGHNESS = mix(0.95, 0.45, mojado);
@@ -362,10 +368,11 @@ void light() {
 		borde = vec3(0.0);
 		sombra = vec3(0.0);
 	}
-	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * (luz + borde + sombra) / PI;
+	float at = LIGHT_IS_DIRECTIONAL ? ATTENUATION * (1.0 - 0.58 * nube) : ATTENUATION;
+	DIFFUSE_LIGHT += LIGHT_COLOR * at * (luz + borde + sombra) / PI;
 	// donde no da el sol (sombras de los coches, sotavento de las dunas) todo tira a azul noche
 	if (LIGHT_IS_DIRECTIONAL) {
-		DIFFUSE_LIGHT += sombra_azul * (1.0 - ATTENUATION * smoothstep(-0.05, 0.12, ndl)) / max(ALBEDO, vec3(0.06));
+		DIFFUSE_LIGHT += sombra_azul * (1.0 - at * smoothstep(-0.05, 0.12, ndl)) / max(ALBEDO, vec3(0.06));
 	}
 }
 """
@@ -427,6 +434,7 @@ func actualizar(focos: Array, presupuesto := 3) -> void:
 			trozos[k]["nodo"].queue_free()
 			trozos.erase(k)
 			_alturas.erase(k)
+			hitos.erase(k)
 	# construir los que faltan, primero los más cercanos
 	var pendientes: Array = []
 	for k in necesarios.keys():
@@ -620,25 +628,8 @@ func _trozo(k: Vector2i, lod: int) -> Node3D:
 
 func _props(raiz: Node3D, k: Vector2i, x0: float, z0: float) -> void:
 	if _malla_roca == null:
-		var roca := SphereMesh.new()
-		roca.radius = 0.5
-		roca.height = 0.7
-		roca.radial_segments = 7
-		roca.rings = 3
-		var mr := StandardMaterial3D.new()
-		mr.albedo_color = Color(0.52, 0.42, 0.33)
-		mr.roughness = 1.0
-		roca.material = mr
-		_malla_roca = roca
-		var mata := SphereMesh.new()
-		mata.radius = 0.6
-		mata.height = 0.8
-		mata.radial_segments = 6
-		mata.rings = 3
-		var mm := StandardMaterial3D.new()
-		mm.albedo_color = Color(0.38, 0.34, 0.17)
-		mata.material = mm
-		_malla_mata = mata
+		_malla_roca = _hacer_roca(mapa.get("roca", Color(0.52, 0.42, 0.33)))
+		_malla_mata = _hacer_mata()
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(Vector3i(k.x, k.y, semilla))
 	var cz := zonas(x0 + 32.0, z0 + 32.0)
@@ -681,6 +672,7 @@ func _props(raiz: Node3D, k: Vector2i, x0: float, z0: float) -> void:
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mmi.visibility_range_end = 160.0      # piedras y matas pequeñas: de lejos ni se distinguen
 		raiz.add_child(mmi)
+	_hito(raiz, k, x0, z0, bt, bw, r.randi())
 	# cactus, huesos, neumáticos viejos y coches abandonados (fuera de la pista)
 	if _mallas_extra.is_empty():
 		_mallas_extra = [_malla_cactus(), _malla_huesos(), _malla_neumatico(), _malla_chatarra()]
@@ -718,20 +710,193 @@ func _props(raiz: Node3D, k: Vector2i, x0: float, z0: float) -> void:
 		raiz.add_child(mmi3)
 
 
-static func _malla_cactus() -> ArrayMesh:
-	var s := SurfaceTool.new()
-	s.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var v := Color(0.27, 0.46, 0.22)
-	var v2 := Color(0.22, 0.4, 0.18)
-	ModeloCoche.bloque(s, Vector3(0, 1.9, 0), Vector3(0.55, 3.8, 0.55), v, 0.08, 0.08, 0.08)
-	ModeloCoche.bloque(s, Vector3(0.55, 1.6, 0), Vector3(0.6, 0.35, 0.35), v2)
-	ModeloCoche.bloque(s, Vector3(0.75, 2.3, 0), Vector3(0.35, 1.3, 0.35), v2, 0.05, 0.05, 0.05)
-	ModeloCoche.bloque(s, Vector3(-0.5, 2.2, 0), Vector3(0.5, 0.32, 0.32), v2)
-	ModeloCoche.bloque(s, Vector3(-0.68, 2.75, 0), Vector3(0.32, 1.0, 0.32), v2, 0.05, 0.05, 0.05)
-	ModeloCoche.bloque(s, Vector3(0, 3.85, 0), Vector3(0.2, 0.15, 0.2), Color(0.95, 0.75, 0.3))
-	var m := s.commit()
-	m.surface_set_material(0, ModeloCoche.mat_fijo())
+func poner_nubes(k: float) -> void:
+	if material is ShaderMaterial:
+		(material as ShaderMaterial).set_shader_parameter("nubes", k)
+
+
+var hitos := {}                      # trozo -> [x, z, radio]: contra esto se choca
+
+
+## De vez en cuando, cerca de la ruta, algo grande que mirar (y contra lo que darse)
+func _hito(raiz: Node3D, k: Vector2i, x0: float, z0: float, bt: int, bw: float, sem: int) -> void:
+	hitos.erase(k)
+	if bw > 0.05 or bt != Tramos.NINGUNO:
+		return
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(Vector3i(k.x * 3 + 1, k.y, semilla))
+	var c := Vector2(x0 + r.randf_range(20.0, 44.0), z0 + r.randf_range(20.0, 44.0))
+	var q := ruta.proyectar(c.x, c.y)
+	var de := absf(q.y)
+	if r.randf() > (0.42 if de < 120.0 else 0.12) or c.length() < 90.0:
+		return
+	var id: String = Hitos.TIPOS[r.randi() % Hitos.TIPOS.size()]
+	var rad: float = Hitos.RADIOS[id]
+	if de < rad + 15.0:
+		return
+	# solo donde el suelo sea medio llano
+	var mn := INF
+	var mx := -INF
+	for a in 6:
+		var p := c + Vector2.from_angle(a * TAU / 6.0) * rad * 0.8
+		var y := _altura_con(p.x, p.y, zonas(p.x, p.y))
+		mn = minf(mn, y)
+		mx = maxf(mx, y)
+		if tramos.b_tipo != Tramos.NINGUNO:
+			return
+	if mx - mn > (2.4 if id in ["arco", "costillas", "radiofaro", "molino"] else 1.3) or mn < Tramos.NIVEL_AGUA + 0.6:
+		return
+	var n := Node3D.new()
+	n.position = Vector3(c.x, mn - 0.05, c.y)
+	n.rotation.y = r.randf() * TAU
+	var mi := MeshInstance3D.new()
+	mi.mesh = Hitos.malla(id)
+	mi.material_override = ModeloCoche.material_rueda()
+	mi.visibility_range_end = 420.0
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	n.add_child(mi)
+	raiz.add_child(n)
+	if id == "molino":
+		var g := MeshInstance3D.new()
+		g.mesh = Hitos.aspas()
+		g.material_override = ModeloCoche.material_rueda()
+		g.position = Vector3(0, 7.7, 0.62)
+		g.visibility_range_end = 300.0
+		n.add_child(g)
+		g.tree_entered.connect(func(): g.create_tween().set_loops().tween_property(g, "rotation:z", TAU, 3.4).as_relative())
+	elif id == "campamento":
+		var h := Efectos.humo(14)
+		h.lifetime = 4.0
+		h.position = Vector3(0.6, 0.9, -1.6)
+		h.amount_ratio = 0.6
+		h.emitting = true
+		n.add_child(h)
+	if id == "arco":
+		# por debajo del arco se pasa: solo chocan las patas
+		var d := Vector2(cos(n.rotation.y), -sin(n.rotation.y)) * 7.0
+		hitos[k] = [[c.x + d.x, c.y + d.y, 2.9], [c.x - d.x, c.y - d.y, 2.9]]
+	else:
+		hitos[k] = [[c.x, c.y, rad * 0.72]]
+
+
+## ¿Se mete en algo grande? Deja la normal como los quitamiedos
+func choca_hito(x: float, z: float) -> bool:
+	if hitos.is_empty():
+		return false
+	var k := Vector2i(int(floor(x / TAM_TROZO)), int(floor(z / TAM_TROZO)))
+	var l = hitos.get(k)
+	if l == null:
+		return false
+	for e: Array in l:
+		var dx := x - float(e[0])
+		var dz := z - float(e[1])
+		if dx * dx + dz * dz < float(e[2]) * float(e[2]):
+			tramos.normal_barrera = Vector2(dx, dz).normalized()
+			return true
+	return false
+
+
+## Pedrusco de caras planas, más claro por arriba
+static func _hacer_roca(col: Color) -> ArrayMesh:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	var r := RandomNumberGenerator.new()
+	r.seed = 21
+	Ambiente.piedra(v, n, c, Vector3.ZERO, 0.62, r, 8)
+	Ambiente.piedra(v, n, c, Vector3(0.42, -0.05, 0.28), 0.34, r, 6)
+	for i in c.size():
+		c[i] = Color(col.r * c[i].r * 1.08, col.g * c[i].g * 1.06, col.b * c[i].b * 1.04)
+	var m := Ambiente._junta(v, n, c)
+	m.surface_set_material(0, _mat_color(false))
 	return m
+
+
+## Arbusto seco: ramas que salen del suelo con sus hojas pequeñas
+static func _hacer_mata() -> ArrayMesh:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	var r := RandomNumberGenerator.new()
+	r.seed = 12
+	for k in 34:
+		var a := r.randf() * TAU
+		var e := r.randf_range(0.25, 1.25)
+		var d := Vector3(cos(a) * sin(e), cos(e), sin(a) * sin(e))
+		var l := r.randf_range(0.45, 0.78)
+		var p := d * l * Vector3(1.0, 0.95, 1.0).x
+		var x := d.cross(Vector3(0.2, 1, 0.1)).normalized() * r.randf_range(0.09, 0.17)
+		var y := d.rotated(x.normalized(), r.randf_range(-0.6, 0.6)) * r.randf_range(0.14, 0.24)
+		var t := r.randf_range(0.7, 1.15)
+		var verde := Color(0.42, 0.43, 0.22).lerp(Color(0.56, 0.46, 0.24), r.randf()) * t
+		for q in [p - x, p + x, p + y, p + x, p - x, p - y]:
+			v.push_back(q)
+			n.push_back((d + Vector3(0, 0.6, 0)).normalized())
+			c.push_back(Color(verde.r, verde.g, verde.b))
+		if k % 3 == 0:
+			var g := x * 0.12
+			for q in [Vector3.ZERO - g, Vector3.ZERO + g, p]:
+				v.push_back(q)
+				n.push_back(Vector3.UP)
+				c.push_back(Color(0.36, 0.27, 0.18))
+	var m := Ambiente._junta(v, n, c)
+	m.surface_set_material(0, _mat_color(true))
+	return m
+
+
+static func _mat_color(dos_caras: bool) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 1.0
+	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	if dos_caras:
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+
+## Saguaro: columna acanalada con el cogollo redondo y dos brazos con codo
+static func _malla_cactus() -> ArrayMesh:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	_columna(v, n, c, [Vector3(0, -0.2, 0), Vector3(0, 1.4, 0), Vector3(0.03, 2.9, 0), Vector3(0.05, 3.75, 0)], 0.3, 14)
+	_columna(v, n, c, [Vector3(0.18, 1.35, 0), Vector3(0.72, 1.5, 0.05), Vector3(0.86, 1.95, 0.05), Vector3(0.87, 2.75, 0.05)], 0.19, 10)
+	_columna(v, n, c, [Vector3(-0.18, 1.8, 0), Vector3(-0.6, 1.95, -0.08), Vector3(-0.72, 2.3, -0.08), Vector3(-0.72, 3.15, -0.08)], 0.17, 10)
+	var m := Ambiente._junta(v, n, c)
+	m.surface_set_material(0, _mat_color(false))
+	return m
+
+
+static func _columna(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, ps: Array, r: float, lados: int) -> void:
+	var aros: Array = []
+	var tot := ps.size() + 2
+	for j in tot:
+		var p: Vector3 = ps[mini(j, ps.size() - 1)]
+		var d: Vector3 = (ps[mini(j + 1, ps.size() - 1)] as Vector3) - ps[maxi(0, mini(j, ps.size() - 1) - 1)]
+		d = d.normalized()
+		var rr := r
+		if j == ps.size():
+			p += d * r * 0.7
+			rr = r * 0.72
+		elif j == ps.size() + 1:
+			p += d * r * 1.0
+			rr = r * 0.12
+		var x := d.cross(Vector3(0, 0, 1)).normalized()
+		var y := d.cross(x)
+		var aro: Array = []
+		for i in lados + 1:
+			var a := TAU * i / lados
+			var k := 1.0 if i % 2 == 0 else 0.8      # costillas
+			var u := x * cos(a) + y * sin(a)
+			aro.append([p + u * rr * k, (u + d * (0.0 if j < ps.size() else 0.9)).normalized(), Color(0.33, 0.47, 0.24) if i % 2 == 0 else Color(0.17, 0.29, 0.14)])
+		aros.append(aro)
+	for j in tot - 1:
+		for i in lados:
+			for q in [aros[j][i], aros[j + 1][i], aros[j][i + 1], aros[j][i + 1], aros[j + 1][i], aros[j + 1][i + 1]]:
+				v.push_back(q[0])
+				n.push_back(q[1])
+				var t := 0.86 + 0.3 * float(j) / tot
+				c.push_back(Color(q[2].r * t, q[2].g * t, q[2].b * t))
 
 
 static func _malla_huesos() -> ArrayMesh:
