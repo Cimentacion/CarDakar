@@ -241,7 +241,7 @@ func _cochecito(o: Vector2) -> void:
 	draw_rect(Rect2(dr.position.x, dr.end.y - dr.size.y * fr, dr.size.x, dr.size.y * fr), ROJO if fr < 0.2 else AMBAR)
 	var pos := [Vector2(cx - rw - 2.0 * e, cy + 6.0 * e), Vector2(cx + cw + 2.0 * e, cy + 6.0 * e),
 		Vector2(cx - rw - 2.0 * e, cy + 44.0 * e), Vector2(cx + cw + 2.0 * e, cy + 44.0 * e)]
-	for k in 4:
+	for k in 4 if not coche.sin_gomas else 0:
 		var x := coche.estado_rueda(k)
 		var rr := Rect2(pos[k], Vector2(rw, rh))
 		var g := maxf(1.0, 1.5 * e)

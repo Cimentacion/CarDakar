@@ -6,6 +6,7 @@ const M := preload("res://scripts/Malla.gd")
 const MI := preload("res://pruebas/ModelosIconos.gd")
 const E3 := preload("res://scripts/Motor3D.gd")
 const P := preload("res://scripts/Piezas.gd")
+const Andante := preload("res://scripts/Andante.gd")
 const TAM := 448
 const COL_COCHES := ["d8321f", "2f6fe0", "f2b91e", "2fa04e", "e8751a", "c02a50", "8a45d8", "3a4048", "e02a20", "eef0f2", "2c2c34", "5b7d3a"]
 
@@ -70,12 +71,21 @@ func _coche(id: String, i: int) -> Node3D:
 	if id == "berlina31":
 		cfg["c1"] = "1d3f86"
 		cfg["ruedas"] = "radios_clasicas"
+	if id == "salchicha":
+		cfg["c1"] = "a9602c"
 	if id == "avispon":
 		cfg["c1"] = "f2b91e"
 		cfg["ruedas"] = "slicks"
 	var n := ModeloCoche.construir(cfg)
 	for mi: MeshInstance3D in n.find_children("Cuerpo", "MeshInstance3D", true, false):
 		(mi.material_override as ShaderMaterial).set_shader_parameter("suciedad", 0.0)
+	if n.has_meta("piezas"):
+		var an := Andante.new()
+		add_child(n)
+		an.empezar(n, id)
+		for k in 20:
+			an.taller(0.05)
+		remove_child(n)
 	return n
 
 
@@ -188,6 +198,8 @@ func _todo() -> void:
 			var s := M.new()
 			MI.simbolo(s, id)
 			return _malla(s), 22.0, -16.0])
+	for id in ["rebobinar", "trago"]:
+		L.append([id, _nivel.bind(id), 20.0, -14.0])
 	var vistos := {}
 	for q in L:
 		if vistos.has(q[0]) or (not solo.is_empty() and not solo.has(q[0])):

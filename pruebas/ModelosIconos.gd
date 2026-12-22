@@ -5,6 +5,7 @@ extends RefCounted
 const M := preload("res://scripts/Malla.gd")
 const E3 := preload("res://scripts/Motor3D.gd")
 const P := preload("res://scripts/Piezas.gd")
+const Locas := preload("res://scripts/Locas.gd")
 const GRIS := Color(0.5, 0.52, 0.56)
 const OSC := Color(0.16, 0.17, 0.19)
 const ALU := Color(0.82, 0.84, 0.87)
@@ -1060,6 +1061,71 @@ static func pieza(s: RefCounted, id: String) -> bool:
 				M.t(s, c + V(-0.1, 0.45, 0.24), c + V(-0.1, 0.45, 0.4), 0.14, 0.14, AMAR, 14)
 			if id == "clavos":
 				M.b(s, c + V(-0.1, 0.56), V(0.3, 0.2, 0.26), ROJO)
+		"vacas", "gallinas", "tartas", "guante", "yunque", "encoge", "agujero", "disco", "rayo":
+			Locas.en_coche(s, id, Vector3.ZERO)
+		"rebobinar":
+			# un despertador con una flecha enorme que da la vuelta hacia atrás
+			M.t(s, V(0, 0, -0.12), V(0, 0, 0.1), 0.42, 0.42, ROJO, 28)
+			M.t(s, V(0, 0, 0.1), V(0, 0, 0.12), 0.36, 0.36, BLAN, 28, M.LISA, M.LISA)
+			for k in 12:
+				var a := k * TAU / 12.0
+				M.t(s, V(cos(a) * 0.29, sin(a) * 0.29, 0.12), V(cos(a) * 0.33, sin(a) * 0.33, 0.13), 0.018, 0.018, OSC, 5)
+			M.t(s, V(0, 0, 0.13), V(-0.2, 0.12, 0.13), 0.028, 0.018, OSC, 6)
+			M.t(s, V(0, 0, 0.13), V(0.02, 0.26, 0.13), 0.022, 0.014, OSC, 6)
+			M.bola(s, V(0, 0, 0.13), V(0.04, 0.04, 0.03), AMAR, 8)
+			for x in [-0.24, 0.24]:
+				M.bola(s, V(x, 0.42, 0), V(0.14, 0.1, 0.12), AMAR, 12)
+				M.t(s, V(x * 0.8, -0.34, 0), V(x * 1.3, -0.52, 0), 0.03, 0.04, ALU, 8)
+			for k in 20:
+				var a := -0.5 - k * 0.2
+				var a2 := -0.5 - (k + 1.1) * 0.2
+				M.t(s, V(cos(-a) * 0.68, sin(-a) * 0.68), V(cos(-a2) * 0.68, sin(-a2) * 0.68), 0.075, 0.075, Color(0.25, 0.75, 1.0, 0.75), 8, M.LISA)
+			var fa := 0.5 + 20.0 * 0.2
+			var pf := V(cos(fa) * 0.68, sin(fa) * 0.68)
+			M.t(s, pf, pf + V(-sin(fa), cos(fa)) * 0.34, 0.2, 0.0, Color(0.25, 0.75, 1.0, 0.75), 14)
+		"trago":
+			# la jarra de cerveza
+			M.t(s, V(0, -0.5), V(0, -0.42), 0.36, 0.38, Color(0.75, 0.85, 0.9), 20, M.LISA)
+			M.t(s, V(0, -0.42), V(0, 0.34), 0.34, 0.34, Color(1.0, 0.7, 0.12), 20, M.LISA)
+			for k in 10:
+				var a := k * TAU / 10.0
+				M.t(s, V(cos(a) * 0.345, -0.44, sin(a) * 0.345), V(cos(a) * 0.345, 0.36, sin(a) * 0.345), 0.05, 0.05, Color(1.0, 0.86, 0.5), 6, M.LISA)
+			for k in 9:
+				var a := k * TAU / 9.0
+				M.bola(s, V(cos(a) * 0.25, 0.42, sin(a) * 0.25), V(0.16, 0.13, 0.16), BLAN, 10, M.LISA)
+			M.bola(s, V(0, 0.5), V(0.26, 0.16, 0.26), BLAN, 12, M.LISA)
+			M.bola(s, V(-0.1, 0.28, 0.35), V(0.08, 0.15, 0.06), BLAN, 8, M.LISA)
+			for k in 9:
+				var a := -PI * 0.5 + k * PI / 9.0
+				var a2 := -PI * 0.5 + (k + 1.1) * PI / 9.0
+				M.t(s, V(0.36 + cos(a) * 0.24, -0.04 + sin(a) * 0.28), V(0.36 + cos(a2) * 0.24, -0.04 + sin(a2) * 0.28), 0.06, 0.06, Color(0.75, 0.85, 0.9), 8, M.LISA)
+		"canon_75", "canon_torre", "canon_155":
+			var gordo: float = {"canon_75": 0.055, "canon_torre": 0.075, "canon_155": 0.11}[id]
+			var vc: Color = {"canon_75": Color(0.5, 0.46, 0.32), "canon_torre": Color(0.36, 0.42, 0.24), "canon_155": Color(0.34, 0.38, 0.28)}[id]
+			var dc := V(1.0, 0.3).normalized()
+			M.redonda(s, V(-0.3, -0.12), V(0.5, 0.42, 0.62), 0.08, vc)
+			M.t(s, V(-0.1, -0.05), V(-0.1, -0.05) + dc * 0.95, gordo * 1.25, gordo, vc, 14)
+			M.t(s, V(-0.1, -0.05) + dc * 0.9, V(-0.1, -0.05) + dc * 1.12, gordo * 1.7, gordo * 1.7, vc.darkened(0.25), 14)
+			M.t(s, V(-0.1, -0.05) + dc * 1.12, V(-0.1, -0.05) + dc * 1.125, gordo, gordo, Color(0.02, 0.02, 0.02), 12)
+			# el proyectil al lado
+			M.t(s, V(-0.05, -0.62, 0.35), V(0.4, -0.62, 0.35), gordo * 1.3, gordo * 1.3, Color(0.85, 0.65, 0.25), 14, M.METAL)
+			M.t(s, V(0.4, -0.62, 0.35), V(0.75, -0.62, 0.35), gordo * 1.25, 0.0, Color(0.5, 0.52, 0.5), 14, M.METAL)
+		"te":
+			M.bola(s, V(0, -0.1), V(0.44, 0.36, 0.44), BLAN, 20, M.LISA)
+			M.t(s, V(0, -0.46), V(0, -0.38), 0.3, 0.26, AZUL, 20)
+			M.t(s, V(0, 0.2), V(0, 0.27), 0.24, 0.2, AZUL, 18)
+			M.bola(s, V(0, 0.34), V(0.08, 0.08, 0.08), AMAR, 10)
+			M.t(s, V(0.34, -0.14), V(0.62, 0.02), 0.1, 0.07, BLAN, 12, M.LISA)
+			M.t(s, V(0.62, 0.02), V(0.76, 0.24), 0.07, 0.055, BLAN, 12, M.LISA)
+			for k in 8:
+				var a := PI * 0.5 + k * PI / 8.0
+				var a2 := PI * 0.5 + (k + 1.1) * PI / 8.0
+				M.t(s, V(-0.38 + cos(a) * 0.26, -0.06 + sin(a) * 0.24), V(-0.38 + cos(a2) * 0.26, -0.06 + sin(a2) * 0.24), 0.05, 0.05, AZUL, 8)
+			for q in [V(0.86, 0.36), V(0.98, 0.5), V(1.06, 0.68)]:
+				M.bola(s, q, V(0.1, 0.1, 0.1), Color(0.88, 0.92, 0.95), 10)
+		"coles":
+			for q in [V(-0.36, -0.2, 0.1), V(0.36, -0.2, 0.1), V(0, 0.32, 0)]:
+				Locas.col(s, q, 0.36)
 		_:
 			return false
 	return true

@@ -131,6 +131,22 @@ func _ready() -> void:
 		for r in Datos.ranuras:
 			r["armas"] = [pa]
 			r["coche"]["arma"] = pa
+	var pc := OS.get_environment("PYC_COCHE")   # TODO-TESTEO: "carroceria:motor:caja:ruedas" y con | uno por jugador
+	if pc != "":
+		var lista_pc := pc.split("|")
+		for ir in Datos.ranuras.size():
+			var r2: Dictionary = Datos.ranuras[ir]
+			var q := lista_pc[ir % lista_pc.size()].split(":")
+			r2["coche"]["carroceria"] = q[0]
+			Datos.montar_motor(r2, q[1])
+			r2["coche"]["niv"]["caja"] = int(q[2])
+			r2["coche"]["ruedas"] = q[3]
+			r2["coche"]["slots"] = ["turbo_g", "iny_avion", "turbo_g", "iny_avion", "culata", "intercooler", "levas", "bomba", "inyector"].slice(0, r2["coche"]["slots"].size())
+			r2["coche"]["niv"]["carenado"] = 5
+			r2["coche"]["niv"]["deposito"] = 8
+			if q.size() > 4:
+				r2["armas"] = [q[4]]
+				r2["coche"]["arma"] = q[4]
 	_prueba = OS.get_environment("PYC_PRUEBA")
 	_prueba_online = OS.get_environment("PYC_ONLINE")
 	_captura = OS.get_environment("PYC_CAPTURA")
@@ -142,17 +158,6 @@ func _ready() -> void:
 		if partes.size() > 2:
 			for r in Datos.ranuras:
 				r["dinero"] = int(partes[2]) * 500
-		var pc := OS.get_environment("PYC_COCHE")   # TODO-TESTEO: "carroceria:motor:caja:ruedas"
-		if pc != "":
-			var q := pc.split(":")
-			for r2 in Datos.ranuras:
-				r2["coche"]["carroceria"] = q[0]
-				Datos.montar_motor(r2, q[1])
-				r2["coche"]["niv"]["caja"] = int(q[2])
-				r2["coche"]["ruedas"] = q[3]
-				r2["coche"]["slots"] = ["turbo_g", "iny_avion", "turbo_g", "iny_avion", "culata", "intercooler", "levas", "bomba", "inyector"].slice(0, r2["coche"]["slots"].size())
-				r2["coche"]["niv"]["carenado"] = 5
-				r2["coche"]["niv"]["deposito"] = 8
 		if OS.get_environment("PYC_COLOR") != "":   # TODO-TESTEO: "c1,c2"
 			for rc in Datos.ranuras:
 				rc["coche"]["c1"] = OS.get_environment("PYC_COLOR").split(",")[0]
@@ -1613,7 +1618,7 @@ func _camaras(dt: float) -> void:
 		var frena := (1.0 if c.para_t > 0.2 else c.frenando * 0.45) * smoothstep(8.0, 30.0, vk)
 		v["fre"] = lerpf(float(v.get("fre", 0.0)), frena, 1.0 - exp(-7.0 * dt))
 		var extra := c.sitio_camara()
-		var deseada := p - f * (8.5 + extra - 1.1 * rap - 1.3 * float(v["fre"])) + Vector3(0, 3.6 + extra * 0.32 - 0.75 * rap, 0)
+		var deseada := p - f * (8.5 + extra - 1.1 * rap - 1.3 * float(v["fre"])) + Vector3(0, 3.6 + extra * 0.32 - 0.75 * rap + c.elev * 0.7, 0)
 		cam.fov = 70.0 + 15.0 * rap + 7.0 * float(v["emp"]) - 5.0 * float(v["fre"])
 		if carrera.ambiente != null:
 			carrera.ambiente.velocidad(vistas.find(v), vk, float(v["emp"]), dt)
@@ -1636,7 +1641,7 @@ func _camaras(dt: float) -> void:
 		elif rap > 0.6 and c.en_suelo:
 			temblor = Vector3(randf() - 0.5, randf() - 0.5, 0.0) * (rap - 0.6) * 0.07      # a tope vibra todo un poco
 		cam.global_position = cp2 + temblor
-		var mira := p + f * (3.0 if _test_cam.is_empty() else 0.0) + Vector3(0, 1.3 if _test_cam.is_empty() else 0.8, 0)
+		var mira := p + f * (3.0 if _test_cam.is_empty() else 0.0) + Vector3(0, c.mira_alto() if _test_cam.is_empty() or c.alto_total > 4.5 else 0.8, 0)
 		if cam.global_position.distance_to(mira) > 0.5:
 			cam.look_at(mira)
 			# se tumba un pelo con la curva

@@ -229,6 +229,14 @@ func _dibujar() -> void:
 						lleno = coche_arma.bate
 						col_l = Color(1.0, 0.8, 0.2).lerp(Color(1.0, 0.2, 0.1), clampf((lleno - 0.7) * 3.3, 0.0, 1.0))
 						pie = "¡MACHACA!" if lleno < 0.5 else "+%d %%" % int(lleno * 45.0)
+					elif ca == "rebobinar" or ca == "remolque_cohete":
+						# lo que manda es la gasolina que queda
+						lleno = clampf(coche_arma.combustible / maxf(0.1, float(coche_arma.st["deposito"])), 0.0, 1.0)
+						col_l = Color(0.45, 0.75, 1.0) if ca == "rebobinar" else Color(1.0, 0.6, 0.15)
+						pie = ("◀◀" if coche_arma.rebobina_t > 0.0 else "ATRÁS") if ca == "rebobinar" else ("APAGAR" if coche_arma.cohete_on else "¡FUEGO!")
+					elif ca == "trago" and not listo:
+						lleno = 1.0 - clampf(coche_arma.cach_cd / 5.0, 0.0, 1.0)
+						col_l = Color(1.0, 0.8, 0.3)
 					elif not listo:
 						var esp := float((Datos.nivel_def(ca).get("cacharro", {}) as Dictionary).get("espera", 1.0))
 						lleno = 1.0 - clampf(coche_arma.cach_cd / maxf(0.1, esp), 0.0, 1.0)

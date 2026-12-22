@@ -245,6 +245,10 @@ func _construir_items() -> void:
 			if seccion == "LOCURAS" and _items.is_empty():
 				_items.append(_item("dinosaurio", "Aún no tienes ninguna locura", "Salen en la CHATARRERÍA: cómprala allí y aparece aquí", "",
 					func(): pass, {"puede": false, "desc": "Cada carrera llegan 4 cosas raras a la chatarrería."}))
+		"RUEDAS" when bool(Datos.carroceria(cfg["carroceria"]).get("sin_eje", false)):
+			var nc := str(Datos.carroceria(cfg["carroceria"])["nombre"])
+			_items.append(_item("c:" + str(cfg["carroceria"]), "Aquí no caben ruedas", nc, "",
+				func(): pass, {"puede": false, "desc": "%s no lleva ruedas: ni se gastan ni se pinchan. Tus juegos de ruedas siguen guardados para otro vehículo." % nc}))
 		"RUEDAS":
 			var rd := Datos.ruedas(cfg["ruedas"])
 			var gast := int(round(float(cfg["desgaste"]) * 100.0))
@@ -1235,6 +1239,8 @@ func _aviso_seccion(sec: String) -> Array:
 	var cfg := _cfg()
 	match sec:
 		"RUEDAS":
+			if bool(Datos.carroceria(cfg["carroceria"]).get("sin_eje", false)):
+				return [0, ""]
 			var d := float(cfg["desgaste"])
 			return [2 if d >= 0.85 else (1 if d >= 0.6 else 0), "%d%%" % int(round(d * 100.0))]
 		"MOTOR":
@@ -1320,6 +1326,8 @@ func _pintar_etiquetas(r: Rect2, cfg: Dictionary) -> void:
 		["MOTOR", "m:" + str(cfg["motor"]), str(Datos.motor(cfg["motor"])["nombre"]), "%d CV · %d Nm" % [int(t["hp"]), int(t["par"])], "motor", 0, 0.0],
 		["RUEDAS", "r:" + str(cfg["ruedas"]), str(Datos.ruedas(cfg["ruedas"])["nombre"]), "gastadas %d %%" % gasto if gasto > 0 else "sin gastar", "ruedas", 0, 1.0],
 		["GASOLINA", "deposito", "%d litros" % int(round(float(t["litros"]))), "dura %d s" % int(t["autonomia"]) if float(t["autonomia"]) < 300.0 else "de sobra", "deposito", 1, 1.0]]
+	if bool(Datos.carroceria(cfg["carroceria"]).get("sin_eje", false)):
+		lista.remove_at(1)
 	var sec_techo := str(Datos.nivel_def(techo_id).get("sec", "LOCURAS")) if techo_id != "" else "LOCURAS"
 	lista.append([sec_techo, techo_id if techo_id != "" else "techo", techo if techo != "" else "Techo libre", "en el techo" if techo != "" else "cabe una cosa", "techo", 1, 0.0])
 	if not otras.is_empty():
@@ -1731,7 +1739,15 @@ func _pintar_datos(P: Rect2, it: Dictionary, t: Dictionary, tn: Dictionary) -> v
 		var fs_d := _fs(14.5)
 		var alto_l := _font.get_height(fs_d)
 		# que siempre quepan los seis datos de debajo
-		var caben := clampi(int((fin - y - 2.0 * 47.0 * e - 22.0 * e) / alto_l), 1, 7)
+		var hueco := fin - y - 2.0 * 47.0 * e - 22.0 * e
+		var caben := clampi(int(hueco / alto_l), 1, 7)
+		if _font.get_multiline_string_size(dsc, HORIZONTAL_ALIGNMENT_LEFT, w, fs_d).y > alto_l * (caben + 0.1):
+			# no cabe: letra un poco más pequeña y sin gastar un renglón en decir dónde va
+			if dsc.begins_with("VA EN: CARROCERÍA"):
+				dsc = dsc.substr(dsc.find("\n") + 1)
+			fs_d = _fs(13.0)
+			alto_l = _font.get_height(fs_d)
+			caben = clampi(int(hueco / alto_l), 1, 8)
 		dsc = _recorta(dsc, fs_d, w, caben)
 		var lin := clampi(int(ceil(_font.get_multiline_string_size(dsc, HORIZONTAL_ALIGNMENT_LEFT, w, fs_d).y / alto_l - 0.1)), 1, caben)
 		lienzo.draw_multiline_string(_font, Vector2(x, y + _font.get_ascent(fs_d)), dsc, HORIZONTAL_ALIGNMENT_LEFT, w, fs_d, lin, Color(0.88, 0.91, 0.95))
@@ -1761,10 +1777,11 @@ func _pintar_datos(P: Rect2, it: Dictionary, t: Dictionary, tn: Dictionary) -> v
 		_caja(dr, Color(0.12, 0.135, 0.165) if not cambia else (Color(0.08, 0.23, 0.12) if bueno else Color(0.27, 0.09, 0.08)), Color(0, 0, 0, 0), 5.0)
 		_txt(d[0], Vector2(dr.position.x + 8.0 * e, dr.position.y + 17.0 * e), 13, GRIS, dw - 12.0 * e)
 		var va := "—" if float(d[1]) < 0.0 else (_num(float(d[1]), 1) if dec > 0 else _miles(int(round(float(d[1])))))
-		_txt(va, Vector2(dr.position.x + 8.0 * e, dr.position.y + 39.0 * e), 21, Color.WHITE)
+		var tv := 21.0 * (minf(1.0, dw * 0.52 / maxf(1.0, _ancho(va, 21))) if cambia else 1.0)
+		_txt(va, Vector2(dr.position.x + 8.0 * e, dr.position.y + 39.0 * e), tv, Color.WHITE)
 		if cambia:
 			var vn := ("+" if dif > 0.0 else "−") + (_num(absf(dif), 1) if dec > 0 else _miles(int(round(absf(dif)))))
-			var libre := dw - 16.0 * e - _ancho(va, 21)
+			var libre := dw - 20.0 * e - _ancho(va, tv)
 			_txt(vn, Vector2(dr.position.x, dr.position.y + 39.0 * e), clampf(16.0 * libre / maxf(1.0, _ancho(vn, 16)), 10.5, 16.0), VERDE if bueno else ROJO, dw - 8.0 * e, HORIZONTAL_ALIGNMENT_RIGHT)
 	y += 2.0 * dh + g + 8.0 * e
 

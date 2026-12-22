@@ -20,7 +20,7 @@ const VISIBLES := ["pala_excavadora", "placa_dinamo", "cabrestante", "alas_propu
 	"pack_carbon", "pack_vapor", "remolque_gasolina", "remolque_10000", "remolcador", "bola_demolicion", "ventilador", "ancla", "globo", "antena", "gatito",
 	"organo", "rodillo", "dinosaurio", "confeti", "rueda_gigante", "nevera", "escoba", "radar_rally",
 	"tostadora", "olla", "microondas", "roomba", "vater", "tendedero", "piano", "extintor", "batidora", "colchon_casa", "tabla_planchar", "despertador", "aspiradora",
-	"paracaidas", "paracaidas_techo", "estela_luz"]
+	"paracaidas", "paracaidas_techo", "estela_luz", "remolque_cohete"]
 
 
 static func pon(s: RefCounted, cfg: Dictionary, info: Dictionary) -> void:
@@ -254,7 +254,7 @@ static func _pieza(s: RefCounted, id: String, cfg: Dictionary, info: Dictionary)
 				M.t(s, Vector3(lado * 0.4, y, z0 - 0.45), Vector3(lado * 0.62, y, z0 - 0.45), 0.08, 0.08, HIERRO, 10)
 			info["boca_canon"] = Vector3(0, y, z0 - 2.7)
 			(info["escapes"] as Array).append(Vector3(0, y, z0 - 2.7))
-		"pack_carbon", "remolque_gasolina", "remolque_10000":
+		"pack_carbon", "remolque_gasolina", "remolque_10000", "remolque_cohete":
 			_remolque(s, id, info, base, "coche" if cfg.get("_sin_remolque", false) else "todo")
 		"pack_vapor":
 			var c := Vector3(0, te + 0.4, -L * 0.22)
@@ -556,6 +556,68 @@ static func _remolque(s: RefCounted, id: String, info: Dictionary, base: float, 
 	var L: float = info["largo"]
 	var A: float = info["ancho"]
 	var zt := -L * 0.5
+	if id == "remolque_cohete":
+		# plataforma de lanzamiento con dos ejes y un cohete tumbado, listo para despegar
+		var lr := 7.0
+		var zc := zt - 0.8 - lr * 0.5
+		var bl := Color(0.95, 0.95, 0.96)
+		var nar := Color(0.95, 0.42, 0.1)
+		M.t(s, Vector3(0, base * 0.9, zt + 0.1), Vector3(0, 0.62, zt - 1.0), 0.08, 0.08, HIERRO, 8)
+		for x in [-0.46, 0.46]:
+			M.b(s, Vector3(x, 0.66, zc - 0.2), Vector3(0.12, 0.18, lr * 0.92), NEGRO)
+		for k in 8:
+			M.b(s, Vector3(0, 0.66, zc + lr * (0.38 - k * 0.115)), Vector3(1.0, 0.09, 0.09), HIERRO)
+		for lado in [-1.0, 1.0]:
+			for z in [-0.9, -1.9]:
+				M.rueda(s, Vector3(lado * 0.78, 0.42, zc + z), Vector3(lado, 0, 0), 0.42, 0.3, 9, M.BANDA_TACOS, 14)
+			M.b(s, Vector3(lado * 0.78, 0.9, zc - 1.4), Vector3(0.38, 0.05, 2.0), Color(1.0, 0.8, 0.1), 0.15, 0.15)
+			M.b(s, Vector3(lado * 0.62, 0.72, zc - lr * 0.47), Vector3(0.24, 0.14, 0.05), M.C_ROJO)
+		# cunas que lo sujetan, con franjas de peligro
+		for z in [1.9, -0.6]:
+			M.b(s, Vector3(0, 0.88, zc + z), Vector3(1.2, 0.36, 0.22), Color(1.0, 0.8, 0.1), 0, 0, 0.06)
+			for lado in [-1.0, 1.0]:
+				M.t(s, Vector3(lado * 0.56, 0.8, zc + z), Vector3(lado * 0.66, 1.62, zc + z), 0.05, 0.05, Color(1.0, 0.8, 0.1), 8, M.METAL)
+		var y := 1.5
+		var c := Vector3(0, y, zc)
+		M.t(s, c + Vector3(0, 0, 2.3), c + Vector3(0, 0, -3.1), 0.62, 0.62, bl, 24, M.PANEL)
+		# morro en ojiva
+		var o := [[2.3, 0.62], [2.75, 0.57], [3.2, 0.43], [3.6, 0.22], [3.82, 0.05]]
+		for k in o.size() - 1:
+			M.t(s, c + Vector3(0, 0, o[k][0]), c + Vector3(0, 0, o[k + 1][0]), o[k][1], o[k + 1][1], nar, 24, M.LISA)
+		M.t(s, c + Vector3(0, 0, 3.8), c + Vector3(0, 0, 4.15), 0.03, 0.01, M.C_CROMO, 6)
+		# franjas, ajedrezado, ventanilla y rótulos
+		for q in [[1.75, 0.25, nar], [-0.2, 0.12, NEGRO], [-2.2, 0.4, nar]]:
+			M.t(s, c + Vector3(0, 0, q[0]), c + Vector3(0, 0, float(q[0]) - float(q[1])), 0.628, 0.628, q[2], 24, M.LISA)
+		for k in 12:
+			if k % 2 == 0:
+				var a := k * TAU / 12.0
+				var a2 := (k + 1) * TAU / 12.0
+				for f in 2:
+					var z0 := 1.35 - f * 0.34
+					var b0 := a + f * TAU / 12.0
+					var b1 := a2 + f * TAU / 12.0
+					s.cuad(c + Vector3(cos(b0) * 0.63, sin(b0) * 0.63, z0), c + Vector3(cos(b1) * 0.63, sin(b1) * 0.63, z0), c + Vector3(cos(b1) * 0.63, sin(b1) * 0.63, z0 - 0.34), c + Vector3(cos(b0) * 0.63, sin(b0) * 0.63, z0 - 0.34), NEGRO, M.LISA, Vector3(cos(b0), sin(b0), 0))
+		for lado in [-1.0, 1.0]:
+			M.t(s, c + Vector3(lado * 0.58, 0.18, 2.0), c + Vector3(lado * 0.68, 0.2, 2.0), 0.15, 0.13, M.C_CROMO, 14, M.CROMO_C, M.VIDRIO)
+			s.cuad(c + Vector3(lado * 0.635, -0.2, -0.45 - 0.75 + 0.75 * lado), c + Vector3(lado * 0.635, -0.2, -0.45 - 0.75 - 0.75 * lado), c + Vector3(lado * 0.62, 0.18, -0.45 - 0.75 - 0.75 * lado), c + Vector3(lado * 0.62, 0.18, -0.45 - 0.75 + 0.75 * lado), Color.WHITE, M.pegatina(6), Vector3(lado, 0, 0))
+		# cuatro aletas y la tobera
+		for k in 4:
+			var a := PI * 0.25 + k * PI * 0.5
+			var d := Vector3(cos(a), sin(a), 0)
+			var x := Vector3(-sin(a), cos(a), 0) * 0.035
+			for l in [1.0, -1.0]:
+				s.cuad(c + d * 0.6 + x * l + Vector3(0, 0, -1.7), c + d * 0.6 + x * l + Vector3(0, 0, -3.1), c + d * 1.25 + x * 0.4 * l + Vector3(0, 0, -3.5), c + d * 1.25 + x * 0.4 * l + Vector3(0, 0, -2.85), nar, M.LISA, x * l)
+			s.cuad(c + d * 0.6 - x + Vector3(0, 0, -1.7), c + d * 0.6 + x + Vector3(0, 0, -1.7), c + d * 1.25 + x * 0.4 + Vector3(0, 0, -2.85), c + d * 1.25 - x * 0.4 + Vector3(0, 0, -2.85), bl, M.LISA, d + Vector3(0, 0, 1))
+			s.cuad(c + d * 1.25 - x * 0.4 + Vector3(0, 0, -2.85), c + d * 1.25 + x * 0.4 + Vector3(0, 0, -2.85), c + d * 1.25 + x * 0.4 + Vector3(0, 0, -3.5), c + d * 1.25 - x * 0.4 + Vector3(0, 0, -3.5), bl, M.LISA, d)
+		M.t(s, c + Vector3(0, 0, -3.1), c + Vector3(0, 0, -3.25), 0.5, 0.4, HIERRO, 20, M.METAL)
+		for k in 4:
+			var u := k / 4.0
+			M.t(s, c + Vector3(0, 0, -3.2 - u * 0.95), c + Vector3(0, 0, -3.2 - (u + 0.25) * 0.95), 0.26 + 0.3 * sqrt(u), 0.26 + 0.3 * sqrt(u + 0.25), Color(0.5, 0.42, 0.36), 20, M.METAL, M.PLASTICO)
+		M.t(s, c + Vector3(0, 0, -4.16), c + Vector3(0, 0, -4.165), 0.46, 0.46, Color(1.0, 0.55, 0.15, 0.75), 20, M.FUEGO, M.FUEGO)
+		# mangueras de combustible hasta el coche
+		M.t(s, Vector3(0.2, base * 1.1, zt + 0.1), Vector3(0.25, 0.95, zt - 0.9), 0.05, 0.05, NEGRO, 6)
+		M.t(s, Vector3(0.25, 0.95, zt - 0.9), c + Vector3(0.3, -0.5, 1.6), 0.05, 0.05, NEGRO, 6)
+		return
 	if id == "remolque_10000":
 		# semirremolque cisterna: tanque pulido larguísimo con aros, pasarela, patas y dos ejes dobles
 		var lr := 9.5

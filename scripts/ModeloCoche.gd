@@ -17,6 +17,8 @@ const Clasico := preload("res://scripts/Clasico.gd")
 const Fichas := preload("res://scripts/Fichas.gd")
 const Piezas := preload("res://scripts/Piezas.gd")
 const Avispon := preload("res://scripts/Avispon.gd")
+const Bichos := preload("res://scripts/Bichos.gd")
+const Locas := preload("res://scripts/Locas.gd")
 
 static var _shader: Shader
 static var _mat_ia: ShaderMaterial
@@ -250,11 +252,68 @@ static func material_pintura(c1: Color, c2: Color, patron: int) -> ShaderMateria
 	return m
 
 
+const SERIOS := ["cazacarros", "obus", "torreon"]
+
+## Pintura militar: el color elegido, apagado y tirando a oliva, mate, con desconchones y óxido. Nunca lleva luz de juguete
+static func material_militar(c1: Color, c2: Color, patron: int, oliva := 0.62) -> ShaderMaterial:
+	var gris := c1.get_luminance()
+	var m := _material(0.6)
+	m.shader = _militar()
+	m.set_shader_parameter("c1", c1.lerp(Color(gris, gris, gris), 0.45).lerp(Color(0.33, 0.34, 0.2), oliva))
+	m.set_shader_parameter("c2", c2.lerp(Color(0.5, 0.46, 0.33), 0.6))
+	m.set_shader_parameter("patron", float(patron))
+	_militares = _militares.filter(func(w): return w.get_ref() != null)
+	_militares.append(weakref(m))
+	return m
+
+
+static var _militares: Array = []
+static var _shader_militar: Shader
+
+static func _militar() -> Shader:
+	if _shader_militar == null:
+		var c := _realista().code
+		c = c.replace("varying float pat;", """varying float pat;
+float ruido(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	vec4 h = fract(sin(vec4(0.0, 57.0, 113.0, 170.0) + dot(i, vec3(1.0, 57.0, 113.0))) * 43758.5453);
+	vec4 g = fract(sin(vec4(1.0, 58.0, 114.0, 171.0) + dot(i, vec3(1.0, 57.0, 113.0))) * 43758.5453);
+	vec4 x = mix(h, g, f.x);
+	vec2 y = mix(x.xz, x.yw, f.y);
+	return mix(y.x, y.y, f.z);
+}""")
+		c = c.replace("	ALBEDO = mix(base, color_polvo, polvo);\n}", """	float n1 = ruido(lp * 2.3);
+	float n2 = ruido(lp * 9.0 + 7.0);
+	float n3 = ruido(vec3(lp.x * 7.0, lp.y * 0.9, lp.z * 7.0));
+	if (COLOR.a < 0.5 && FRONT_FACING) {
+		// tonos desiguales, chorretones hacia abajo y pintura saltada que deja ver el óxido
+		base *= 0.78 + 0.34 * n1 + 0.12 * n2;
+		base = mix(base, base * 0.55, smoothstep(0.6, 0.86, n3) * 0.6);
+		float salta = smoothstep(0.7, 0.78, n1 * 0.42 + n2 * 0.62);
+		base = mix(base, mix(vec3(0.16, 0.065, 0.03), vec3(0.3, 0.13, 0.05), n2), salta * 0.85);
+		METALLIC = 0.05;
+		ROUGHNESS = 0.82 - 0.12 * n2;
+	} else {
+		base *= 0.72 + 0.36 * n2;
+		base = mix(base, vec3(0.2, 0.09, 0.045), smoothstep(0.62, 0.8, n1) * 0.35 * step(0.8, COLOR.a));
+		ROUGHNESS = max(ROUGHNESS, 0.45);
+	}
+	polvo *= 1.25;
+	ALBEDO = mix(base, color_polvo, clamp(polvo, 0.0, 0.85));
+}""")
+		_shader_militar = Shader.new()
+		_shader_militar.code = c
+		_shader_militar = Datos.cache_shader(_shader_militar)
+	return _shader_militar
+
+
 ## Luz y polvo de la carrera: de noche brillan los faros, y la suciedad es del color de la arena de este mapa
 static func ambiente(noche: float, polvo: Color) -> void:
 	_noche = noche
 	_polvo = polvo
-	for m in [_mat_ia, _mat_rueda, _mat_mapa] + _vivos.map(func(w): return w.get_ref()):
+	for m in [_mat_ia, _mat_rueda, _mat_mapa] + _vivos.map(func(w): return w.get_ref()) + _militares.map(func(w): return w.get_ref()):
 		if m != null:
 			(m as ShaderMaterial).set_shader_parameter("noche", noche)
 			(m as ShaderMaterial).set_shader_parameter("color_polvo", polvo)
@@ -641,7 +700,8 @@ static func _motor_visto(s: RefCounted, zc: float, y: float, cfg: Dictionary) ->
 # ------------------------------------------------------------------ carrocerías
 
 ## Cuánto sube la carrocería por nivel de suspensión (los que no tienen, no suben)
-const SIN_SUSP := ["cosechadora", "camion_minero", "tanque_ligero", "tanque_medio", "tanque_pesado", "moto_engranaje", "avispon", "transformer"]
+const SIN_SUSP := ["cosechadora", "camion_minero", "tanque_ligero", "tanque_medio", "tanque_pesado", "moto_engranaje", "avispon", "transformer",
+	"cernicalo", "trasatlantico", "tanque_tortuga", "tanque_tetera", "record_plata", "cazacarros", "obus", "torreon"]
 ## Tamaño de la rueda según el neumático
 const TAM_RUEDA := {"balonas": 1.18, "macizas": 0.9, "avion": 1.1, "carretilla": 0.55, "carruaje": 1.7, "oruga": 1.05, "oruga_gigante": 1.6, "tren": 1.1, "tractor": 1.5}
 const DE_CAMION := ["camion", "cisterna", "autobus", "camion_minero"]
@@ -704,6 +764,8 @@ static func _base(cfg: Dictionary, detalle: bool) -> Array:
 	var q: Array = (cfg.get("quitado", []) as Array).duplicate() if detalle else []
 	q.sort()
 	var clave := "%s|%s|%s" % [tipo, detalle, ",".join(q)]
+	if bool(cfg.get("_vivo", false)):
+		clave += "|v"
 	if q.has("capo") or tipo == "buggy":
 		clave += "|" + ",".join(cfg.get("slots", []))
 	if mult > 1.001:
@@ -753,7 +815,7 @@ static func _cuerpo(s: RefCounted, cfg: Dictionary, detalle: bool) -> Dictionary
 		info["ruedas"][k].z = sep[0][k]
 	var gorda := r > r0 * 1.12 and not SIN_SUSP.has(tipo)
 	# la carrocería sube lo justo para que la rueda quepa entera: las que tienen paso de rueda lo agrandan y las demás suben el doble
-	var sube := maxf(0.0, r - r0) * (1.0 if tipo in ["buggy", "moto_engranaje", "avispon", "transformer"] else 2.0)
+	var sube := maxf(0.0, r - r0) * (1.0 if tipo in ["buggy", "moto_engranaje", "avispon", "tren_bruja", "record_plata"] else 2.0)
 	if info.has("sube_arco"):
 		sube = info["sube_arco"]
 	if monster:
@@ -1415,45 +1477,9 @@ static func _cuerpo_base(s: RefCounted, cfg: Dictionary, q: Array, detalle: bool
 			info["ancho_rueda"] = 0.36
 			info["largo"] = 3.2
 			info["ancho"] = 1.2
-		"transformer":
-			# robot de 10 m hecho de piezas de coche: piernas, cadera, pecho con calandra, brazos y cabeza
-			r = 0.6
-			var gris := Color(0.45, 0.47, 0.5)
-			var oscuro := Color(0.18, 0.19, 0.21)
-			for lado in [-1.0, 1.0]:
-				var xl: float = lado * 0.95
-				M.b(s, Vector3(xl, 0.25, 0.25), Vector3(1.1, 0.5, 1.7), oscuro)                     # pie
-				_pinta(s, Vector3(xl, 1.9, 0), Vector3(0.95, 2.8, 1.0), 0.1, 0.1, 0.1)                   # espinilla
-				M.t(s, Vector3(xl - 0.55 * lado, 2.0, 0), Vector3(xl - 0.75 * lado, 2.0, 0), 0.55, 0.55, Color(0.08, 0.08, 0.08))   # rueda en la pierna
-				M.t(s, Vector3(xl, 3.4, 0), Vector3(xl, 3.75, 0), 0.5, 0.5, gris)                      # rodilla
-				M.b(s, Vector3(xl, 4.65, 0), Vector3(0.85, 1.8, 0.85), gris)                          # muslo
-			M.b(s, Vector3(0, 5.75, 0), Vector3(2.6, 0.7, 1.2), oscuro)                                # cadera
-			_pinta(s, Vector3(0, 7.15, 0), Vector3(3.0, 2.2, 1.6), 0.25, 0.2, 0.2)                       # pecho
-			M.b(s, Vector3(0, 7.0, 0.82), Vector3(1.8, 0.9, 0.05), CROMO)                             # calandra
-			for k2 in 5:
-				M.b(s, Vector3(0, 6.65 + k2 * 0.18, 0.85), Vector3(1.7, 0.05, 0.03), oscuro)
-			for xx in [-1.15, 1.15]:
-				M.b(s, Vector3(xx, 7.05, 0.83), Vector3(0.4, 0.25, 0.04), FARO)
-			M.b(s, Vector3(0, 7.9, 0.7), Vector3(2.4, 0.6, 0.3), CRISTAL)                            # parabrisas en el pecho
-			for lado in [-1.0, 1.0]:
-				var xb: float = lado * 1.9
-				M.t(s, Vector3(xb - lado * 0.2, 7.8, 0), Vector3(xb + lado * 0.5, 7.8, 0), 0.6, 0.6, Color(0.08, 0.08, 0.08))   # rueda en el hombro
-				M.b(s, Vector3(xb, 6.9, 0), Vector3(0.7, 1.6, 0.7), gris)                             # brazo
-				_pinta(s, Vector3(xb, 5.5, 0.15), Vector3(0.75, 1.5, 0.8))                               # antebrazo
-				M.b(s, Vector3(xb, 4.55, 0.2), Vector3(0.6, 0.5, 0.6), oscuro)                        # mano
-			M.b(s, Vector3(0, 8.5, 0), Vector3(0.6, 0.3, 0.6), oscuro)                                 # cuello
-			_pinta(s, Vector3(0, 9.15, 0), Vector3(0.95, 0.95, 0.9), 0.15, 0.15, 0.15)                  # cabeza
-			M.b(s, Vector3(0, 9.2, 0.46), Vector3(0.7, 0.18, 0.04), Color(0.2, 0.75, 1.0))           # visor
-			for lado in [-1.0, 1.0]:
-				M.b(s, Vector3(lado * 0.42, 9.85, 0), Vector3(0.1, 0.6, 0.18), gris)                   # antenas
-			info["techo"] = 9.7
-			info["ruedas"] = [Vector3(0.95, r, 0.7), Vector3(-0.95, r, 0.7), Vector3(0.95, r, -0.4), Vector3(-0.95, r, -0.4)]
-			info["escapes"] = [Vector3(1.1, 8.2, -0.8), Vector3(-1.1, 8.2, -0.8)]
-			info["ancho_rueda"] = 0.3
-			info["largo"] = 1.8
-			info["ancho"] = 4.2
-			info["ruedas_visibles"] = false
-			info["camina"] = true
+		_:
+			if Bichos.TIPOS.has(tipo):
+				r = Bichos.cuerpo(s, tipo, info, bool(cfg.get("_vivo", false)))
 	info["radio"] = r
 	return info
 
@@ -1581,6 +1607,10 @@ static func _extras(s: RefCounted, cfg: Dictionary, info: Dictionary) -> void:
 			M.t(s, c + Vector3(x, 0.32, 0.1), c + Vector3(x, 0.32, 0.8 if arma_id != "cohetes" else 0.5), rc, rc, OSCURO, 10)
 			if arma_id == "arpon":
 				M.t(s, c + Vector3(x, 0.32, 0.8), c + Vector3(x, 0.32, 1.05), 0.07, 0.004, CROMO, 6)
+	elif arma_id == "guante":
+		Locas.en_coche(s, arma_id, Vector3(0, float(info.get("sube", 0.0)) + float(info["radio_base"]) + 0.36, largo * 0.5 + 0.1))
+	elif Locas.ARMAS.has(arma_id):
+		Locas.en_coche(s, arma_id, Vector3(0, techo, -0.35 if not bool(info.get("orugas_propias", false)) else -0.1))
 	elif arma_id != "":
 		# las que sueltan cosas: cajón de munición con su trampilla
 		var c := Vector3(0, float(info.get("sube", 0.0)) + float(info["radio_base"]) + 0.32, -largo * 0.5 - 0.16)
@@ -1592,20 +1622,45 @@ static func _extras(s: RefCounted, cfg: Dictionary, info: Dictionary) -> void:
 
 # ------------------------------------------------------------------ montaje
 
+static func _pintura_de(carro: String, c1: Color, cfg: Dictionary) -> ShaderMaterial:
+	var c2 := Color.html(str(cfg.get("c2", "e8e2d0")))
+	return material_militar(c1, c2, int(cfg.get("patron", 0)), 0.88 if carro == "torreon" else 0.62) if SERIOS.has(carro) else material_pintura(c1, c2, int(cfg.get("patron", 0)))
+
+
 ## Coche de jugador: nodo con malla pintada, ruedas que giran y marcadores de escape
 static func construir(cfg: Dictionary, col_jugador := Color(-1, 0, 0)) -> Node3D:
 	var raiz := Node3D.new()
 	var s := M.new()
+	var carro := str(cfg.get("carroceria", ""))
+	var vivo := Bichos.CON_PARTES.has(carro)
+	if vivo:
+		cfg = cfg.duplicate()
+		cfg["_vivo"] = true
 	var info := _cuerpo(s, cfg, true)
 	var mi := MeshInstance3D.new()
 	mi.mesh = s.malla()
 	var c1 := Color.html(str(cfg.get("c1", "c83a24")))
 	if col_jugador.r >= 0.0:
 		c1 = col_jugador
-	mi.material_override = material_pintura(c1, Color.html(str(cfg.get("c2", "e8e2d0"))), int(cfg.get("patron", 0)))
+	mi.material_override = _pintura_de(carro, c1, cfg)
 	(mi.material_override as ShaderMaterial).set_shader_parameter("medidas", Vector3(float(info["ancho"]) * 0.5, float(info["techo"]), float(info["largo"]) * 0.5))
 	mi.name = "Cuerpo"
 	raiz.add_child(mi)
+	if vivo:
+		# piernas, alas, vagones, agujas…: cada cosa en su nodo, y Andante.gd las mueve
+		var piezas := {}
+		# (sin polvo: se calcula por la altura de cada malla y las piezas sueltas tienen el cero en su articulación)
+		var mat_p := _pintura_de(carro, c1, cfg)
+		mat_p.set_shader_parameter("suciedad", 0.0)
+		for q: Dictionary in Bichos.partes(carro):
+			var mp := MeshInstance3D.new()
+			mp.mesh = q["m"] if q.has("m") else (q["s"] as M).malla()
+			mp.material_override = q["mat"] if q.has("mat") else mat_p
+			mp.transform = Transform3D(Basis(), Vector3(0, float(info.get("sube", 0.0)), 0)) * (q["t"] as Transform3D)
+			mp.name = str(q["id"])
+			raiz.add_child(mp)
+			piezas[str(q["id"])] = mp
+		raiz.set_meta("piezas", piezas)
 	var r: float = info["radio"]
 	var ruedas: Array = []
 	for p in (info["ruedas"] if info.get("ruedas_visibles", true) else []):
@@ -1623,7 +1678,10 @@ static func construir(cfg: Dictionary, col_jugador := Color(-1, 0, 0)) -> Node3D
 	for p in info["escapes"]:
 		var m := Marker3D.new()
 		m.position = p
-		raiz.add_child(m)
+		if vivo:
+			mi.add_child(m)          # se mueve con el cuerpo
+		else:
+			raiz.add_child(m)
 		puntas.append(m)
 	raiz.set_meta("puntas", puntas)
 	if info.has("boca_canon"):

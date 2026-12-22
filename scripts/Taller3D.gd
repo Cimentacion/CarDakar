@@ -6,6 +6,8 @@ extends TextureRect
 const M := preload("res://scripts/Malla.gd")
 const Piezas := preload("res://scripts/Piezas.gd")
 const Motor3D := preload("res://scripts/Motor3D.gd")
+const Andante := preload("res://scripts/Andante.gd")
+const Remolque := preload("res://scripts/Remolque.gd")
 
 var sv: SubViewport
 var cam: Camera3D
@@ -20,6 +22,7 @@ var nivel := 0                         # 0 nave de chapa · 1 taller apañado ·
 var con_cartel := true             # en el menú sobra: ya está el logo
 var _k := 0
 var _cfg := {}
+var _vida = null                  # Andante.gd de los que se mueven (robots, tren, alas…)
 var _dist := 9.0
 var _cen := Vector3(0, 0.9, 0)
 var _incl := 0.24
@@ -424,8 +427,26 @@ func poner(cfg: Dictionary) -> void:
 		_brillo.get_parent().remove_child(_brillo)
 	if coche:
 		coche.queue_free()
+	_vida = null
+	var cid := str(cfg.get("carroceria", ""))
+	var idr := Remolque.de(cfg)
+	if bool(Datos.carroceria(cid).get("camina", false)) and idr != "":
+		cfg = cfg.duplicate(true)
+		cfg["_sin_remolque"] = true
 	coche = ModeloCoche.construir(cfg)
 	plato.add_child(coche)
+	if ModeloCoche.Bichos.CON_PARTES.has(cid):
+		_vida = Andante.new()
+		_vida.empezar(coche, cid)
+		if bool(Datos.carroceria(cid).get("camina", false)) and idr != "":
+			# el remolque, a la espalda
+			var mm := MeshInstance3D.new()
+			mm.mesh = Remolque.malla(idr)
+			mm.material_override = (coche.get_child(1) as MeshInstance3D).material_override
+			coche.add_child(mm)
+			_vida.mochila = mm
+			_vida.mochila_t = Remolque.a_la_espalda(idr, cid)
+		_vida.taller(0.001)
 	coche.add_child(_brillo)
 	_brillo.visible = false
 	# que pise la plataforma: el punto más bajo de sus ruedas (o de sus orugas) a ras de la chapa
@@ -595,6 +616,8 @@ func _process(dt: float) -> void:
 	_bote_v += (-_bote * 90.0 - _bote_v * 7.0) * dt
 	_bote += _bote_v * dt
 	_pop = maxf(0.0, _pop - dt * 3.0)
+	if _vida != null:
+		_vida.taller(dt)
 	coche.position.y = _y0 + maxf(-0.05, _bote) * (0.0 if modo_motor else 1.0)
 	coche.rotation.z = _bote * 0.12
 	coche.scale = Vector3.ONE * (1.0 - (0.0 if modo_motor else 0.12 * _pop * _pop))

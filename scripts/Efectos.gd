@@ -49,6 +49,52 @@ static func _curva(a: float, b: float) -> CurveTexture:
 	return t
 
 
+static var _mat_nube: StandardMaterial3D
+
+## Humo gordo con volumen (chimeneas del trasatlántico, remolque cohete): bocanadas grandes que se van hinchando.
+## tam0 y tam1: metros de cada bocanada al salir y al deshacerse
+static func humareda(cantidad: int, vida: float, tam0: float, tam1: float, c0: Color, c1: Color) -> GPUParticles3D:
+	if _mat_nube == null:
+		_mat_nube = _mat_billboard(load("res://texturas/humo_nube.png"))
+		_mat_nube.particles_anim_h_frames = 2
+		_mat_nube.particles_anim_v_frames = 2
+		_mat_nube.particles_anim_loop = false
+		_mat_nube.billboard_keep_scale = true          # sin esto Godot ignora el tamaño de cada partícula
+	var p := humo(cantidad)
+	p.lifetime = vida
+	p.fixed_fps = 30
+	p.draw_order = GPUParticles3D.DRAW_ORDER_REVERSE_LIFETIME
+	p.visibility_aabb = AABB(Vector3(-90, -15, -90), Vector3(180, 80, 180))
+	var pm: ParticleProcessMaterial = p.process_material
+	pm.scale_min = 0.8
+	pm.scale_max = 1.2
+	var c := Curve.new()
+	c.max_value = maxf(1.0, tam1)
+	c.add_point(Vector2(0, tam0))
+	c.add_point(Vector2(0.35, lerpf(tam0, tam1, 0.6)))
+	c.add_point(Vector2(1, tam1))
+	var t := CurveTexture.new()
+	t.curve = c
+	pm.scale_curve = t
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	g.colors = PackedColorArray([c0, Color(c0.lerp(c1, 0.45), c0.a * 0.85), Color(c1, 0.0)])
+	var gt := GradientTexture1D.new()
+	gt.gradient = g
+	pm.color_ramp = gt
+	pm.angle_min = -25.0
+	pm.angle_max = 25.0
+	pm.angular_velocity_min = -14.0
+	pm.angular_velocity_max = 14.0
+	pm.anim_offset_min = 0.0
+	pm.anim_offset_max = 1.0
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE
+	q.material = _mat_nube
+	p.draw_pass_1 = q
+	return p
+
+
 static func humo(cantidad := 48) -> GPUParticles3D:
 	var p := GPUParticles3D.new()
 	p.amount = cantidad

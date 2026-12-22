@@ -72,9 +72,47 @@ const CARROCERIAS := [
 	{"id": "avispon", "nombre": "Moto Avispón 3000", "precio": 14000, "peso": 260, "cda": 0.3, "estab": 1.2, "arena": 0.7, "viento": 0.8, "raro": true,
 		"hp_x": 1.25, "top_x": 1.1, "umbral_k": 0.8, "estela": true,
 		"desc": "Una moto del futuro con aguijón: larga, bajísima y con dos turbinas. A partir de 25 km/h deja detrás una estela de luz de tu color: al que la cruza le da un calambre y pierde media velocidad."},
-	{"id": "transformer", "nombre": "Robot transformable (10 m)", "precio": 60000, "peso": 14000, "cda": 2.0, "estab": 2.5, "arena": 0.5, "viento": 0.2,
-		"camina": true, "hp_x": 3.0, "top_x": 0.12, "consumo_x": 6.0, "umbral_k": 1.6,
-		"desc": "Un robot de 10 metros que va andando: no gasta ruedas ni se atasca, pero es lento y se bebe el combustible a lo loco."},
+	{"id": "transformer", "nombre": "Robot gigante que camina (10 m)", "precio": 60000, "peso": 14000, "cda": 2.0, "estab": 2.5, "arena": 0.5, "viento": 0.2,
+		"camina": true, "sin_eje": true, "dep_l": 315.0, "hp_x": 3.2, "top_x": 0.3, "consumo_x": 1.0, "umbral_k": 1.6, "patada": true,
+		"desc": "Un robot de 10 metros hecho de camiones que va andando paso a paso y aparta los coches a patadas. No gasta ruedas ni se atasca, y si le pones un remolque se lo echa a la espalda. Lento y tragón."},
+	{"id": "cernicalo", "nombre": "Robot volador Cernícalo (9 m)", "precio": 70000, "peso": 6000, "cda": 0.75, "estab": 3.0, "arena": 0.1, "viento": 0.5, "raro": true,
+		"camina": true, "sin_eje": true, "vuela": 3.0, "dep_l": 265.0, "hp_x": 2.4, "top_x": 0.95, "consumo_x": 1.25, "umbral_k": 2.0, "pend_k": 0.0,
+		"desc": "Un robot con cabeza de halcón y seis cohetes en las alas. Va siempre por el aire: las dunas, la arena blanda y el barro le dan igual. Se bebe el depósito."},
+	{"id": "trasatlantico", "nombre": "Trasatlántico Chatarritánic", "precio": 45000, "peso": 26000, "cda": 2.2, "estab": 9.0, "arena": 0.3, "viento": 0.1, "raro": true,
+		"orugas_propias": true, "sin_eje": true, "barco": true, "dep_l": 715.0, "hp_x": 3.8, "top_x": 0.7, "consumo_x": 0.9, "umbral_k": 9.0,
+		"desc": "17 metros de barco navegando por la arena, con cuatro chimeneas echando humo a lo bestia. No lleva ruedas, no vuelca jamás y no despega del suelo. Lo que pilla, lo aparta."},
+	{"id": "tren_bruja", "nombre": "Tren de la bruja", "precio": 16000, "peso": 2600, "cda": 0.9, "estab": 1.6, "arena": 0.85, "viento": 0.8, "raro": true,
+		"escoba": true, "hp_x": 1.3, "desc": "El de la feria, con sus tres vagones llenos de chavales. La bruja va dando escobazos a todo el que se pone a su lado: salen haciendo eses."},
+	{"id": "cazacarros", "nombre": "Cazacarros", "precio": 28000, "peso": 6800, "cda": 0.7, "estab": 3.4, "arena": 0.5, "viento": 0.2, "raro": true,
+		"orugas_propias": true, "sin_eje": true, "arma": "canon_75", "dep_l": 65.0, "agarre_x": 1.4, "top_x": 0.72, "hp_x": 1.6, "umbral_k": 1.7,
+		"desc": "Bajo, ancho y blindado, con un cañón de 75 mm de verdad (botón ARMA): tiro recto y explosión al dar. Orugas propias, casi no vuelca."},
+	{"id": "torreon", "nombre": "Tanque Torreón", "precio": 34000, "peso": 9500, "cda": 1.1, "estab": 3.6, "arena": 0.5, "viento": 0.2, "raro": true,
+		"orugas_propias": true, "sin_eje": true, "arma": "canon_torre", "dep_l": 95.0, "agarre_x": 1.45, "top_x": 0.62, "hp_x": 1.9, "umbral_k": 1.7,
+		"desc": "Tanque pesado de torre cuadrada, verde oliva. La torre gira y apunta sola: mantén ARMA y dispara al que tengas más cerca, esté delante o a un lado."},
+	{"id": "obus", "nombre": "Obús pesado sobre orugas", "precio": 38000, "peso": 11000, "cda": 1.2, "estab": 3.4, "arena": 0.5, "viento": 0.2, "raro": true,
+		"orugas_propias": true, "sin_eje": true, "arma": "canon_155", "dep_l": 115.0, "agarre_x": 1.45, "top_x": 0.55, "hp_x": 1.9, "umbral_k": 1.6,
+		"desc": "Artillería de 155 mm con sus dos artilleros. Botón ARMA: el proyectil sube, cae sobre los de delante y levanta a todo el que haya alrededor. Lento, pero empuja lo que sea."},
+	{"id": "tanque_tortuga", "nombre": "Tanque tortuga", "precio": 26000, "peso": 4600, "cda": 0.8, "estab": 3.2, "arena": 0.5, "viento": 0.3, "raro": true,
+		"orugas_propias": true, "sin_eje": true, "caparazon": true, "arma": "coles", "agarre_x": 1.35, "top_x": 0.72, "hp_x": 1.4, "umbral_k": 1.5,
+		"desc": "El caparazón le rebota los disparos y las bombas. Lleva de serie un cañón que dispara coles (botón ARMA)."},
+	{"id": "tanque_tetera", "nombre": "Tanque tetera", "precio": 22000, "peso": 3400, "cda": 1.0, "estab": 1.4, "arena": 0.55, "viento": 0.6, "raro": true,
+		"orugas_propias": true, "sin_eje": true, "arma": "te", "agarre_x": 1.25, "top_x": 0.8, "hp_x": 1.3, "umbral_k": 1.2,
+		"desc": "Una tetera de porcelana sobre orugas, siempre hirviendo. Mantén ARMA y echa un chorro de té ardiendo al de delante."},
+	{"id": "cazatormentas", "nombre": "Furgoneta cazatormentas", "precio": 9500, "peso": 1500, "cda": 0.72, "estab": 1.0, "arena": 0.8, "viento": 0.0, "raro": true,
+		"tormenta": 0.35, "arma": "rayo", "agarre_x": 1.1, "hp_x": 1.1,
+		"desc": "Radar, globo sonda y una bobina que suelta rayos (botón ARMA). El viento no la mueve, y con mal tiempo se carga: +35 % de potencia."},
+	{"id": "record_plata", "nombre": "Coche de récord Flecha de Plata", "precio": 18000, "peso": 1250, "cda": 0.2, "estab": 1.6, "arena": 1.35, "viento": 0.6, "raro": true,
+		"hp_x": 1.35, "top_x": 1.45, "giro_x": 0.62, "agarre_x": 0.95,
+		"desc": "Aluminio, deriva y catorce escapes. Hecho para ir recto por un lago seco: +45 % de punta y +35 % de potencia, pero gira poquísimo y odia la arena."},
+	{"id": "cronomovil", "nombre": "Cronomóvil", "precio": 24000, "peso": 980, "cda": 0.5, "estab": 0.8, "arena": 0.85, "viento": 0.8, "raro": true,
+		"cacharro": "rebobinar", "hp_x": 1.15, "agarre_x": 1.1,
+		"desc": "Un despertador gigante con ruedas. ¿Te la pegas? Botón CACHARRO: vuelves atrás en el tiempo por tu propia ruta y sigues de pie, con las ruedas sanas y a la velocidad que llevabas. Cada viaje se bebe la quinta parte del depósito."},
+	{"id": "jacuzzi", "nombre": "El Jacuzzi", "precio": 7800, "peso": 1350, "cda": 0.95, "estab": 1.6, "arena": 0.85, "viento": 0.7, "raro": true,
+		"cacharro": "trago", "jacuzzi": true, "agarre_x": 1.1, "hp_x": 1.1,
+		"desc": "Un jacuzzi con ruedas y un señor feliz dentro. Botón CACHARRO: pega un trago y salís disparados (luego vais haciendo eses). En las curvas fuertes se derrama el agua y los de atrás patinan."},
+	{"id": "salchicha", "nombre": "El Salchicha", "precio": 6500, "peso": 1500, "cda": 0.7, "estab": 1.3, "arena": 0.85, "viento": 0.9, "raro": true,
+		"olfato": true, "agarre_x": 1.15, "consumo_x": 0.75,
+		"desc": "Una limusina con forma de perro salchicha. Las orejas vuelan con el viento y mueve el rabo cuando adelanta. Huele a los de delante: a rebufo corre un 25 % más."},
 	{"id": "cosechadora", "nombre": "Cosechadora", "precio": 11000, "peso": 6500, "cda": 1.5, "estab": 2.0, "arena": 0.8, "viento": 0.9,
 		"hp_x": 1.3, "top_x": 0.6, "desc": "Una cosechadora con su barra de corte de 6 m delante. Lenta, enorme y nadie quiere ponerse delante."},
 	{"id": "furgoneta_helados", "nombre": "Furgoneta de helados", "precio": 2400, "peso": 1500, "cda": 0.85, "estab": 1.0, "arena": 1.05, "viento": 1.1,
@@ -561,6 +599,9 @@ const NIVELES := [
 	{"id": "canon_propulsor", "sec": "LOCURAS", "nombre": "Cañón propulsor", "icono": "cohete", "max": 1, "base": 16000, "peso": 380, "ia": 0.0, "raro": true,
 		"muy_raro": true, "prob": 0.008, "fx": {"hp": 0.9, "top_x": 1.2, "consumo": 2.4, "humo": 3.0, "calor": 1.3, "salida": 1.2},
 		"desc": "Un cañón de barco atornillado detrás que escupe fuego como un cohete: +90 % de potencia, +20 % de punta y un cañonazo en cada salida. Bebe como un camión."},
+	{"id": "remolque_cohete", "sec": "LOCURAS", "nombre": "Remolque aeroespacial", "icono": "deposito", "max": 1, "base": 7500, "peso": 900, "ia": 0.0, "raro": true,
+		"excluye": ["remolque_gasolina", "remolque_10000", "pack_carbon"], "fx": {"cda_x": 1.1, "giro": -0.4}, "cacharro": {"usos": -1, "espera": 0.4},
+		"desc": "Un cohete de verdad enganchado detrás. Botón CACHARRO: lo enciendes y sales disparado, pero se bebe el depósito entero en 7 segundos (otra pulsación lo apaga). A la espalda del robot gigante hace de mochila: despega y vuela."},
 	# gancho: rarísimo (1 %). Botón GANCHO: engancha al de delante y vas a rebufo pegado a él
 	{"id": "gancho", "sec": "LOCURAS", "nombre": "Gancho con cadena", "icono": "tecnico", "max": 1, "base": 4500, "peso": 60, "ia": 0.0, "raro": true,
 		"muy_raro": true, "prob": 0.01, "fx": {"gancho": 1.0},
@@ -761,6 +802,31 @@ const ARMAS := [
 		"desc": "Suelta aceite detrás: el que pasa por encima trompea."},
 	{"id": "cohetes", "nombre": "Lanzacohetes", "icono": "bomba_arma", "municion": 4, "peso": 25, "precio": 2400,
 		"desc": "Un cohete recto hacia delante que estalla al chocar."},
+	# absurdas: salen en la chatarrería mucho más que las de verdad
+	{"id": "vacas", "nombre": "Lanzavacas", "icono": "torreta", "municion": 6, "peso": 70, "precio": 1600, "loca": true,
+		"desc": "Un cañón de circo que dispara vacas. Van botando y mugiendo, y al que le cae una lo manda por los aires."},
+	{"id": "gallinas", "nombre": "Gallinero furioso", "icono": "torreta", "municion": 5, "peso": 25, "precio": 1300, "loca": true,
+		"desc": "Cada disparo suelta tres gallinas que persiguen a los de delante. A picotazos los frenan y los vuelven locos."},
+	{"id": "tartas", "nombre": "Catapulta de tartas", "icono": "torreta", "municion": 14, "peso": 20, "precio": 1100, "loca": true,
+		"desc": "Tarta de nata en todo el parabrisas del de delante: unos segundos sin ver nada."},
+	{"id": "guante", "nombre": "Guante de boxeo con muelle", "icono": "torreta", "municion": 12, "peso": 45, "precio": 1700, "loca": true,
+		"desc": "Sale disparado del morro 9 metros y vuelve. Al que pilla lo lanza de un derechazo."},
+	{"id": "yunque", "nombre": "Yunque del cielo", "icono": "torreta", "municion": 5, "peso": 60, "precio": 2200, "loca": true,
+		"desc": "Le cae un yunque encima al de delante y lo deja como una tortilla: aplastado y lento 5 segundos."},
+	{"id": "encoge", "nombre": "Rayo encogedor", "icono": "torreta", "municion": 6, "peso": 25, "precio": 2400, "loca": true,
+		"desc": "Encoge al de delante a menos de la mitad durante 8 segundos. En pequeñito corre mucho menos."},
+	{"id": "agujero", "nombre": "Agujero negro de bolsillo", "icono": "torreta", "municion": 3, "peso": 15, "precio": 3200, "loca": true,
+		"desc": "Lo tiras delante y se abre: chupa a todos los de alrededor 4 segundos y luego los escupe."},
+	{"id": "disco", "nombre": "Bola de discoteca", "icono": "torreta", "municion": 4, "peso": 20, "precio": 1800, "loca": true,
+		"desc": "Se queda flotando con sus luces y todo el que está debajo se pone a bailar y dar vueltas."},
+	{"id": "rayo", "nombre": "Bobina de Tesla", "icono": "torreta", "municion": 10, "peso": 40, "precio": 2100, "loca": true,
+		"desc": "Un rayo que salta a los tres rivales más cercanos: calambrazo y media velocidad fuera."},
+	# las que traen de serie algunos vehículos (no se venden)
+	{"id": "canon_75", "nombre": "Cañón de 75 mm", "icono": "torreta", "municion": 16, "peso": 0, "precio": 0, "propia": true, "desc": "El del cazacarros."},
+	{"id": "canon_torre", "nombre": "Cañón de la torre", "icono": "torreta", "municion": 14, "peso": 0, "precio": 0, "propia": true, "desc": "El del Torreón."},
+	{"id": "canon_155", "nombre": "Obús de 155 mm", "icono": "torreta", "municion": 9, "peso": 0, "precio": 0, "propia": true, "desc": "El del obús."},
+	{"id": "te", "nombre": "Té hirviendo", "icono": "torreta", "municion": 70, "peso": 0, "precio": 0, "propia": true, "desc": "El de la tetera."},
+	{"id": "coles", "nombre": "Cañón de coles", "icono": "torreta", "municion": 20, "peso": 0, "precio": 0, "propia": true, "desc": "El de la tortuga."},
 ]
 
 const SECCIONES := ["CARROCERÍA", "MOTOR", "TRANSMISIÓN", "RUEDAS", "CHASIS", "AERO", "GASOLINA", "NITRO", "LOCURAS", "ARMAS", "CHATARRERÍA",
@@ -772,7 +838,10 @@ const COLOR_SECCION := {
 	"ARMAS": Color(0.95, 0.24, 0.3), "CHATARRERÍA": Color(0.88, 0.62, 0.38), "NEGOCIO": Color(0.4, 0.9, 0.5), "DESGUACE": Color(0.76, 0.52, 1.0),
 }
 const GARRAFAS := [{"litros": 5.0, "precio": 15}, {"litros": 10.0, "precio": 25}, {"litros": 20.0, "precio": 45}]
-const PROB_ARMA := 0.025
+const PROB_ARMA := 0.06
+## Lo recién añadido: en cada chatarrería sale siempre al menos una de estas cosas
+const NOVEDADES := ["cernicalo", "trasatlantico", "tren_bruja", "cazacarros", "obus", "torreon", "tanque_tortuga", "tanque_tetera", "cazatormentas", "record_plata", "cronomovil", "salchicha", "jacuzzi",
+	"remolque_cohete", "vacas", "gallinas", "tartas", "guante", "yunque", "encoge", "agujero", "disco", "rayo"]
 
 ## MAPAS: cada carrera cae en uno según su semilla (así en online todos ven el mismo).
 ## Colores de la arena/roca, bruma del horizonte y qué zonas salen (1 MEGADUNAS, 2 ACANTILADO, 3 MONTAÑAS, 4 DESFILADERO, 5 RÍO).
@@ -953,6 +1022,9 @@ func excluidos(id: String) -> Array:
 
 ## El cacharro de casa que lleva montado ("" si ninguno)
 func cacharro_de(cfg: Dictionary) -> String:
+	var propio := str(carroceria(str(cfg.get("carroceria", ""))).get("cacharro", ""))
+	if propio != "":
+		return propio
 	if not _idx.has("cacharros"):
 		_idx["cacharros"] = NIVELES.filter(func(x): return x.has("cacharro"))
 	var niv: Dictionary = cfg.get("niv", {})
@@ -1028,7 +1100,7 @@ func texto_extra_carro(c: Dictionary) -> String:
 	var t := ""
 	if c.has("agarre_x"):
 		t += " · agarre %+d %%" % int(round((float(c["agarre_x"]) - 1.0) * 100.0))
-	if c.has("consumo_x"):
+	if c.has("consumo_x") and not c.get("sin_eje", false):
 		t += " · gasto %+d %%" % int(round((float(c["consumo_x"]) - 1.0) * 100.0))
 	return t
 
@@ -1048,8 +1120,8 @@ func describir_oferta(o: Dictionary) -> String:
 				int(m["hp"]), int(m["slots"]), int(m["peso"]), float(m["consumo"]), extra, str(m.get("desc", ""))]
 		"carroceria":
 			var c := carroceria(ref)
-			return "VA EN: CARROCERÍA (se guarda y la montas tú)\n%d kg · aerodinámica %.2f · estabilidad %.1f · arena %.2f%s\n%s" % [
-				int(c["peso"]), float(c["cda"]), float(c["estab"]), float(c["arena"]), texto_extra_carro(c), str(c.get("desc", ""))]
+			return "VA EN: CARROCERÍA (se guarda y la montas tú)\n%s\n%d kg · aerodinámica %.2f · estabilidad %.1f · arena %.2f%s" % [str(c.get("desc", "")),
+				int(c["peso"]), float(c["cda"]), float(c["estab"]), float(c["arena"]), texto_extra_carro(c)]
 		"ruedas":
 			var r := ruedas(ref)
 			return "VA EN: RUEDAS (se guardan y las montas tú)\nagarre duro %.2f · arena %.2f · hasta %d km/h · %d kg · desgaste x%.2f\n%s" % [
@@ -1137,7 +1209,7 @@ func peso_seco(cfg: Dictionary) -> float:
 		var nl := int(cfg["niv"][k])
 		if nl > 0:
 			kg += float(nivel_def(k).get("peso", 0)) * nl
-	var r := ruedas(cfg["ruedas"])
+	var r := ruedas(cfg["ruedas"]) if not bool(carroceria(cfg["carroceria"]).get("sin_eje", false)) else SIN_EJE
 	kg += float(r["peso"]) * (4 + int(cfg["repuestos"]))
 	for q in cfg["quitado"]:
 		kg -= float(buscar(QUITABLES, q).get("kg", 0))
@@ -1201,11 +1273,15 @@ func es_electrico(cfg: Dictionary) -> bool:
 		or bool(motor(cfg["motor"]).get("electrico", false))
 
 
+## Barcos, robots y tanques raros: ni llevan ruedas ni les afectan las que tengas montadas
+const SIN_EJE := {"id": "propias", "duro": 1.0, "arena": 1.0, "desgaste": 0.0, "vel": 900.0, "peso": 0, "visual": "propias"}
+
+
 ## Todos los números de física de un coche
 func stats(cfg: Dictionary) -> Dictionary:
 	var car := carroceria(cfg["carroceria"])
 	var niv: Dictionary = cfg["niv"]
-	var r := ruedas(cfg["ruedas"])
+	var r := ruedas(cfg["ruedas"]) if not bool(car.get("sin_eje", false)) else SIN_EJE
 	var pot := potencia(cfg)
 	var estab := float(car["estab"])
 	var bajos := float(niv["bajos"])
@@ -1250,7 +1326,7 @@ func stats(cfg: Dictionary) -> Dictionary:
 		"viento_k": float(car["viento"]) * 1000.0 / masa * float(lx["viento_x"]),
 		"frio": float(lx["frio"]), "freno": float(lx["freno_x"]), "blindaje": float(lx["blindaje"]), "fuga_k": float(lx["fuga_x"]),
 		"repostar_k": float(lx["repostar_x"]), "cambio_k": float(lx["cambio_x"]), "salto": float(lx["salto"]),
-		"premio_k": float(lx["premio_x"]), "rebufo": float(lx["rebufo"]), "salida": float(lx["salida"]), "regen": float(lx["regen"]),
+		"premio_k": float(lx["premio_x"]), "rebufo": float(lx["rebufo"]) + (0.5 if bool(car.get("olfato", false)) else 0.0), "salida": float(lx["salida"]), "regen": float(lx["regen"]),
 		"vuelco_k": float(lx["vuelco_x"]), "aire_giro": float(lx["aire_giro"]), "solar": float(lx["solar"]),
 		"luz": float(lx["luz"]), "luz_gasto": float(lx["luz_gasto"]), "luz_ancha": float(lx["luz_ancha"]),
 		"planeo": float(lx["planeo"]), "choque": float(lx["choque"]), "dano_k": float(lx["dano"]), "calor_k": float(lx["calor"]),
@@ -1268,8 +1344,11 @@ func stats(cfg: Dictionary) -> Dictionary:
 		"para": int(lx["para"]), "estela": float(lx["estela"]) > 0.0 or bool(car.get("estela", false)),
 		"despierta": float(lx["despierta"]) > 0.0, "aspira": float(lx["aspira"]) > 0.0,
 		"eyectable": float(lx["eyectable"]) > 0.0, "ataud": str(cfg["carroceria"]) == "funebre",
+		"vuela": float(car.get("vuela", 0.0)), "barco": bool(car.get("barco", false)), "camina": bool(car.get("camina", false)), "caparazon": bool(car.get("caparazon", false)),
+		"escoba": bool(car.get("escoba", false)), "tormenta": float(car.get("tormenta", 0.0)), "olfato": bool(car.get("olfato", false)), "jacuzzi": bool(car.get("jacuzzi", false)),
+		"giro_k": float(car.get("giro_x", 1.0)), "arma_serie": str(car.get("arma", "")), "toberas": str(r.get("visual", "")) == "ninguna",
 		"pincha": bool(r.get("pincha", false)), "sin_ruedas": str(r.get("visual", "")) == "ninguna" or bool(car.get("orugas_propias", false)) or bool(car.get("camina", false)),
-		"pend_k": 0.35 if bool(r.get("trepa", false)) else float(car.get("pend_k", 1.0)), "rampa": float(lx["rampa"]) > 0.0,
+		"pend_k": 0.35 if bool(r.get("trepa", false)) else float(car.get("pend_k", 1.0)), "rampa": float(lx["rampa"]) > 0.0 or bool(car.get("patada", false)),
 		"humo": (0.5 + 1.0 / (1.0 + hp / 40.0)) * float(pot["humo_k"]),
 		"tono": float(motor(cfg["motor"])["tono"]),
 		"desgaste_k": float(r["desgaste"]) * float(lx["desgaste_x"]) * (0.0 if (bool(car.get("orugas_propias", false)) or bool(car.get("camina", false))) else 1.0), "vel_rueda": float(r["vel"]) / 3.6, "peso_rueda": float(r["peso"]),
@@ -1730,6 +1809,7 @@ func generar_chatarra() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var pool: Array = []
+	var antes := chatarra.map(func(o): return str(o.get("ref", "")))
 	for m in MOTORES:
 		if m.get("raro", false) and not m.get("muy_raro", false):
 			pool.append({"tipo": "motor", "ref": m["id"], "nombre": m["nombre"], "precio": int(m["precio"])})
@@ -1745,6 +1825,9 @@ func generar_chatarra() -> void:
 	for nv in NIVELES:
 		if nv.get("raro", false) and not nv.get("muy_raro", false):
 			pool.append({"tipo": "nivel", "ref": nv["id"], "nombre": nv["nombre"], "precio": int(nv["base"])})
+	for ar in ARMAS:
+		if ar.get("loca", false):
+			pool.append({"tipo": "arma", "ref": ar["id"], "nombre": ar["nombre"], "precio": int(ar["precio"])})
 	pool.append({"tipo": "tecnico", "ref": "tecnico", "nombre": "Técnico sin licencia", "precio": 350})
 	pool.shuffle()
 	# entre lo que ven todos hay siempre al menos una cosa de casa
@@ -1756,6 +1839,19 @@ func generar_chatarra() -> void:
 				pool[j] = pool[i]
 				pool[i] = q
 			break
+	# y siempre una de las novedades (que no haya salido en la anterior)
+	if not NOVEDADES.has(str(pool[0]["ref"])):
+		for i in range(1, pool.size()):
+			if NOVEDADES.has(str(pool[i]["ref"])) and not antes.has(str(pool[i]["ref"])):
+				if str(pool[0]["tipo"]) != "nivel" or i < 4 or str(nivel_def(pool[0]["ref"]).get("sec", "")) != "ARMAS":
+					var q0 = pool[0]
+					pool[0] = pool[i]
+					pool[i] = q0
+				else:
+					var q1 = pool[1]
+					pool[1] = pool[i]
+					pool[i] = q1
+				break
 	chatarra.clear()
 	# 4 para todos y hasta MAX_SURTIDO más, numeradas: la extra k solo la ve quien tenga el nivel k o más
 	for i in mini(4 + MAX_SURTIDO, pool.size()):
@@ -1784,12 +1880,13 @@ func generar_chatarra() -> void:
 	for mr in muy_raros:
 		var d2: Dictionary = mr[1]
 		if rng.randf() < float(d2.get("prob", 0.02)):
-			chatarra[hueco % 4] = {"tipo": mr[0], "ref": d2["id"], "nombre": d2["nombre"], "precio": mr[2],
+			chatarra[1 + hueco % 3] = {"tipo": mr[0], "ref": d2["id"], "nombre": d2["nombre"], "precio": mr[2],
 				"id": "%d_r%d" % [Time.get_ticks_msec(), hueco], "vendido": ""}
 			hueco += 1
 	if rng.randf() < PROB_ARMA:
-		var a: Dictionary = ARMAS[rng.randi() % ARMAS.size()]
-		chatarra[rng.randi() % 4] = {"tipo": "arma", "ref": a["id"], "nombre": a["nombre"], "precio": int(a["precio"]),
+		var serias := ARMAS.filter(func(x): return not x.get("loca", false) and not x.get("propia", false))
+		var a: Dictionary = serias[rng.randi() % serias.size()]
+		chatarra[1 + rng.randi() % 3] = {"tipo": "arma", "ref": a["id"], "nombre": a["nombre"], "precio": int(a["precio"]),
 			"id": "%d_a" % Time.get_ticks_msec(), "vendido": ""}
 
 

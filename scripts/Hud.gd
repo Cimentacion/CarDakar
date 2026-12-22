@@ -206,6 +206,9 @@ func _pintar_cacharro() -> void:
 	elif ca == "batidora":
 		lleno = coche.bate
 		col = Color(1.0, 0.8, 0.2).lerp(Color(1.0, 0.2, 0.1), clampf((lleno - 0.7) * 3.3, 0.0, 1.0))
+	elif ca == "rebobinar" or ca == "remolque_cohete":
+		lleno = clampf(coche.combustible / maxf(0.1, float(coche.st["deposito"])), 0.0, 1.0)
+		col = Color(0.45, 0.75, 1.0) if ca == "rebobinar" else Color(1.0, 0.6, 0.15)
 	elif coche.cach_usos == 0:
 		lleno = 0.0
 	elif not listo:

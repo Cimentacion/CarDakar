@@ -89,6 +89,8 @@ var rival := -1
 
 # ruedas, motor y armas
 var desgaste := 0.0
+var ladera_k := 0.0               # cuánta más ladera aguanta sin volcar
+var sin_gomas := false            # orugas propias, robots, barco: ni se gastan ni se pinchan
 var pinchado := false
 var repuestos := 0
 var cambiando_t := 0.0
@@ -175,6 +177,24 @@ var alto_total := 1.6         # del suelo a lo más alto (para la cámara)
 var para_usos := 0            # paracaídas sin abrir
 var para_t := -1.0            # segundos desde que se abrió (-1 = plegado)
 var para_ev := false          # se acaba de abrir: Carrera lo dibuja y avisa a los demás
+var para_fin_ev := false      # lo ha soltado él antes de tiempo
+var elev := 0.0               # robots voladores: metros por encima del suelo
+var _yv := INF
+var _vyv := 0.0
+var cohete_on := false        # remolque cohete encendido
+var cohete_ev := false
+var rebobina_t := 0.0         # viajando hacia atrás en el tiempo (segundos que le quedan)
+var rebobina_ev := false
+var _hist: Array = []         # por dónde ha pasado, cada 0,1 s
+var _hist_t := 0.0
+var _reb_de := 0.0            # punto del historial por el que va
+var _reb_a := 0.0
+var _reb_gasta := 0.0
+var encoge_t := 0.0           # rayo encogedor
+var aplasta_t := 0.0          # yunque
+var baila_t := 0.0            # bola de discoteca
+var talla := Vector3.ONE      # tamaño con que se ve (encogido, aplastado)
+var pot_clima := 0.0          # cazatormentas: potencia de más con mal tiempo
 var trompo := 0.0             # giro de más por un golpe en una esquina (rad/s); no cuenta para volcar
 var radio_c := 0.88
 var alto_capo := 1.0          # por dónde salen las llamas
@@ -197,7 +217,11 @@ func configurar(c: Dictionary) -> void:
 	cfg = c
 	st = Datos.stats(c)
 	combustible = float(st["deposito"])
-	desgaste = float(c.get("desgaste", 0.0))
+	sin_gomas = bool(st.get("sin_ruedas", false))
+	var clase := Datos.carroceria(c["carroceria"])
+	# un robot va de pie por una ladera; un tanque ancho y bajo aguanta bastante más que un coche
+	ladera_k = 9.0 if bool(clase.get("camina", false)) else (0.07 * maxf(0.0, float(clase.get("estab", 1.0)) - 1.0) if bool(clase.get("orugas_propias", false)) else 0.0)
+	desgaste = 0.0 if sin_gomas else float(c.get("desgaste", 0.0))
 	ruedas_dano = [0.0, 0.0, 0.0, 0.0]
 	ruedas_fuera = [false, false, false, false]
 	rotas = []
@@ -214,6 +238,8 @@ func configurar(c: Dictionary) -> void:
 	repuestos = int(c.get("repuestos", 0))
 	roto = bool(c.get("roto", false))
 	arma = str(c.get("arma", ""))
+	if arma == "":
+		arma = str(st.get("arma_serie", ""))      # la que trae el vehículo
 	municion = int(Datos.arma(arma).get("municion", 0)) if arma != "" else 0
 	nitro_cargas = int(st.get("nitro_cargas", 0))
 	nitro_t = 0.0
@@ -221,9 +247,23 @@ func configurar(c: Dictionary) -> void:
 	para_usos = 1 if int(st.get("para", 0)) > 0 else 0
 	para_t = -1.0
 	para_ev = false
+	para_fin_ev = false
+	elev = 0.0
+	_yv = INF
+	_vyv = 0.0
+	cohete_on = false
+	cohete_ev = false
+	rebobina_t = 0.0
+	rebobina_ev = false
+	_hist.clear()
+	encoge_t = 0.0
+	aplasta_t = 0.0
+	baila_t = 0.0
+	talla = Vector3.ONE
 	calambre_t = 0.0
 	cacharro = str(st.get("cacharro", ""))
-	cach_usos = int((Datos.nivel_def(cacharro).get("cacharro", {}) as Dictionary).get("usos", 0)) if cacharro != "" else 0
+	trago_t = 0.0
+	cach_usos = 6 if cacharro == "trago" else int((Datos.nivel_def(cacharro).get("cacharro", {}) as Dictionary).get("usos", -1)) if cacharro != "" else 0
 	cach_cd = 0.0
 	cach_t = 0.0
 	usa_cacharro = false
@@ -243,13 +283,32 @@ func configurar(c: Dictionary) -> void:
 func sitio_camara() -> float:
 	var e := maxf(0.0, semi + radio_c - 2.4) * 0.9 + maxf(0.0, alto_total - 2.6) * 0.75
 	if rem != null:
-		e += 8.5 if rem.id == "remolque_10000" else 2.6
+		e += {"remolque_10000": 8.5, "remolque_cohete": 6.0}.get(rem.id, 2.6)
+	if cola_larga > 0.0:
+		e += cola_larga * 0.75
 	return minf(e, 14.0)
 
 
-## Botón PARACAÍDAS: un uso por carrera
+var torre_yaw := 0.0          # hacia dónde apunta la torre (respecto al casco)
+var cola_larga := 0.0         # metros de vagones que arrastra
+
+
+## A qué altura mira la cámara (a los robots, al pecho; a los que vuelan, más arriba)
+func mira_alto() -> float:
+	return 1.3 + maxf(0.0, alto_total - 4.5) * 0.52 + elev * 0.8
+
+
+## Botón PARACAÍDAS: un uso por carrera. Si está abierto, otra pulsación lo suelta
 func usar_para() -> void:
-	if int(st.get("para", 0)) <= 0 or para_t >= 0.0 or volcado_t > 0.0:
+	if int(st.get("para", 0)) <= 0 or volcado_t > 0.0:
+		return
+	if para_t >= 0.0:
+		if para_t > 0.15:
+			para_t = -1.0
+			para_fin_ev = true
+			avisar("¡PARACAÍDAS FUERA!", 0.7)
+			_son(330.0, 0.05, 0.0)
+			_son(660.0, 0.07, 0.05)
 		return
 	if para_usos <= 0:
 		avisar("Paracaídas ya usado", 0.7)
@@ -326,6 +385,54 @@ func _cacharro(dt: float) -> void:
 		return
 	var de_pie := volcado_t <= 0.0
 	match cacharro:
+		"trago":
+			_derrame(dt)
+			if usa and de_pie and cach_cd <= 0.0:
+				if cach_usos == 0:
+					avisar("¡Se acabó la cerveza!", 0.9)
+					return
+				cach_usos -= 1
+				cach_cd = 5.0
+				cach_t = 2.4
+				cach_fuerza = 11.0
+				trago_t = 4.5
+				avisar(["¡GLUP, GLUP, GLUP!", "¡SALUD!", "¡AAAAH, QUÉ FRESQUITA!"][randi() % 3], 1.2)
+				for k in 6:
+					_son(300.0 + 60.0 * (k % 2), 0.06, k * 0.11)
+			# con la risa floja: va haciendo eses
+			if trago_t > 0.0:
+				trago_t -= dt
+				if trago_t < 2.4 and en_suelo:
+					giro = clampf(giro + sin(t_vivo * 6.5) * 0.42, -1.0, 1.0)
+			return
+		"rebobinar":
+			_apunta_historial(dt)
+			if usa:
+				_empezar_rebobinar()
+			return
+		"remolque_cohete":
+			if usa and de_pie:
+				if cohete_on:
+					cohete_on = false
+					cohete_ev = true
+					avisar("Cohete apagado", 0.7)
+				elif combustible > 0.3:
+					cohete_on = true
+					cohete_ev = true
+					avisar("¡¡DESPEGUE!!", 1.4)
+					golpe = maxf(golpe, 0.6)
+					for k in 6:
+						_son(70.0 + 25.0 * k, 0.16, k * 0.07)
+				else:
+					avisar("Sin gasolina no hay cohete", 1.0)
+			if cohete_on:
+				# el depósito entero en unos siete segundos
+				combustible = maxf(0.0, combustible - maxf(1.2, float(st["deposito"]) / 7.0) * dt)
+				golpe = maxf(golpe, 0.1)
+				if combustible <= 0.0 or not de_pie:
+					cohete_on = false
+					cohete_ev = true
+			return
 		"olla":
 			if motor_on and gas > 0.5:
 				presion = minf(1.0, presion + dt / 7.0)
@@ -407,6 +514,105 @@ func _cacharro(dt: float) -> void:
 			_caliente_t = 0.0
 
 
+var trago_t := 0.0
+var derrama_ev := false
+var _derrame_t := 0.0
+
+## Jacuzzi: en curva fuerte o derrapando el agua se sale y deja un charco
+func _derrame(dt: float) -> void:
+	_derrame_t = maxf(0.0, _derrame_t - dt)
+	if _derrame_t <= 0.0 and en_suelo and (absf(lat_acel) > 7.0 or derrape > 4.0 or (frenando > 0.7 and vf > 18.0)) and vf > 9.0:
+		_derrame_t = 1.8
+		derrama_ev = true
+		_son(420.0, 0.05, 0.0)
+		_son(260.0, 0.08, 0.05)
+
+
+## m/s² que da el remolque cohete
+func empuje_cohete() -> float:
+	return clampf(30000.0 / maxf(500.0, masa_kg()), 7.0, 24.0) if cohete_on else 0.0
+
+
+## Cronomóvil: se apunta cada décima por dónde va (los últimos 6 segundos de ir de pie)
+func _apunta_historial(dt: float) -> void:
+	_hist_t += dt
+	if _hist_t < 0.1 or volcado_t > 0.0 or rebobina_t > 0.0:
+		return
+	_hist_t = 0.0
+	_hist.append([pos, base, vel, yaw, en_suelo, ruedas_dano.duplicate(), ruedas_fuera.duplicate(), roto_en_carrera, desgaste, fuga, normal_suelo])
+	if _hist.size() > 60:
+		_hist.pop_front()
+
+
+func _empezar_rebobinar() -> void:
+	if rebobina_t > 0.0:
+		return
+	if _hist.size() < 12:
+		avisar("Aún no has ido a ningún sitio", 0.8)
+		return
+	if combustible < float(st["deposito"]) * 0.03:
+		avisar("Sin gasolina no se viaja en el tiempo", 1.2)
+		return
+	_reb_de = float(_hist.size() - 1)
+	_reb_a = maxf(0.0, _reb_de - 50.0)
+	_reb_gasta = minf(combustible - 0.05, float(st["deposito"]) * 0.2)
+	rebobina_t = 1.5 * (_reb_de - _reb_a) / 50.0
+	_reb_tot = rebobina_t
+	rebobina_ev = true
+	avisar("◀◀  ATRÁS EN EL TIEMPO", rebobina_t + 0.2)
+	for k in 14:
+		_son(1500.0 - 85.0 * k, 0.05, k * 0.1)
+
+
+var _reb_tot := 1.0
+
+## Desanda la ruta: empieza suave, acelera y se posa en el momento elegido con la velocidad que llevaba
+func _rebobinar(dt: float) -> void:
+	rebobina_t -= dt
+	combustible = maxf(0.05, combustible - _reb_gasta * dt / _reb_tot)
+	var u := clampf(1.0 - rebobina_t / _reb_tot, 0.0, 1.0)
+	u = u * u * (3.0 - 2.0 * u)
+	var x := lerpf(_reb_de, _reb_a, u)
+	var i := clampi(int(floor(x)), 0, _hist.size() - 1)
+	var j := mini(i + 1, _hist.size() - 1)
+	var k := x - i
+	var a: Array = _hist[i]
+	var b: Array = _hist[j]
+	var antes := pos
+	pos = (a[0] as Vector3).lerp(b[0], k)
+	base = (a[1] as Basis).orthonormalized().slerp((b[1] as Basis).orthonormalized(), k)
+	yaw = lerp_angle(float(a[3]), float(b[3]), k)
+	vel = (pos - antes) / maxf(dt, 0.001)
+	vf = vel.dot(adelante())
+	volcado_t = 0.0
+	en_suelo = bool(a[4])
+	yaw_rate = 0.0
+	giro_aire = Vector3.ZERO
+	vuelco = 0.0
+	atasco = 0.0
+	trompo = 0.0
+	if rebobina_t <= 0.0:
+		rebobina_t = 0.0
+		vel = a[2]
+		normal_suelo = a[10]
+		ruedas_dano = (a[5] as Array).duplicate()
+		ruedas_fuera = (a[6] as Array).duplicate()
+		desgaste = float(a[8])
+		fuga = float(a[9])
+		if roto_en_carrera and not bool(a[7]):
+			roto_en_carrera = false
+			roto = false
+		pinchado = planas() > 0
+		_planas_antes = planas()
+		vf = vel.dot(adelante())
+		motor_on = combustible > 0.05
+		lento_t = 0.0
+		confuso_t = 0.0
+		_hist.resize(maxi(1, i + 1))
+		avisar("¡OTRA VEZ!", 0.9)
+		_son(1760.0, 0.12, 0.0)
+
+
 ## Botón NITRO: 3 segundos de +20-30 % (según la botella)
 func usar_nitro() -> void:
 	if nitro_cargas <= 0 or nitro_t > 0.0 or volcado_t > 0.0 or not motor_on:
@@ -435,7 +641,7 @@ func avisar(t: String, dur := 1.6) -> void:
 
 ## Estado de una rueda (0..1): lo peor entre el desgaste general y su daño propio
 func estado_rueda(i: int) -> float:
-	return maxf(desgaste, float(ruedas_dano[i]))
+	return 0.0 if sin_gomas else maxf(desgaste, float(ruedas_dano[i]))
 
 
 func planas() -> int:
@@ -609,7 +815,7 @@ func potencia_w() -> float:
 	var salida := float(st.get("salida", 0.0)) if t_vivo < 4.0 else 0.0
 	if nitro_t > 0.0:
 		salida += float(st.get("nitro", 0.0))
-	salida += bate * 0.45
+	salida += bate * 0.45 + pot_clima
 	if alarma:
 		salida += 0.6
 	return hp * (1.0 + salida) * 745.7 * 0.85 * (1.0 - clampf((temp - 1.0) * 2.0, 0.0, 0.35))
@@ -703,7 +909,7 @@ func _ruedas(dt: float, rug: float) -> void:
 			_planas_antes = planas()
 		return
 	var v := absf(vf)
-	if v < 0.5 or not en_suelo:
+	if v < 0.5 or not en_suelo or sin_gomas:
 		return
 	var exceso := 4.0 if v > float(st["vel_rueda"]) else 1.0
 	desgaste += dt * v * 0.00004 * float(st["desgaste_k"]) * exceso * (1.0 + rug * 0.6 + (2.0 if patina else 0.0) + absf(lat_acel) / 20.0)
@@ -762,6 +968,12 @@ func paso(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> void:
 	_temperatura(dt)
 	_combustible(dt)
 	calambre_t = maxf(0.0, calambre_t - dt)
+	_tallas(dt)
+	if rebobina_t > 0.0:
+		_rebobinar(dt)
+		return
+	if baila_t > 0.0:
+		_bailar(dt)
 	if para_t >= 0.0:
 		_paracaidas(dt)
 	if volcado_t > 0.0:
@@ -771,6 +983,70 @@ func paso(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> void:
 		_paso_suelo(dt, t, viento, mult_agarre)
 	else:
 		_paso_aire(dt, t, viento)
+
+
+## Encogido, aplastado… (también corre en los coches de los demás, que solo se dibujan)
+func _tallas(dt: float) -> void:
+	encoge_t = maxf(0.0, encoge_t - dt)
+	aplasta_t = maxf(0.0, aplasta_t - dt)
+	baila_t = maxf(0.0, baila_t - dt)
+	if encoge_t <= 0.0 and aplasta_t <= 0.0 and talla == Vector3.ONE:
+		return
+	var q := Vector3.ONE
+	if encoge_t > 0.0:
+		q *= 0.42
+	if aplasta_t > 0.0:
+		q *= Vector3(1.28, 0.26, 1.18)
+	# vuelve a su tamaño con un par de rebotes
+	_v_talla += ((q - talla) * 160.0 - _v_talla * 11.0) * minf(dt, 0.04)
+	talla += _v_talla * minf(dt, 0.04)
+	talla = talla.clamp(Vector3.ONE * 0.2, Vector3.ONE * 1.6)
+	if q == Vector3.ONE and (talla - q).length() < 0.01 and _v_talla.length() < 0.1:
+		talla = q
+		_v_talla = Vector3.ZERO
+
+
+var _v_talla := Vector3.ZERO
+
+
+## Bola de discoteca: el coche se pone a bailar solo
+func _bailar(_dt: float) -> void:
+	giro = sin(t_vivo * 7.0)
+	gas = 0.35
+	freno = 0.0
+	if en_suelo and volcado_t <= 0.0:
+		trompo = 2.6 * sin(t_vivo * 3.6)
+		if absf(sin(t_vivo * 3.6)) > 0.97 and not pegado():
+			en_suelo = false
+			vel.y = 2.4
+			pos.y += 0.03
+
+
+## El barco y los robots voladores no despegan nunca del suelo por las rampas
+func pegado() -> bool:
+	return bool(st.get("barco", false)) or float(st.get("vuela", 0.0)) > 0.0
+
+
+## Robots voladores: `pos` va por el suelo y `elev` es lo que vuelan por encima, mirando lo que viene (no copia los baches)
+func volar(t: Terreno, dt: float) -> void:
+	var alto := float(st.get("vuela", 0.0))
+	if alto <= 0.0:
+		return
+	dt = minf(dt, 0.05)
+	var h := t.altura(pos.x, pos.z)
+	var h1 := maxf(t.altura(pos.x + vel.x * 0.35, pos.z + vel.z * 0.35), t.altura(pos.x + vel.x * 0.8, pos.z + vel.z * 0.8))
+	var quiere := maxf(h, lerpf(h, h1, 0.85)) + alto
+	if volcado_t > 0.0:
+		quiere = h
+	if _yv == INF or absf(_yv - pos.y) > 40.0:
+		_yv = h + alto * 0.4
+		_vyv = 0.0
+	_vyv += ((quiere - _yv) * (14.0 if quiere > _yv else 5.0) - _vyv * (6.5 if quiere > _yv else 4.0)) * dt
+	_yv += _vyv * dt
+	if _yv < h + 0.5 and volcado_t <= 0.0:
+		_yv = h + 0.5
+		_vyv = maxf(_vyv, 0.0)
+	elev = maxf(0.0, _yv - pos.y)
 
 
 func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> void:
@@ -794,7 +1070,7 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	if _suelo_tipo == Tramos.PANTANO and _suelo_peso > 0.0:
 		barro = _suelo_peso * float(st.get("barro_k", 1.0))
 		s = lerpf(s, 0.97, _suelo_peso)
-	if bool(st.get("flota", false)):
+	if bool(st.get("flota", false)) or float(st.get("vuela", 0.0)) > 0.0:
 		# aerodeslizador: el colchón de aire pasa por encima de la arena blanda y del agua
 		s *= 0.25
 		mu_suelo = maxf(mu_suelo, 0.95 * mult_agarre)
@@ -870,6 +1146,15 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	# empujón del váter o de los extintores
 	if cach_t > 0.0:
 		acc += cach_fuerza
+	if cohete_on:
+		acc += empuje_cohete()
+		if bool(st.get("camina", false)) and not pegado() and gas > 0.1:
+			# con el cohete a la espalda, el robot despega
+			en_suelo = false
+			vel.y = maxf(vel.y, 5.0)
+			pos.y += 0.1
+			giro_aire = Vector3.ZERO
+			return
 	# tablas de planchar: cuesta abajo por la arena se surfea
 	if s > 0.25 and pend < -0.06 and v > 4.0 and bool(st.get("surf", false)):
 		if surf_t <= 0.0:
@@ -900,6 +1185,12 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	if cach_t > 0.0:
 		tope *= 1.15
 	tope *= 1.0 + 0.08 * bate
+	if cohete_on:
+		tope = tope * 1.6 + 20.0
+	if en_rebufo and bool(st.get("olfato", false)):
+		tope *= 1.25
+	if encoge_t > 0.0 or aplasta_t > 0.0:
+		tope *= 0.6
 	if pinchado:
 		tope *= 1.0 - 0.14 * planas()
 	if lento_t > 0.0:
@@ -961,6 +1252,7 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 		var cruzado := atan2(absf(vl), maxf(3.0, absf(vf)))
 		if vl * -giro < 0.0:
 			max_rate *= 1.0 - 0.85 * smoothstep(0.25, 0.75, cruzado)
+	max_rate *= float(st.get("giro_k", 1.0))
 	var sentido_mov := 1.0 if vf >= 0.0 else -1.0
 	var objetivo := -giro_ef * max_rate * clampf(v / 2.0, 0.0, 1.0) * sentido_mov
 	# ancla de arena: frenando a fondo y girando, el coche pivota en seco
@@ -1030,7 +1322,7 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	var vy_aire := vel.y - G * dt
 	pos.x = nx
 	pos.z = nz
-	if vy_aire > vy_suelo + 2.0 and v > 4.0:
+	if vy_aire > vy_suelo + 2.0 and v > 4.0 and not pegado():
 		en_suelo = false
 		# los muelles suman un empujón, no multiplican (con tres piezas de salto la gente acababa a 40 m de altura)
 		vel.y = vy_aire + (clampf(vy_aire * float(st.get("salto", 0.0)), 0.0, 4.5) if vy_aire > 0.0 else 0.0)
@@ -1060,7 +1352,7 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 		vuelco += signf(lat_acel) * (absf(lat_acel) - umbral) * dt * (0.38 if es_jugador else 0.9)
 		if aviso_t <= 0.0:
 			avisar("¡A DOS RUEDAS!", 0.6)
-	elif absf(lado_pend) > 0.72 + 0.12 * float(st["antivuelco"]) and absf(lado_pend) < 1.15:
+	elif absf(lado_pend) > 0.72 + 0.12 * float(st["antivuelco"]) + ladera_k and absf(lado_pend) < 1.15:
 		vuelco += signf(lado_pend) * dt * 0.5
 	else:
 		vuelco = move_toward(vuelco, 0.0, dt * 1.6)
@@ -1105,12 +1397,18 @@ func _apoyar(t: Terreno, fwd: Vector3, h: float) -> void:
 		_pend_ejes = 0.0
 		return
 	_pend_ejes = clampf(pend, -1.5, 1.5)
-	apoyo = clampf(mejor - h, -0.35, 0.6)
+	apoyo = clampf(mejor - h, -0.35, maxf(0.6, batalla * 0.12))
 
 
 func _orientar() -> void:
 	var f := adelante()
 	var up := normal_suelo
+	if up.y < 0.92 and bool(st.get("barco", false)):
+		# el barco va flotando: en las cuestas de verdad mete el casco en la arena en vez de empinarse
+		var pl := Vector2(up.x, up.z).normalized() * 0.392
+		up = Vector3(pl.x, 0.92, pl.y)
+	elif bool(st.get("camina", false)):
+		up = up.lerp(Vector3.UP, 0.75).normalized()          # anda derecho: las piernas se adaptan al suelo
 	var x := up.cross(f).normalized()
 	var z := x.cross(up).normalized()
 	# un coche se tumba hacia fuera de la curva; una moto, hacia dentro
@@ -1151,6 +1449,24 @@ func _paso_aire(dt: float, t: Terreno, viento: Vector2) -> void:
 		var vn := Vector2(vel.x, vel.z).rotated(giro * 0.9 * dt)
 		vel.x = vn.x
 		vel.z = vn.y
+	if cohete_on:
+		var fc := Vector3(base.z.x, 0.0, base.z.z).normalized()
+		var ec := empuje_cohete()
+		vel.x += fc.x * ec * 0.85 * dt
+		vel.z += fc.z * ec * 0.85 * dt
+		if bool(st.get("camina", false)):
+			# mochila: sostiene mientras das gas, y se gira como un avión
+			if gas > 0.1:
+				vel.y = minf(vel.y + (G + 7.0) * dt, clampf((14.0 - (pos.y - t.altura(pos.x, pos.z))) * 0.9, -3.0, 7.0))
+			suave = true          # aterriza de pie
+			var vg := Vector2(vel.x, vel.z).rotated(giro * 1.1 * dt)
+			vel.x = vg.x
+			vel.z = vg.y
+			giro_aire *= exp(-6.0 * dt)
+			var recto := Basis(Vector3.UP, atan2(vel.x, vel.z) if vg.length() > 3.0 else yaw)
+			base = base.orthonormalized().slerp(recto, minf(1.0, 3.0 * dt))
+		else:
+			vel.y += maxf(0.0, base.z.y) * ec * 0.6 * dt
 	if cach_t > 0.0:
 		var fe := Vector3(base.z.x, 0.0, base.z.z).normalized()
 		vel.x += fe.x * cach_fuerza * 0.8 * dt
@@ -1299,6 +1615,9 @@ func _chocar_pared(t: Terreno, x: float, z: float) -> void:
 func volcar() -> void:
 	if volcado_t > 0.0:
 		return
+	if bool(st.get("barco", false)):
+		vuelco = 0.0          # insumergible
+		return
 	if str(st.get("energia", "")) == "vapor" and not caldera_rota and en_suelo:
 		caldera_rota = true
 		danar(2.5)
@@ -1345,16 +1664,28 @@ func _paso_volcado(dt: float, t: Terreno) -> void:
 		vel = Vector3.ZERO
 		yaw_rate = 0.0
 		normal_suelo = up
+		if up.y < 0.8:
+			yaw = atan2(up.x, up.z)          # en una ladera, de morro cuesta abajo: atravesado volvería a volcar
 		_orientar()
 		avisar("¡A seguir!", 0.8)
 
 
 func lanzar(impulso: Vector3, giro_extra: Vector3, texto := "¡VUELAS!") -> void:
-	if volcado_t > 0.0:
+	if volcado_t > 0.0 or rebobina_t > 0.0:
 		return
+	if bool(st.get("barco", false)):
+		# al barco lo que explota debajo solo lo mece
+		golpe = maxf(golpe, 0.5)
+		vel.x += impulso.x * 0.12
+		vel.z += impulso.z * 0.12
+		resto_bal += clampf(giro_extra.z * 0.03, -0.06, 0.06)
+		avisar("¡TODO A BABOR!", 0.9)
+		return
+	# a los que pesan muchas toneladas cuesta levantarlos
+	var kp := clampf(sqrt(5000.0 / maxf(5000.0, masa_kg())), 0.4, 1.0)
 	en_suelo = false
-	vel += impulso
-	giro_aire += giro_extra
+	vel += impulso * kp
+	giro_aire += giro_extra * kp
 	levantado = 2.0
 	pos.y += 0.05
 	avisar(texto, 1.4)
@@ -1375,8 +1706,95 @@ func boing() -> void:
 
 
 ## Efectos de las armas y de los cacharros
+const REBOTAN := ["clavos", "perfora", "escopeta", "arpon", "tostada", "mina", "bomba", "col", "vaca", "piano", "gallina"]
+
 func recibir(efecto: String, extra := Vector3.ZERO) -> void:
+	if rebobina_t > 0.0:
+		return
+	if bool(st.get("caparazon", false)) and efecto in REBOTAN:
+		golpe = maxf(golpe, 0.5)
+		avisar("¡REBOTA EN EL CAPARAZÓN!", 0.9)
+		_son(880.0, 0.05, 0.0)
+		_son(1320.0, 0.09, 0.05)
+		return
 	match efecto:
+		"vaca":
+			lanzar(Vector3(0, 6.0, 0) + extra, Vector3(randf_range(-2.5, 2.5), randf_range(-2, 2), randf_range(-2.5, 2.5)), "¡UNA VACA!")
+			danar(1.2)
+			for k in 5:
+				_son(240.0 - k * 14.0, 0.12, k * 0.09)
+		"gallina":
+			vel.x *= 0.82
+			vel.z *= 0.82
+			lento_t = maxf(lento_t, 0.7)
+			confuso_t = maxf(confuso_t, 1.6)
+			yaw_rate += randf_range(-1.4, 1.4)
+			avisar("¡GALLINAS!", 0.8)
+			for k in 3:
+				_son(randf_range(900.0, 1500.0), 0.05, k * 0.06)
+		"tarta":
+			vel.x *= 0.88
+			vel.z *= 0.88
+			confuso_t = maxf(confuso_t, 2.6)
+			tapado = "tartas"
+			tapado_t = 3.2
+			avisar("¡TARTAZO!", 1.0)
+			_son(180.0, 0.12, 0.0)
+		"guante":
+			lanzar(Vector3(0, 4.5, 0) + extra, Vector3(randf_range(-2, 2), randf_range(-3, 3), randf_range(-2, 2)), "¡GANCHO DE DERECHA!")
+			danar(0.9)
+			_son(110.0, 0.12, 0.0)
+		"yunque":
+			aplasta_t = 5.0
+			vel.x *= 0.35
+			vel.z *= 0.35
+			lento_t = 0.8
+			golpe = 1.0
+			danar(1.0)
+			avisar("¡YUNQUE!", 1.4)
+			_son(1400.0, 0.3, 0.0)
+		"encoge":
+			encoge_t = 8.0
+			avisar("¡HAS ENCOGIDO!", 1.4)
+			for k in 8:
+				_son(500.0 + 160.0 * k, 0.05, k * 0.05)
+		"disco":
+			if baila_t <= 0.0:
+				avisar("¡A BAILAR!", 1.4)
+			baila_t = maxf(baila_t, 1.2)
+		"succion":
+			vel.x += extra.x
+			vel.z += extra.z
+			lento_t = 0.0
+			if en_suelo and es_jugador and aviso_t <= 0.0:
+				avisar("¡TE TRAGA!", 0.5)
+		"escupe":
+			lanzar(Vector3(0, 9.5, 0) + extra, Vector3(randf_range(-3, 3), randf_range(-3, 3), randf_range(-3, 3)), "¡ESCUPIDO!")
+		"te":
+			vel.x *= 0.93
+			vel.z *= 0.93
+			lento_t = maxf(lento_t, 0.5)
+			temp = minf(1.3, temp + 0.05)
+			confuso_t = maxf(confuso_t, 0.8)
+			if aviso_t <= 0.0:
+				avisar("¡QUEMA!", 0.6)
+		"col":
+			vel.x = vel.x * 0.7 + extra.x
+			vel.z = vel.z * 0.7 + extra.z
+			lento_t = maxf(lento_t, 0.6)
+			golpe = maxf(golpe, 0.6)
+			trompo = clampf(trompo + randf_range(-1.6, 1.6), -2.0, 2.0)
+			avisar("¡COLIFLORAZO!", 0.9)
+			danar(0.4)
+		"escobazo":
+			vel.x += extra.x
+			vel.z += extra.z
+			confuso_t = maxf(confuso_t, 2.2)
+			golpe = maxf(golpe, 0.5)
+			trompo = clampf(trompo + (1.8 if randf() < 0.5 else -1.8), -2.0, 2.0)
+			avisar("¡ESCOBAZO!", 1.0)
+			_son(300.0, 0.08, 0.0)
+			_son(220.0, 0.1, 0.07)
 		"tostada":
 			vel.x *= 0.75
 			vel.z *= 0.75
@@ -1479,10 +1897,10 @@ func recibir(efecto: String, extra := Vector3.ZERO) -> void:
 
 
 func transformacion() -> Transform3D:
-	var o := pos - Vector3(0, hundido - (apoyo if en_suelo and volcado_t <= 0.0 else 0.0), 0)
+	var o := pos - Vector3(0, hundido - (apoyo if en_suelo and volcado_t <= 0.0 else 0.0) - elev, 0)
 	if volcado_t > 0.0:
-		o += Vector3(0, 1.45, 0)
-	return Transform3D(base, o)
+		o += Vector3(0, 1.45 * talla.y, 0)
+	return Transform3D(base if talla == Vector3.ONE else base * Basis.from_scale(talla), o)
 
 
 # ------------------------------------------------------------------ red
@@ -1530,6 +1948,8 @@ func desempaquetar(a: PackedFloat32Array, i: int) -> void:
 func seguir_red(dt: float) -> void:
 	if not net_ok:
 		return
+	_tallas(dt)
+	rebobina_t = maxf(0.0, rebobina_t - dt)
 	net_pos += net_vel * dt
 	pos += vel * dt
 	pos = pos.lerp(net_pos, minf(1.0, dt * 8.0))

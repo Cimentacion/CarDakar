@@ -8,6 +8,7 @@ signal golpe(coche_id: int, efecto: String, extra: Vector3)
 
 const M := preload("res://scripts/Malla.gd")
 const Piezas := preload("res://scripts/Piezas.gd")
+const Locas := preload("res://scripts/Locas.gd")
 var _log := OS.get_environment("PYC_USA") != ""   # TODO-TESTEO
 var carrera
 var autoridad := true
@@ -61,7 +62,142 @@ func intentar(c: CocheSim, dt: float) -> Dictionary:
 			_cd[c.id] = 1.2
 			c.municion -= 1
 			return {"tipo": "bomba", "pos": techo, "vel": fwd * (maxf(c.vf, 0.0) + 16.0) + Vector3(0, 9.0, 0), "dueno": c.id}
-	return {}
+	return _intentar_loca(c, fwd)
+
+
+## Las absurdas y las que traen de serie los tanques
+func _intentar_loca(c: CocheSim, fwd: Vector3) -> Dictionary:
+	var v0 := maxf(c.vf, 0.0)
+	var boca := c.pos + Vector3(0, minf(c.alto_total, 4.0) + 0.4 + c.elev, 0)
+	var morro := c.semi + c.radio_c
+	var d := {}
+	var espera := 1.0
+	match c.arma:
+		"vacas":
+			espera = 1.1
+			d = {"tipo": "vaca", "pos": boca + fwd * 1.5, "vel": fwd * (v0 + 24.0) + Vector3(0, 8.0, 0)}
+			for k in 5:
+				c._son(300.0 - 22.0 * k, 0.11, k * 0.08)
+		"gallinas":
+			espera = 1.6
+			d = {"tipo": "gallinas", "pos": c.pos + fwd * (morro + 0.8), "vel": fwd * (v0 + 9.0)}
+			for k in 4:
+				c._son(randf_range(900.0, 1500.0), 0.05, k * 0.07)
+		"tartas":
+			espera = 0.55
+			var o := _objetivo(c)
+			d = {"tipo": "tarta", "pos": boca, "vel": fwd * (v0 + 34.0) + Vector3(0, 5.0, 0), "obj": o.id if o else -1}
+			c._son(420.0, 0.06, 0.0)
+		"guante":
+			espera = 0.9
+			d = {"tipo": "guante", "pos": c.pos + fwd * morro + Vector3(0, 0.9, 0), "vel": fwd}
+			c._son(700.0, 0.05, 0.0)
+			c._son(1000.0, 0.06, 0.05)
+		"yunque", "encoge":
+			var o := _objetivo(c)
+			if o == null:
+				if c.aviso_t <= 0.0:
+					c.avisar("Nadie a tiro delante", 0.5)
+				return {}
+			espera = 1.3
+			if c.arma == "yunque":
+				d = {"tipo": "yunque", "pos": o.pos + Vector3(0, 42.0, 0), "vel": Vector3.ZERO, "obj": o.id}
+				for k in 9:
+					c._son(1500.0 - 90.0 * k, 0.09, k * 0.13)
+			else:
+				d = {"tipo": "encoge", "pos": boca, "vel": Vector3.ZERO, "obj": o.id}
+				for k in 6:
+					c._son(1800.0 - 220.0 * k, 0.05, k * 0.04)
+		"agujero":
+			espera = 2.0
+			d = {"tipo": "agujero", "pos": boca, "vel": fwd * (v0 + 30.0) + Vector3(0, 7.0, 0)}
+			c._son(160.0, 0.2, 0.0)
+		"disco":
+			espera = 1.6
+			d = {"tipo": "disco", "pos": boca, "vel": fwd * (v0 + 26.0) + Vector3(0, 10.0, 0)}
+			for k in 8:
+				c._son([523.0, 0.0, 659.0, 0.0, 784.0, 659.0, 784.0, 1047.0][k] + 1.0, 0.06, k * 0.09)
+		"rayo":
+			var cerca := _los_de_cerca(c, 34.0, 3)
+			if cerca.is_empty():
+				if c.aviso_t <= 0.0:
+					c.avisar("Nadie lo bastante cerca", 0.5)
+				return {}
+			espera = 1.1
+			d = {"tipo": "rayo", "pos": boca, "vel": Vector3.ZERO, "objs": cerca}
+			for k in 7:
+				c._son(randf_range(1200.0, 3200.0), 0.025, k * 0.03)
+		"te":
+			espera = 0.16
+			d = {"tipo": "te", "pos": c.pos + fwd * (morro + 0.4) + Vector3(0, 3.0, 0), "vel": fwd * (v0 + 21.0) + Vector3(0, 1.5, 0)}
+			c._son(2600.0 + randf() * 300.0, 0.03, 0.0)
+		"coles":
+			espera = 0.5
+			d = {"tipo": "col", "pos": c.pos + fwd * (morro + 1.4) + Vector3(0, 1.5, 0), "vel": fwd * (v0 + 52.0) + Vector3(0, 2.5, 0)}
+			c._son(130.0, 0.09, 0.0)
+		"canon_75":
+			espera = 1.0
+			d = {"tipo": "proyectil", "pos": c.pos + fwd * (morro + 2.8) + Vector3(0, 1.5, 0), "vel": fwd * (v0 + 95.0)}
+			_retroceso(c, fwd, 1.6)
+		"canon_torre":
+			# la torre gira: vale cualquiera que no esté justo detrás
+			espera = 1.35
+			var mejor: CocheSim = null
+			var dm := 80.0
+			for q: CocheSim in carrera.coches:
+				if q == c or q.volcado_t > 0.0:
+					continue
+				var dq := q.pos - c.pos
+				var l := dq.length()
+				if l > 5.0 and l * (1.35 - 0.35 * fwd.dot(dq / l)) < dm and fwd.dot(dq / l) > -0.35:
+					dm = l * (1.35 - 0.35 * fwd.dot(dq / l))
+					mejor = q
+			var hacia := fwd
+			var ini := c.pos + Vector3(0, 2.5, 0)
+			if mejor != null:
+				var tq := mejor.pos.distance_to(c.pos) / 95.0
+				hacia = (mejor.pos + mejor.vel * tq + Vector3(0, 0.7 + mejor.elev, 0) - ini).normalized()
+			c.torre_yaw = wrapf(atan2(hacia.x, hacia.z) - c.yaw, -PI, PI)
+			d = {"tipo": "proyectil", "pos": ini + hacia * 4.4, "vel": hacia * 95.0}
+			_retroceso(c, Vector3(hacia.x, 0, hacia.z).normalized(), 2.2)
+		"canon_155":
+			espera = 2.0
+			# por elevación: calcula dónde va a estar el de delante cuando caiga
+			var o := _objetivo(c, 160.0)
+			var t := 2.3
+			var ori := c.pos + fwd * (morro + 1.0) + Vector3(0, 3.6, 0)
+			var fin := (o.pos + o.vel * t * 0.95) if o != null else c.pos + fwd * (90.0 + v0 * t)
+			fin.y = carrera.terreno.altura(fin.x, fin.z)
+			var vel := (fin - ori) / t
+			vel.y = (fin.y - ori.y) / t + 9.8 * t * 0.5
+			d = {"tipo": "obus", "pos": ori, "vel": vel}
+			_retroceso(c, fwd, 3.2)
+	if d.is_empty():
+		return {}
+	_cd[c.id] = espera
+	c.municion -= 1
+	d["dueno"] = c.id
+	return d
+
+
+func _retroceso(c: CocheSim, fwd: Vector3, k: float) -> void:
+	c.vel -= fwd * k
+	c.golpe = maxf(c.golpe, clampf(k * 0.3, 0.4, 0.9))
+	c.golpe_dir = Vector3.ZERO
+	c._son(62.0, 0.2, 0.0)
+	c._son(44.0, 0.28, 0.04)
+
+
+## Los n coches más cercanos a menos de r metros
+func _los_de_cerca(c: CocheSim, r: float, n: int) -> Array:
+	var l: Array = []
+	for o: CocheSim in carrera.coches:
+		if o != c and o.volcado_t <= 0.0:
+			var d := o.pos.distance_squared_to(c.pos)
+			if d < r * r:
+				l.append([d, o.id])
+	l.sort_custom(func(a, b): return a[0] < b[0])
+	return l.slice(0, n).map(func(q): return q[1])
 
 
 ## Lo que suelta en la pista un cacharro de casa (0, 1 o 2 cosas). `obj` = a quién persigue
@@ -227,13 +363,15 @@ func _quitar(oid: int, con := false) -> void:
 
 func quita_visual(oid: int) -> void:
 	if objetos.has(oid):
+		if objetos[oid]["tipo"] in ["gallina", "tarta", "col"]:
+			Locas.reventar(self, objetos[oid]["tipo"], objetos[oid]["pos"])
 		objetos[oid]["nodo"].queue_free()
 		objetos.erase(oid)
 
 
-func _objetivo(c: CocheSim) -> CocheSim:
+func _objetivo(c: CocheSim, alcance := 75.0) -> CocheSim:
 	var mejor: CocheSim = null
-	var dmin := 75.0
+	var dmin := alcance
 	var fwd := c.adelante()
 	for o: CocheSim in carrera.coches:
 		if o == c or o.volcado_t > 0.0:
@@ -248,26 +386,64 @@ func _objetivo(c: CocheSim) -> CocheSim:
 
 ## Crea el objeto (proyectil, mina o bomba). Si hay autoridad avisa a los demás.
 func crear(d: Dictionary) -> void:
+	if d["tipo"] == "gallinas":
+		# tres gallinas, cada una a por uno distinto de los de delante
+		if not autoridad:
+			return
+		var due := _coche(int(d["dueno"]))
+		var fw: Vector3 = (d["vel"] as Vector3).normalized()
+		var lista: Array = []
+		if due != null:
+			for o: CocheSim in carrera.coches:
+				if o != due and o.volcado_t <= 0.0 and (o.pos - due.pos).dot(fw) > 2.0 and o.pos.distance_squared_to(due.pos) < 8100.0:
+					lista.append([o.pos.distance_squared_to(due.pos), o.id])
+			lista.sort_custom(func(a, b): return a[0] < b[0])
+		var lat := Vector3(fw.z, 0, -fw.x)
+		for k in 3:
+			crear({"tipo": "gallina", "pos": (d["pos"] as Vector3) + lat * (k - 1) * 1.4, "vel": (d["vel"] as Vector3) + lat * (k - 1) * 4.0, "dueno": d["dueno"],
+				"obj": int(lista[mini(k, lista.size() - 1)][1]) if not lista.is_empty() else -1})
+		return
 	var oid: int = d.get("oid", -1)
 	if oid < 0:
 		_oid += 1
 		oid = _oid * 8 + (1 if autoridad else 0)
 		d["oid"] = oid
-	if d["tipo"] == "para":
-		# no es un objeto: es un coche que ha abierto el paracaídas
+	if d["tipo"] in ["para", "escobazo", "cohete_rem", "rebobina"]:
+		# no es un objeto: es algo que hace un coche (abrir o soltar el paracaídas, encender el cohete, viajar en el tiempo…)
 		var cp := _coche(int(d["dueno"]))
 		if cp != null:
-			carrera.abrir_paracaidas(cp)
+			match d["tipo"]:
+				"para":
+					if bool(d.get("fin", false)):
+						carrera.soltar_paracaidas(cp)
+					else:
+						carrera.abrir_paracaidas(cp)
+				"escobazo":
+					var a := _coche(int(d.get("obj", -1)))
+					carrera.ver_escobazo(cp, d["pos"])
+					if autoridad and a != null:
+						_aplicar(a, "escobazo", d["vel"], cp.id)
+				"cohete_rem":
+					if cp.remoto:
+						cp.cohete_on = bool(d.get("on", false))
+				"rebobina":
+					if cp.remoto:
+						cp.rebobina_t = 1.5
+					carrera.ver_rebobina(cp)
 		if autoridad:
 			evento.emit({"t": "arma_fx", "op": "crear", "d": d})
 		return
-	var nodo := _visual_casa(d["tipo"], int(d.get("prenda", 0))) if d["tipo"] in DE_CASA else _visual(d["tipo"])
+	var nodo := _visual_casa(d["tipo"], int(d.get("prenda", 0))) if d["tipo"] in DE_CASA else (Locas.visual(d["tipo"]) if d["tipo"] in Locas.TIPOS else _visual(d["tipo"]))
 	add_child(nodo)
 	nodo.global_position = d["pos"]
 	if d["tipo"] == "pinchos":
 		nodo.rotation.y = atan2(d["vel"].x, d["vel"].z)
 	objetos[oid] = {"tipo": d["tipo"], "pos": d["pos"], "vel": d["vel"], "dueno": d["dueno"], "nodo": nodo, "t": 0.0,
-		"obj": int(d.get("obj", -1)), "prenda": int(d.get("prenda", 0))}
+		"obj": int(d.get("obj", -1)), "prenda": int(d.get("prenda", 0)), "objs": d.get("objs", []), "n": 0, "fase": 0}
+	if d["tipo"] in ["encoge", "rayo"]:
+		_al_instante(d)
+	if d["tipo"] in ["proyectil", "obus"]:
+		_fogonazo(d["pos"], (d["vel"] as Vector3).normalized())
 	if d["tipo"] == "ding" and autoridad:
 		for c: CocheSim in carrera.coches:
 			if c.id != int(d["dueno"]) and c.pos.distance_squared_to(d["pos"]) < 900.0:
@@ -302,6 +478,9 @@ func _physics_process(dt: float) -> void:
 		o["t"] += dt
 		if o["tipo"] in DE_CASA:
 			_paso_cacharro(oid, o, dt, t)
+			continue
+		if o["tipo"] in Locas.TIPOS:
+			_paso_loca(oid, o, dt, t)
 			continue
 		match o["tipo"]:
 			"clavos", "perfora", "escopeta", "arpon":
@@ -370,6 +549,31 @@ func _physics_process(dt: float) -> void:
 					o["pos"].y = suelo + 1.0
 				if autoridad and (_coche_cerca(o["pos"], 2.6, o["dueno"]) != null or o["t"] > 3.0):
 					_explotar(oid, o["pos"], 7.0, "bomba")
+			"proyectil":
+				# en trozos cortos: a esta velocidad se saltaba los coches
+				var tocado := false
+				for k in 3:
+					o["pos"] += o["vel"] * dt / 3.0
+					var suelo := t.altura(o["pos"].x, o["pos"].z)
+					if o["pos"].y < suelo + 1.1:
+						o["pos"].y = lerpf(o["pos"].y, suelo + 1.1, 0.5) if o["pos"].y > suelo - 1.5 else o["pos"].y
+					tocado = tocado or o["pos"].y < suelo - 1.5 or _coche_cerca(o["pos"], 2.5, o["dueno"]) != null
+					if tocado:
+						break
+				o["nodo"].global_position = o["pos"]
+				o["nodo"].look_at(o["pos"] + o["vel"], Vector3.UP)
+				if autoridad and (tocado or o["t"] > 2.2):
+					_explotar(oid, o["pos"], 7.5, "bomba", int(o["dueno"]))
+			"obus":
+				o["vel"].y -= 9.8 * dt
+				o["pos"] += o["vel"] * dt
+				o["nodo"].global_position = o["pos"]
+				o["nodo"].look_at(o["pos"] + o["vel"], Vector3.UP if absf((o["vel"] as Vector3).normalized().y) < 0.98 else Vector3.RIGHT)
+				if o["pos"].y <= t.altura(o["pos"].x, o["pos"].z) + 0.3:
+					if autoridad:
+						_explotar(oid, o["pos"], 14.0, "bomba", int(o["dueno"]))
+				elif o["t"] > 8.0:
+					quita_visual(oid)
 			"bomba":
 				o["vel"].y -= 9.8 * dt
 				o["pos"] += o["vel"] * dt
@@ -381,8 +585,10 @@ func _physics_process(dt: float) -> void:
 					objetos.erase(oid)
 
 
-func _explotar(oid: int, p: Vector3, radio: float, efecto: String) -> void:
+func _explotar(oid: int, p: Vector3, radio: float, efecto: String, salvo := -1) -> void:
 	for c: CocheSim in carrera.coches:
+		if c.id == salvo:
+			continue          # los tanques no se vuelan a sí mismos con su cañón
 		var d := c.pos - p
 		var dist := d.length()
 		if dist < radio:
@@ -411,9 +617,304 @@ func _aplicar(c: CocheSim, efecto: String, extra: Vector3, dueno := -1) -> void:
 
 func _coche_cerca(p: Vector3, radio: float, excepto: int) -> CocheSim:
 	for c: CocheSim in carrera.coches:
-		if c.id != excepto and c.pos.distance_squared_to(p + Vector3(0, -0.8, 0)) < radio * radio:
+		if c.id == excepto:
+			continue
+		var d := p + Vector3(0, -0.8 - c.elev, 0) - c.pos
+		if c.semi > 2.2:
+			# los largos (barco, tren, autobús) se pueden dar en cualquier punto de su eje
+			d -= c.base.z * clampf(d.dot(c.base.z), -c.semi, c.semi)
+			d *= radio / (radio + c.radio_c - 0.9)
+		if d.length_squared() < radio * radio:
 			return c
 	return null
+
+
+## Rayos: el efecto es inmediato (el tamaño lo cambia cada aparato en su copia; el frenazo, quien manda)
+func _al_instante(d: Dictionary) -> void:
+	var lista: Array = d["objs"] if d["tipo"] == "rayo" else [int(d.get("obj", -1))]
+	for id in lista:
+		var c := _coche(int(id))
+		if c == null:
+			continue
+		if d["tipo"] == "encoge" and not bool(c.st.get("barco", false)):
+			c.encoge_t = 8.0
+		if autoridad:
+			_aplicar(c, "encoge" if d["tipo"] == "encoge" else "calambre", Vector3.ZERO, int(d["dueno"]))
+
+
+func _fogonazo(p: Vector3, dir: Vector3) -> void:
+	var f := Efectos.fogonazo()
+	f.amount = 26
+	f.lifetime = 0.6
+	add_child(f)
+	f.global_position = p
+	if absf(dir.y) < 0.99:
+		f.global_basis = Basis.looking_at(dir, Vector3.UP)
+	f.restart()
+	f.emitting = true
+	get_tree().create_timer(1.6).timeout.connect(f.queue_free)
+
+
+func _camara() -> Vector3:
+	var cam := get_viewport().get_camera_3d()
+	if carrera != null and not carrera._focos_cam.is_empty():
+		return carrera._focos_cam[0]
+	return cam.global_position if cam != null else Vector3.ZERO
+
+
+## Las armas absurdas, paso a paso. Lo que se ve lo mueve cada aparato; los golpes, solo quien tiene la autoridad
+func _paso_loca(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
+	var nodo: Node3D = o["nodo"]
+	var p: Vector3 = o["pos"]
+	var v: Vector3 = o["vel"]
+	var ti: float = o["t"]
+	var due := int(o["dueno"])
+	match o["tipo"]:
+		"vaca":
+			v.y -= 15.0 * dt
+			p += v * dt
+			var suelo := t.altura(p.x, p.z) + 1.0
+			if p.y < suelo:
+				p.y = suelo
+				if v.y < -2.0:
+					o["n"] = int(o["n"]) + 1
+					Locas.reventar(self, "vaca", p - Vector3(0, 0.8, 0))
+				v = Vector3(v.x * 0.9, absf(v.y) * 0.72 + 2.5, v.z * 0.9)
+			nodo.basis = Basis(Vector3.UP, atan2(v.x, v.z)) * Basis(Vector3.RIGHT, ti * 5.0)
+			if autoridad:
+				var g := _coche_cerca(p - Vector3(0, 0.5, 0), 3.0, due)
+				if g != null and ti > float(o.get("t_g", 0.0)):
+					var d := Vector3(v.x, 0, v.z).normalized()
+					_aplicar(g, "vaca", d * 7.0, due)
+					o["t_g"] = ti + 0.5
+					v = Vector3(v.x * 0.8, 9.0, v.z * 0.8)
+				if ti > 7.0 or int(o["n"]) > 6:
+					_quitar(oid)
+					return
+			elif ti > 9.0:
+				quita_visual(oid)
+				return
+		"gallina":
+			var c := _coche(int(o["obj"]))
+			var vh := Vector2(v.x, v.z)
+			if c != null and c.volcado_t <= 0.0:
+				var d2 := Vector2(c.pos.x - p.x, c.pos.z - p.z)
+				vh = vh.lerp(d2.normalized() * maxf(20.0, Vector2(c.vel.x, c.vel.z).length() + 10.0), minf(1.0, dt * 3.0))
+			v = Vector3(vh.x, 0, vh.y)
+			p += v * dt
+			p.y = t.altura(p.x, p.z) + absf(sin(ti * 13.0 + oid)) * 0.55
+			nodo.basis = Basis(Vector3.UP, atan2(v.x, v.z) + sin(ti * 11.0) * 0.3) * Basis(Vector3(0, 0, 1), sin(ti * 26.0) * 0.25)
+			if autoridad:
+				var g := _coche_cerca(p, 2.3, due)
+				if g != null and ti > 0.2:
+					_aplicar(g, "gallina", Vector3.ZERO, due)
+					_quitar(oid)
+					return
+				if ti > 9.0:
+					_quitar(oid)
+					return
+			elif ti > 11.0:
+				quita_visual(oid)
+				return
+		"tarta":
+			v.y -= 9.8 * dt
+			var c := _coche(int(o["obj"]))
+			if c != null:
+				var d := c.pos + Vector3(0, 1.0 + c.elev, 0) - p
+				var dist := maxf(1.0, d.length())
+				v = v.lerp(d / dist * (c.vel.length() + 36.0) + Vector3(0, 3.0, 0) * minf(1.0, dist / 20.0), minf(1.0, dt * 5.0))
+			p += v * dt
+			nodo.basis = Basis(Vector3.UP, atan2(v.x, v.z)) * Basis(Vector3.RIGHT, minf(1.4, ti * 3.0)) * Basis(Vector3.UP, ti * 9.0)
+			if autoridad:
+				var g := _coche_cerca(p, 2.5, due)
+				if g != null:
+					_aplicar(g, "tarta", Vector3.ZERO, due)
+					_quitar(oid)
+					return
+				if p.y < t.altura(p.x, p.z) or ti > 4.0:
+					_quitar(oid)
+					return
+			elif ti > 5.0:
+				quita_visual(oid)
+				return
+		"guante":
+			var c := _coche(due)
+			var u := ti / 0.5
+			if c == null or u >= 1.0:
+				quita_visual(oid)
+				return
+			var tr := c.transformacion()
+			var z := tr.basis.z.normalized()
+			var largo := 9.0 * sin(minf(1.0, u * 1.0) * PI)
+			var ini := tr * Vector3(0, 0.95, c.semi + c.radio_c + 0.1)
+			p = ini + z * largo
+			var b := Basis(tr.basis.x.normalized(), tr.basis.y.normalized(), z)
+			nodo.basis = b
+			(nodo.get_child(1) as Node3D).position = Vector3(0, 0, -largo)
+			(nodo.get_child(1) as Node3D).scale = Vector3(1, 1, maxf(0.1, largo - 0.5))
+			if autoridad and int(o["n"]) == 0 and u < 0.65:
+				var g := _coche_cerca(p, 2.7, due)
+				if g != null:
+					o["n"] = 1
+					_aplicar(g, "guante", z * 15.0, due)
+		"yunque":
+			var c := _coche(int(o["obj"]))
+			var sombra: MeshInstance3D = nodo.get_child(1)
+			var suelo := t.altura(p.x, p.z)
+			if int(o["fase"]) == 0:
+				v.y -= 34.0 * dt
+				p.y += v.y * dt
+				if c != null and p.y - suelo > 4.0:
+					# lo sigue mientras cae, un pelo por delante
+					var q := c.pos + c.vel * 0.08
+					p.x = lerpf(p.x, q.x, minf(1.0, dt * 14.0))
+					p.z = lerpf(p.z, q.z, minf(1.0, dt * 14.0))
+				nodo.rotation = Vector3(0.12 * sin(ti * 9.0), ti * 0.8, 0.1 * cos(ti * 7.0))
+				var alto := clampf(1.0 - (p.y - suelo) / 42.0, 0.05, 1.0)
+				sombra.global_transform = Transform3D(Basis.from_scale(Vector3(2.4 * alto, 1, 2.4 * alto)), Vector3(p.x, suelo + 0.12, p.z))
+				if p.y <= suelo + 0.6:
+					p.y = suelo
+					o["fase"] = 1
+					o["t"] = 0.0
+					sombra.visible = false
+					nodo.rotation = Vector3(0, nodo.rotation.y, 0)
+					Locas.reventar(self, "vaca", p)
+					Locas.reventar(self, "vaca", p + Vector3(0, 0.6, 0))
+					for g: CocheSim in carrera.coches:
+						if g.id != due and g.pos.distance_squared_to(p) < 14.0 and not bool(g.st.get("barco", false)):
+							g.aplasta_t = 5.0
+							if autoridad:
+								_aplicar(g, "yunque", Vector3.ZERO, due)
+						elif g.pos.distance_squared_to(p) < 600.0 and g.es_jugador and not g.remoto:
+							g.golpe = maxf(g.golpe, 0.5)
+			else:
+				p.y = suelo - smoothstep(2.0, 3.0, ti) * 2.0
+				if ti > 3.0:
+					quita_visual(oid)
+					return
+		"encoge", "rayo":
+			var im: ImmediateMesh = (nodo.get_child(0) as MeshInstance3D).mesh
+			im.clear_surfaces()
+			(nodo.get_child(0) as Node3D).global_transform = Transform3D()
+			var c := _coche(due)
+			if ti > (0.45 if o["tipo"] == "encoge" else 0.4) or c == null:
+				quita_visual(oid)
+				return
+			var ini := c.pos + Vector3(0, minf(c.alto_total, 4.0) + 0.6 + c.elev, 0)
+			p = ini
+			im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+			var cam := _camara()
+			var lista: Array = o["objs"] if o["tipo"] == "rayo" else [int(o["obj"])]
+			var hay := false
+			for id in lista:
+				var g := _coche(int(id))
+				if g == null:
+					continue
+				hay = true
+				var fin := g.pos + Vector3(0, 0.8 + g.elev, 0)
+				if o["tipo"] == "rayo":
+					for k in 2:
+						Locas.chispazo(im, ini, fin, cam, Color(0.45, 0.75, 1.0), 0.22, maxf(0.6, ini.distance_to(fin) * 0.06))
+				else:
+					Locas.chispazo(im, ini, fin, cam, Color(1.0, 0.3, 0.85), 0.5, 0.05)
+					Locas.chispazo(im, ini, fin, cam, Color(0.4, 1.0, 0.9), 0.14, 0.55)
+			if not hay:
+				im.surface_set_color(Color(0, 0, 0, 0))
+				for k in 3:
+					im.surface_add_vertex(ini)
+			im.surface_end()
+		"agujero":
+			var ab: Node3D = nodo.get_child(1)
+			if int(o["fase"]) == 0:
+				v.y -= 12.0 * dt
+				p += v * dt
+				nodo.rotate(Vector3(1, 0.3, 0).normalized(), dt * 7.0)
+				if p.y < t.altura(p.x, p.z) + 1.0 or ti > 1.6:
+					o["fase"] = 1
+					o["t"] = 0.0
+					p.y = t.altura(p.x, p.z) + 2.6
+					v = Vector3.ZERO
+					nodo.basis = Basis()
+					(nodo.get_child(0) as Node3D).visible = false
+					ab.visible = true
+			else:
+				var abre := minf(1.0, ti / 0.5) * (1.0 - smoothstep(3.7, 4.0, ti))
+				ab.scale = Vector3.ONE * maxf(0.02, 1.5 * abre * (1.0 + 0.05 * sin(ti * 20.0)))
+				ab.rotation = Vector3(0.25 * sin(ti * 1.3), ti * 5.0, 0.15)
+				if autoridad and int(ti * 10.0) != int((ti - dt) * 10.0):
+					for g: CocheSim in carrera.coches:
+						if g.id == due:
+							continue
+						var d := p - g.pos
+						d.y = 0.0
+						var dist := d.length()
+						if ti > 3.9:
+							if dist < 9.0:
+								_aplicar(g, "escupe", -d.normalized() * 7.0, due)
+								g_marca(o, g.id)
+						elif dist < 22.0 and dist > 0.5:
+							_aplicar(g, "succion", d / dist * (5.0 * (1.0 - dist / 26.0)) - g.vel * Vector3(0.09, 0, 0.09), due)
+				if ti > 4.0:
+					quita_visual(oid)
+					boom_visual(-1, p, false)
+					return
+		"disco":
+			var alt := t.altura(p.x, p.z)
+			if int(o["fase"]) == 0:
+				v.y -= 9.0 * dt
+				p += v * dt
+				if ti > 0.9 or p.y < alt + 3.0:
+					o["fase"] = 1
+					o["t"] = 0.0
+			else:
+				# frena y se queda flotando a 8 metros
+				v = v.lerp(Vector3.ZERO, minf(1.0, dt * 3.0))
+				p += v * dt
+				p.y = lerpf(p.y, alt + 8.0 + sin(ti * 2.0) * 0.4, minf(1.0, dt * 4.0))
+				if autoridad and int(ti * 3.0) != int((ti - dt) * 3.0):
+					for g: CocheSim in carrera.coches:
+						if g.id != due and Vector2(g.pos.x - p.x, g.pos.z - p.z).length_squared() < 484.0:
+							_aplicar(g, "disco", Vector3.ZERO, due)
+				if ti > 5.5:
+					quita_visual(oid)
+					return
+			(nodo.get_child(0) as Node3D).rotation.y = ti * 2.2
+			(nodo.get_child(1) as Node3D).rotation.y = -ti * 1.7
+			(nodo.get_child(1) as Node3D).visible = int(o["fase"]) == 1
+			(nodo.get_child(2) as OmniLight3D).light_color = Color.from_hsv(fmod(ti * 0.7, 1.0), 0.8, 1.0)
+		"te":
+			v.y -= 9.8 * dt
+			p += v * dt
+			nodo.basis = Basis.looking_at(-v.normalized(), Vector3.UP) * Basis.from_scale(Vector3.ONE * (1.0 + ti * 1.6))
+			var g := _coche_cerca(p, 2.6, due)
+			if g != null or p.y < t.altura(p.x, p.z) or ti > 1.5:
+				if autoridad and g != null:
+					_aplicar(g, "te", Vector3.ZERO, due)
+				quita_visual(oid)
+				return
+		"col":
+			v.y -= 7.0 * dt
+			p += v * dt
+			nodo.rotate(Vector3(1, 0.2, 0).normalized(), dt * 9.0)
+			if autoridad:
+				var g := _coche_cerca(p, 2.5, due)
+				if g != null:
+					_aplicar(g, "col", Vector3(v.x, 0, v.z).normalized() * 9.0, due)
+					_quitar(oid)
+					return
+				if p.y < t.altura(p.x, p.z) or ti > 2.5:
+					_quitar(oid)
+					return
+			elif ti > 3.0:
+				quita_visual(oid)
+				return
+	o["pos"] = p
+	o["vel"] = v
+	nodo.global_position = p
+
+
+func g_marca(o: Dictionary, id: int) -> void:
+	o["n"] = id
 
 
 const DE_CASA := ["tostada", "roomba", "charco", "ropa", "piano", "ding"]
@@ -527,6 +1028,17 @@ func _visual(tipo: String) -> Node3D:
 			mat.albedo_color = Color(0.04, 0.03, 0.03)
 			mat.roughness = 0.05
 			mat.metallic_specular = 1.0
+		"proyectil", "obus":
+			# proyectil con su trazadora
+			var cp := CapsuleMesh.new()
+			cp.radius = 0.11 if tipo == "proyectil" else 0.2
+			cp.height = 0.7 if tipo == "proyectil" else 1.1
+			mi.mesh = cp
+			mi.rotation = Vector3(PI * 0.5, 0, 0)
+			mat.albedo_color = Color(0.3, 0.3, 0.26)
+			var tz := Locas.Andante.llama(0.16 if tipo == "proyectil" else 0.24, 4.5 if tipo == "proyectil" else 3.0)
+			tz.rotation = Vector3(-PI * 0.5, 0, 0)
+			n.add_child(tz)
 		"cohete":
 			var b2 := BoxMesh.new()
 			b2.size = Vector3(0.25, 0.25, 1.1)

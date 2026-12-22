@@ -16,6 +16,7 @@ const Paracaidas := preload("res://scripts/Paracaidas.gd")
 const Ambiente := preload("res://scripts/Ambiente.gd")
 const Roturas := preload("res://scripts/Roturas.gd")
 const Malla3 := preload("res://scripts/Malla.gd")
+const Andante := preload("res://scripts/Andante.gd")
 const DURACION := 60.0
 const N_COCHES := 100
 var n_coches := 100           # 20 con gráficos bajos (el anfitrión manda en el online)
@@ -304,6 +305,63 @@ func _pon_estela(c: CocheSim) -> void:
 	_estela_luz.pon(c)
 
 
+## Lo ha soltado antes de tiempo
+func soltar_paracaidas(c: CocheSim) -> void:
+	for p in _paracas:
+		if p.coche == c:
+			p.soltar()
+
+
+## La bruja le da un escobazo a quien está en `p`
+func ver_escobazo(c: CocheSim, p: Vector3) -> void:
+	if not c.es_jugador or c.jugador >= visuales.size() or visuales[c.jugador] == null:
+		return
+	var v: Dictionary = visuales[c.jugador]
+	if v.has("vida"):
+		v["vida"].dar_escobazo(signf((p - c.pos).dot(c.izquierda())) * -1.0)
+
+
+## Chispazo azul al saltar en el tiempo
+func ver_rebobina(c: CocheSim) -> void:
+	_echar_chispas(c.pos + Vector3(0, 0.8, 0))
+	armas.boom_visual(-1, c.pos + Vector3(0, 0.6, 0), false)
+
+
+## La bruja pega a todo el que se arrima, a ella o a los vagones. Lo mira quien conduce el tren
+func _escobas(dt: float) -> void:
+	for c: CocheSim in jugadores_coches:
+		if c.remoto or not bool(c.st.get("escoba", false)) or c.volcado_t > 0.0:
+			continue
+		_escoba_t[c.id] = float(_escoba_t.get(c.id, 0.0)) - dt
+		if float(_escoba_t[c.id]) > 0.0:
+			continue
+		var mejor: CocheSim = null
+		var dm := 42.0
+		for o: CocheSim in coches:
+			if o == c or o.volcado_t > 0.0 or absf(o.pos.y - c.pos.y) > 3.5:
+				continue
+			var d := o.pos - c.pos - c.base.z * clampf((o.pos - c.pos).dot(c.base.z), -4.0, 1.5)
+			d.y = 0.0
+			var q := d.length_squared()
+			if q < dm:
+				dm = q
+				mejor = o
+		if mejor == null:
+			_escoba_t[c.id] = 0.12
+			continue
+		_escoba_t[c.id] = 0.95
+		var lado := signf((mejor.pos - c.pos).dot(c.izquierda()))
+		var de := {"tipo": "escobazo", "pos": mejor.pos, "vel": c.izquierda() * lado * 7.5, "dueno": c.id, "obj": mejor.id}
+		c._son(520.0, 0.05, 0.0)
+		if armas.autoridad:
+			armas.crear(de)
+		else:
+			pide_disparo.emit(de)
+
+
+var _escoba_t := {}
+
+
 ## Lo abre el que lo lleva; a los demás les llega por la red como un disparo más
 func abrir_paracaidas(c: CocheSim) -> void:
 	for p in _paracas:
@@ -316,6 +374,24 @@ func abrir_paracaidas(c: CocheSim) -> void:
 	n.abrir(c, maxi(1, int(c.st.get("para", 1))))
 	n.global_position = c.pos
 	_paracas.append(n)
+
+
+## Lo que ha hecho este coche y tienen que ver los demás
+func _avisos_de(c: CocheSim) -> Array:
+	var l: Array = []
+	if c.para_fin_ev:
+		c.para_fin_ev = false
+		l.append({"tipo": "para", "fin": true, "pos": c.pos, "vel": Vector3.ZERO, "dueno": c.id})
+	if c.cohete_ev:
+		c.cohete_ev = false
+		l.append({"tipo": "cohete_rem", "on": c.cohete_on, "pos": c.pos, "vel": Vector3.ZERO, "dueno": c.id})
+	if c.derrama_ev:
+		c.derrama_ev = false
+		l.append({"tipo": "charco", "pos": c.pos - c.adelante() * (c.semi + c.radio_c + 0.6), "vel": Vector3.ZERO, "dueno": c.id})
+	if c.rebobina_ev:
+		c.rebobina_ev = false
+		l.append({"tipo": "rebobina", "pos": c.pos, "vel": Vector3.ZERO, "dueno": c.id})
+	return l
 
 
 func _cerca_camara(p: Vector3, d: float) -> bool:
@@ -486,6 +562,10 @@ func _crear_visual(c: CocheSim) -> void:
 			viejo["chorro"].queue_free()
 		if viejo.has("remolque"):
 			viejo["remolque"].queue_free()
+		if viejo.has("cohete"):
+			viejo["cohete"][2].queue_free()
+		for pp in viejo.get("pisadas", []):
+			pp.queue_free()
 	var cfg_vis: Dictionary = c.cfg.duplicate()
 	cfg_vis["garrafas"] = []   # las garrafas del techo van sueltas, con física
 	cfg_vis["_susp_viva"] = true   # y los amortiguadores se mueven
@@ -523,7 +603,7 @@ func _crear_visual(c: CocheSim) -> void:
 		brasa.position = Vector3(0, 2.0, -2.0)
 		brasa.shadow_enabled = false
 		nodo.add_child(brasa)
-	if bool(c.st.get("sin_ruedas", false)):
+	if bool(c.st.get("toberas", false)):
 		for p in [Vector3(0.75, 0.25, 1.3), Vector3(-0.75, 0.25, 1.3), Vector3(0.75, 0.25, -1.3), Vector3(-0.75, 0.25, -1.3)]:
 			var fuego := Efectos.tobera()
 			nodo.add_child(fuego)
@@ -551,7 +631,7 @@ func _crear_visual(c: CocheSim) -> void:
 		add_child(fog_c)
 		canon = [chorro_c, fog_c, mb]
 	for m in nodo.get_meta("puntas"):
-		var h := Efectos.vapor(56) if energia == "vapor" else Efectos.humo(56)
+		var h := _humo_de_barco() if bool(c.st.get("barco", false)) else (Efectos.vapor(56) if energia == "vapor" else Efectos.humo(56))
 		if int(c.st.get("nitro_cargas", 0)) > 0:
 			var nz := Efectos.nitro()
 			add_child(nz)
@@ -601,7 +681,32 @@ func _crear_visual(c: CocheSim) -> void:
 	_pon_estela(c)
 	c.rem = null
 	var idr := Remolque.de(c.cfg)
-	if idr != "":
+	if ModeloCoche.Bichos.CON_PARTES.has(str(c.cfg.get("carroceria", ""))):
+		v["vida"] = Andante.new()
+		v["vida"].empezar(nodo, str(c.cfg["carroceria"]))
+		if bool(c.st.get("camina", false)):
+			for k in 2:
+				var pp := Efectos.polvo()
+				add_child(pp)
+				pp.emitting = false
+				v["vida"].pisadas.append(pp)
+			v["pisadas"] = v["vida"].pisadas
+	c.cola_larga = 0.0
+	if str(c.cfg.get("carroceria", "")) == "tren_bruja":
+		c.cola_larga = 9.4
+	if idr != "" and bool(c.st.get("camina", false)):
+		# los robots se lo echan a la espalda
+		var mm := MeshInstance3D.new()
+		mm.mesh = Remolque.malla(idr)
+		mm.material_override = ModeloCoche.material_pintura(Color.html(str(c.cfg.get("c1", "c83a24"))), Color.html(str(c.cfg.get("c2", "e8e2d0"))), 0)
+		(mm.material_override as ShaderMaterial).set_shader_parameter("suciedad", 0.0)
+		mm.layers = 1 << (14 + c.jugador % 4)
+		nodo.add_child(mm)
+		var vida = v["vida"]
+		vida.mochila = mm
+		vida.mochila_t = Remolque.a_la_espalda(idr, str(c.cfg["carroceria"]))
+		_pon_cohete(c, v, mm, idr)
+	elif idr != "":
 		c.rem = Remolque.new()
 		c.rem.empezar(idr)
 		var mr2 := MeshInstance3D.new()
@@ -610,6 +715,9 @@ func _crear_visual(c: CocheSim) -> void:
 		mr2.layers = 1 << (14 + c.jugador % 4)
 		add_child(mr2)
 		v["remolque"] = mr2
+		_pon_cohete(c, v, mr2, idr)
+	_poner_capas(nodo, 1 << (14 + c.jugador % 4))
+	c.pot_clima = float(c.st.get("tormenta", 0.0)) if clima != null and clima.tipo in [Clima.Tipo.VENDAVAL, Clima.Tipo.ARENA, Clima.Tipo.TORMENTA] else 0.0
 	if bool(info.get("con_patas", false)):
 		# coches levantados: un amortiguador con su muelle por rueda, que se estira y se encoge
 		var ms := MultiMesh.new()
@@ -628,6 +736,42 @@ func _crear_visual(c: CocheSim) -> void:
 	while visuales.size() <= c.jugador:
 		visuales.append(null)
 	visuales[c.jugador] = v
+
+
+## Cuatro chimeneas de carbón: columnas negras enormes que se quedan atrás
+func _humo_de_barco() -> GPUParticles3D:
+	var h := Efectos.humareda(60 if not Datos.graficos_bajos else 26, 4.8, 2.2, 13.0, Color(0.17, 0.165, 0.175, 0.97), Color(0.52, 0.5, 0.5, 0.0))
+	var pm: ParticleProcessMaterial = h.process_material
+	pm.initial_velocity_min = 5.5
+	pm.initial_velocity_max = 8.0
+	pm.spread = 9.0
+	pm.gravity = Vector3(0, 0.8, 0)
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 0.25
+	return h
+
+
+## Fuego, humo y luz del remolque cohete, colgados de su malla
+func _pon_cohete(c: CocheSim, v: Dictionary, padre: Node3D, id: String) -> void:
+	if id != "remolque_cohete":
+		return
+	var f := Andante.llama(0.5, 7.5)
+	f.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Remolque.TOBERA) * Transform3D(Basis.from_scale(f.scale), Vector3.ZERO)
+	f.visible = false
+	f.layers = 1 << (14 + c.jugador % 4)
+	padre.add_child(f)
+	var luz := OmniLight3D.new()
+	luz.light_color = Color(1.0, 0.6, 0.25)
+	luz.omni_range = 16.0
+	luz.light_energy = 5.0
+	luz.position = Remolque.TOBERA + Vector3(0, 0.4, -1.6)
+	luz.visible = false
+	padre.add_child(luz)
+	var h := Efectos.humareda(60 if not Datos.graficos_bajos else 26, 2.0, 1.4, 6.5, Color(1.0, 0.95, 0.88, 0.85), Color(0.92, 0.9, 0.88, 0.0))
+	(h.process_material as ParticleProcessMaterial).spread = 22.0
+	h.emitting = false
+	add_child(h)
+	v["cohete"] = [f, luz, h, padre]
 
 
 ## Metros que suben y bajan las ruedas de este coche
@@ -690,6 +834,7 @@ var _perf_choq := 0
 var _perf_n := 0
 var _log_tramo := OS.get_environment("PYC_TRAMO") != ""   # TODO-TESTEO
 var _test_recto := OS.get_environment("PYC_ATROPELLO") != ""   # TODO-TESTEO
+var _test_traza := OS.get_environment("PYC_TRAZA") != ""   # TODO-TESTEO
 var _test_usa := OS.get_environment("PYC_USA").split(",", false)   # TODO-TESTEO: segundos en los que el bot pulsa CACHARRO
 var _test_altos := OS.get_environment("PYC_ALTOS") != ""   # TODO-TESTEO
 var _test_vel := float(OS.get_environment("PYC_VEL")) if OS.get_environment("PYC_VEL") != "" else 0.0   # TODO-TESTEO
@@ -804,6 +949,9 @@ func _physics_process(dt: float) -> void:
 					c.en_suelo = false
 				c.usar_para()
 				printerr("PARA t=%.1f v=%.1f" % [tiempo, c.vf])
+			if _test_para > 0.0 and OS.get_environment("PYC_SUELTA") != "" and absf(tiempo - _test_para - 0.8) < dt * 0.6:
+				c.usar_para()
+				printerr("SUELTA t=%.1f v=%.1f para=%.1f" % [tiempo, c.vf, c.para_t])
 			if c.para_t >= 0.0 and _test_para > 0.0 and int(tiempo * 4.0) != int((tiempo - dt) * 4.0):
 				printerr("  para %.2f v=%.1f y=%.1f" % [c.para_t, Vector2(c.vel.x, c.vel.z).length(), c.pos.y - terreno.altura(c.pos.x, c.pos.z)])
 			if _test_usa.size() > 0:
@@ -921,6 +1069,14 @@ func _physics_process(dt: float) -> void:
 				if c.rotura_t <= 0.0:
 					c.rotura_t = -1.0
 					c.romper_motor()
+			for av in _avisos_de(c):
+				if armas.autoridad:
+					armas.crear(av)
+				else:
+					# en el propio aparato se ve ya; la vuelta por la red no lo repite
+					pide_disparo.emit(av)
+					if av["tipo"] == "rebobina":
+						ver_rebobina(c)
 			if c.para_ev:
 				c.para_ev = false
 				abrir_paracaidas(c)
@@ -942,8 +1098,11 @@ func _physics_process(dt: float) -> void:
 						armas.crear(d)
 					else:
 						pide_disparo.emit(d)
+		if float(c.st.get("vuela", 0.0)) > 0.0:
+			c.volar(terreno, dt)
 		if c.remoto or c.es_jugador or movido:
 			_ruta(c)
+	_escobas(dt)
 	_q = _pt("paso+ruta", _q)
 	_choques()
 	_choques_remolques()
@@ -1038,6 +1197,9 @@ func _physics_process(dt: float) -> void:
 	if _test_apreton and int(tiempo) != int(tiempo - dt):   # TODO-TESTEO
 		_medir_apreton()
 
+	if _test_traza and corriendo and int(tiempo * 2.0) != int((tiempo - dt) * 2.0) and not jugadores_coches.is_empty():   # TODO-TESTEO
+		var tz: CocheSim = jugadores_coches[0]
+		printerr("TRAZA t=%.1f v=%.1f alto=%.2f elev=%.2f y.y=%.2f volc=%.1f vueltas=%d comb=%.1f/%.0f av=%.0f puesto=%d reb=%.1f coh=%s zona=%d %s" % [tiempo, tz.vf, tz.pos.y - terreno.altura(tz.pos.x, tz.pos.z), tz.elev, tz.base.y.y, tz.volcado_t, tz.vueltas_dadas, tz.combustible, tz.st["deposito"], tz.avance, tz.puesto, tz.rebobina_t, tz.cohete_on, tz._suelo_tipo, tz.aviso])
 	_orden_t -= dt
 	if _orden_t <= 0.0:
 		_orden_t = 0.25
@@ -1152,6 +1314,9 @@ func _choques() -> void:
 					var dz := o.pos.z - c.pos.z
 					var lejos := min_d + c.semi + o.semi
 					if dx * dx + dz * dz >= lejos * lejos or absf(o.pos.y - c.pos.y) > maxf(1.6, min_d * 0.9):
+						continue
+					# el que vuela pasa por encima; el que viaja en el tiempo no choca con nadie
+					if absf(o.elev - c.elev) > 1.9 or c.rebobina_t > 0.0 or o.rebobina_t > 0.0:
 						continue
 					# puntos más cercanos de los dos ejes: t en el de c, w en el de o
 					var ux := c.base.z.x
@@ -1405,7 +1570,7 @@ func _choques_remolques() -> void:
 
 ## Golpe serio de `por` a `c` (n apunta de c a por): de lado lo tumba y, si es más pesado, lo levanta del suelo
 func _encontronazo(c: CocheSim, _por: CocheSim, n: Vector3, fuerza: float, peso: float, mio: bool) -> void:
-	if not mio or not c.en_suelo or c.volcado_t > 0.0:
+	if not mio or not c.en_suelo or c.volcado_t > 0.0 or c.pegado():
 		return
 	var k := (fuerza - 8.0) * clampf(peso, 0.25, 2.5)
 	var de_lado := n.dot(c.izquierda())
@@ -1612,7 +1777,8 @@ func _persistir(c: CocheSim) -> void:
 	var ar := int(c.st.get("autorep", 0))
 	if ar > 0:
 		gaste *= maxf(0.0, 1.0 - 0.35 * ar) if ar < 3 else 0.0
-	c.fuente["desgaste"] = snappedf(gaste, 0.001)
+	if not c.sin_gomas:          # las ruedas guardadas siguen como estaban
+		c.fuente["desgaste"] = snappedf(gaste, 0.001)
 	c.fuente["repuestos"] = c.repuestos
 	if c.roto:
 		c.fuente["roto"] = true
@@ -2105,13 +2271,32 @@ func _process_real(dt: float) -> void:
 		var sus: Suspension = v["susp"]
 		var rec: float = v["rec"]
 		if c.rem != null:
-			var tira: float = c.rem.paso(c, c.transformacion(), -(c.semi + c.radio_c - 0.08), terreno, dt)
+			var ct_r := c.transformacion()
+			var z_r := -(c.semi + c.radio_c - 0.08)
+			var y_r := c.yaw
+			if v.has("vida") and v["vida"].largo_cola > 0.0 and v["vida"].cola.origin != Vector3.ZERO:
+				# detrás del último vagón
+				ct_r = v["vida"].cola
+				z_r = -float(v["vida"].largo_cola)
+				y_r = atan2(ct_r.basis.z.x, ct_r.basis.z.z)
+			var tira: float = c.rem.paso(c, ct_r, z_r, terreno, dt, y_r)
 			if c.en_suelo and not c.remoto and estado == "corriendo":
 				c.trompo = clampf(c.trompo + tira * dt, -1.2, 1.2)
 			(v["remolque"] as Node3D).transform = c.rem.transformacion()
 		var post := c.transformacion() * sus.paso(c, dt, rec)
 		nodo.transform = post
-		v["marcador"].position = c.pos + Vector3(0, float(v["techo"]) + 1.6, 0)
+		if v.has("vida"):
+			v["vida"].paso(c, terreno, dt)
+		v["marcador"].position = c.pos + Vector3(0, float(v["techo"]) + 1.6 + c.elev, 0)
+		if v.has("cohete"):
+			var co: Array = v["cohete"]
+			var fz: float = move_toward(float(v.get("cohete_k", 0.0)), 1.0 if c.cohete_on else 0.0, dt * 4.0)
+			v["cohete_k"] = fz
+			Andante.arde(co[0], fz)
+			(co[1] as Node3D).visible = fz > 0.05
+			(co[1] as OmniLight3D).light_energy = 5.0 * fz * randf_range(0.8, 1.2)
+			(co[2] as GPUParticles3D).global_position = (co[3] as Node3D).global_transform * (Remolque.TOBERA + Vector3(0, 0, -5.0))
+			(co[2] as GPUParticles3D).emitting = fz > 0.3
 		v["giro_ruedas"] += c.vf * dt / float(nodo.get_meta("radio"))
 		var ruedas: Array = nodo.get_meta("ruedas")
 		var bases: Array = v["bases_ruedas"]
@@ -2142,6 +2327,8 @@ func _process_real(dt: float) -> void:
 			chorro.amount_ratio = clampf(0.35 + c.fuga * 1.5, 0.35, 1.0)
 		_bidones(c, v, dt)
 		var humo_k := float(c.st["humo"]) * (0.35 + 0.65 * c.rpm)
+		if bool(c.st.get("barco", false)):
+			humo_k = 1.5 + c.rpm
 		if c.roto_en_carrera:
 			humo_k = 2.5
 		if c.volcado_t > 0.0:
@@ -2184,15 +2371,6 @@ func _process_real(dt: float) -> void:
 			var pr2: GPUParticles3D = rx[0]
 			pr2.global_position = (rx[1] as Marker3D).global_position
 			pr2.emitting = c.volando
-		if str(c.cfg.get("carroceria", "")) == "transformer":
-			var vel_h := Vector2(c.vel.x, c.vel.z).length()
-			var paso_t: float = float(v.get("paso_t", 0.0)) + dt * clampf(vel_h * 0.35, 0.0, 7.0)
-			v["paso_t"] = paso_t
-			var cuerpo: Node3D = v["nodo"].get_child(0)
-			var amp := clampf(vel_h / 8.0, 0.0, 1.0)
-			cuerpo.position.y = absf(sin(paso_t)) * 0.45 * amp
-			cuerpo.rotation.z = sin(paso_t) * 0.06 * amp
-			cuerpo.rotation.x = -0.05 * amp
 		var cn: Array = v.get("canon", [])
 		if not cn.is_empty():
 			var boca := (cn[2] as Marker3D).global_position
@@ -2215,7 +2393,12 @@ func _process_real(dt: float) -> void:
 			pn.emitting = c.nitro_t > 0.0
 		var polvo: GPUParticles3D = v["polvo"]
 		polvo.global_position = nodo.global_transform * Vector3(0, 0.2, -(c.semi + c.radio_c) * 0.8)
-		polvo.emitting = c.en_suelo and (not c.asfalto or c.derrape > 2.5 or c.patina) and (absf(c.vf) > 2.0 or c.patina or (c.atascado() and c.gas > 0.1))
+		if bool(c.st.get("barco", false)):
+			# la proa abre la arena como si fuera agua: el polvo sale de delante
+			polvo.global_position = nodo.global_transform * Vector3(0, 0.0, (c.semi + c.radio_c) * 0.8)
+		if c.cohete_on:
+			polvo.global_position = c.pos
+		polvo.emitting = c.en_suelo and (not bool(c.st.get("camina", false)) or (c.elev > 0.0 and c.elev < 6.0)) and (not c.asfalto or c.derrape > 2.5 or c.patina) and (absf(c.vf) > 2.0 or c.patina or (c.atascado() and c.gas > 0.1))
 		polvo.amount_ratio = clampf(0.2 + 0.4 * c.en_arena + absf(c.vf) / 45.0 + (0.5 if c.patina else 0.0) + 0.5 * maxf(c.frenando, clampf(c.derrape / 5.0, 0.0, 1.0)), 0.2, 1.0)
 	_bidones_volando(dt)
 	_montar_rotos()
@@ -2502,6 +2685,7 @@ func _romper_visual(c: CocheSim, v: Dictionary, id: String) -> void:
 	cfg_vis["garrafas"] = []
 	cfg_vis["_susp_viva"] = true
 	cfg_vis["_sin_remolque"] = true
+	cfg_vis["_vivo"] = v.has("vida")
 	_roturas.append({"c": c, "v": v, "cfg": cfg_vis, "antes": antes, "id": id, "listo": false})
 	var p := nodo.global_transform * Vector3(0, float(v["techo"]) * 0.6, 0)
 	if id == "cristales":

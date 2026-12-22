@@ -156,6 +156,30 @@ func _hacer_fotos() -> void:
 			lejos = 19.0
 		if ej[3].has("pack_carbon") or ej[3].has("remolque_gasolina") or ej[3].has("globo") or ej[3].has("bola_demolicion"):
 			lejos = 13.5
+		var alto_v := 1.3 if lejos < 10 else 2.0
+		if ModeloCoche.Bichos.TIPOS.has(ej[1]):
+			var caja := AABB()
+			for ch: MeshInstance3D in actual.find_children("*", "MeshInstance3D", true, false):
+				caja = caja.merge(ch.transform * ch.get_aabb()) if caja.size != Vector3.ZERO else ch.transform * ch.get_aabb()
+			lejos = maxf(caja.size.length() * 1.28, 5.0)
+			alto_v = caja.get_center().y
+			actual.position.y = 0.0
+		if ModeloCoche.Bichos.CON_PARTES.has(ej[1]):
+			var vida = preload("res://scripts/Andante.gd").new()
+			vida.empezar(actual, ej[1])
+			for k in int(float(OS.get_environment("PYC_POSE")) * 30.0) + 2:
+				vida.taller(1.0 / 30.0)
+		if ModeloCoche.Bichos.TIPOS.has(ej[1]):
+			cam.position = Vector3(-lejos * 0.6, lejos * 0.3, lejos * 0.7 * (-1.0 if detras else 1.0)) * cerca + Vector3(0, alto_v * 0.6, 0)
+			cam.look_at(Vector3(0, alto_v, 0))
+			if OS.get_environment("PYC_OJO") != "":      # "x:y:z:mx:my:mz" cámara a mano
+				var oj := OS.get_environment("PYC_OJO").split_floats(":")
+				cam.position = Vector3(oj[0], oj[1], oj[2])
+				cam.look_at(Vector3(oj[3], oj[4], oj[5]))
+			for f in 4:
+				await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/%02d.png" % [salida, i])
+			continue
 		cam.position = Vector3(-lejos * 0.62, lejos * 0.38, lejos * 0.72) + Vector3(0, 0, -1.0 if lejos > 10 else 0.0)
 		if fx == "canon" or fx == "reactores":
 			cam.position = Vector3(-8.5, 4.2, -9.5)

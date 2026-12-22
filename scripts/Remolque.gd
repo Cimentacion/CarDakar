@@ -4,12 +4,14 @@ extends RefCounted
 
 const M := preload("res://scripts/Malla.gd")
 const Piezas := preload("res://scripts/Piezas.gd")
-const IDS := ["remolque_10000", "remolque_gasolina", "pack_carbon"]   # si llevara dos manda el más grande
+const IDS := ["remolque_10000", "remolque_cohete", "remolque_gasolina", "pack_carbon"]   # si llevara dos manda el más grande
 # d = de la bola al eje · largo, ancho, alto = bulto · centro = del eje al medio del bulto · kg en vacío
 const TIPOS := {
 	"pack_carbon": {"d": 2.0, "largo": 3.1, "ancho": 1.6, "alto": 1.6, "centro": 0.0, "kg": 400.0},
 	"remolque_gasolina": {"d": 2.2, "largo": 3.6, "ancho": 1.7, "alto": 2.0, "centro": 0.0, "kg": 420.0},
-	"remolque_10000": {"d": 8.8, "largo": 10.2, "ancho": 2.3, "alto": 3.0, "centro": 3.37, "kg": 3400.0}}
+	"remolque_10000": {"d": 8.8, "largo": 10.2, "ancho": 2.3, "alto": 3.0, "centro": 3.37, "kg": 3400.0},
+	"remolque_cohete": {"d": 5.6, "largo": 7.8, "ancho": 1.9, "alto": 2.4, "centro": 1.4, "kg": 900.0}}
+const TOBERA := Vector3(0, 1.5, -2.75)      # boca del cohete, en la malla del remolque
 
 static var _mallas := {}
 
@@ -36,11 +38,17 @@ static func malla(k: String) -> ArrayMesh:
 	if not _mallas.has(k):
 		var s := M.new()
 		Piezas._remolque(s, k, {"largo": 0.0, "ancho": 1.8, "techo": 1.5}, 0.52, "remolque")
-		var z := (0.8 + 4.75 + 3.37) if k == "remolque_10000" else (0.6 + (1.5 if k == "pack_carbon" else 1.7))
+		var z := (0.8 + 4.75 + 3.37) if k == "remolque_10000" else (5.7 if k == "remolque_cohete" else 0.6 + (1.5 if k == "pack_carbon" else 1.7))
 		for i in s.v.size():
 			s.v[i].z += z
 		_mallas[k] = s.malla()
 	return _mallas[k]
+
+
+## Sitio del remolque a la espalda de un robot: de pie, con las ruedas contra la espalda
+static func a_la_espalda(k: String, carro: String) -> Transform3D:
+	var g := carro == "transformer"
+	return Transform3D(Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0)), Vector3(0, (7.0 if g else 6.0) - float(TIPOS[k]["centro"]), -1.5 if g else -1.15))
 
 
 func empezar(k: String) -> void:
@@ -50,14 +58,16 @@ func empezar(k: String) -> void:
 
 
 ## ct = postura del coche, zt = z de su parte de atrás. Devuelve el tirón lateral que da al coche (rad/s²)
-func paso(c: CocheSim, ct: Transform3D, zt: float, terreno: Terreno, dt: float) -> float:
+func paso(c: CocheSim, ct: Transform3D, zt: float, terreno: Terreno, dt: float, yaw_c := INF) -> float:
+	if yaw_c == INF:
+		yaw_c = c.yaw
 	dt = minf(dt, 0.05)
 	var d: float = t["d"]
 	var bola := ct * Vector3(0, 0.45, zt - 0.1)
 	var f := Vector3(sin(yaw), 0, cos(yaw))
 	if not _listo or pos.distance_squared_to(bola) > (d + 6.0) * (d + 6.0) or dt <= 0.0:
 		_listo = true
-		yaw = c.yaw
+		yaw = yaw_c
 		w = 0.0
 		vy = 0.0
 		f = Vector3(sin(yaw), 0, cos(yaw))
@@ -73,9 +83,9 @@ func paso(c: CocheSim, ct: Transform3D, zt: float, terreno: Terreno, dt: float) 
 	w += acel * dt
 	yaw += w * dt
 	# tijera: no puede doblar más
-	var rel := wrapf(yaw - c.yaw, -PI, PI)
+	var rel := wrapf(yaw - yaw_c, -PI, PI)
 	if absf(rel) > 1.3:
-		yaw = c.yaw + signf(rel) * 1.3
+		yaw = yaw_c + signf(rel) * 1.3
 		w = c.yaw_rate
 	f = Vector3(sin(yaw), 0, cos(yaw))
 	var nx := bola.x - f.x * d
