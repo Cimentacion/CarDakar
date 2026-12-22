@@ -26,6 +26,8 @@ var cielo: ShaderMaterial
 var cielo_simple: ProceduralSkyMaterial
 var interior := 0.0            # 0..1 dentro de la cueva (luz azul y oscura)
 var calido := 0.0             # 1 = el interior es la cantera (luz de lámparas, ámbar)
+var luz_ciudad := 0.0         # más luz sobre los coches dentro de la catedral y del submundo
+var color_ciudad := Color(1.0, 0.7, 0.42)
 var valle := 0.0              # 0..1 en el valle verde (cielo azul lavado y bruma azulada)
 var _valle_puesto := 0.0
 var _cielo_base := {}
@@ -369,8 +371,8 @@ func _process(dt: float) -> void:
 	if interior > 0.01:
 		# bajo el techo de la cueva: luz ambiente azul y tenue
 		entorno.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		entorno.ambient_light_color = Color(0.55, 0.62, 0.75).lerp(Color(0.18, 0.32, 0.75).lerp(Color(1.0, 0.7, 0.42), calido), interior)
-		entorno.ambient_light_energy = lerpf(float(_amb_base[2]), 0.78 - 0.23 * calido, interior)
+		entorno.ambient_light_color = Color(0.55, 0.62, 0.75).lerp(Color(0.18, 0.32, 0.75).lerp(color_ciudad, calido), interior)
+		entorno.ambient_light_energy = lerpf(float(_amb_base[2]), 0.78 - 0.23 * calido + 0.75 * luz_ciudad, interior)
 	elif entorno.ambient_light_source != _amb_base[0] or entorno.ambient_light_energy != _amb_base[2]:
 		entorno.ambient_light_source = _amb_base[0]
 		entorno.ambient_light_color = _amb_base[1]

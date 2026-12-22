@@ -8,6 +8,7 @@ extends Node3D
 const Hitos := preload("res://scripts/Hitos.gd")
 const Ambiente := preload("res://scripts/Ambiente.gd")
 const Valle := preload("res://scripts/Valle.gd")
+const Ciudad := preload("res://scripts/Ciudad.gd")
 const TAM_TROZO := 64.0
 const RADIO := 470.0
 const RADIO_LOD := 230.0
@@ -174,6 +175,10 @@ func muestra(x: float, z: float) -> Vector4:
 			var via := absf(tramos.b_l) < Tramos.RAIL_V
 			rug = lerpf(rug, 0.02 if via else 0.3, w)
 			mu = lerpf(mu, 1.25 if via else 0.88, w)
+		if tramos.b_tipo == Tramos.CIUDAD:
+			# adoquín y losas: agarre bueno y un traqueteo leve
+			rug = lerpf(rug, 0.09, w)
+			mu = lerpf(mu, 1.12, w)
 		if (tramos.b_tipo == Tramos.RIO or tramos.b_tipo == Tramos.CUEVA or tramos.b_tipo == Tramos.PANTANO) and h < Tramos.NIVEL_AGUA:
 			s = 0.8
 			mu = 0.75
@@ -468,6 +473,24 @@ func _obras_valle(focos: Array) -> void:
 			return
 
 
+var _ciudades: Array = []
+
+
+## Va colocando la ciudad (primero lo de fuera, luego la catedral por dentro y el submundo) según se van leyendo los modelos
+func _obras_ciudad(focos: Array, todo := false) -> void:
+	for c: Dictionary in _ciudades:
+		var cola: Array = c["cola"]
+		if cola.is_empty() and not (c["faltan"] as Array).is_empty():
+			var cerca := todo
+			for f: Vector3 in focos:
+				var av := tramos.rc(f.x, f.z).x
+				cerca = cerca or (av > float(c["tr"]["a0"]) - 900.0 and av < float(c["tr"]["a1"]) + 200.0)
+			if cerca and (todo or Ciudad.lista(c["faltan"][0])):
+				cola.append_array(Ciudad.obras(self, c["tr"], (c["faltan"] as Array).pop_front(), calidad_baja))
+		for _k in (cola.size() if todo else mini(2, cola.size())):
+			(cola.pop_front() as Callable).call()
+
+
 ## Mantiene generados los trozos alrededor de los focos (cámaras). presupuesto = trozos nuevos por llamada
 func actualizar(focos: Array, presupuesto := 3) -> void:
 	if fondo and not focos.is_empty():
@@ -475,6 +498,8 @@ func actualizar(focos: Array, presupuesto := 3) -> void:
 		fondo.position = Vector3(f0.x, 0.0, f0.z)
 		if not _valles.is_empty():
 			_obras_valle(focos)
+		if not _ciudades.is_empty():
+			_obras_ciudad(focos)
 	var necesarios := {}
 	var r_celdas := int(ceil(radio / TAM_TROZO))
 	for f in focos:
@@ -645,6 +670,13 @@ func _trozo(k: Vector2i, lod: int) -> Node3D:
 				if lat_f < 11.0:
 					c_horm = Color(0.24, 0.24, 0.25) * (1.0 + j1 * 0.1)
 				c = c.lerp(c_horm, pw)
+			if tp == Tramos.CIUDAD and pw > 0.0:
+				var zc := tramos.rc(x, z).x - float(_ciudades[0]["tr"]["M"]) if not _ciudades.is_empty() else -99.0
+				if zc > 2.0 and zc < 642.0 and absf(lats[kk]) < 150.0:
+					c = c.lerp(Color(0.24, 0.19, 0.14) * (1.0 + j1 * 0.1), pw)          # tierra de los patios
+				if zc > 600.0 and zc < 1212.0 and h < 9.0 and absf(lats[kk]) < 112.0:
+					c = Color(0.11, 0.045, 0.035) * (1.0 + j1 * 0.2)          # roca quemada junto a la lava
+					roca = 0.0
 			if tp == Tramos.CUEVA and pw > 0.0:
 				# suelo de la galería: arena gris húmeda
 				c = c.lerp(Color(0.36, 0.34, 0.33) * (1.0 + j1 * 0.08), pw * (1.0 - roca) * 0.85)
@@ -724,7 +756,7 @@ func _props(raiz: Node3D, k: Vector2i, x0: float, z0: float) -> void:
 	var cz := zonas(x0 + 32.0, z0 + 32.0)
 	var bt := tramos.b_tipo
 	var bw := tramos.b_peso
-	if bt == Tramos.VALLE and bw > 0.3:
+	if bt == Tramos.VALLE and bw > 0.3 or bt == Tramos.CIUDAD and bw > 0.5:
 		return
 	var n_rocas := int(cz.y * 12.0 + cz.x * 2.0)
 	var n_matas := int(cz.x * 5.0 + cz.z * 2.0)
@@ -1198,6 +1230,11 @@ func _construir_tramos() -> void:
 				_valles.append({"tr": tr, "obras": null})
 			Tramos.FABRICAS:
 				_construir_fabricas(tr)
+			Tramos.CIUDAD:
+				Ciudad.pedir()
+				_ciudades.append({"tr": tr, "faltan": Ciudad.PARTES.duplicate(), "cola": []})
+				if float(tr["a0"]) < 700.0:
+					_obras_ciudad([Vector3.ZERO], true)          # se ve desde la salida: la muralla tiene que estar ya
 	es_tramo = false
 
 

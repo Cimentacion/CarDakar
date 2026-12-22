@@ -1632,6 +1632,11 @@ func _camaras(dt: float) -> void:
 		# va con el coche: antes, a 270 km/h, se quedaba 20 m atrás y el coche se veía enano
 		cp2 += Vector3(c.vel.x, 0, c.vel.z) * dt * lerpf(0.5, 0.94, smoothstep(6.0, 40.0, vk))
 		cp2 = cp2.lerp(deseada, 1.0 - exp(-4.0 * dt))
+		var tr_c := carrera.terreno.tramos.tramo_en(c.avance)
+		if not tr_c.is_empty() and int(tr_c["tipo"]) == Tramos.CIUDAD and _test_cam.is_empty():
+			cp2 = Tramos.Ciudad.corrige_camara(tr_c, cp2)
+			# y que no salga por el techo
+			cp2.y = minf(cp2.y, carrera.terreno.altura(cp2.x, cp2.z) + Tramos.Ciudad.techo(c.avance - float(tr_c["M"])) - 0.8)
 		var suelo := carrera.terreno.altura(cp2.x, cp2.z) + 1.4
 		cp2.y = maxf(cp2.y, suelo)
 		v["cam_pos"] = cp2
@@ -1652,6 +1657,7 @@ func _camaras(dt: float) -> void:
 		var w := carrera.clima.viento
 		var w3 := Vector3(w.x, 0, w.y)
 		for part in v["parts"]:
+			part.visible = carrera.clima.interior < 0.5          # bajo techo ni llueve ni vuela arena
 			part.global_position = cam.global_position + w3.normalized() * -10.0 + Vector3(0, 2, 0)
 			var pm: ParticleProcessMaterial = part.process_material
 			if carrera.clima.tipo != Clima.Tipo.TORMENTA and w3.length() > 0.1:
@@ -1681,7 +1687,7 @@ func _capturar_rapido() -> void:   # TODO-TESTEO
 	if falta <= 0.0:
 		get_viewport().get_texture().get_image().save_png("%s/cap_%02d.png" % [_captura, _foto_n])
 		var c: CocheSim = carrera.jugadores_coches[mi_indice if modo != "local" else 0]
-		print("CAP %d t=%.1f puesto=%d prog=%.1f kmh=%.1f rotas=%s" % [_foto_n, carrera.tiempo, c.puesto, c.progreso, c.kmh(), c.rotas])
+		print("CAP %d t=%.1f puesto=%d prog=%.1f kmh=%.1f dibujos=%d tri=%d rotas=%s" % [_foto_n, carrera.tiempo, c.puesto, c.progreso, c.kmh(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), c.rotas])
 		_foto_n += 1
 
 

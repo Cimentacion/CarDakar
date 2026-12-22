@@ -69,8 +69,11 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	add_child(clima)
 	clima.configurar(tipo_clima, semilla + 5, terreno, (jugadores.size() <= 2 or rol != "local") and not Datos.graficos_bajos)
 	# los faros brillan de noche y el polvo de los coches es de la arena de este mapa
-	ModeloCoche.ambiente({Clima.Tipo.NOCHE: 1.0, Clima.Tipo.TORMENTA: 0.6, Clima.Tipo.ARENA: 0.45}.get(clima.tipo, 0.0),
-		(terreno.mapa.get("fesh", Color(0.62, 0.48, 0.32)) as Color).lerp(terreno.mapa.get("erg", Color(0.62, 0.48, 0.32)), 0.5))
+	_noche_coches = {Clima.Tipo.NOCHE: 1.0, Clima.Tipo.TORMENTA: 0.6, Clima.Tipo.ARENA: 0.45}.get(clima.tipo, 0.0)
+	_noche_puesta = _noche_coches
+	_polvo_coches = (terreno.mapa.get("fesh", Color(0.62, 0.48, 0.32)) as Color).lerp(terreno.mapa.get("erg", Color(0.62, 0.48, 0.32)), 0.5)
+	ModeloCoche.ambiente(_noche_coches, _polvo_coches)
+	Ciudad.noche({Clima.Tipo.NOCHE: 1.0, Clima.Tipo.TORMENTA: 0.5}.get(clima.tipo, 0.0))
 	var arena: Color = (terreno.mapa.get("erg", Color(0.85, 0.69, 0.48)) as Color)
 	var noche_k: float = {Clima.Tipo.NOCHE: 0.32, Clima.Tipo.TORMENTA: 0.6}.get(clima.tipo, 1.0)
 	Efectos.color_polvo = arena.lerp(Color(0.95, 0.85, 0.68), 0.45) * Color(noche_k, noche_k, noche_k * 1.1)
@@ -1107,6 +1110,7 @@ func _physics_process(dt: float) -> void:
 	_choques()
 	_choques_remolques()
 	_rail_valle()
+	_muros_ciudad()
 	if _test_altos and int(tiempo * 2.0) != int((tiempo - dt) * 2.0):   # TODO-TESTEO
 		var na := 0
 		var mx := 0.0
@@ -1199,6 +1203,20 @@ func _physics_process(dt: float) -> void:
 
 	if _test_traza and corriendo and int(tiempo * 2.0) != int((tiempo - dt) * 2.0) and not jugadores_coches.is_empty():   # TODO-TESTEO
 		var tz: CocheSim = jugadores_coches[0]
+		if fmod(tiempo, 10.0) < 0.55:
+			var avs: Array = []
+			var parados := {}
+			for cq: CocheSim in coches:
+				avs.append(cq.avance)
+				if absf(cq.vf) < 2.0:
+					var kq := int(cq.avance / 25.0) * 25
+					parados[kq] = int(parados.get(kq, 0)) + 1
+			for cq: CocheSim in coches:
+				if absf(cq.vf) < 2.0 and tiempo > 40.0 and not terreno.ruta.ciudad.is_empty():
+					var mm := float(terreno.ruta.ciudad["a0"]) + 112.0
+					printerr("  QUIETO x=%.1f z=%.1f giro=%.0f volc=%.1f gas=%.1f motor=%s sem=%.1f sd=%.1f atasc=%s" % [cq.lateral, cq.avance - mm, rad_to_deg(wrapf(cq.yaw - terreno.ruta.rumbo(mm), -PI, PI)), cq.volcado_t, cq.gas, cq.motor_on, cq.semi, Ciudad.pared(cq.lateral, cq.avance - mm).x, cq.atascado()])
+			avs.sort()
+			printerr("PELOTON t=%.0f min=%d q25=%d med=%d q75=%d max=%d parados=%s" % [tiempo, avs[0], avs[avs.size() / 4], avs[avs.size() / 2], avs[avs.size() * 3 / 4], avs[-1], parados])
 		printerr("TRAZA t=%.1f v=%.1f alto=%.2f elev=%.2f y.y=%.2f volc=%.1f vueltas=%d comb=%.1f/%.0f av=%.0f puesto=%d reb=%.1f coh=%s zona=%d %s" % [tiempo, tz.vf, tz.pos.y - terreno.altura(tz.pos.x, tz.pos.z), tz.elev, tz.base.y.y, tz.volcado_t, tz.vueltas_dadas, tz.combustible, tz.st["deposito"], tz.avance, tz.puesto, tz.rebobina_t, tz.cohete_on, tz._suelo_tipo, tz.aviso])
 	_orden_t -= dt
 	if _orden_t <= 0.0:
@@ -1499,6 +1517,83 @@ func _rail_valle() -> void:
 
 
 var _t_chispa := 0.0
+const Ciudad := preload("res://scripts/Ciudad.gd")
+
+
+## Casas, murallas, pilares y bordes del submundo: no se atraviesan ni saltando ni a 500 km/h
+func _muros_ciudad() -> void:
+	for tr: Dictionary in terreno.tramos.lista:
+		if int(tr["tipo"]) != Tramos.CIUDAD:
+			continue
+		var a0 := float(tr["a0"])
+		var a1 := float(tr["a1"])
+		var o: Vector2 = tr["o"]
+		var ez := terreno.ruta.direccion(tr["M"])          # hacia delante
+		var ex := Vector2(ez.y, -ez.x)                      # hacia la izquierda
+		for c: CocheSim in coches:
+			if c.remoto or c.avance < a0 or c.avance > a1 or c.rebobina_t > 0.0:
+				continue
+			var zt := c.avance - float(tr["M"])
+			if zt > Ciudad.Z_CAT and zt < Ciudad.Z_BOCA:
+				# techo: ni los robots con cohete lo atraviesan
+				var tope := terreno.altura(c.pos.x, c.pos.z) + maxf(0.3, Ciudad.techo(zt) - c.alto_total - c.elev)
+				if c.pos.y > tope:
+					c.pos.y = tope
+					c.vel.y = minf(c.vel.y, 0.0)
+			for _vuelta in 2:
+				var q := Vector2(c.pos.x, c.pos.z) - o
+				var x := q.dot(ex)
+				var z := q.dot(ez)
+				var s := Ciudad.pared(x, z)
+				if s.x < -7.0 or (s.y == 0.0 and s.z == 0.0):
+					break
+				var n := (ex * -s.y + ez * -s.z)
+				if n.length_squared() < 0.0001:
+					break
+				n = n.normalized()
+				# un coche cruzado ocupa más
+				var sale := s.x + c.radio_c * 0.9 + 0.1 + c.semi * absf(c.base.z.x * n.x + c.base.z.z * n.y)
+				if sale <= 0.0:
+					break
+				if s.x > 7.0:
+					# metido en una pared (no debería pasar): vuelve a la calle
+					var xl := Ciudad.carril(Ciudad.camino_de(x), z)
+					var p := o + ex * xl + ez * z
+					c.pos = Vector3(p.x, terreno.altura(p.x, p.y) + 0.5, p.y)
+					c.vel = Vector3.ZERO
+					break
+				c.pos.x += n.x * sale
+				c.pos.z += n.y * sale
+				var vn := c.vel.x * n.x + c.vel.z * n.y
+				if vn < 0.0:
+					var fuerte := -vn
+					var rebote := 1.12 if c.es_jugador else 1.04
+					c.vel.x -= n.x * vn * rebote
+					c.vel.z -= n.y * vn * rebote
+					var roza := 1.0 - minf(0.12, fuerte * 0.006)
+					c.vel.x *= roza
+					c.vel.z *= roza
+					# endereza el coche a lo largo de la pared
+					var t := Vector2(-n.y, n.x)
+					var a_lo_largo := c.vel.x * t.x + c.vel.z * t.y
+					if absf(a_lo_largo) < 2.0:
+						# de morro contra la pared: se va girando hacia donde sigue la calle
+						var hacia := Vector2(Ciudad.carril(Ciudad.camino_de(c.ia_carril if not c.es_jugador else x), z + 14.0) - x, 14.0)
+						if t.dot(ex * hacia.x + ez * hacia.y) < 0.0:
+							t = -t
+						if c.gas > 0.1 and c.vf > -0.5:
+							c.yaw = lerp_angle(c.yaw, atan2(t.x, t.y), 0.03 if c.es_jugador else 0.07)
+					elif a_lo_largo < 0.0:
+						t = -t
+					if fuerte > 1.0 and c.vf > 3.0:
+						c.yaw = lerp_angle(c.yaw, atan2(t.x, t.y), clampf(fuerte * 0.022, 0.02, 0.3))
+					if fuerte > 8.0:
+						c.danar((fuerte - 8.0) * 0.06, Vector3(-n.x, 0, -n.y), 0.3)
+						c.golpe = maxf(c.golpe, clampf(fuerte / 20.0, 0.25, 1.0))
+						c.golpe_dir = Vector3(-n.x, 0, -n.y)
+					if fuerte > 2.5 and _t_chispa <= 0.0 and _cerca_camara(c.pos, 45.0):
+						_t_chispa = 0.09
+						_echar_chispas(c.pos + Vector3(-n.x * c.radio_c, 0.7, -n.y * c.radio_c))
 
 
 ## Los remolques de los jugadores (y los de los rivales que se ven) también ocupan sitio: quien se los come rebota,
@@ -2032,7 +2127,25 @@ func _biomas_dinamicos(dt: float) -> void:
 	clima.polvo = move_toward(clima.polvo, dentro_p, dt * 1.5)
 
 
+var _noche_coches := 0.0
+var _noche_puesta := 0.0
+var _polvo_coches := Color.WHITE
+
 func _luz_cueva(dt: float) -> void:
+	var repartidos := false          # en pantalla partida, unos bajo techo y otros en la calle: manda la luz de fuera
+	for tc: Dictionary in terreno.tramos.lista:
+		if int(tc["tipo"]) == Tramos.CIUDAD:
+			var zmin := INF
+			var zmax := -INF
+			for c: CocheSim in jugadores_coches:
+				if not c.remoto:
+					zmin = minf(zmin, c.avance - float(tc["M"]))
+					zmax = maxf(zmax, c.avance - float(tc["M"]))
+					if not Ciudad.bajo_techo(c.avance - float(tc["M"]), c.lateral):
+						repartidos = true
+			Ciudad.ver(tc, zmin, zmax)
+			if zmax > 0.0 and zmin < Ciudad.LARGO:
+				Ciudad.paso(tiempo)
 	var dentro := 0.0
 	var calido := 0.0
 	var vv := 0.0
@@ -2052,6 +2165,16 @@ func _luz_cueva(dt: float) -> void:
 		for tq2: Dictionary in tm.lista:
 			if int(tq2["tipo"]) == Tramos.OASIS and c.avance > float(tq2["P0"]) - 450.0 and c.avance < float(tq2["P1"]) + 200.0:
 				desp = 1.0
+			if int(tq2["tipo"]) == Tramos.CIUDAD:
+				var zc := c.avance - float(tq2["M"])
+				if zc > -500.0 and zc < 480.0:
+					desp = 0.8          # que se vea la catedral desde lejos
+				if zc > 0.0 and zc < Ciudad.LARGO:
+					if not repartidos and Ciudad.bajo_techo(zc, c.lateral):
+						dentro = 1.0
+						calido = 1.0
+						clima.luz_ciudad = 1.0
+						clima.color_ciudad = Color(1.0, 0.84, 0.68).lerp(Color(1.0, 0.62, 0.44), smoothstep(600.0, 740.0, zc))
 		clima.despeje = move_toward(clima.despeje, desp, dt * 0.5)
 		if tm.b_tipo == Tramos.OASIS:
 			var tq := tm.b_tr
@@ -2065,9 +2188,17 @@ func _luz_cueva(dt: float) -> void:
 				dentro = 1.0
 		break
 	clima.interior = move_toward(clima.interior, dentro, dt * 1.5)
+	# dentro de la catedral hay luz aunque fuera sea de noche: los coches se ven igual
+	var nk := _noche_coches * (1.0 - clima.interior * clima.luz_ciudad)
+	if absf(nk - _noche_puesta) > 0.04:
+		_noche_puesta = nk
+		ModeloCoche.ambiente(nk, _polvo_coches)
 	clima.valle = move_toward(clima.valle, vv, dt * 0.6)
 	if dentro > 0.5:
 		clima.calido = calido
+	elif clima.interior < 0.01:
+		clima.luz_ciudad = 0.0
+		clima.color_ciudad = Color(1.0, 0.7, 0.42)
 
 
 ## Cuántos rivales se pintan con cada malla y sus triángulos (TODO-TESTEO, con PYC_PERF)
@@ -2233,6 +2364,7 @@ func _process_real(dt: float) -> void:
 			_somb_dentro = dentro
 			var ms: ShaderMaterial = _sombras.material_override
 			ms.set_shader_parameter("sol", Vector3(0.08, 1, 0.05) if dentro else clima.sol.global_basis.z.normalized())
+			ms.set_shader_parameter("tinte", Vector3(0.05, 0.03, 0.03) if dentro else Vector3(clima.color_sombra.r, clima.color_sombra.g, clima.color_sombra.b))
 			ms.set_shader_parameter("sube", 0.14 if dentro else 0.03)      # el suelo de la cantera va algo por encima del terreno
 		(_sombras.material_override as ShaderMaterial).set_shader_parameter("fuerza", (0.8 if dentro else clima.fuerza_sombra) * (1.0 - 0.75 * clampf(clima.polvo, 0.0, 1.0)))
 		if not clima.sol.shadow_enabled or dentro:

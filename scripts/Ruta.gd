@@ -13,6 +13,8 @@ var origen := Vector2.ZERO
 var _rejilla := {}                    # Vector2i -> PackedInt32Array de índices
 var curvas: Array = []                # [{"avance": a, "signo": +1 derecha / -1 izquierda}]
 var crater: Dictionary = {}           # curva enorme por dentro de un cráter: {a0, a1, c (centro), rr (radio de la ruta)}
+var ciudad: Dictionary = {}           # recta larguísima para la ciudad amurallada: {a0}
+const LARGO_CIUDAD := 1384.0
 const RADIO_CRATER := 400.0           # la ruta va por la pared interior de un cráter de 1000 m
 
 
@@ -27,7 +29,18 @@ func construir(semilla: int, angulo0: float) -> void:
 	var plan: Array = [[250.0, 0.0]]
 	var total := 250.0
 	var crater_en := rng.randf_range(1700.0, 4200.0) if rng.randf() < 0.7 else -1.0
+	# la ciudad va en su propia recta: en casi la mitad de las carreras, nada más salir; en otras, después del primer bioma
+	var az := posmod(semilla * 7919 + 13, 100)
+	var ciudad_en := 0.0 if az < 42 else (rng.randf_range(850.0, 1100.0) if az < 68 else -1.0)
+	if OS.get_environment("PYC_ZONA1") != "":   # TODO-TESTEO
+		ciudad_en = 0.0 if OS.get_environment("PYC_ZONA1") == "19" else -1.0
 	while total < LARGO:
+		if ciudad_en >= 0.0 and total >= ciudad_en:
+			ciudad_en = -1.0
+			ciudad = {"a0": total + 24.0}
+			plan.append([LARGO_CIUDAD + 60.0, 0.0])
+			total += LARGO_CIUDAD + 60.0
+			continue
 		if crater_en > 0.0 and total >= crater_en:
 			# el cráter: una curva de 115° con radio 400 m por dentro de su pared
 			crater_en = -1.0

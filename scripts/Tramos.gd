@@ -5,12 +5,13 @@ extends RefCounted
 ## (avance por la ruta, lateral), así las paredes y los caminos siguen las curvas de la ruta.
 
 enum { NINGUNO, MEGADUNAS, ACANTILADO, MONTANAS, DESFILADERO, RIO, CUEVA, CRATER, SALTOS, PANTANO, CORNISA, FABRICAS,
-	AERODROMO, GASOLINERA, VIA_TREN, OASIS, EOLICO, TORMENTA, VALLE }
+	AERODROMO, GASOLINERA, VIA_TREN, OASIS, EOLICO, TORMENTA, VALLE, CIUDAD }
+const Ciudad := preload("res://scripts/Ciudad.gd")
 const NOMBRES := ["", "DUNAS GIGANTES", "ACANTILADO", "MONTAÑAS", "DESFILADERO", "RÍO VERDE", "CUEVAS", "CRÁTER", "ZONA DE SALTOS", "PANTANO",
 	"CORNISA DEL PRECIPICIO", "FÁBRICAS ABANDONADAS", "AERÓDROMO ABANDONADO", "GASOLINERA", "PASO A NIVEL", "CANTERAS SUBTERRÁNEAS", "PARQUE EÓLICO",
-	"TORMENTA DE ARENA", "VALLE VERDE"]
-const LARGOS := [0.0, 680.0, 430.0, 760.0, 660.0, 640.0, 640.0, 0.0, 580.0, 620.0, 720.0, 1250.0, 760.0, 380.0, 420.0, 1980.0, 720.0, 600.0, 1500.0]
-const FUNDIDO := [0.0, 120.0, 90.0, 170.0, 150.0, 130.0, 110.0, 160.0, 90.0, 120.0, 130.0, 90.0, 100.0, 70.0, 80.0, 100.0, 120.0, 90.0, 150.0]
+	"TORMENTA DE ARENA", "VALLE VERDE", "CIUDAD AMURALLADA"]
+const LARGOS := [0.0, 680.0, 430.0, 760.0, 660.0, 640.0, 640.0, 0.0, 580.0, 620.0, 720.0, 1250.0, 760.0, 380.0, 420.0, 1980.0, 720.0, 600.0, 1500.0, 1384.0]
+const FUNDIDO := [0.0, 120.0, 90.0, 170.0, 150.0, 130.0, 110.0, 160.0, 90.0, 120.0, 130.0, 90.0, 100.0, 70.0, 80.0, 100.0, 120.0, 90.0, 150.0, 45.0]
 const VIA_V := 8.6             # medio ancho del asfalto en el valle
 const RAIL_V := 9.9            # donde van los quitamiedos
 var normal_barrera := Vector2.ZERO    # normal del último quitamiedos contra el que se ha chocado
@@ -80,6 +81,15 @@ func construir(r: Ruta, semilla: int, zonas_mapa: Array = []) -> void:
 		cr1 = float(r.crater["a1"]) + 170.0
 		var trc := {"tipo": CRATER, "a0": cr0, "a1": cr1, "f": FUNDIDO[CRATER], "c": r.crater["c"], "rr": float(r.crater["rr"])}
 		lista.append(trc)
+	# la ciudad también va donde la ruta le ha dejado una recta
+	var fijos: Array = [[cr0, cr1]]
+	if not r.ciudad.is_empty():
+		var c0 := float(r.ciudad["a0"])
+		var trv := {"tipo": CIUDAD, "a0": c0, "a1": c0 + LARGOS[CIUDAD], "f": FUNDIDO[CIUDAD]}
+		Ciudad.preparar(trv, r)
+		lista.append(trv)
+		fijos.append([c0 - 40.0, c0 + LARGOS[CIUDAD] + 40.0])
+		fijos.sort_custom(func(p, q): return p[0] < q[0])
 	while a < largo - 300.0:
 		var orden: Array = zonas_mapa.duplicate() if not zonas_mapa.is_empty() else [MEGADUNAS, ACANTILADO, MONTANAS, DESFILADERO, RIO, CUEVA, SALTOS, PANTANO]
 		for i in range(orden.size() - 1, 0, -1):
@@ -89,13 +99,14 @@ func construir(r: Ruta, semilla: int, zonas_mapa: Array = []) -> void:
 			orden[j] = tmp
 		if orden[0] == ultimo:
 			orden.push_back(orden.pop_front())
-		if OS.get_environment("PYC_ZONA1") != "" and lista.size() < 2:   # TODO-TESTEO
+		if OS.get_environment("PYC_ZONA1") != "" and OS.get_environment("PYC_ZONA1") != "19" and lista.size() < 2:   # TODO-TESTEO
 			orden.push_front(int(OS.get_environment("PYC_ZONA1")))
 		var cabe := false
 		for t: int in orden:
 			var L: float = LARGOS[t] * rng.randf_range(0.92, 1.12)
-			if a + L > cr0 - 60.0 and a < cr1 + 60.0:
-				a = cr1 + rng.randf_range(130.0, 200.0)
+			for fj: Array in fijos:
+				if a + L > float(fj[0]) - 60.0 and a < float(fj[1]) + 60.0:
+					a = float(fj[1]) + rng.randf_range(130.0, 200.0)
 			if a + L > largo - 120.0:
 				continue
 			cabe = true
@@ -663,6 +674,11 @@ func altura(x: float, z: float, h: float) -> float:
 			return lerpf(h, he, w)
 		TORMENTA:
 			return h
+		CIUDAD:
+			var zc := a - float(tr["M"])
+			b_roca = 0.9 if zc > 636.0 and zc < 1230.0 else 0.0
+			b_blanda = 0.02 if zc > -20.0 else 0.12
+			return Ciudad.altura(zc, l, h)
 		VALLE:
 			var al := absf(l)
 			var hr := rasante_valle(tr, a)
@@ -960,6 +976,12 @@ func carril_ia(av: float, carril: float, pw: float, vmax: float) -> float:
 	var sig := tramo_en(av + 190.0)
 	if not sig.is_empty() and int(sig["tipo"]) == VALLE:
 		carril = clampf(carril, -5.8, 5.8)
+	elif not sig.is_empty() and int(sig["tipo"]) == CIUDAD:
+		# cada uno elige una de las tres puertas y sigue sus calles hasta la catedral
+		var zc := av - float(sig["M"])
+		var cual := Ciudad.camino_de(carril)
+		carril_preciso = zc > -70.0 and zc < 1215.0
+		return Ciudad.carril(cual, zc) + clampf(fmod(carril * 7.31, 7.0), -3.4, 3.4) * (1.0 if zc < 440.0 or zc > 730.0 else 0.6)
 	var tr := tramo_en(av)
 	if tr.is_empty():
 		return carril
@@ -1014,7 +1036,7 @@ func carril_ia(av: float, carril: float, pw: float, vmax: float) -> float:
 ## Sin banderas en la grieta
 func hueco(av: float, la: float) -> bool:
 	var tr := tramo_en(av)
-	if not tr.is_empty() and int(tr["tipo"]) in [CUEVA, CORNISA, FABRICAS, AERODROMO, GASOLINERA, OASIS, VIA_TREN, VALLE]:
+	if not tr.is_empty() and int(tr["tipo"]) in [CUEVA, CORNISA, FABRICAS, AERODROMO, GASOLINERA, OASIS, VIA_TREN, VALLE, CIUDAD]:
 		return true
 	if tr.is_empty() or int(tr["tipo"]) != ACANTILADO:
 		return false
