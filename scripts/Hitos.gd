@@ -28,6 +28,10 @@ static func malla(id: String) -> ArrayMesh:
 			"contenedores": _contenedores(s)
 			"radiofaro": _radiofaro(s)
 			"arco": _arco(s, r)
+			"iglesia": _iglesia(s)
+			"caserio": _caserio(s)
+			"vacas": _vacas(s, r)
+			"balas": _balas(s, r)
 		_mallas[id] = s.malla()
 	return _mallas[id]
 
@@ -282,3 +286,134 @@ static func _arco(s: RefCounted, r: RandomNumberGenerator) -> void:
 	for k in 8:
 		var l := 1.0 if k % 2 == 0 else -1.0
 		M.bola(s, Vector3(l * r.randf_range(5.0, 9.5), 0.2, r.randf_range(-3.5, 3.5)), Vector3(r.randf_range(0.5, 1.4), r.randf_range(0.4, 0.9), r.randf_range(0.5, 1.2)), M._tono(ARENISCA, r.randf_range(0.6, 0.85)), 7, M.CARTON)
+
+
+# ------------------------------------------------------------------ valle verde
+
+const CAL := Color(0.87, 0.84, 0.78)
+const PIZARRA := Color(0.16, 0.17, 0.19)
+
+
+## Ventana de arco, hundida: marco y hueco oscuro. n = hacia dónde mira
+static func _ventana(s: RefCounted, c: Vector3, n: Vector3, w: float, h: float) -> void:
+	var x := Vector3.UP.cross(n).normalized()
+	M.co(s, c + n * 0.03, x * (w * 0.5 + 0.09), Vector3(0, h * 0.5, 0), n * 0.03, M._tono(CAL, 0.8), M.LISA)
+	M.co(s, c + n * 0.05, x * w * 0.5, Vector3(0, h * 0.5 - 0.05, 0), n * 0.03, NEGRO, M.VIDRIO)
+	M.t(s, c + Vector3(0, h * 0.5 - 0.02, 0) - n * 0.02, c + Vector3(0, h * 0.5 - 0.02, 0) + n * 0.06, w * 0.5 + 0.09, w * 0.5 + 0.09, M._tono(CAL, 0.8), 12, M.LISA, M.LISA)
+	M.t(s, c + Vector3(0, h * 0.5 - 0.02, 0) - n * 0.02, c + Vector3(0, h * 0.5 - 0.02, 0) + n * 0.08, w * 0.5, w * 0.5, NEGRO, 12, M.VIDRIO, M.VIDRIO)
+
+
+## Tejado a dos aguas a lo largo de z
+static func _tejado(s: RefCounted, w: float, y: float, alto: float, z0: float, z1: float, col: Color, vuelo := 0.35) -> void:
+	for l in [-1.0, 1.0]:
+		var a := Vector3(0, y + alto, z0)
+		var b := Vector3(0, y + alto, z1)
+		var pie := Vector3(l * (w * 0.5 + vuelo), y - alto * vuelo / (w * 0.5), 0)
+		s.cuad(a, b, Vector3(pie.x, pie.y, z1), Vector3(pie.x, pie.y, z0), col, M.ACANALADO, Vector3(l * alto, w * 0.5, 0))
+		s.cuad(a - Vector3(0, 0.12, 0), b - Vector3(0, 0.12, 0), Vector3(pie.x, pie.y - 0.12, z1), Vector3(pie.x, pie.y - 0.12, z0), M._tono(col, 0.6), M.LISA, Vector3(-l * alto, -w * 0.5, 0))
+
+
+## Iglesia blanca de pueblo de montaña: nave con ábside, campanario y aguja negra
+static func _iglesia(s: RefCounted) -> void:
+	var w := 7.4
+	var h := 5.2
+	M.b(s, Vector3(0, 0.0, 1.0), Vector3(w + 0.5, 1.2, 15.6), Color(0.5, 0.48, 0.45), 0, 0, 0, false, M.CARTON)
+	M.b(s, Vector3(0, h * 0.5 + 0.4, 0.0), Vector3(w, h, 13.0), CAL, 0, 0, 0, false, M.LISA)
+	_tejado(s, w, h + 0.4, 3.6, -6.8, 6.4, PIZARRA)
+	for z in [-6.5, 6.5]:
+		s.trian(Vector3(-w * 0.5, h + 0.4, z), Vector3(w * 0.5, h + 0.4, z), Vector3(0, h + 3.9, z), CAL, M.LISA, Vector3(0, 0, signf(z)))
+	# ábside de cinco caras
+	var an := [Vector2(-w * 0.5, 6.5), Vector2(-w * 0.36, 9.0), Vector2(-w * 0.14, 10.1), Vector2(w * 0.14, 10.1), Vector2(w * 0.36, 9.0), Vector2(w * 0.5, 6.5)]
+	for i in 5:
+		var a: Vector2 = an[i]
+		var b: Vector2 = an[i + 1]
+		var m := (a + b) * 0.5 - Vector2(0, 6.5)
+		s.cuad(Vector3(a.x, 0, a.y), Vector3(b.x, 0, b.y), Vector3(b.x, h + 0.3, b.y), Vector3(a.x, h + 0.3, a.y), CAL, M.LISA, Vector3(m.x, 0, m.y))
+		s.trian(Vector3(a.x * 1.08, h + 0.2, a.y + 0.15), Vector3(b.x * 1.08, h + 0.2, b.y + 0.15), Vector3(0, h + 3.6, 6.2), PIZARRA, M.ACANALADO, Vector3(m.x, 4.0, m.y))
+	for l in [-1.0, 1.0]:
+		for k in 4:
+			_ventana(s, Vector3(l * w * 0.5, 3.3, -4.4 + k * 2.9), Vector3(l, 0, 0), 0.85, 2.0)
+	# campanario
+	var zt := -8.3
+	var wt := 4.0
+	var ht := 11.5
+	M.b(s, Vector3(0, ht * 0.5, zt), Vector3(wt, ht, wt), CAL, 0, 0, 0, false, M.LISA)
+	M.b(s, Vector3(0, ht - 0.2, zt), Vector3(wt + 0.4, 0.3, wt + 0.4), M._tono(CAL, 0.85))
+	for q in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, -1), Vector3(0, 0, 1)]:
+		_ventana(s, Vector3(0, ht - 2.4, zt) + q * wt * 0.5, q, 1.1, 1.9)
+		# piñón de cada cara
+		var x := Vector3.UP.cross(q).normalized()
+		var c = Vector3(0, ht, zt) + q * wt * 0.5
+		s.trian(c - x * wt * 0.52, c + x * wt * 0.52, c + Vector3(0, 2.0, 0), CAL, M.LISA, q)
+	# aguja de ocho caras, afilada
+	M.t(s, Vector3(0, ht - 0.1, zt), Vector3(0, ht + 2.4, zt), wt * 0.68, wt * 0.4, PIZARRA, 8, M.ACANALADO)
+	M.t(s, Vector3(0, ht + 2.4, zt), Vector3(0, ht + 11.5, zt), wt * 0.4, 0.06, PIZARRA, 8, M.ACANALADO)
+	M.bola(s, Vector3(0, ht + 11.6, zt), Vector3(0.18, 0.18, 0.18), Color(0.85, 0.66, 0.25), 8)
+	M.b(s, Vector3(0, ht + 12.4, zt), Vector3(0.09, 1.3, 0.09), Color(0.85, 0.66, 0.25))
+	M.b(s, Vector3(0, ht + 12.6, zt), Vector3(0.7, 0.09, 0.09), Color(0.85, 0.66, 0.25))
+	# puerta y escalones
+	M.b(s, Vector3(0, 1.75, zt - wt * 0.5 - 0.03), Vector3(1.6, 2.7, 0.12), Color(0.42, 0.18, 0.12), 0, 0, 0, false, M.MADERA)
+	for k in 3:
+		M.b(s, Vector3(0, 0.12 + k * 0.16, zt - wt * 0.5 - 1.2 + k * 0.35), Vector3(3.0 - k * 0.3, 0.2, 0.7), Color(0.55, 0.53, 0.5))
+
+
+## Caserío: casa de dos plantas, granero de madera, leña y pozo
+static func _caserio(s: RefCounted) -> void:
+	M.b(s, Vector3(0, 2.7, 0), Vector3(7.0, 5.4, 9.0), CAL, 0, 0, 0, false, M.LISA)
+	_tejado(s, 7.0, 5.4, 3.0, -5.2, 5.2, Color(0.46, 0.24, 0.17), 0.7)
+	for z in [-4.5, 4.5]:
+		s.trian(Vector3(-3.5, 5.4, z), Vector3(3.5, 5.4, z), Vector3(0, 8.4, z), Color(0.4, 0.28, 0.18), M.MADERA, Vector3(0, 0, signf(z)))
+	for l in [-1.0, 1.0]:
+		for k in 3:
+			for y in [1.6, 4.1]:
+				if y < 2.0 and k == 1:
+					continue
+				M.co(s, Vector3(l * 3.52, y, -2.9 + k * 2.9), Vector3(0.05, 0, 0), Vector3(0, 0.6, 0), Vector3(0, 0, 0.45), NEGRO, M.VIDRIO)
+				for q in [-1.0, 1.0]:
+					M.co(s, Vector3(l * 3.56, y, -2.9 + k * 2.9 + q * 0.68), Vector3(0.04, 0, 0), Vector3(0, 0.62, 0), Vector3(0, 0, 0.21), Color(0.2, 0.36, 0.2), M.MADERA)
+		M.b(s, Vector3(l * 3.54, 1.1, 0), Vector3(0.1, 2.2, 1.1), Color(0.36, 0.22, 0.14), 0, 0, 0, false, M.MADERA)
+		M.b(s, Vector3(l * 3.9, 3.05, 0), Vector3(0.8, 0.1, 8.6), Color(0.4, 0.27, 0.17), 0, 0, 0, false, M.MADERA)
+		M.b(s, Vector3(l * 4.25, 3.5, 0), Vector3(0.06, 0.8, 8.6), Color(0.44, 0.3, 0.19), 0, 0, 0, false, M.MADERA)
+		for k in 6:
+			M.bola(s, Vector3(l * 4.3, 3.95, -3.6 + k * 1.45), Vector3(0.16, 0.18, 0.45), [Color(0.8, 0.15, 0.15), Color(0.85, 0.4, 0.55)][k % 2], 6, M.LISA)
+	M.b(s, Vector3(1.4, 7.9, 2.0), Vector3(0.7, 1.8, 0.7), Color(0.6, 0.55, 0.5))
+	# granero
+	var g := Vector3(11.5, 0, 3.0)
+	M.b(s, g + Vector3(0, 2.1, 0), Vector3(6.4, 4.2, 9.0), Color(0.42, 0.28, 0.18), 0, 0, 0, false, M.MADERA)
+	for l in [-1.0, 1.0]:
+		s.cuad(g + Vector3(0, 6.9, -5.1), g + Vector3(0, 6.9, 5.1), g + Vector3(l * 3.8, 3.7, 5.1), g + Vector3(l * 3.8, 3.7, -5.1), Color(0.3, 0.29, 0.28), M.ACANALADO, Vector3(l * 2.0, 3.0, 0))
+	for z in [-4.5, 4.5]:
+		s.trian(g + Vector3(-3.2, 4.2, z), g + Vector3(3.2, 4.2, z), g + Vector3(0, 6.8, z), Color(0.38, 0.25, 0.16), M.MADERA, Vector3(0, 0, signf(z)))
+		M.b(s, g + Vector3(0, 1.6, z * 1.01), Vector3(3.2, 3.2, 0.1), Color(0.26, 0.17, 0.11), 0, 0, 0, false, M.MADERA)
+	for k in 14:
+		M.t(s, Vector3(5.4 + (k % 7) * 0.3, 0.16 + (k / 7) * 0.28, -3.6), Vector3(5.4 + (k % 7) * 0.3, 0.16 + (k / 7) * 0.28, -2.4), 0.14, 0.14, Color(0.55, 0.38, 0.24), 7, M.MADERA)
+	M.t(s, Vector3(-6.4, 0, -3.0), Vector3(-6.4, 0.9, -3.0), 0.8, 0.8, Color(0.52, 0.5, 0.47), 12, M.CARTON)
+
+
+static func _vaca(s: RefCounted, c: Vector3, giro: float, pinta: Color, pasta: bool) -> void:
+	var t := Transform3D(Basis(Vector3.UP, giro), c)
+	var b := Color(0.9, 0.87, 0.82)
+	M.t(s, t * Vector3(0, 1.0, -0.75), t * Vector3(0, 1.04, 0.6), 0.36, 0.38, pinta, 9, M.CUERO)
+	M.bola(s, t * Vector3(0, 1.0, -0.72), Vector3(0.36, 0.37, 0.36), pinta, 8, M.CUERO)
+	M.bola(s, t * Vector3(0, 1.03, 0.55), Vector3(0.38, 0.39, 0.38), b, 8, M.CUERO)
+	M.t(s, t * Vector3(0, 1.0, -0.2), t * Vector3(0, 1.02, 0.12), 0.385, 0.385, b, 9, M.CUERO)
+	var cab := Vector3(0, 0.4, 1.35) if pasta else Vector3(0, 1.45, 1.2)
+	M.t(s, t * Vector3(0, 1.12, 0.7), t * (cab + Vector3(0, 0.1, -0.15)), 0.24, 0.17, pinta, 8, M.CUERO)
+	M.t(s, t * cab, t * (cab + Vector3(0, -0.2, 0.38)), 0.17, 0.11, b, 8, M.CUERO)
+	for l in [-1.0, 1.0]:
+		M.t(s, t * (cab + Vector3(l * 0.1, 0.12, 0)), t * (cab + Vector3(l * 0.24, 0.3, 0.02)), 0.035, 0.012, Color(0.85, 0.8, 0.7), 5)
+		for z in [0.5, -0.72]:
+			M.t(s, t * Vector3(l * 0.22, 0.85, z), t * Vector3(l * 0.21, 0.0, z), 0.11, 0.065, pinta if z < 0.0 else b, 6, M.CUERO)
+	M.t(s, t * Vector3(0, 1.2, -1.05), t * Vector3(0, 0.45, -1.16), 0.03, 0.04, pinta, 5)
+
+
+static func _vacas(s: RefCounted, r: RandomNumberGenerator) -> void:
+	for k in 6:
+		_vaca(s, Vector3(r.randf_range(-7, 7), 0, r.randf_range(-7, 7)), r.randf() * TAU, [Color(0.42, 0.22, 0.12), Color(0.12, 0.11, 0.11), Color(0.55, 0.32, 0.18)][k % 3], k % 3 != 1)
+
+
+static func _balas(s: RefCounted, r: RandomNumberGenerator) -> void:
+	for k in 7:
+		var c := Vector3(r.randf_range(-10, 10), 0.72, r.randf_range(-9, 9))
+		var d := Vector3(cos(k * 1.9), 0, sin(k * 1.9)) * 0.62
+		M.t(s, c - d, c + d, 0.75, 0.75, Color(0.72, 0.6, 0.32), 16, M.CUERO, M.CUERO)

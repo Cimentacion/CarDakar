@@ -26,6 +26,9 @@ var cielo: ShaderMaterial
 var cielo_simple: ProceduralSkyMaterial
 var interior := 0.0            # 0..1 dentro de la cueva (luz azul y oscura)
 var calido := 0.0             # 1 = el interior es la cantera (luz de lámparas, ámbar)
+var valle := 0.0              # 0..1 en el valle verde (cielo azul lavado y bruma azulada)
+var _valle_puesto := 0.0
+var _cielo_base := {}
 var despeje := 0.0            # 0..1 menos niebla (cerca de las canteras, para ver la cúpula)
 var polvo := 0.0
 var _densidad_base := 0.0016               # 0..1 dentro de la tormenta de arena móvil
@@ -314,6 +317,7 @@ func _cielo(arriba: Color, horizonte: Color, luz: Color, energia: float, niebla:
 		cielo.set_shader_parameter("nubes", nubes)
 		cielo.set_shader_parameter("col_nubes", horizonte.lerp(Color.WHITE, 0.6) if nubes < 0.8 else horizonte.darkened(0.15))
 		cielo.set_shader_parameter("suelo", niebla.darkened(0.25))
+	_cielo_base = {"cenit": arriba, "medio": medio, "horizonte": horizonte, "bruma": bruma, "nubes": nubes, "luz": luz, "suelo": niebla.darkened(0.25)}
 	sol.light_color = luz
 	sol.light_energy = energia
 	entorno.fog_light_color = niebla
@@ -359,8 +363,9 @@ func _process(dt: float) -> void:
 	_aplicar_tono()
 	sol.light_energy = (_energia_sol + destello * 3.5) * (1.0 - 0.9 * interior)
 	entorno.fog_light_color = color_niebla.lerp(Color(0.8, 0.85, 1.0), destello * 0.6).lerp(Color(0.05, 0.1, 0.22).lerp(Color(0.22, 0.14, 0.07), calido), interior).lerp(Color(0.72, 0.55, 0.35) if tipo != Tipo.NOCHE else Color(0.15, 0.13, 0.13), polvo)
-	if polvo > 0.01 or despeje > 0.001 or absf(entorno.fog_density - _densidad_base) > 0.0001:
-		entorno.fog_density = _densidad_base * (1.0 - 0.75 * despeje) + polvo * 0.035
+	_poner_valle()
+	if polvo > 0.01 or despeje > 0.001 or valle > 0.001 or absf(entorno.fog_density - _densidad_base) > 0.0001:
+		entorno.fog_density = _densidad_base * (1.0 - 0.75 * despeje) * (1.0 + 0.3 * valle) + polvo * 0.035
 	if interior > 0.01:
 		# bajo el techo de la cueva: luz ambiente azul y tenue
 		entorno.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -385,6 +390,25 @@ func _process(dt: float) -> void:
 		var p: Vector2 = rm["pos"]
 		n.position = Vector3(p.x, terreno.altura(p.x, p.y), p.y)
 		n.rotate_y(dt * 2.5)
+
+
+## Al entrar en el valle el cielo se lava y se nubla, y lo lejano se va al azul
+func _poner_valle() -> void:
+	if valle < 0.001 and _valle_puesto < 0.001:
+		return
+	var k := valle * (1.0 if tipo == Tipo.DESPEJADO or tipo == Tipo.VENDAVAL else 0.35)
+	var noche: bool = tipo == Tipo.NOCHE
+	entorno.fog_light_color = entorno.fog_light_color.lerp(Color(0.55, 0.67, 0.76) if not noche else Color(0.05, 0.08, 0.14), valle * (0.9 if tipo != Tipo.ARENA else 0.3))
+	if absf(valle - _valle_puesto) < 0.004 and valle < 0.999 and valle > 0.001:
+		return
+	_valle_puesto = valle
+	terreno.poner_valle(valle)
+	if cielo_simple or noche or _cielo_base.is_empty():
+		return
+	for q in [["cenit", Color(0.22, 0.4, 0.72)], ["medio", Color(0.47, 0.63, 0.86)], ["horizonte", Color(0.78, 0.86, 0.92)], ["bruma", Color(0.8, 0.87, 0.92)], ["suelo", Color(0.42, 0.52, 0.55)]]:
+		cielo.set_shader_parameter(q[0], (_cielo_base[q[0]] as Color).lerp(q[1], k))
+	cielo.set_shader_parameter("nubes", lerpf(float(_cielo_base["nubes"]), 0.95, k))
+	sol.light_color = (_cielo_base["luz"] as Color).lerp(Color(1.0, 0.95, 0.86), k * 0.8)
 
 
 ## Efectos sobre los coches. lideres_avance = avance del jugador más adelantado (para colocar remolinos)

@@ -7,6 +7,7 @@ extends Node3D
 
 const Hitos := preload("res://scripts/Hitos.gd")
 const Ambiente := preload("res://scripts/Ambiente.gd")
+const Valle := preload("res://scripts/Valle.gd")
 const TAM_TROZO := 64.0
 const RADIO := 470.0
 const RADIO_LOD := 230.0
@@ -168,6 +169,11 @@ func muestra(x: float, z: float) -> Vector4:
 		s = lerpf(s, tramos.b_blanda * (1.0 - mojado * 0.4), w)
 		if tramos.b_tipo == Tramos.MONTANAS or tramos.b_tipo == Tramos.DESFILADERO:
 			rug = lerpf(rug, 0.65, w)
+		if tramos.b_tipo == Tramos.VALLE:
+			# asfalto: agarra más que nada y no hay un bache; la hierba, algo resbaladiza
+			var via := absf(tramos.b_l) < Tramos.RAIL_V
+			rug = lerpf(rug, 0.02 if via else 0.3, w)
+			mu = lerpf(mu, 1.25 if via else 0.88, w)
 		if (tramos.b_tipo == Tramos.RIO or tramos.b_tipo == Tramos.CUEVA or tramos.b_tipo == Tramos.PANTANO) and h < Tramos.NIVEL_AGUA:
 			s = 0.8
 			mu = 0.75
@@ -221,12 +227,19 @@ uniform sampler2D tex_tierra : source_color, repeat_enable, filter_linear_mipmap
 uniform sampler2D tex_roca : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D tex_pared : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D tex_estratos : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D tex_asfalto : source_color, repeat_enable, filter_linear_mipmap;
+uniform float valle = 0.0;          // 1 = la cámara está en el valle verde (el horizonte también se pone verde)
 varying vec3 wpos;
 varying vec3 wnor;
 varying float nube;
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnor = NORMAL;
+}
+// raya pintada de ancho w con el centro en c
+float raya(float x, float c, float w) {
+	float f = fwidth(x) + 0.004;
+	return 1.0 - smoothstep(w * 0.5 - f * 0.5, w * 0.5 + f, abs(x - c));
 }
 float lum(vec3 c) { return dot(c, vec3(0.33, 0.34, 0.33)); }
 // proyección en tres planos (paredes verticales sin estirar la textura)
@@ -330,6 +343,33 @@ void fragment() {
 	vec3 cg = COLOR.rgb * (0.72 + 0.5 * mata) * (0.92 + 0.12 * n3);
 	cg = mix(cg, cg * vec3(1.15, 1.08, 0.7), smoothstep(0.6, 0.8, n) * 0.5);
 	c = mix(c, cg, verde);
+	float val = step(5000.0, UV2.x);
+	if (val > 0.5) {
+		// prado del valle: calvas de hierba seca que siguen las curvas de nivel, como peinadas
+		float tira = texture(ruido, vec2(wpos.y * 0.42 + n * 0.5, (wpos.x + wpos.z) * 0.021)).r;
+		float seca = smoothstep(0.56, 0.72, tira) * smoothstep(0.35, 0.6, n2 * 0.5 + n * 0.5);
+		c = mix(c, vec3(0.43, 0.42, 0.26) * (0.85 + 0.3 * n3), seca * 0.8 * verde * smoothstep(0.05, 0.14, lum(COLOR.rgb)));
+		// carretera: asfalto gastado con sus rayas, arcén y parches
+		float lt = UV2.y - 1000.0;
+		float al = abs(lt);
+		float av = UV2.x - 10000.0;
+		float hay = smoothstep(0.42, 0.6, COLOR.a + (n - 0.5) * 0.5);
+		float asf = (1.0 - smoothstep(8.45, 8.75, al + (n3 - 0.5) * 0.35)) * hay;
+		vec3 ta = texture(tex_asfalto, wpos.xz / 5.0).rgb;
+		vec3 as = vec3(0.21, 0.215, 0.225) * clamp(ta / 0.42, 0.6, 1.5) * (0.88 + 0.24 * nm + 0.1 * n);
+		as *= 1.0 - 0.16 * (smoothstep(0.75, 0.0, abs(abs(al - 4.1) - 1.0)));          // rodera más oscura
+		as = mix(as, as * 0.72, smoothstep(0.66, 0.7, texture(ruido, wpos.xz * 0.021 + 0.4).r) * 0.6);
+		float gasto = 0.72 + 0.28 * smoothstep(0.3, 0.55, n2);
+		float pint = raya(al, 7.75, 0.17) + raya(al, 0.16, 0.12) + raya(al, 4.1, 0.13) * step(fract(av / 12.0), 0.42);
+		as = mix(as, vec3(0.8, 0.8, 0.77), clamp(pint, 0.0, 1.0) * gasto * 0.9);
+		c = mix(c, as, asf);
+		// gravilla del borde
+		c = mix(c, vec3(0.42, 0.38, 0.31) * (0.8 + 0.4 * n3), (smoothstep(8.4, 8.8, al) - smoothstep(9.3, 10.4, al + n * 0.8)) * hay * 0.8);
+	}
+	if (UV2.y < 1.0) {
+		// las dunas del horizonte pasan a lomas con bosque
+		c = mix(c, mix(vec3(0.1, 0.17, 0.12), vec3(0.18, 0.27, 0.12), smoothstep(0.4, 0.62, nm)), valle);
+	}
 	// capa de arena por encima: grano fino irregular y polvo que corre a ras de suelo con el viento
 	if (!baja) {
 		float g1 = texture(ruido, wpos.xz * 3.7 + vec2(0.2, 0.9)).r;
@@ -345,7 +385,7 @@ void fragment() {
 	float banda_p = smoothstep(1.0, 0.55, abs(xp));
 	float rodada = smoothstep(0.16, 0.0, abs(abs(xp) - 0.42));
 	float corte = texture(ruido, vec2(dot(wpos.xz, vec2(0.13, 0.07)), lat * 0.05)).r;
-	float pista = banda_p * (0.22 + 0.4 * rodada) * (0.75 + 0.5 * corte) * (1.0 - roca) * (1.0 - verde * 0.6);
+	float pista = banda_p * (0.22 + 0.4 * rodada) * (0.75 + 0.5 * corte) * (1.0 - roca) * (1.0 - verde * 0.6) * (1.0 - val);
 	c = mix(c, c * vec3(0.62, 0.52, 0.42), clamp(pista, 0.0, 1.0));
 	c = mix(c, c * vec3(0.55, 0.5, 0.48), mojado);
 	// lo muy claro (sal, arena pálida) se comprime: al sol se quemaba y se perdía todo el dibujo
@@ -399,7 +439,7 @@ void light() {
 		shm.set_shader_parameter("eje", eje_dunas)
 		# en el móvil siempre el camino ligero del shader (roca en un plano, sin relieve de rizos ni grano)
 		shm.set_shader_parameter("baja", calidad_baja or OS.has_feature("mobile"))
-		for nom in ["arena", "tierra", "roca", "pared", "estratos"]:
+		for nom in ["arena", "tierra", "roca", "pared", "estratos", "asfalto"]:
 			shm.set_shader_parameter("tex_" + nom, load("res://texturas/%s.png" % nom))
 		material = shm
 	_construir_marcas()
@@ -409,11 +449,32 @@ void light() {
 	actualizar([Vector3.ZERO], 26)
 
 
+var _valles: Array = []
+
+
+## Un trocito de obra por llamada: el quitamiedos y las casas del valle que se acerca
+func _obras_valle(focos: Array) -> void:
+	for v: Dictionary in _valles:
+		if v["obras"] == null:
+			for f: Vector3 in focos:
+				var av := tramos.rc(f.x, f.z).x
+				if av > float(v["tr"]["a0"]) - 750.0 and av < float(v["tr"]["a1"]) + 100.0:
+					v["obras"] = Valle.obras(self, v["tr"], av)
+					break
+		if v["obras"] != null and not (v["obras"] as Array).is_empty():
+			es_tramo = true
+			((v["obras"] as Array).pop_front() as Callable).call()
+			es_tramo = false
+			return
+
+
 ## Mantiene generados los trozos alrededor de los focos (cámaras). presupuesto = trozos nuevos por llamada
 func actualizar(focos: Array, presupuesto := 3) -> void:
 	if fondo and not focos.is_empty():
 		var f0: Vector3 = focos[0]
 		fondo.position = Vector3(f0.x, 0.0, f0.z)
+		if not _valles.is_empty():
+			_obras_valle(focos)
 	var necesarios := {}
 	var r_celdas := int(ceil(radio / TAM_TROZO))
 	for f in focos:
@@ -450,7 +511,7 @@ func actualizar(focos: Array, presupuesto := 3) -> void:
 		trozos[k2] = {"nodo": _trozo(k2, pendientes[i][2]), "lod": pendientes[i][2]}
 		if OS.get_environment("PYC_TRAMO") != "":   # TODO-TESTEO
 			var dt_us := Time.get_ticks_usec() - t0
-			if dt_us > 40000:
+			if dt_us > (40000 if OS.get_environment("PYC_TROZOS") == "" else 0):
 				print("TROZO lento %d ms tipo=%d lod=%d" % [dt_us / 1000, tramos.b_tipo, pendientes[i][2]])
 
 
@@ -475,6 +536,8 @@ func _trozo(k: Vector2i, lod: int) -> Node3D:
 	pesos.resize(n * n)
 	var lats := PackedFloat32Array()
 	lats.resize(n * n)
+	var avs := PackedFloat32Array()        # valle: avance de cada vértice y cuánto bosque tiene
+	var bos := PackedFloat32Array()
 	for jz in range(-1, n + 1):
 		for ix in range(-1, n + 1):
 			var x := x0 + ix * paso
@@ -489,6 +552,12 @@ func _trozo(k: Vector2i, lod: int) -> Node3D:
 				tipos[kk0] = tramos.b_tipo
 				pesos[kk0] = tramos.b_peso
 				lats[kk0] = tramos.b_l
+				if tramos.b_tipo == Tramos.VALLE:
+					if avs.is_empty():
+						avs.resize(n * n)
+						bos.resize(n * n)
+					avs[kk0] = tramos.b_a
+					bos[kk0] = tramos.bosque(tramos.b_tr, x, z, tramos.b_a, tramos.b_l)
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var cols := PackedColorArray()
@@ -585,10 +654,26 @@ func _trozo(k: Vector2i, lod: int) -> Node3D:
 				var c_verde := Color(0.36, 0.5, 0.19).lerp(Color(0.52, 0.56, 0.22), clampf(vm + 0.5, 0.0, 1.0))
 				c_verde = c_verde * (1.0 + j1 * 0.12 + vt * 0.1)
 				c = c.lerp(c_verde, verde)
+			var en_valle := tp == Tramos.VALLE and pw > 0.02
+			if en_valle:
+				roca = 0.0
+				var bo := bos[kk]
+				# prado: verde vivo con manchas; bajo los árboles, casi negro
+				var c_prado := Color(0.13, 0.235, 0.075).lerp(Color(0.235, 0.33, 0.1), clampf(vm * 1.3 + 0.5, 0.0, 1.0)) * (1.0 + j1 * 0.1 + vt * 0.16)
+				c_prado = c_prado.lerp(Color(0.06, 0.1, 0.045), clampf(bo * 1.15, 0.0, 0.92))
+				c = c.lerp(c_prado, verde)
 			uvs[kk] = Vector2(roca, verde)
 			# x: desfiladero (+) o montaña (-); y: lateral respecto a la ruta (+1000: así 0 = lejos, para el fondo)
 			uvs2[kk] = Vector2(pw if tp == Tramos.DESFILADERO else (-pw if tp == Tramos.MONTANAS else 0.0), clampf(lats[kk], -60.0, 60.0) + 1000.0)
 			c.a = zw.y
+			if en_valle:
+				# avance y lateral exactos para pintar la carretera (los de la rejilla de 16 m harían eses)
+				var ex := Vector2(avs[kk], lats[kk])
+				if absf(ex.y) < 18.0:
+					var ep := ruta.proyectar(x, z, ruta.indice(ex.x))
+					ex = Vector2(ep.x, ep.y)
+				uvs2[kk] = Vector2(10000.0 + ex.x, clampf(ex.y, -60.0, 60.0) + 1000.0)
+				c.a = pw
 			cols[kk] = c
 	var idx := PackedInt32Array()
 	for jz in celdas:
@@ -614,6 +699,8 @@ func _trozo(k: Vector2i, lod: int) -> Node3D:
 	mi.material_override = material
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	raiz.add_child(mi)
+	if tipos.has(Tramos.VALLE):
+		Valle.arboles(self, raiz, k, x0, z0, lod, {"n": n, "hs": hs, "bos": bos, "lats": lats, "avs": avs, "pesos": pesos, "tipos": tipos})
 	if lod == 0:
 		_props(raiz, k, x0, z0)
 	add_child(raiz)
@@ -635,6 +722,8 @@ func _props(raiz: Node3D, k: Vector2i, x0: float, z0: float) -> void:
 	var cz := zonas(x0 + 32.0, z0 + 32.0)
 	var bt := tramos.b_tipo
 	var bw := tramos.b_peso
+	if bt == Tramos.VALLE and bw > 0.3:
+		return
 	var n_rocas := int(cz.y * 12.0 + cz.x * 2.0)
 	var n_matas := int(cz.x * 5.0 + cz.z * 2.0)
 	var rocoso := bt == Tramos.MONTANAS or bt == Tramos.DESFILADERO or bt == Tramos.ACANTILADO
@@ -708,6 +797,11 @@ func _props(raiz: Node3D, k: Vector2i, x0: float, z0: float) -> void:
 		mmi3.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if tipo in [0, 3] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mmi3.visibility_range_end = 260.0
 		raiz.add_child(mmi3)
+
+
+func poner_valle(k: float) -> void:
+	if material is ShaderMaterial:
+		(material as ShaderMaterial).set_shader_parameter("valle", k)
 
 
 func poner_nubes(k: float) -> void:
@@ -1097,6 +1191,9 @@ func _construir_tramos() -> void:
 				_construir_eolico(tr)
 			Tramos.TORMENTA:
 				_construir_tormenta(tr)
+			Tramos.VALLE:
+				# se levanta cuando te acercas, a trocitos: hacerlos todos al cargar tardaba demasiado
+				_valles.append({"tr": tr, "obras": null})
 			Tramos.FABRICAS:
 				_construir_fabricas(tr)
 	es_tramo = false

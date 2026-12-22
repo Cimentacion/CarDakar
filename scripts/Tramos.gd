@@ -5,12 +5,14 @@ extends RefCounted
 ## (avance por la ruta, lateral), así las paredes y los caminos siguen las curvas de la ruta.
 
 enum { NINGUNO, MEGADUNAS, ACANTILADO, MONTANAS, DESFILADERO, RIO, CUEVA, CRATER, SALTOS, PANTANO, CORNISA, FABRICAS,
-	AERODROMO, GASOLINERA, VIA_TREN, OASIS, EOLICO, TORMENTA }
+	AERODROMO, GASOLINERA, VIA_TREN, OASIS, EOLICO, TORMENTA, VALLE }
 const NOMBRES := ["", "DUNAS GIGANTES", "ACANTILADO", "MONTAÑAS", "DESFILADERO", "RÍO VERDE", "CUEVAS", "CRÁTER", "ZONA DE SALTOS", "PANTANO",
 	"CORNISA DEL PRECIPICIO", "FÁBRICAS ABANDONADAS", "AERÓDROMO ABANDONADO", "GASOLINERA", "PASO A NIVEL", "CANTERAS SUBTERRÁNEAS", "PARQUE EÓLICO",
-	"TORMENTA DE ARENA"]
-const LARGOS := [0.0, 680.0, 430.0, 760.0, 660.0, 640.0, 640.0, 0.0, 580.0, 620.0, 720.0, 1250.0, 760.0, 380.0, 420.0, 1980.0, 720.0, 600.0]
-const FUNDIDO := [0.0, 120.0, 90.0, 170.0, 150.0, 130.0, 110.0, 160.0, 90.0, 120.0, 130.0, 90.0, 100.0, 70.0, 80.0, 100.0, 120.0, 90.0]
+	"TORMENTA DE ARENA", "VALLE VERDE"]
+const LARGOS := [0.0, 680.0, 430.0, 760.0, 660.0, 640.0, 640.0, 0.0, 580.0, 620.0, 720.0, 1250.0, 760.0, 380.0, 420.0, 1980.0, 720.0, 600.0, 1500.0]
+const FUNDIDO := [0.0, 120.0, 90.0, 170.0, 150.0, 130.0, 110.0, 160.0, 90.0, 120.0, 130.0, 90.0, 100.0, 70.0, 80.0, 100.0, 120.0, 90.0, 150.0]
+const VIA_V := 8.6             # medio ancho del asfalto en el valle
+const RAIL_V := 9.9            # donde van los quitamiedos
 var normal_barrera := Vector2.ZERO    # normal del último quitamiedos contra el que se ha chocado
 const NIVEL_AGUA := -3.6
 const PUENTE_C := 110.0       # puentes de entrada y salida de las canteras
@@ -87,6 +89,8 @@ func construir(r: Ruta, semilla: int, zonas_mapa: Array = []) -> void:
 			orden[j] = tmp
 		if orden[0] == ultimo:
 			orden.push_back(orden.pop_front())
+		if OS.get_environment("PYC_ZONA1") != "" and lista.size() < 2:   # TODO-TESTEO
+			orden.push_front(int(OS.get_environment("PYC_ZONA1")))
 		var cabe := false
 		for t: int in orden:
 			var L: float = LARGOS[t] * rng.randf_range(0.92, 1.12)
@@ -315,6 +319,15 @@ func _extra(tr: Dictionary, rng: RandomNumberGenerator) -> void:
 				am += rng.randf_range(55.0, 90.0)
 			tr["molinos"] = molinos
 			tr["fase"] = rng.randf() * TAU
+		VALLE:
+			tr["f1"] = rng.randf() * TAU
+			tr["f2"] = rng.randf() * TAU
+			var li := 1.0 if rng.randf() < 0.5 else -1.0
+			# [avance, lateral] de la iglesia (en su loma, cerca de la carretera) y de los caseríos y rebaños
+			tr["iglesia"] = [float(tr["a0"]) + L * rng.randf_range(0.36, 0.46), li * rng.randf_range(47.0, 53.0)]
+			tr["casas"] = [[float(tr["a0"]) + L * rng.randf_range(0.6, 0.66), -li * rng.randf_range(44.0, 56.0)], [float(tr["a0"]) + L * rng.randf_range(0.76, 0.82), li * rng.randf_range(42.0, 54.0)]]
+			tr["vacas"] = [[float(tr["a0"]) + L * rng.randf_range(0.22, 0.28), -li * rng.randf_range(26.0, 34.0)], [float(tr["a0"]) + L * rng.randf_range(0.5, 0.56), li * rng.randf_range(26.0, 34.0)], [float(tr["a0"]) + L * rng.randf_range(0.68, 0.74), li * rng.randf_range(26.0, 34.0)]]
+			tr["balas"] = [[float(tr["a0"]) + L * rng.randf_range(0.3, 0.34), li * rng.randf_range(26.0, 34.0)], [float(tr["a0"]) + L * rng.randf_range(0.84, 0.87), -li * rng.randf_range(24.0, 34.0)]]
 		TORMENTA:
 			tr["ac"] = (float(tr["a0"]) + float(tr["a1"])) * 0.5
 			tr["amp"] = rng.randf_range(90.0, 130.0)
@@ -650,6 +663,30 @@ func altura(x: float, z: float, h: float) -> float:
 			return lerpf(h, he, w)
 		TORMENTA:
 			return h
+		VALLE:
+			var al := absf(l)
+			var hr := rasante_valle(tr, a)
+			var loma := 0.0
+			if al > 9.5:
+				var m := n_monte.get_noise_2d(x * 0.62, z * 0.62) * 0.5 + 0.5
+				var m2 := n_monte2.get_noise_2d(x * 0.55, z * 0.55)
+				loma = (3.0 + 56.0 * pow(m, 1.35)) * smoothstep(18.0, 175.0, al) + (m2 + 0.35) * 7.0 * smoothstep(15.0, 70.0, al)
+				# la iglesia tiene su propia loma, redonda y despejada; las casas, un llano
+				var ig: Array = tr["iglesia"]
+				var di := Vector2(a - float(ig[0]), l - float(ig[1])).length()
+				if di < 95.0:
+					loma = lerpf(loma, 12.0 * (1.0 - pow(minf(di, 85.0) / 95.0, 2.0)) * smoothstep(12.0, 38.0, al), smoothstep(95.0, 45.0, di))
+				for ca: Array in tr["casas"]:
+					var dc := Vector2(a - float(ca[0]), l - float(ca[1])).length()
+					if dc < 40.0:
+						loma = lerpf(loma, 3.0 * smoothstep(12.0, 40.0, al), smoothstep(40.0, 18.0, dc))
+				loma -= 0.7 * smoothstep(10.2, 12.5, al) * (1.0 - smoothstep(13.0, 19.0, al))      # cuneta
+			b_verde = 1.0
+			b_roca = 0.0
+			b_blanda = 0.0 if al < 9.7 else 0.1
+			# la carretera ya está llana cuando empieza el asfalto (las dunas de los lados se funden más despacio)
+			var wc := smoothstep(0.0, 55.0, a - float(tr["a0"])) * (1.0 - smoothstep(-55.0, 0.0, a - float(tr["a1"])))
+			return lerpf(h, hr + loma, lerpf(maxf(wc, w), w, smoothstep(12.0, 46.0, al)))
 		PANTANO:
 			# llano encharcado: barro, charcos y matas (el agua es una lámina al nivel del agua)
 			var charco := n_monte.get_noise_2d(x * 1.8, z * 1.8) * 1.4 + n_borde.get_noise_2d(x * 4.0, z * 4.0) * 0.4
@@ -660,6 +697,35 @@ func altura(x: float, z: float, h: float) -> float:
 			b_rio = 0.0
 			return lerpf(h, hp, w)
 	return h
+
+
+## Altura de la carretera del valle: sube y baja con las lomas
+func rasante_valle(tr: Dictionary, a: float) -> float:
+	var d := a - float(tr["a0"])
+	return 2.0 + 6.5 * sin(d / 92.0 + float(tr["f1"])) + 2.2 * sin(d / 43.0 + float(tr["f2"]))
+
+
+## Medio ancho del pasillo entre quitamiedos: al entrar es un embudo que lleva a la carretera, al salir se abre. INF = no hay
+func medio_valle(tr: Dictionary, a: float) -> float:
+	var d0 := a - (float(tr["a0"]) + 12.0)
+	var d1 := float(tr["a1"]) - 25.0 - a
+	if d0 < 0.0 or d1 < 0.0:
+		return INF
+	return lerpf(62.0, RAIL_V, smoothstep(0.0, 1.0, minf(d0 / 215.0, d1 / 110.0)))
+
+
+## 0..1 cuánto bosque hay en ese punto del valle (llamar después de evaluar)
+func bosque(tr: Dictionary, x: float, z: float, a: float, l: float) -> float:
+	var al := absf(l)
+	if al < 22.0:
+		return 0.0
+	var n := n_monte2.get_noise_2d(x * 0.8 + 311.0, z * 0.8 - 97.0)
+	var k := smoothstep(-0.02, 0.16, n + clampf((al - 55.0) / 170.0, -0.25, 0.75))
+	var ig: Array = tr["iglesia"]
+	k *= smoothstep(50.0, 82.0, Vector2(a - float(ig[0]), l - float(ig[1])).length())
+	for ca: Array in tr["casas"]:
+		k *= smoothstep(20.0, 34.0, Vector2(a - float(ca[0]), l - float(ca[1])).length())
+	return k * smoothstep(medio_valle(tr, a) + 5.0, medio_valle(tr, a) + 16.0, al) if medio_valle(tr, a) < 1000.0 else 0.0
 
 
 ## Centro de la repisa de la cornisa (serpentea y vuelve a la ruta en los extremos)
@@ -890,6 +956,10 @@ var carril_preciso := false   # la IA va al carril exacto (puente, rampa)
 
 func carril_ia(av: float, carril: float, pw: float, vmax: float) -> float:
 	carril_preciso = false
+	# el valle se ve venir: todos a la carretera antes del embudo
+	var sig := tramo_en(av + 190.0)
+	if not sig.is_empty() and int(sig["tipo"]) == VALLE:
+		carril = clampf(carril, -5.8, 5.8)
 	var tr := tramo_en(av)
 	if tr.is_empty():
 		return carril
@@ -936,13 +1006,15 @@ func carril_ia(av: float, carril: float, pw: float, vmax: float) -> float:
 			return centro_cornisa(tr, av) - float(tr["lado"]) * 1.5 + clampf(carril, -2.0, 2.0)
 		FABRICAS:
 			return clampf(carril, -5.0, 5.0)
+		VALLE:
+			return clampf(carril, -5.8, 5.8)
 	return carril
 
 
 ## Sin banderas en la grieta
 func hueco(av: float, la: float) -> bool:
 	var tr := tramo_en(av)
-	if not tr.is_empty() and int(tr["tipo"]) in [CUEVA, CORNISA, FABRICAS, AERODROMO, GASOLINERA, OASIS, VIA_TREN]:
+	if not tr.is_empty() and int(tr["tipo"]) in [CUEVA, CORNISA, FABRICAS, AERODROMO, GASOLINERA, OASIS, VIA_TREN, VALLE]:
 		return true
 	if tr.is_empty() or int(tr["tipo"]) != ACANTILADO:
 		return false

@@ -947,6 +947,7 @@ func _physics_process(dt: float) -> void:
 	_q = _pt("paso+ruta", _q)
 	_choques()
 	_choques_remolques()
+	_rail_valle()
 	if _test_altos and int(tiempo * 2.0) != int((tiempo - dt) * 2.0):   # TODO-TESTEO
 		var na := 0
 		var mx := 0.0
@@ -958,6 +959,24 @@ func _physics_process(dt: float) -> void:
 			if al2 > mx:
 				mx = al2
 				qn = "%s vy=%.1f av=%s" % [ca.cfg["carroceria"], ca.vel.y, ca.aviso]
+		if OS.get_environment("PYC_ALTOS") == "2":
+			var nd := 0
+			var nf := 0
+			var sv := 0.0
+			var fuera_v := 0
+			for ca: CocheSim in ia:
+				if ca.valle_lado > 0:
+					nd += 1
+					sv += absf(ca.vf)
+					var tv2 := terreno.tramos.tramo_en(ca.avance)
+					if not tv2.is_empty() and absf(ca.lateral) > terreno.tramos.medio_valle(tv2, ca.avance) + 0.5:
+						fuera_v += 1
+				elif ca.valle_lado < 0:
+					nf += 1
+			printerr("VALLE t=%.1f dentro=%d v=%.1f fuera=%d colados=%d" % [tiempo, nd, sv / maxf(1.0, nd), nf, fuera_v])
+			for ca: CocheSim in ia:
+				if ca.base.y.y < 0.4:
+					printerr("TUMBADO t=%.1f #%d %s y.y=%.2f volc=%.1f suelo=%s alto=%.1f v=%.1f av=%.0f l=%.0f" % [tiempo, ca.id, ca.cfg["carroceria"], ca.base.y.y, ca.volcado_t, ca.en_suelo, ca.pos.y - terreno.altura(ca.pos.x, ca.pos.z), ca.vel.length(), ca.avance, ca.lateral])
 		printerr("ALTOS t=%.1f n=%d max=%.1f %s" % [tiempo, na, mx, qn])
 	if _estela_luz != null:
 		for cr: Array in _estela_luz.cruces(_rejilla, CELDA):
@@ -1241,6 +1260,80 @@ func _choques() -> void:
 						if rel < -8.0:
 							_encontronazo(c, o, n, -rel, mo / mc, kc > 0.0)
 							_encontronazo(o, c, -n, -rel, mc / mo, ko > 0.0)
+
+
+## Quitamiedos del valle: no se atraviesan ni a empujones, ni saltando, ni a 500 km/h
+func _rail_valle() -> void:
+	_t_chispa -= get_physics_process_delta_time()
+	var tm := terreno.tramos
+	for tr: Dictionary in tm.lista:
+		if int(tr["tipo"]) != Tramos.VALLE:
+			continue
+		var a0 := float(tr["a0"])
+		var a1 := float(tr["a1"])
+		for c: CocheSim in coches:
+			if c.remoto or c.avance < a0 or c.avance > a1:
+				if c.valle_lado != 0 and (c.avance < a0 - 5.0 or c.avance > a1 + 5.0) and c.valle_a0 == a0:
+					c.valle_lado = 0
+				continue
+			var p := terreno.ruta.proyectar(c.pos.x, c.pos.z, c.ruta_idx)
+			var m := tm.medio_valle(tr, p.x)
+			if m > 1000.0:
+				c.valle_lado = 0
+				continue
+			var al := absf(p.y)
+			if c.valle_lado == 0:
+				c.valle_lado = 1 if al < m else -1
+				c.valle_a0 = a0
+			var grueso := c.radio_c * 0.9 + 0.12
+			# un coche cruzado ocupa más
+			var dirv := terreno.ruta.direccion(p.x)
+			grueso += c.semi * absf(c.base.z.x * dirv.y - c.base.z.z * dirv.x)
+			var sale := al - (m - grueso) if c.valle_lado > 0 else (m + grueso) - al
+			if sale <= 0.0:
+				continue
+			var izq := Vector2(dirv.y, -dirv.x)
+			var lado := signf(p.y)
+			if c.valle_lado < 0:
+				# se quedó por fuera: puede volver a la carretera saltando por encima (salir, nunca)
+				c.valle_lado = 1
+				c.pos.x -= izq.x * lado * (sale + grueso * 2.0)
+				c.pos.z -= izq.y * lado * (sale + grueso * 2.0)
+				c.vel.x -= izq.x * lado * 3.0
+				c.vel.z -= izq.y * lado * 3.0
+				c.vel.y = 5.0
+				c.pos.y += 1.2
+				c.en_suelo = false
+				continue
+			# la normal del rail tuerce con el embudo
+			var pend := (tm.medio_valle(tr, p.x + 1.0) - m) if tm.medio_valle(tr, p.x + 1.0) < 1000.0 else 0.0
+			var n := (-izq * lado + dirv * pend).normalized() * float(c.valle_lado)
+			c.pos.x += -izq.x * lado * sale * c.valle_lado
+			c.pos.z += -izq.y * lado * sale * c.valle_lado
+			var vn := c.vel.x * n.x + c.vel.z * n.y
+			if vn < 0.0:
+				var fuerte := -vn
+				var rebote := 1.12 if c.es_jugador else 1.05
+				c.vel.x -= n.x * vn * rebote
+				c.vel.z -= n.y * vn * rebote
+				# rozar la chapa frena un poco y echa chispas
+				var roza := 1.0 - minf(0.1, fuerte * 0.006)
+				c.vel.x *= roza
+				c.vel.z *= roza
+				# y endereza el coche a lo largo del rail
+				var a_favor := dirv if c.vel.x * dirv.x + c.vel.z * dirv.y >= 0.0 else -dirv
+				if fuerte > 1.0 and c.vf > 3.0:
+					c.yaw = lerp_angle(c.yaw, atan2(a_favor.x, a_favor.y), clampf(fuerte * 0.02, 0.02, 0.25))
+				if fuerte > 8.0:
+					c.danar((fuerte - 8.0) * 0.06, Vector3(-n.x, 0, -n.y), 0.3)
+					c.golpe = maxf(c.golpe, clampf(fuerte / 20.0, 0.25, 1.0))
+					c.golpe_dir = Vector3(-n.x, 0, -n.y)
+				if fuerte > 2.5 and _t_chispa <= 0.0 and _cerca_camara(c.pos, 45.0):
+					_t_chispa = 0.09
+					_echar_chispas(c.pos + Vector3(-n.x * c.radio_c, 0.7, -n.y * c.radio_c))
+
+
+var _t_chispa := 0.0
 
 
 ## Los remolques de los jugadores (y los de los rivales que se ven) también ocupan sitio: quien se los come rebota,
@@ -1776,12 +1869,20 @@ func _biomas_dinamicos(dt: float) -> void:
 func _luz_cueva(dt: float) -> void:
 	var dentro := 0.0
 	var calido := 0.0
+	var vv := 0.0
 	for c: CocheSim in jugadores_coches:
 		if c.remoto:
 			continue
 		var tm := terreno.tramos
 		tm.evaluar(c.pos.x, c.pos.z)
 		var desp := 0.0
+		if tm.b_tipo == Tramos.VALLE:
+			vv = tm.b_peso
+		else:
+			for tv: Dictionary in tm.lista:
+				# se empieza a notar 150 m antes: ya se ve verde al fondo
+				if int(tv["tipo"]) == Tramos.VALLE and c.avance > float(tv["a0"]) - 150.0 and c.avance < float(tv["a0"]):
+					vv = 0.35 * smoothstep(-150.0, 0.0, c.avance - float(tv["a0"]))
 		for tq2: Dictionary in tm.lista:
 			if int(tq2["tipo"]) == Tramos.OASIS and c.avance > float(tq2["P0"]) - 450.0 and c.avance < float(tq2["P1"]) + 200.0:
 				desp = 1.0
@@ -1798,6 +1899,7 @@ func _luz_cueva(dt: float) -> void:
 				dentro = 1.0
 		break
 	clima.interior = move_toward(clima.interior, dentro, dt * 1.5)
+	clima.valle = move_toward(clima.valle, vv, dt * 0.6)
 	if dentro > 0.5:
 		clima.calido = calido
 
@@ -1931,7 +2033,7 @@ func _process_real(dt: float) -> void:
 				_poner_silueta(c, tr, tc2, g["ms"])
 			if con_ruedas and ambiente != null and d_cam < 48.0 * 48.0:
 				ambiente.huella(c, tr, info["ruedas"], w, 2.2)
-			if c.en_suelo and d_cam < 75.0 * 75.0 and c.vf > 9.0:
+			if c.en_suelo and not c.asfalto and d_cam < 75.0 * 75.0 and c.vf > 9.0:
 				_quiere_polvo.append([d_cam - c.vf * 25.0, c, tr, float(info["largo"]) * 0.45])
 			if con_ruedas:
 				# en el aire las ruedas cuelgan; en el suelo pisan y es la carrocería la que se mueve
@@ -2113,7 +2215,7 @@ func _process_real(dt: float) -> void:
 			pn.emitting = c.nitro_t > 0.0
 		var polvo: GPUParticles3D = v["polvo"]
 		polvo.global_position = nodo.global_transform * Vector3(0, 0.2, -(c.semi + c.radio_c) * 0.8)
-		polvo.emitting = c.en_suelo and (absf(c.vf) > 2.0 or c.patina or (c.atascado() and c.gas > 0.1))
+		polvo.emitting = c.en_suelo and (not c.asfalto or c.derrape > 2.5 or c.patina) and (absf(c.vf) > 2.0 or c.patina or (c.atascado() and c.gas > 0.1))
 		polvo.amount_ratio = clampf(0.2 + 0.4 * c.en_arena + absf(c.vf) / 45.0 + (0.5 if c.patina else 0.0) + 0.5 * maxf(c.frenando, clampf(c.derrape / 5.0, 0.0, 1.0)), 0.2, 1.0)
 	_bidones_volando(dt)
 	_montar_rotos()

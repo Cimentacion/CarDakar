@@ -779,16 +779,16 @@ const PROB_ARMA := 0.025
 const MAPAS := [
 	{"id": "erg", "nombre": "Gran Erg", "erg": Color(0.76, 0.53, 0.3), "cara": Color(0.62, 0.41, 0.21), "ham": Color(0.66, 0.52, 0.38),
 		"fesh": Color(0.86, 0.74, 0.56), "chott": Color(0.8, 0.74, 0.64), "mancha1": Color(0.86, 0.42, 0.2), "mancha2": Color(0.93, 0.8, 0.52),
-		"roca": Color(1, 1, 1), "bruma": Color(0.85, 0.75, 0.62), "fondo": Color(0.78, 0.5, 0.26), "zonas": [1, 12, 2, 3, 13, 10, 4, 15, 5, 6, 17, 11, 8, 14, 9, 16]},
+		"roca": Color(1, 1, 1), "bruma": Color(0.85, 0.75, 0.62), "fondo": Color(0.78, 0.5, 0.26), "zonas": [18, 1, 12, 2, 3, 13, 10, 4, 15, 5, 6, 17, 11, 8, 14, 9, 16, 18]},
 	{"id": "salinas", "nombre": "Salinas Blancas", "erg": Color(0.74, 0.7, 0.63), "cara": Color(0.62, 0.57, 0.5), "ham": Color(0.68, 0.66, 0.62),
 		"fesh": Color(0.8, 0.78, 0.73), "chott": Color(0.82, 0.81, 0.78), "mancha1": Color(0.72, 0.6, 0.52), "mancha2": Color(0.84, 0.83, 0.8),
-		"roca": Color(1.05, 0.95, 0.95), "bruma": Color(0.9, 0.9, 0.92), "fondo": Color(0.72, 0.62, 0.6), "zonas": [2, 12, 3, 11, 14, 5, 16, 6, 13, 8, 10, 9]},
+		"roca": Color(1.05, 0.95, 0.95), "bruma": Color(0.9, 0.9, 0.92), "fondo": Color(0.72, 0.62, 0.6), "zonas": [18, 2, 12, 3, 11, 14, 5, 16, 6, 13, 8, 10, 9, 18]},
 	{"id": "canon_rojo", "nombre": "Cañón Rojo", "erg": Color(0.72, 0.36, 0.2), "cara": Color(0.58, 0.26, 0.13), "ham": Color(0.62, 0.38, 0.25),
 		"fesh": Color(0.8, 0.5, 0.32), "chott": Color(0.74, 0.5, 0.4), "mancha1": Color(0.7, 0.24, 0.12), "mancha2": Color(0.86, 0.56, 0.34),
-		"roca": Color(1.1, 0.8, 0.7), "bruma": Color(0.88, 0.62, 0.48), "fondo": Color(0.62, 0.28, 0.15), "zonas": [4, 10, 17, 3, 13, 6, 2, 15, 11, 8, 14, 5]},
+		"roca": Color(1.1, 0.8, 0.7), "bruma": Color(0.88, 0.62, 0.48), "fondo": Color(0.62, 0.28, 0.15), "zonas": [18, 4, 10, 17, 3, 13, 6, 2, 15, 11, 8, 14, 5, 18]},
 	{"id": "negro", "nombre": "Desierto Negro", "erg": Color(0.3, 0.28, 0.27), "cara": Color(0.2, 0.19, 0.19), "ham": Color(0.36, 0.33, 0.31),
 		"fesh": Color(0.42, 0.4, 0.38), "chott": Color(0.55, 0.52, 0.48), "mancha1": Color(0.4, 0.22, 0.16), "mancha2": Color(0.5, 0.48, 0.45),
-		"roca": Color(0.55, 0.52, 0.52), "bruma": Color(0.62, 0.6, 0.6), "fondo": Color(0.25, 0.23, 0.23), "zonas": [1, 11, 16, 3, 5, 12, 10, 6, 14, 9, 17, 2, 8, 15]},
+		"roca": Color(0.55, 0.52, 0.52), "bruma": Color(0.62, 0.6, 0.6), "fondo": Color(0.25, 0.23, 0.23), "zonas": [18, 1, 11, 16, 3, 5, 12, 10, 6, 14, 9, 17, 2, 8, 15, 18]},
 ]
 
 

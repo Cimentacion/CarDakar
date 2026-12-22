@@ -227,12 +227,20 @@ func _plantar(e: Dictionary, x: int, z: int) -> void:
 			if absf(terreno.ruta.proyectar(px, pz).y) < 4.6 or absf(terreno.altura(px + 1.0, pz) - y) > 0.8:
 				hierba = false
 				piedras = false
+	var col := Color.WHITE
+	if terreno.tramos.b_tipo == Tramos.VALLE and terreno.tramos.b_peso > 0.35:
+		# prado: hierba verde y espesa fuera de la carretera
+		var la := absf(terreno.ruta.proyectar(px, pz).y)
+		hierba = la > 10.6 and c < 0.96
+		piedras = false
+		y = m.x
+		col = Color(0.42, 0.86, 0.4).lerp(Color(0.7, 0.98, 0.5), d)
 	var t := (0.5 + 0.6 * d)
 	var ba := Basis(Vector3.UP, c * 40.0)
 	(e["mm"] as MultiMesh).set_instance_transform(k, Transform3D(ba.scaled(Vector3(t, t, t)), Vector3(px, y - 0.03, pz)) if hierba else nada)
 	(e["mm2"] as MultiMesh).set_instance_transform(k, Transform3D(ba.scaled(Vector3(t, t, t)), Vector3(px, y, pz)) if piedras else nada)
 	for q in ["mm", "mm2"]:
-		(e[q] as MultiMesh).set_instance_color(k, Color.WHITE)
+		(e[q] as MultiMesh).set_instance_color(k, col)
 		(e[q] as MultiMesh).set_instance_custom_data(k, Color(a, b, 0, 0))
 
 
@@ -301,6 +309,11 @@ func huella(c: CocheSim, tr: Transform3D, ruedas: Array, ancho: float, tramo := 
 		_rastro[c.id] = e
 	# frenando a fondo, derrapando o patinando se marca mucho más
 	var fuerza := 0.26 + 0.26 * c.en_arena + 0.4 * maxf(c.frenando, clampf(c.derrape / 5.0, 0.0, 1.0)) + (0.3 if c.patina else 0.0)
+	if c.asfalto:
+		fuerza = 0.75 * maxf(c.frenando, clampf(c.derrape / 5.0, 0.0, 1.0)) + (0.5 if c.patina else 0.0)
+		if fuerza < 0.12:
+			_rastro.erase(c.id)
+			return
 	var zt := 1e9
 	for p: Vector3 in ruedas:
 		zt = minf(zt, p.z)
@@ -389,7 +402,7 @@ func _mover_rodadoras(dt: float, focos: Array, coches: Array) -> void:
 			var q := Vector2(f.x, f.z) - wn * _rng.randf_range(35.0, 75.0) + lat
 			p = Vector3(q.x, terreno.altura(q.x, q.y) + 0.5, q.y)
 			e["v"] = Vector3(wn.x, 0, wn.y) * 3.0
-			e["viva"] = p.y > Tramos.NIVEL_AGUA + 0.8 and not terreno.tramos.b_tipo in [Tramos.CUEVA, Tramos.OASIS]
+			e["viva"] = p.y > Tramos.NIVEL_AGUA + 0.8 and not terreno.tramos.b_tipo in [Tramos.CUEVA, Tramos.OASIS, Tramos.VALLE]
 			if not e["viva"]:
 				continue
 		var v: Vector3 = e["v"]

@@ -168,6 +168,9 @@ var sale_t := 0.0             # los rivales no arrancan todos a la vez
 var semi := 1.2
 var rem = null                # Remolque.gd si lleva algo enganchado
 var calambre_t := 0.0         # acaba de cruzar una estela de luz (mientras dure no le da otra)
+var valle_lado := 0          # quitamiedos del valle: 1 = va por dentro, -1 = por fuera, 0 = no está allí
+var valle_a0 := 0.0
+var asfalto := false         # rueda por carretera (ni polvo ni surcos)
 var alto_total := 1.6         # del suelo a lo más alto (para la cámara)
 var para_usos := 0            # paracaídas sin abrir
 var para_t := -1.0            # segundos desde que se abrió (-1 = plegado)
@@ -797,6 +800,7 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 		mu_suelo = maxf(mu_suelo, 0.95 * mult_agarre)
 		barro *= 0.15
 	en_arena = s
+	asfalto = _suelo_tipo == Tramos.VALLE and _suelo_peso > 0.5 and m4.w < 0.2
 	_ruedas(dt, m4.w)
 	# bordes (puente, grieta, pared): no cuentan como pendiente bajo las ruedas
 	var h_del := h + clampf(t.altura(pos.x + fwd.x, pos.z + fwd.z) - h, -1.5, 1.5)
@@ -1168,6 +1172,15 @@ func _paso_aire(dt: float, t: Terreno, viento: Vector2) -> void:
 		base = base.orthonormalized()
 	if es_jugador and not volando:
 		_equilibrio_aire(dt)
+	elif not es_jugador and levantado <= 0.0:
+		# los rivales también caen como una flecha: antes acababan volando de pie, con el morro al cielo
+		var z := Vector3(vel.x, clampf(vel.y, -14.0, 14.0) * 0.7, vel.z)
+		if z.length_squared() > 9.0:
+			z = z.normalized()
+			var x := Vector3.UP.cross(z).normalized()
+			if base.z.dot(z) > -0.7:
+				base = base.orthonormalized().slerp(Basis(x, z.cross(x), z), minf(1.0, dt * 1.8))
+				giro_aire *= exp(-2.5 * dt)
 	giro_aire *= exp(-(0.7 if es_jugador else 0.25) * dt)
 	# cometa: en el aire se puede girar el coche
 	var ag := float(st.get("aire_giro", 0.0))
