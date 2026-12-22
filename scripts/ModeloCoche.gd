@@ -44,6 +44,8 @@ uniform float patron = 0.0;
 uniform float suciedad = 0.35;
 uniform float noche = 0.0;
 uniform vec3 paleta[16];
+uniform vec3 medidas = vec3(-1.0);      // medio ancho, alto y medio largo (0 o menos: no se comprueba)
+uniform float muy_cerca = 0.0;      // ruedas: a menos de estos metros de la cámara tampoco se dibujan
 varying vec3 lp;
 varying vec3 p1;
 varying vec3 p2;
@@ -67,6 +69,14 @@ void vertex() {
 		p2 = c2;
 		pat = patron;
 	}
+	// si la cámara está metida dentro de este coche, no se dibuja (si no, tapaba la pantalla entera).
+	// Las medidas de los rivales van en los decimales de los colores: ancho, alto y, en la alfa, medio largo.
+	vec3 dim = usar_custom ? vec3(fract(INSTANCE_CUSTOM.g) * 7.0, fract(INSTANCE_CUSTOM.r) * 16.0, INSTANCE_CUSTOM.a) : medidas;
+	if (dim.z > 0.0) {
+		vec3 cl = transpose(mat3(MODEL_MATRIX)) * (CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz);
+		if (abs(cl.x) < dim.x + 0.4 && abs(cl.z) < dim.z + 0.4 && cl.y > -1.0 && cl.y < dim.y + 0.4) { VERTEX = vec3(0.0); }
+	}
+	if (muy_cerca > 0.0 && distance(CAMERA_POSITION_WORLD, MODEL_MATRIX[3].xyz) < muy_cerca) { VERTEX = vec3(0.0); }
 }
 void fragment() {
 	vec4 tx = texture(atlas, UV);
@@ -157,6 +167,7 @@ static func material_ia() -> ShaderMaterial:
 static func material_rueda() -> ShaderMaterial:
 	if _mat_rueda == null:
 		_mat_rueda = _material(0.0)
+		_mat_rueda.set_shader_parameter("muy_cerca", 1.9)
 	return _mat_rueda
 
 
@@ -1429,6 +1440,7 @@ static func construir(cfg: Dictionary, col_jugador := Color(-1, 0, 0)) -> Node3D
 	if col_jugador.r >= 0.0:
 		c1 = col_jugador
 	mi.material_override = material_pintura(c1, Color.html(str(cfg.get("c2", "e8e2d0"))), int(cfg.get("patron", 0)))
+	(mi.material_override as ShaderMaterial).set_shader_parameter("medidas", Vector3(float(info["ancho"]) * 0.5, float(info["techo"]), float(info["largo"]) * 0.5))
 	mi.name = "Cuerpo"
 	raiz.add_child(mi)
 	var r: float = info["radio"]

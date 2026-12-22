@@ -255,7 +255,8 @@ func _crear_multimesh() -> void:
 			var c: CocheSim = g["coches"][i]
 			var i1 := maxi(0, Datos.PALETA.find(str(c.cfg["c1"])))
 			var i2 := maxi(0, Datos.PALETA.find(str(c.cfg["c2"])))
-			mm.set_instance_custom_data(i, Color(i1, i2, int(c.cfg["patron"]), 0))
+			mm.set_instance_custom_data(i, Color(i1 + clampf(float(g["info"]["techo"]) / 16.0, 0.0, 0.45), i2 + clampf(float(g["info"]["ancho"]) * 0.5 / 7.0, 0.0, 0.45),
+				int(c.cfg["patron"]), float(g["info"]["largo"]) * 0.5))
 			mm.set_instance_color(i, Color.WHITE)
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
