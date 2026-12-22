@@ -913,6 +913,8 @@ func _pt(k: String, t0: int) -> int:
 
 func _physics_process(dt: float) -> void:
 	var _q := Time.get_ticks_usec()
+	if OS.get_environment("PYC_LITROS") != "" and tiempo > 3.0 and tiempo < 3.1 and not jugadores_coches.is_empty():   # TODO-TESTEO
+		(jugadores_coches[0] as CocheSim).combustible = float(OS.get_environment("PYC_LITROS"))
 	if _test_usa.size() > 0 and estado == "corriendo" and not jugadores_coches.is_empty() and int(tiempo * 2.0) != int((tiempo - dt) * 2.0):   # TODO-TESTEO
 		var ct: CocheSim = jugadores_coches[0]
 		printerr("CACH t=%.1f v=%.1f y=%.1f suelo=%s presion=%.2f bate=%.2f temp=%.2f cach_t=%.1f surf=%.1f alarma=%s comb=%.2f tapado=%s kg=%d hp=%d aviso=%s" % [tiempo, ct.vf, ct.pos.y - terreno.altura(ct.pos.x, ct.pos.z), ct.en_suelo,
