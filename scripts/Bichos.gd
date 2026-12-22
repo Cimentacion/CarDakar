@@ -10,11 +10,12 @@ const ACERO := Color(0.6, 0.61, 0.64)
 const AZUL_LUZ := Color(0.35, 0.8, 1.0, 0.75)
 const AMBAR := Color(1.0, 0.66, 0.15, 0.75)
 const TIPOS := ["transformer", "cernicalo", "trasatlantico", "tren_bruja", "tanque_tortuga", "tanque_tetera", "cazatormentas", "record_plata",
-	"cronomovil", "salchicha", "cazacarros", "obus", "torreon", "jacuzzi", "carro_caballos", "testudo"]
+	"cronomovil", "salchicha", "cazacarros", "obus", "torreon", "jacuzzi", "carro_caballos", "testudo", "bombarda"]
 const CON_PARTES := ["transformer", "cernicalo", "trasatlantico", "tren_bruja", "tanque_tortuga", "tanque_tetera", "cazatormentas",
-	"cronomovil", "salchicha", "cazacarros", "obus", "torreon", "jacuzzi", "carro_caballos", "testudo"]
+	"cronomovil", "salchicha", "cazacarros", "obus", "torreon", "jacuzzi", "carro_caballos", "testudo", "bombarda"]
 const Carruaje := preload("res://scripts/Carruaje.gd")
 const Legion := preload("res://scripts/Legion.gd")
+const Bombarda := preload("res://scripts/Bombarda.gd")
 
 # --- robot que camina
 const CADERA := Vector3(0.95, 5.3, 0.0)
@@ -123,6 +124,8 @@ static func cuerpo(s: RefCounted, tipo: String, info: Dictionary, vivo: bool) ->
 			_torreon(s, info)
 		"jacuzzi":
 			_jacuzzi(s, info)
+		"bombarda":
+			Bombarda.cuerpo(s, info)
 		"carro_caballos":
 			Carruaje.cuerpo(s, info)
 		"testudo":
@@ -188,6 +191,8 @@ static func partes(tipo: String, simple := false) -> Array:
 			Carruaje.partes(pon, r)
 		"testudo":
 			Legion.partes(pon, r)
+		"bombarda":
+			Bombarda.partes(pon)
 		"torreon":
 			pon.call("torre", Transform3D(Basis(), Vector3(0, TORRE_Y, 0.1)), _torre)
 			pon.call("canon", Transform3D(Basis(), Vector3(0, TORRE_Y + 0.82, 1.35)), _canon_torre)

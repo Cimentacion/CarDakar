@@ -1100,6 +1100,22 @@ static func pieza(s: RefCounted, id: String) -> bool:
 				var a := k * TAU / 9.0
 				var r0 := 0.09 if k % 2 == 0 else 0.07
 				M.t(s, pl[24] + V(cos(a), sin(a)) * 0.05, pl[24] + V(cos(a), sin(a)) * (0.27 if k % 2 == 0 else 0.17), r0 * 0.45, 0.0, Color(1.0, 0.85, 0.2, 0.75), 6, M.LISA)
+		"bombardas":
+			# una bombarda redonda sobre sus maderos y tres bolas de piedra
+			var bro := Color(0.80, 0.54, 0.24)
+			var d := Vector3(0.80, 0.30, 0.52).normalized()
+			var o := V(-0.42, -0.02, -0.2)
+			M.t(s, o - d * 0.1, o + d * 0.62, 0.30, 0.25, bro * 0.8, 18, M.METAL)
+			M.bola(s, o - d * 0.12, Vector3(0.29, 0.29, 0.29), bro * 0.8, 12, M.METAL)
+			for k in 3:
+				M.t(s, o + d * (0.12 + k * 0.17), o + d * (0.18 + k * 0.17), 0.32, 0.32, bro, 18, M.METAL)
+			M.t(s, o + d * 0.62, o + d * 0.72, 0.27, 0.38, bro, 20, M.METAL)
+			M.t(s, o + d * 0.72, o + d * 0.90, 0.38, 0.38, bro, 20, M.METAL)
+			M.t(s, o + d * 0.90, o + d * 0.905, 0.27, 0.27, Color(0.05, 0.05, 0.05), 18, M.CARTON, M.CARTON)
+			for z in [-0.42, 0.10]:
+				M.b(s, V(-0.2, -0.42, z), Vector3(1.0, 0.18, 0.18), Color(1, 0.97, 0.92), 0, 0, 0, false, M.MADERA)
+			for q in [[0.30, -0.36, 0.52], [0.66, -0.36, 0.40], [0.48, -0.10, 0.46]]:
+				M.bola(s, V(q[0], q[1], q[2]), Vector3(0.17, 0.17, 0.17), Color(0.62, 0.60, 0.57), 12, M.PLASTICO)
 		"pilum":
 			for q in [[-0.16, 0.1, 0.0], [0.0, 0.0, 0.1], [0.16, -0.1, 0.2]]:
 				var o := V(q[0], q[1], q[2])

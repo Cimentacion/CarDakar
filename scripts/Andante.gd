@@ -584,6 +584,19 @@ func _detalles(v: float, gas: float, c: CocheSim, dt: float) -> void:
 			_k = maxf(0.0, _k - dt * 0.9)
 			var m := smoothstep(0.0, 0.35, _k)
 			_pon("morro", Basis(Vector3.UP, (-c.giro if c != null else sin(_t * 0.8)) * 0.35 * (1.0 - m)) * Basis(Vector3.RIGHT, 0.05 * sin(_t * 2.1 + va * 0.3)), Vector3(0, 0.03 * sin(_t * 2.6), -0.85 * m))
+		"bombarda":
+			# los doce tubos se meten de golpe con cada andanada; la bandera ondea con el viento de la marcha
+			if c != null:
+				if c.municion < int(_giro):
+					_k = 1.0
+				_giro = float(c.municion)
+			elif fmod(_t, 5.0) < dt:
+				_k = 1.0
+			_k = maxf(0.0, _k - dt * 1.1)
+			var en := 1.0 - 0.17 * _k * _k
+			_pon("tubos", Basis.from_scale(Vector3(en, 1.0, en)))
+			var vv := clampf(absf(v) / 25.0, 0.15, 1.0)
+			_pon("bandera", Basis(Vector3.UP, 0.16 * sin(_t * (3.0 + 5.0 * vv)) + 0.07 * sin(_t * 11.0) * vv) * Basis(Vector3(0, 0, 1), 0.05 * sin(_t * 7.0)))
 		"cazacarros", "obus", "torreon":
 			# el tubo retrocede de golpe con cada disparo y vuelve despacio
 			if c != null:

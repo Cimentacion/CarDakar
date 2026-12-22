@@ -450,6 +450,8 @@ static func malla_rueda_tipo(tipo: String, lados := 16) -> ArrayMesh:
 		"radios":
 			# alta y estrecha: ocupa dos tercios del ancho de una normal
 			Clasico.rueda(s, Vector3.ZERO, ejx, 1.0, 0.68, 20 if lados >= 14 else 12)
+		"tablones":
+			Bichos.Bombarda.rueda(s)
 		"calesa":
 			Bichos.Carruaje.rueda(s)
 		"carruaje":
@@ -704,7 +706,7 @@ static func _motor_visto(s: RefCounted, zc: float, y: float, cfg: Dictionary) ->
 
 ## Cuánto sube la carrocería por nivel de suspensión (los que no tienen, no suben)
 const SIN_SUSP := ["cosechadora", "camion_minero", "tanque_ligero", "tanque_medio", "tanque_pesado", "moto_engranaje", "avispon", "transformer",
-	"cernicalo", "trasatlantico", "tanque_tortuga", "tanque_tetera", "record_plata", "cazacarros", "obus", "torreon", "carro_caballos", "testudo"]
+	"cernicalo", "trasatlantico", "tanque_tortuga", "tanque_tetera", "record_plata", "cazacarros", "obus", "torreon", "carro_caballos", "testudo", "bombarda"]
 ## Tamaño de la rueda según el neumático
 const TAM_RUEDA := {"balonas": 1.18, "macizas": 0.9, "avion": 1.1, "carretilla": 0.55, "carruaje": 1.7, "oruga": 1.05, "oruga_gigante": 1.6, "tren": 1.1, "tractor": 1.5}
 const DE_CAMION := ["camion", "cisterna", "autobus", "camion_minero"]

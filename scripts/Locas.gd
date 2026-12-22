@@ -5,7 +5,8 @@ const M := preload("res://scripts/Malla.gd")
 const Hitos := preload("res://scripts/Hitos.gd")
 const Andante := preload("res://scripts/Andante.gd")
 
-const TIPOS := ["vaca", "gallina", "tarta", "guante", "yunque", "encoge", "agujero", "disco", "rayo", "te", "col", "escobazo", "pilum"]
+const TIPOS := ["vaca", "gallina", "tarta", "guante", "yunque", "encoge", "agujero", "disco", "rayo", "te", "col", "escobazo", "pilum", "bolaza"]
+const Bombarda := preload("res://scripts/Bombarda.gd")
 const ARMAS := ["vacas", "gallinas", "tartas", "guante", "yunque", "encoge", "agujero", "disco", "rayo"]
 const NEGRO := Color(0.07, 0.07, 0.08)
 const ROJO := Color(0.88, 0.13, 0.1)
@@ -305,6 +306,8 @@ static func visual(tipo: String) -> Node3D:
 				M.b(s, Vector3(0, 0, 0.35), Vector3(0.08, 0.08, 0.1), Color(0.55, 0.36, 0.2), 0, 0, 0, false, M.MADERA)
 				M.t(s, Vector3(0, 0, 0.38), Vector3(0, 0, 0.95), 0.016, 0.012, Color(0.75, 0.77, 0.8), 6, M.METAL)
 				M.t(s, Vector3(0, 0, 0.93), Vector3(0, 0, 1.08), 0.035, 0.002, Color(0.85, 0.87, 0.9), 6, M.METAL)))
+		"bolaza":
+			n.add_child(_nodo("bolaza", func(s): Bombarda.bola(s, 0.72)))
 		"col":
 			n.add_child(_nodo("col", func(s): col(s, Vector3.ZERO, 0.5)))
 		"te":

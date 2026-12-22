@@ -135,6 +135,14 @@ func _intentar_loca(c: CocheSim, fwd: Vector3) -> Dictionary:
 			espera = 0.5
 			d = {"tipo": "col", "pos": c.pos + fwd * (morro + 1.4) + Vector3(0, 1.5, 0), "vel": fwd * (v0 + 52.0) + Vector3(0, 2.5, 0)}
 			c._son(130.0, 0.09, 0.0)
+		"bombardas":
+			# los doce cañones a la vez: el retroceso se anula solo, pero tiembla todo
+			espera = 2.6
+			d = {"tipo": "andanada", "pos": c.pos, "vel": Vector3(c.vel.x, 0, c.vel.z), "yaw": c.yaw}
+			c.golpe = maxf(c.golpe, 0.8)
+			c.golpe_dir = Vector3.ZERO
+			for k in 6:
+				c._son(58.0 + 9.0 * (k % 3), 0.22, k * 0.035)
 		"pilum":
 			# una lanza detrás de otra, cada una desde un soldado; si hay alguien delante, va hacia él
 			espera = 0.2
@@ -399,6 +407,17 @@ func _objetivo(c: CocheSim, alcance := 75.0) -> CocheSim:
 
 ## Crea el objeto (proyectil, mina o bomba). Si hay autoridad avisa a los demás.
 func crear(d: Dictionary) -> void:
+	if d["tipo"] == "andanada":
+		# una bola de piedra por cañón, a la redonda
+		if not autoridad:
+			return
+		var giro := Basis(Vector3.UP, float(d["yaw"]))
+		for k in Locas.Bombarda.CANONES:
+			var a: float = Locas.Bombarda.angulo(k)
+			var f: Vector3 = giro * Locas.Bombarda._fuera(a)
+			crear({"tipo": "bolaza", "pos": (d["pos"] as Vector3) + giro * Vector3(sin(a) * Locas.Bombarda.RX, Locas.Bombarda.Y_CAN, cos(a) * Locas.Bombarda.RZ) + f * 1.2,
+				"vel": (d["vel"] as Vector3) * 0.9 + f * randf_range(23.0, 29.0) + Vector3(0, randf_range(2.6, 4.4), 0), "dueno": d["dueno"], "prenda": k})
+		return
 	if d["tipo"] == "gallinas":
 		# tres gallinas, cada una a por uno distinto de los de delante
 		if not autoridad:
@@ -421,7 +440,7 @@ func crear(d: Dictionary) -> void:
 		_oid += 1
 		oid = _oid * 8 + (1 if autoridad else 0)
 		d["oid"] = oid
-	if d["tipo"] in ["para", "escobazo", "cohete_rem", "rebobina"]:
+	if d["tipo"] in ["para", "escobazo", "cohete_rem", "trigo", "rebobina"]:
 		# no es un objeto: es algo que hace un coche (abrir o soltar el paracaídas, encender el cohete, viajar en el tiempo…)
 		var cp := _coche(int(d["dueno"]))
 		if cp != null:
@@ -439,6 +458,9 @@ func crear(d: Dictionary) -> void:
 				"cohete_rem":
 					if cp.remoto:
 						cp.cohete_on = bool(d.get("on", false))
+				"trigo":
+					if cp.remoto:
+						cp.trigo_t = 7.0
 				"rebobina":
 					if cp.remoto:
 						cp.rebobina_t = 1.5
@@ -455,7 +477,7 @@ func crear(d: Dictionary) -> void:
 		"obj": int(d.get("obj", -1)), "prenda": int(d.get("prenda", 0)), "objs": d.get("objs", []), "n": 0, "fase": 0}
 	if d["tipo"] in ["encoge", "rayo"]:
 		_al_instante(d)
-	if d["tipo"] in ["proyectil", "obus"]:
+	if d["tipo"] in ["proyectil", "obus"] or (d["tipo"] == "bolaza" and int(d.get("prenda", 0)) % (2 if not Datos.graficos_bajos else 4) == 0):
 		_fogonazo(d["pos"], (d["vel"] as Vector3).normalized())
 	if d["tipo"] == "ding" and autoridad:
 		for c: CocheSim in carrera.coches:
@@ -919,6 +941,40 @@ func _paso_loca(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 					_quitar(oid)
 					return
 			elif ti > 3.4:
+				quita_visual(oid)
+				return
+		"bolaza":
+			# vuela, bota y sigue rodando hasta que se para
+			v.y -= 14.0 * dt
+			p += v * dt
+			var sb := t.altura(p.x, p.z) + 0.72
+			if p.y < sb:
+				p.y = sb
+				if v.y < -2.5:
+					v.y = -v.y * 0.42
+					v.x *= 0.88
+					v.z *= 0.88
+				else:
+					v.y = 0.0
+				var roz := exp(-0.55 * dt)
+				v.x *= roz
+				v.z *= roz
+			var vh := Vector2(v.x, v.z).length()
+			if vh > 0.3:
+				nodo.rotate(Vector3(v.z, 0, -v.x).normalized(), vh * dt / 0.72)
+			if autoridad:
+				var g := _coche_cerca(p, 2.5, due)
+				if g != null and vh > 5.0 and int(o["n"]) != g.id + 1:
+					_aplicar(g, "bolazo", Vector3(v.x, 0, v.z) * 0.34, due)
+					g_marca(o, g.id + 1)
+					o["fase"] = int(o["fase"]) + 1
+					v.x *= 0.62
+					v.z *= 0.62
+					v.y = maxf(v.y, 3.5)
+				if ti > 5.0 or vh < 1.2 or int(o["fase"]) > 3:
+					_quitar(oid)
+					return
+			elif ti > 5.4:
 				quita_visual(oid)
 				return
 		"col":

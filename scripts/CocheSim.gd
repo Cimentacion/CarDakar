@@ -182,6 +182,11 @@ var elev := 0.0               # robots voladores: metros por encima del suelo
 var _yv := INF
 var _vyv := 0.0
 var cohete_on := false        # remolque cohete encendido
+var trigo_t := 0.0            # segundos que le quedan de soltar trigo
+var trigo_k := 0.0            # carga que lleva (1 = los 25000 kilos)
+var trigo_ev := false
+var trigo_resto := 0.0
+var _cach_luego := ""
 var cohete_ev := false
 var rebobina_t := 0.0         # viajando hacia atrás en el tiempo (segundos que le quedan)
 var rebobina_ev := false
@@ -263,8 +268,17 @@ func configurar(c: Dictionary) -> void:
 	talla = Vector3.ONE
 	calambre_t = 0.0
 	cacharro = str(st.get("cacharro", ""))
+	trigo_t = 0.0
+	trigo_ev = false
+	trigo_k = 0.0
+	trigo_resto = 0.0
+	if Datos.remolques(cfg).has("remolque_trigo"):
+		# mientras lleve el trigo, el botón es para soltarlo; luego vuelve a ser lo que fuera
+		_cach_luego = cacharro
+		cacharro = "remolque_trigo"
+		trigo_k = 1.0
 	trago_t = 0.0
-	cach_usos = 6 if cacharro == "trago" else int((Datos.nivel_def(cacharro).get("cacharro", {}) as Dictionary).get("usos", -1)) if cacharro != "" else 0
+	cach_usos = _usos_de(cacharro)
 	cach_cd = 0.0
 	cach_t = 0.0
 	usa_cacharro = false
@@ -285,7 +299,7 @@ func sitio_camara() -> float:
 	var e := maxf(0.0, semi + radio_c - 2.4) * 0.9 + maxf(0.0, alto_total - 2.6) * 0.75
 	if rem != null:
 		for m in rem.todos():
-			e += {"remolque_10000": 8.5, "remolque_50000": 11.5, "remolque_cohete": 6.0}.get(m.id, 2.6)
+			e += {"remolque_10000": 8.5, "remolque_50000": 11.5, "remolque_trigo": 9.5, "remolque_cohete": 6.0}.get(m.id, 2.6)
 	if cola_larga > 0.0:
 		e += cola_larga * 0.75
 	return minf(e, 14.0 if rem == null or rem.detras == null else 19.0)
@@ -388,6 +402,18 @@ func _cacharro(dt: float) -> void:
 		return
 	var de_pie := volcado_t <= 0.0
 	match cacharro:
+		"remolque_trigo":
+			if usa and de_pie:
+				trigo_t = 7.0
+				trigo_ev = true
+				avisar("¡¡AHÍ VA LA COSECHA!!", 1.4)
+				golpe = maxf(golpe, 0.35)
+				for k in 5:
+					_son(95.0 + 18.0 * k, 0.14, k * 0.09)
+				cacharro = _cach_luego
+				cach_usos = _usos_de(cacharro)
+				cach_cd = 0.6
+			return
 		"trago":
 			_derrame(dt)
 			if usa and de_pie and cach_cd <= 0.0:
@@ -699,6 +725,31 @@ func danar(fuerza: float, dir := Vector3.ZERO, deposito_k := 1.0) -> void:
 		_desmontar(fuerza, dir, i)
 
 
+func _usos_de(id: String) -> int:
+	if id == "":
+		return 0
+	if id == "remolque_trigo":
+		return 1
+	return 6 if id == "trago" else int((Datos.nivel_def(id).get("cacharro", {}) as Dictionary).get("usos", -1))
+
+
+## Con las ruedas metidas en el trigo (k = cuánto): se clava, patina y las gomas revientan
+func en_trigo(k: float, dt: float) -> void:
+	var f := exp(-(0.35 + 0.95 * k) * dt)
+	vel.x *= f
+	vel.z *= f
+	trompo = clampf(trompo + randf_range(-3.2, 3.2) * k * dt, -1.2, 1.2)
+	if bool(st.get("sin_ruedas", false)) or absf(vf) < 1.5:
+		return
+	for i in 4:
+		if ruedas_fuera[i]:
+			continue
+		ruedas_dano[i] = minf(1.0, float(ruedas_dano[i]) + dt * k * (0.75 + 0.35 * i))
+		if es_jugador and float(ruedas_dano[i]) >= 1.0 and ruedas_fuera.count(true) < 2 and randf() < dt * 1.3:
+			ruedas_fuera[i] = true
+			cola_rotas.append("rueda%d" % i)
+
+
 ## Un golpe afloja lo que tenga por ese lado; cuando no aguanta más, sale volando
 func _desmontar(fuerza: float, dir: Vector3, i: int) -> void:
 	if fuerza < 0.12 or Time.get_ticks_msec() - _rotura_ms < 700:
@@ -828,7 +879,7 @@ func litros_totales() -> float:
 func masa_kg() -> float:
 	var usados := int(cfg.get("repuestos", 0)) - repuestos
 	var tirado := 280.0 if cacharro == "piano" and cach_usos == 0 else 0.0
-	return float(st["masa_kg"]) - tirado - usados * float(st["peso_rueda"]) + Datos.peso_combustible(litros_totales(), float(st.get("kg_litro", 0.75)))
+	return float(st["masa_kg"]) + trigo_k * 10000.0 - tirado - usados * float(st["peso_rueda"]) + Datos.peso_combustible(litros_totales(), float(st.get("kg_litro", 0.75)))
 
 
 func potencia_w() -> float:
@@ -1857,6 +1908,9 @@ func recibir(efecto: String, extra := Vector3.ZERO) -> void:
 			confuso_t = maxf(confuso_t, 0.8)
 			if aviso_t <= 0.0:
 				avisar("¡QUEMA!", 0.6)
+		"bolazo":
+			lanzar(Vector3(0, 5.2, 0) + extra, Vector3(randf_range(-2.6, 2.6), randf_range(-2, 2), randf_range(-2.6, 2.6)), "¡BOLAZO DE PIEDRA!")
+			danar(1.3, -extra)
 		"col":
 			vel.x = vel.x * 0.7 + extra.x
 			vel.z = vel.z * 0.7 + extra.z

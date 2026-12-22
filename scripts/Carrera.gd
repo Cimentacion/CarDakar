@@ -389,6 +389,9 @@ func _avisos_de(c: CocheSim) -> Array:
 	if c.cohete_ev:
 		c.cohete_ev = false
 		l.append({"tipo": "cohete_rem", "on": c.cohete_on, "pos": c.pos, "vel": Vector3.ZERO, "dueno": c.id})
+	if c.trigo_ev:
+		c.trigo_ev = false
+		l.append({"tipo": "trigo", "pos": c.pos, "vel": Vector3.ZERO, "dueno": c.id})
 	if c.derrama_ev:
 		c.derrama_ev = false
 		l.append({"tipo": "charco", "pos": c.pos - c.adelante() * (c.semi + c.radio_c + 0.6), "vel": Vector3.ZERO, "dueno": c.id})
@@ -756,7 +759,79 @@ func _humo_de_barco() -> GPUParticles3D:
 
 
 ## Fuego, humo y luz del remolque cohete, colgados de su malla
+const Trigo := preload("res://scripts/Trigo.gd")
+var _trigo: Node3D
+
+## El volquete va por piezas: el bastidor, la caja que se levanta y el grano que baja
+func _pon_trigo(c: CocheSim, v: Dictionary, padre: MeshInstance3D) -> void:
+	padre.mesh = Remolque.malla_trigo(1)
+	var caja := MeshInstance3D.new()
+	caja.mesh = Remolque.malla_trigo(2)
+	caja.material_override = padre.material_override
+	caja.position = Vector3(0, Trigo.Y_CAJA, float(Remolque.Z_MALLA["remolque_trigo"]) + Trigo.Z_BISAGRA)
+	padre.add_child(caja)
+	var g := MeshInstance3D.new()
+	g.mesh = Trigo.lomo()
+	g.position = -Vector3(0, Trigo.Y_CAJA, Trigo.Z_BISAGRA)
+	caja.add_child(g)
+	for mi: MeshInstance3D in [caja, g]:
+		mi.layers = padre.layers
+	v["trigo"] = [caja, g, padre]
+
+
+## Trigo que va cayendo de los volquetes y lo que les pasa a los que lo pisan
+func _mover_trigo(dt: float) -> void:
+	for c: CocheSim in jugadores_coches:
+		if c.jugador >= visuales.size() or visuales[c.jugador] == null:
+			continue
+		var v: Dictionary = visuales[c.jugador]
+		if not v.has("trigo"):
+			continue
+		var suelta := c.trigo_t > 0.0
+		if suelta:
+			if _trigo == null:
+				_trigo = Trigo.new(terreno)
+				add_child(_trigo)
+			c.trigo_t = maxf(0.0, c.trigo_t - dt)
+			c.trigo_k = c.trigo_t / Trigo.DURA
+			var pa: Node3D = v["trigo"][2]
+			var boca := pa.global_transform * Vector3(0, 1.5, float(Remolque.Z_MALLA["remolque_trigo"]) + Trigo.Z_BISAGRA - 0.3)
+			var atras := -pa.global_basis.z
+			if absf(atras.y) > 0.6:
+				atras = -c.adelante()          # a la espalda de un robot
+			atras = Vector3(atras.x, 0, atras.z).normalized()
+			_trigo.vuelca(c, boca, atras, dt, _cerca_camara(boca, 160.0))
+			if c.trigo_t <= 0.0:
+				_trigo.para(c)
+		var caja: Node3D = v["trigo"][0]
+		var sube := 0.72 if suelta and c.trigo_t > 0.5 else 0.0
+		caja.rotation.x = move_toward(caja.rotation.x, -sube, dt * (0.9 if suelta else 0.5))
+		var g: Node3D = v["trigo"][1]
+		g.visible = c.trigo_k > 0.03
+		g.position.y = -Trigo.Y_CAJA - (1.0 - c.trigo_k) * 1.9
+	if _trigo == null:
+		return
+	if _test_usa.size() > 0 and int(tiempo) != int(tiempo - dt):   # TODO-TESTEO
+		var rotos := 0
+		var pisan := 0
+		for c: CocheSim in coches:
+			rotos += 1 if (c.ruedas_dano.max() as float) >= 1.0 else 0
+			pisan += 1 if float(_trigo.pisa(c.pos, c.id)) > 0.0 else 0
+		printerr("TRIGO t=%.0f montones=%d pisan=%d con_rueda_rota=%d kg=%d v=%.1f" % [tiempo, _trigo.n, pisan, rotos, int(jugadores_coches[0].masa_kg()), jugadores_coches[0].vf])
+	for c: CocheSim in coches:
+		if c.remoto or not c.en_suelo or c.volcado_t > 0.0:
+			continue
+		var k: float = _trigo.pisa(c.pos, c.id)
+		if k <= 0.0:
+			continue
+		c.en_trigo(k, dt)
+		if absf(c.vf) > 5.0 and randf() < dt * 9.0 and _cerca_camara(c.pos, 60.0):
+			_trigo.salpica(c.pos, c.vel)
+
+
 func _pon_cohete(c: CocheSim, v: Dictionary, padre: Node3D, id: String) -> void:
+	if id == "remolque_trigo":
+		_pon_trigo(c, v, padre as MeshInstance3D)
 	if id != "remolque_cohete":
 		return
 	var f := Andante.llama(0.5, 7.5)
@@ -1112,6 +1187,7 @@ func _physics_process(dt: float) -> void:
 	_q = _pt("paso+ruta", _q)
 	_choques()
 	_choques_remolques()
+	_mover_trigo(dt)
 	_rail_valle()
 	_muros_ciudad()
 	if _test_altos and int(tiempo * 2.0) != int((tiempo - dt) * 2.0):   # TODO-TESTEO

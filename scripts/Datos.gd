@@ -113,6 +113,9 @@ const CARROCERIAS := [
 	{"id": "carro_caballos", "nombre": "Coche de caballos con cochero", "precio": 19000, "peso": 1250, "cda": 1.05, "estab": 1.7, "arena": 0.5, "viento": 0.7, "raro": true,
 		"sin_eje": true, "animal": true, "cacharro": "latigo", "hp_min": 190.0, "agarre_x": 1.25, "top_x": 0.9, "umbral_k": 1.25,
 		"desc": "Un landó de Sevilla con su cochero y dos caballos. No gasta gasolina: gasta la VIDA de los caballos. Al galope se cansan, cada golpe les duele y, si llegan a cero, se tumban a descansar. Si levantas el pie se recuperan. Botón CACHARRO: latigazo y salen disparados."},
+	{"id": "bombarda", "nombre": "La Bombarda", "precio": 29000, "peso": 5200, "cda": 1.15, "estab": 3.4, "arena": 0.55, "viento": 0.3, "raro": true,
+		"sin_eje": true, "arma": "bombardas", "agarre_x": 1.35, "top_x": 0.78, "hp_x": 1.5, "umbral_k": 1.7,
+		"desc": "Un tanque medieval gigante de madera y hierro: doce cañones redondos en todas direcciones, tejado de tablones y torreta con vigía. Botón ARMA: disparan los doce a la vez y las bolas de piedra botan, ruedan y se llevan por delante a quien pillen."},
 	{"id": "testudo", "nombre": "Formación tortuga romana", "precio": 24000, "peso": 2100, "cda": 1.25, "estab": 3.2, "arena": 0.45, "viento": 0.4, "raro": true,
 		"orugas_propias": true, "sin_eje": true, "caparazon": true, "legion": true, "arma": "pilum", "agarre_x": 1.35, "top_x": 0.82, "hp_x": 1.3, "umbral_k": 1.7,
 		"desc": "Veinte legionarios andando a la vez bajo sus escudos, con el portaestandarte encima. No gastan ruedas y los disparos y las bombas les rebotan. Botón ARMA (mantenido): lluvia de lanzas que pinchan ruedas."},
@@ -549,6 +552,9 @@ const NIVELES := [
 	{"id": "remolque_50000", "sec": "GASOLINA", "nombre": "Remolque cisterna de 50000 L", "icono": "deposito", "max": 1, "base": 18000, "peso": 6800, "ia": 0.0, "raro": true,
 		"fx": {"dep_l": 50000.0, "cda_x": 1.6, "giro": -1.8, "top_x": 0.74, "baile_x": 1.6},
 		"desc": "Media gasolinera a cuestas: 14 metros de cisterna y 50000 litros. Lleno pesa más de 20 toneladas, así que hace falta un motorazo para moverlo. Con el remolque aeroespacial detrás, el cohete dura 20 segundos en vez de 7."},
+	{"id": "remolque_trigo", "sec": "GASOLINA", "nombre": "Volquete con 25000 kg de trigo", "icono": "deposito", "max": 1, "base": 14000, "peso": 5200, "ia": 0.0, "raro": true,
+		"fx": {"cda_x": 1.5, "giro": -1.5, "top_x": 0.8, "baile_x": 1.5},
+		"desc": "Un volquete de cosecha hasta arriba. Botón CACHARRO: levanta la caja y suelta los 25000 kilos por la pista. Al que pasa por encima se le atascan las ruedas en el grano y se le destrozan. Cargado cuesta moverlo; vacío, sales disparado."},
 	{"id": "enganche_doble", "sec": "GASOLINA", "nombre": "Enganche doble de tren de carretera", "icono": "tecnico", "max": 1, "base": 32000, "peso": 140, "ia": 0.0, "raro": true,
 		"fx": {"giro": -0.2}, "desc": "Una quinta rueda con doble bola, de los camiones que cruzan Australia: puedes llevar DOS remolques a la vez, uno detrás de otro. Si uno es el cohete, va siempre el último de la cola."},
 	{"id": "remolcador", "sec": "CARROCERÍA", "nombre": "Parachoques remolcador", "icono": "bajos", "max": 1, "base": 650, "peso": 70, "ia": 0.05, "raro": true,
@@ -851,6 +857,7 @@ const ARMAS := [
 	{"id": "canon_155", "nombre": "Obús de 155 mm", "icono": "torreta", "municion": 9, "peso": 0, "precio": 0, "propia": true, "desc": "El del obús."},
 	{"id": "te", "nombre": "Té hirviendo", "icono": "torreta", "municion": 70, "peso": 0, "precio": 0, "propia": true, "desc": "El de la tetera."},
 	{"id": "coles", "nombre": "Cañón de coles", "icono": "torreta", "municion": 20, "peso": 0, "precio": 0, "propia": true, "desc": "El de la tortuga."},
+	{"id": "bombardas", "nombre": "Doce bombardas", "icono": "torreta", "municion": 9, "peso": 0, "precio": 0, "propia": true, "desc": "Las de la Bombarda."},
 	{"id": "pilum", "nombre": "Lanzas de la legión", "icono": "torreta", "municion": 45, "peso": 0, "precio": 0, "propia": true, "desc": "Las de los romanos."},
 ]
 
@@ -865,8 +872,8 @@ const COLOR_SECCION := {
 const GARRAFAS := [{"litros": 5.0, "precio": 15}, {"litros": 10.0, "precio": 25}, {"litros": 20.0, "precio": 45}]
 const PROB_ARMA := 0.06
 ## Lo recién añadido: en cada chatarrería sale siempre al menos una de estas cosas
-const NOVEDADES := ["carro_caballos", "testudo", "cernicalo", "trasatlantico", "tren_bruja", "cazacarros", "obus", "torreon", "tanque_tortuga", "tanque_tetera", "cazatormentas", "record_plata", "cronomovil", "salchicha", "jacuzzi",
-	"cafetera_nuclear", "volcan_bolsillo", "corazon_dragon", "sol_enlatado", "remolque_cohete", "remolque_50000", "enganche_doble", "vacas", "gallinas", "tartas", "guante", "yunque", "encoge", "agujero", "disco", "rayo"]
+const NOVEDADES := ["bombarda", "carro_caballos", "testudo", "cernicalo", "trasatlantico", "tren_bruja", "cazacarros", "obus", "torreon", "tanque_tortuga", "tanque_tetera", "cazatormentas", "record_plata", "cronomovil", "salchicha", "jacuzzi",
+	"cafetera_nuclear", "volcan_bolsillo", "corazon_dragon", "sol_enlatado", "remolque_cohete", "remolque_50000", "remolque_trigo", "enganche_doble", "vacas", "gallinas", "tartas", "guante", "yunque", "encoge", "agujero", "disco", "rayo"]
 
 ## MAPAS: cada carrera cae en uno según su semilla (así en online todos ven el mismo).
 ## Colores de la arena/roca, bruma del horizonte y qué zonas salen (1 MEGADUNAS, 2 ACANTILADO, 3 MONTAÑAS, 4 DESFILADERO, 5 RÍO).
@@ -1030,7 +1037,7 @@ const TECHO := ["chimenea", "cohete_feria", "butano", "sofa", "nitro_lejia", "ve
 
 
 ## Remolques en el orden en que van enganchados: el cohete, siempre el último
-const REMOLQUES := ["remolque_50000", "remolque_10000", "remolque_gasolina", "pack_carbon", "remolque_cohete"]
+const REMOLQUES := ["remolque_50000", "remolque_10000", "remolque_gasolina", "pack_carbon", "remolque_trigo", "remolque_cohete"]
 
 
 ## Los que lleva puestos este coche, del más cercano al último (dos como mucho, y solo con el enganche doble)
@@ -1068,7 +1075,7 @@ func excluidos(id: String, cfg := {}) -> Array:
 		var otros: Array = REMOLQUES.filter(func(k): return k != id and (cfg.is_empty() or int(niv.get(k, 0)) > 0) and not r.has(k))
 		if int(niv.get("enganche_doble", 0)) > 0:
 			# sobra uno si ya van dos: se suelta el más pequeño
-			var lleva: Array = ["remolque_gasolina", "pack_carbon", "remolque_10000", "remolque_50000", "remolque_cohete"].filter(func(k): return otros.has(k))
+			var lleva: Array = ["remolque_gasolina", "pack_carbon", "remolque_10000", "remolque_trigo", "remolque_50000", "remolque_cohete"].filter(func(k): return otros.has(k))
 			otros = lleva.slice(0, maxi(0, lleva.size() - 1))
 		r.append_array(otros)
 	# un solo cacharro montado a la vez (comparten botón)

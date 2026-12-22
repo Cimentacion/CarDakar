@@ -17,7 +17,7 @@ const MADERA := Color(0.9, 0.85, 0.8)
 const VISIBLES := ["pala_excavadora", "placa_dinamo", "cabrestante", "alas_propulsor", "canon_propulsor", "gancho", "alas_avion", "kit_avioneta", "pack_electrico",
 	"monster", "chimenea", "turbo_gigante", "cohete_feria", "helice", "butano", "pala", "alas", "sofa", "nitro_lejia", "cuernos",
 	"vela", "altavoces", "jacuzzi", "reaccion", "pinchos", "trampolin", "cabra", "lavadora", "muelle_gigante", "defensa", "faros_rally", "blindado",
-	"pack_carbon", "pack_vapor", "remolque_gasolina", "remolque_10000", "remolque_50000", "enganche_doble", "remolcador", "bola_demolicion", "ventilador", "ancla", "globo", "antena", "gatito",
+	"pack_carbon", "pack_vapor", "remolque_gasolina", "remolque_10000", "remolque_50000", "remolque_trigo", "enganche_doble", "remolcador", "bola_demolicion", "ventilador", "ancla", "globo", "antena", "gatito",
 	"organo", "rodillo", "dinosaurio", "confeti", "rueda_gigante", "nevera", "escoba", "radar_rally",
 	"tostadora", "olla", "microondas", "roomba", "vater", "tendedero", "piano", "extintor", "batidora", "colchon_casa", "tabla_planchar", "despertador", "aspiradora",
 	"paracaidas", "paracaidas_techo", "estela_luz", "remolque_cohete"]
@@ -254,7 +254,7 @@ static func _pieza(s: RefCounted, id: String, cfg: Dictionary, info: Dictionary)
 				M.t(s, Vector3(lado * 0.4, y, z0 - 0.45), Vector3(lado * 0.62, y, z0 - 0.45), 0.08, 0.08, HIERRO, 10)
 			info["boca_canon"] = Vector3(0, y, z0 - 2.7)
 			(info["escapes"] as Array).append(Vector3(0, y, z0 - 2.7))
-		"pack_carbon", "remolque_gasolina", "remolque_10000", "remolque_50000", "remolque_cohete":
+		"pack_carbon", "remolque_gasolina", "remolque_10000", "remolque_50000", "remolque_trigo", "remolque_cohete":
 			var fila: Array = Datos.remolques(cfg)
 			if cfg.get("_sin_remolque", false):
 				_remolque(s, id, info, base, "coche")
@@ -642,6 +642,9 @@ static func _remolque(s: RefCounted, id: String, info: Dictionary, base: float, 
 		# mangueras de combustible hasta el coche
 		M.t(s, Vector3(0.2, base * 1.1, zt + 0.1), Vector3(0.25, 0.95, zt - 0.9), 0.05, 0.05, NEGRO, 6)
 		M.t(s, Vector3(0.25, 0.95, zt - 0.9), c + Vector3(0.3, -0.5, 1.6), 0.05, 0.05, NEGRO, 6)
+		return
+	if id == "remolque_trigo":
+		load("res://scripts/Trigo.gd").volquete(s, zt, base)
 		return
 	if id == "remolque_50000":
 		_cisterna_grande(s, zt, base)
