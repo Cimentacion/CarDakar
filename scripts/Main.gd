@@ -86,6 +86,9 @@ var _captura_t := 0.0
 var _captura_n := 0
 
 
+const Torre := preload("res://scripts/Torre.gd")
+
+
 func _ready() -> void:
 	randomize()
 	# rendimiento: si un fotograma va lento, la física no se pone a recuperar pasos sin fin (eso hunde aún más los fps)
@@ -1630,11 +1633,29 @@ func _camaras(dt: float) -> void:
 		if v["nueva"]:
 			v["cam_pos"] = deseada
 			v["nueva"] = false
+		if c.via >= 0 and _test_cam.is_empty():
+			# por la pared, la cámara se tumba con el coche
+			var bv: Basis = (v.get("base_via", c.base) as Basis).orthonormalized().slerp(c.base.orthonormalized(), 1.0 - exp(-7.0 * dt))
+			v["base_via"] = bv
+			var es := Torre.via_nombre(c.via) == "montacargas"
+			var pv := p - bv.z * (10.5 + extra) + bv.y * (3.9 + extra * 0.3)
+			if es:
+				pv = p - bv.z * (12.0 + extra) + Vector3(0, 7.0 + extra * 0.3, 0)
+			v["cam_pos"] = (v["cam_pos"] as Vector3 + c.vel * dt).lerp(pv, 1.0 - exp(-9.0 * dt))
+			cam.global_position = v["cam_pos"]
+			if (pv - p).length() > 0.5:
+				cam.look_at(p + bv.z * 5.0 + bv.y * 1.2, bv.y if not es else Vector3.UP)
+			carrera.terreno.y_ref = p.y
+			continue
+		v.erase("base_via")
 		var cp2: Vector3 = v["cam_pos"]
 		# va con el coche: antes, a 270 km/h, se quedaba 20 m atrás y el coche se veía enano
 		cp2 += Vector3(c.vel.x, 0, c.vel.z) * dt * lerpf(0.5, 0.94, smoothstep(6.0, 40.0, vk))
 		if c.giro_via != 0.0:          # en la espiral de la torre la cámara gira con la pista
 			cp2 = p + (cp2 - p).rotated(Vector3.UP, c.giro_via * dt)
+		if c.cae:          # cayendo del puente roto: baja con él, un poco por encima
+			cp2.y += c.vel.y * dt * 0.97
+			deseada = p - f * (9.0 + extra) + Vector3(0, 5.5 + extra * 0.3, 0)
 		cp2 = cp2.lerp(deseada, 1.0 - exp(-4.0 * dt))
 		carrera.terreno.y_ref = p.y
 		var tr_c := carrera.terreno.tramos.tramo_en(c.avance)

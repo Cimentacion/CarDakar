@@ -102,10 +102,11 @@ func construir(r: Ruta, semilla: int, zonas_mapa: Array = []) -> void:
 		fijos.append([g0 - 40.0, g0 + LARGOS[CUEVA] + 40.0])
 	if not r.torre.is_empty():
 		var t0 := float(r.torre["a0"])
-		var trt := {"tipo": TORRE, "a0": t0, "a1": t0 + LARGOS[TORRE], "f": FUNDIDO[TORRE]}
+		var trt := {"tipo": TORRE, "a0": t0, "f": FUNDIDO[TORRE]}
 		Torre.preparar(trt, r)
+		trt["a1"] = t0 + Torre.LARGO + Torre.ANTES
 		lista.append(trt)
-		fijos.append([t0 - 40.0, t0 + LARGOS[TORRE] + 40.0])
+		fijos.append([t0 - 40.0, float(trt["a1"]) + 40.0])
 	fijos.sort_custom(func(p, q): return p[0] < q[0])
 	while a < largo - 300.0:
 		var orden: Array = zonas_mapa.duplicate() if not zonas_mapa.is_empty() else [MEGADUNAS, ACANTILADO, MONTANAS, DESFILADERO, RIO, SALTOS, PANTANO]
@@ -589,8 +590,9 @@ func altura(x: float, z: float, h: float) -> float:
 			var zt := a - float(tr["M"])
 			var ht := Torre.terreno(tr, x, z, h)
 			b_roca = ht.y
-			b_blanda = 0.02 if zt > -20.0 else 0.12
-			return lerpf(h, ht.x, w)
+			b_blanda = 0.14 if ht.z > 0.1 else 0.06
+			var bulto := n_monte.get_noise_2d(x * 0.9, z * 0.9) * 13.0 + n_monte2.get_noise_2d(x * 0.8, z * 0.8) * 4.0 if ht.z > 0.0 else 0.0
+			return lerpf(h, ht.x + bulto * ht.z, w)
 		CRATER:
 			# cráter de 1000 m: fondo hundido, pared interior larga (por donde va la ruta) y borde que sobresale
 			var c: Vector2 = tr["c"]
@@ -1015,8 +1017,12 @@ func carril_ia(av: float, carril: float, pw: float, vmax: float) -> float:
 	elif not sig.is_empty() and int(sig["tipo"]) == TORRE:
 		# todos al viaducto antes del abismo, y dentro cada uno por su lado del guardián
 		var zt := av - float(sig["M"])
-		carril_preciso = zt > -75.0 and zt < Torre.Z1 + 4.0
-		return Torre.carril(Torre.camino_de(carril), zt) + clampf(fmod(carril * 7.31, 5.6), -2.8, 2.8)
+		if zt < Torre.Z_CARA - 260.0:
+			return clampf(carril, -34.0, 34.0)          # bajando al cráter, sueltos
+		if zt > Torre.Z_SALTO:
+			return clampf(carril, -30.0, 30.0)
+		carril_preciso = true
+		return clampf(Torre.carril(Torre.camino_de(carril), zt) + clampf(fmod(carril * 7.31, 5.6), -2.8, 2.8), 2.5 - Torre.ancho(zt), Torre.ancho(zt) - 2.5)
 	var tr := tramo_en(av)
 	if tr.is_empty():
 		return carril

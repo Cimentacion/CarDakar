@@ -33,7 +33,5 @@ if todo or 'in' in q:
     from scipy.ndimage import gaussian_filter1d; tabla = gaussian_filter1d(np.array(tabla), 1.0, axis=0); lm = tabla.mean(1, keepdims=True); tc = (1.2 - .75 * np.exp(-lm / 1.1)) * (tabla / lm) ** .6; np.concatenate([tc, np.ones((len(tc), 1))], 1).astype('<f4').tofile('/tmp/tr/luz.bin'); print('  luz del suelo cada 100 m', [round(float(x), 2) for x in lm[::10, 0]])
     print('in', len(p), 'tri', {i: int((gr == i).sum()) for i in (0, 1, 2)}, {mats[k]: int((mt == k).sum()) for k in range(len(mats))}, 'luz media', np.round(L.mean((0, 1)), 2)); hp, hn, hu, hc, hm, hms = hz.junta(); mk = lambda M: ['i_' + x.replace('k_', '') for x in M]; mg = lambda g: tuple(x[gr == g] for x in (p, n, u, col, mt)) + (mk(mats),); kz = lambda g: np.stack([np.floor(zt[gr == g] / 61.0), np.zeros((gr == g).sum())], 1).astype(int)
     H.exporta('/tmp/tr/in', {'in': mg(0) + (kz(0),), 'det': mg(1) + (kz(1),), 'casco': mg(2) + (clave_ang(p[gr == 2], 8, 190.0),), 'in_haz': (hp, hn, hu, H.lineal(hc), hm, mk(hms), np.stack([np.floor(recorrido(hp.mean(1)) / 61), np.zeros(len(hp))], 1).astype(int))})
-if todo or 'plano' in q or 'in' in q:
-    zz = np.arange(pl.RZ0, pl.RZ1 + 1.0)
-    with open('/tmp/tr/plano.bin', 'wb') as f: [f.write(np.asarray(a).astype('<f4').tobytes()) for a in (pl.suelo(zz), pl.ancho(zz))]
+pl.guarda()
 print('hecho', round(time.time() - t0, 1), 's')

@@ -4,7 +4,7 @@ extends RefCounted
 ## Muestras cada PASO metros. Para saber "cuánto has avanzado" se busca la muestra más cercana.
 
 const PASO := 5.0
-const LARGO := 11000.0
+const LARGO := 13000.0
 const CELDA := 60.0
 
 var puntos := PackedVector2Array()    # x, z
@@ -18,10 +18,13 @@ const LARGO_CIUDAD := 1384.0
 var gruta: Dictionary = {}            # otra recta larga para la montaña de la gruta de cristal: {a0}
 const LARGO_GRUTA := 1010.0
 var torre: Dictionary = {}            # y otra para la torre: {a0}
-const LARGO_TORRE := 3930.0           # entra recta, da dos vueltas enteras subiendo y sale recta (medidas en Torre.gd)
-const TORRE_RECTA := 100.0 + 339.0    # de su a0 a donde empieza a girar
-const TORRE_LAZO := 1630.0
+const TorreP := preload("res://scripts/Torre.gd")          # el recorrido de la torre viene hecho: ver pruebas/torre/planot.py
 const RADIO_CRATER := 400.0           # la ruta va por la pared interior de un cráter de 1000 m
+
+
+func _largo_torre() -> float:
+	TorreP.plano()
+	return TorreP.LARGO + TorreP.ANTES
 
 
 func construir(semilla: int, angulo0: float) -> void:
@@ -51,12 +54,12 @@ func construir(semilla: int, angulo0: float) -> void:
 	while total < LARGO:
 		if not enteros.is_empty() and total >= float(enteros[0][1]):
 			var cual: String = (enteros.pop_front() as Array)[0]
-			var lar: float = {"ciudad": LARGO_CIUDAD, "gruta": LARGO_GRUTA, "torre": LARGO_TORRE}[cual]
+			var lar: float = {"ciudad": LARGO_CIUDAD, "gruta": LARGO_GRUTA, "torre": _largo_torre()}[cual]
 			set(cual, {"a0": total + 24.0})
 			if cual == "torre":
-				plan.append([24.0 + TORRE_RECTA + 6.0, 0.0])
-				plan.append([TORRE_LAZO, TAU * 2.0, "torre"])
-				plan.append([lar - TORRE_RECTA - TORRE_LAZO + 60.0, 0.0])
+				plan.append([24.0 + 6.0 + TorreP.ANTES, 0.0])
+				plan.append([lar - TorreP.ANTES, 0.0, "torre"])
+				plan.append([60.0, 0.0])
 				total += lar + 90.0
 				continue
 			plan.append([lar + 60.0, 0.0])
@@ -96,12 +99,26 @@ func construir(semilla: int, angulo0: float) -> void:
 		var largo: float = tramo[0]
 		var giro: float = tramo[1]
 		if tramo.size() > 2 and tramo[2] is String:
-			torre["a0"] = avance - TORRE_RECTA          # exacto: la espiral tiene que caer clavada en su sitio
-		elif tramo.size() > 2:
+			# la torre: sus puntos ya están calculados (da vueltas, sube y sale recta otra vez)
+			torre["a0"] = avance - TorreP.ANTES
+			var pr := TorreP.planta_ruta
+			var dv := Vector2(sin(rumbo), cos(rumbo))
+			var iz := Vector2(dv.y, -dv.x)
+			var p0 := p
+			for k in pr.size() / 2:
+				if puntos.size() >= n:
+					break
+				p = p0 + iz * pr[k * 2].x + dv * pr[k * 2].y
+				puntos.append(p)
+				dirs.append(iz * pr[k * 2 + 1].x + dv * pr[k * 2 + 1].y)
+				avance += PASO
+			p += dv * PASO
+			continue
+		if tramo.size() > 2:
 			i_crater = puntos.size()
 			n_crater = maxi(1, int(largo / PASO))
 			crater = {"a0": avance, "a1": avance + largo, "rr": RADIO_CRATER}
-		if giro != 0.0 and not (tramo.size() > 2 and tramo[2] is String):
+		if giro != 0.0:
 			# en este juego girar a la derecha es reducir el rumbo
 			curvas.append({"avance": avance, "signo": -signf(giro), "grados": rad_to_deg(absf(giro)), "largo": largo})
 		var pasos := maxi(1, int(largo / PASO))

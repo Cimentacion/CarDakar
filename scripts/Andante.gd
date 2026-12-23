@@ -285,7 +285,7 @@ func _andar(c: CocheSim, t: Terreno, dt: float) -> void:
 			_planta[i] = true
 			_paso_u[i] = 1.0
 		_polvo_t[i] = maxf(0.0, _polvo_t[i] - dt)
-		if not c.en_suelo:
+		if not c.en_suelo or c.via >= 0:
 			# en el aire: las piernas cuelgan y se quedan atrás
 			var col := nodo.transform * Vector3(B.CADERA.x * l, B.CADERA.y - 4.35 + 0.25 * sin(_t * 5.0 + i * 2.0), -0.7 - 0.9 * smoothstep(5.0, 25.0, va) + 0.35 * l)
 			_pie[i] = col
@@ -370,7 +370,7 @@ func _andar(c: CocheSim, t: Terreno, dt: float) -> void:
 		_pata(["i", "d"][i], tor * Vector3(B.CADERA.x * l, B.CADERA.y, 0), tob[i], pie_b)
 	# los brazos van al revés que las piernas; corriendo, doblados
 	var a := cos(_fase * TAU) * amp * lerpf(0.55, 1.0, corre)
-	if not c.en_suelo:
+	if not c.en_suelo or c.via >= 0:
 		_brazos(tor, 0.7 + 0.2 * sin(_t * 7.0), 0.7 - 0.2 * sin(_t * 7.0), 0.4, 0.5)
 	else:
 		_brazos(tor, a + 0.03 * sin(_t * 1.7), -a + 0.03 * sin(_t * 1.7 + 1.0), 0.32 + 0.95 * corre + 0.2 * amp)

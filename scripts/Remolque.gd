@@ -101,6 +101,13 @@ func paso(c: CocheSim, ct: Transform3D, zt: float, terreno: Terreno, dt: float, 
 	dt = minf(dt, 0.05)
 	var d: float = t["d"]
 	var bola := ct * Vector3(0, 0.45, zt - 0.1)
+	if c.via >= 0 or c.cae:          # por la pared o cayendo: va tieso detrás del coche
+		var bt := ct.basis.orthonormalized()
+		pos = bola - bt.z * d - bt.y * 0.45
+		base = bt
+		vy = c.vel.y
+		yaw = yaw_c
+		return 0.0
 	var f := Vector3(sin(yaw), 0, cos(yaw))
 	if not _listo or pos.distance_squared_to(bola) > (d + 6.0) * (d + 6.0) or dt <= 0.0:
 		_listo = true

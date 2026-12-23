@@ -706,7 +706,7 @@ func grados() -> float:
 ## Golpe de un choque, un aterrizaje o un arma: puede dañar una rueda (la del lado del golpe)
 ## y/o agujerear el depósito. dir = hacia dónde está el golpe visto desde el coche.
 func danar(fuerza: float, dir := Vector3.ZERO, deposito_k := 1.0) -> void:
-	if fuerza <= 0.0 or remoto:
+	if fuerza <= 0.0 or remoto or blindado_t > 0.0:
 		return
 	var i := randi() % 4
 	if dir != Vector3.ZERO:
@@ -1069,6 +1069,7 @@ func paso(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> void:
 		if aviso_t <= 0.0:
 			aviso = ""
 	golpe = move_toward(golpe, 0.0, dt * 2.0)
+	blindado_t = maxf(0.0, blindado_t - dt)
 	levantado = maxf(0.0, levantado - dt)
 	lento_t = maxf(0.0, lento_t - dt)
 	nitro_t = maxf(0.0, nitro_t - dt)
@@ -1100,17 +1101,25 @@ func paso(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> void:
 	calambre_t = maxf(0.0, calambre_t - dt)
 	_tallas(dt)
 	if rebobina_t > 0.0:
+		via = -1
+		cae = false
 		_rebobinar(dt)
 		return
 	if baila_t > 0.0:
 		_bailar(dt)
 	if para_t >= 0.0:
 		_paracaidas(dt)
-	if volcado_t > 0.0:
-		_paso_volcado(dt, t)
+	if via >= 0:
+		Vias.paso(self, dt, t, mult_agarre)
+		return
+	if cae:
+		Vias.caida(self, dt, t)
 		return
 	if curva_via != 0.0:
 		_seguir_via(dt)
+	if volcado_t > 0.0:
+		_paso_volcado(dt, t)
+		return
 	if en_suelo:
 		_paso_suelo(dt, t, viento, mult_agarre)
 	else:
@@ -1123,6 +1132,22 @@ var dir_via := Vector2.ZERO
 var giro_via := 0.0             # rad/s que está girando la pista bajo el coche
 var cuesta_k := 1.0             # cuánto pesan las cuestas
 var metros_torre := 0
+# subiendo la torre por la pared, en el montacargas… (ver Vias.gd)
+const Vias := preload("res://scripts/Vias.gd")
+var via := -1                   # por qué vía va (-1 = por el suelo)
+var via_s := 0.0                # metros recorridos de la vía
+var via_p := Vector3.ZERO       # dónde va dentro de la vía: lateral, alto, y en el montacargas cuánto ha entrado
+var via_v := Vector3.ZERO
+var via_b := Basis()
+var via_yaw := 0.0
+var via_t := 0.0
+var via_t0 := 0.0
+var via_l := 0.0
+var via_ev := ""                # "canonazo", "aterriza": la carrera pone el humo y el ruido
+var cae := false                # cayendo desde el puente roto
+var blindado_t := 0.0           # no se le rompe nada
+var gas_visual := 1.0
+var torre_fase := 0             # 0 aún no ha entrado · 1 dentro · 2 ha saltado · 3 ya ha acabado
 var gasto_k := 1.0              # las carreras con torre duran más: se gasta menos para poder llegar arriba
 
 ## Rampa en espiral: el coche gira con la pista, como si fuera peraltada. Conducir es como ir en recta
@@ -1460,7 +1485,7 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	# pared (desfiladero, grieta, montaña): no se trepa, se rebota
 	var paso := Vector2(vel.x, vel.z).length() * dt
 	var tope_pared := maxf(1.6, paso * 4.0) if bool(st.get("trepa", false)) else (maxf(0.9, paso * 2.2) if float(st.get("pend_k", 1.0)) < 0.9 else maxf(0.45, paso * 1.3))
-	if h2 - h > tope_pared or t.tramos.choca_barrera(pos.x, pos.z, nx, nz) or t.choca_hito(nx, nz):
+	if h2 - h > tope_pared or not t.plano and (t.tramos.choca_barrera(pos.x, pos.z, nx, nz) or t.choca_hito(nx, nz)):
 		_chocar_pared(t, nx, nz)
 		nx = pos.x
 		nz = pos.z
@@ -1681,6 +1706,8 @@ func _equilibrio_aire(dt: float) -> void:
 
 
 func _aterrizar(t: Terreno, impacto: float) -> void:
+	if blindado_t > 0.0:
+		impacto = minf(impacto, 3.0)
 	var n := t.normal(pos.x, pos.z, pos.y)
 	en_suelo = true
 	giro_aire = Vector3.ZERO
@@ -1764,6 +1791,8 @@ func _chocar_pared(t: Terreno, x: float, z: float) -> void:
 
 
 func volcar() -> void:
+	if via >= 0 or cae or blindado_t > 0.0:
+		return
 	if volcado_t > 0.0:
 		return
 	if bool(st.get("barco", false)):
@@ -1822,6 +1851,8 @@ func _paso_volcado(dt: float, t: Terreno) -> void:
 
 
 func lanzar(impulso: Vector3, giro_extra: Vector3, texto := "¡VUELAS!") -> void:
+	if via >= 0 or cae:
+		return
 	if volcado_t > 0.0 or rebobina_t > 0.0:
 		return
 	if bool(st.get("barco", false)):

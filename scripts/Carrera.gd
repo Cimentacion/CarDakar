@@ -1005,6 +1005,7 @@ func _physics_process(dt: float) -> void:
 			estado = "corriendo"
 	if corriendo and not demo:
 		tiempo += dt
+		CocheSim.Vias.reloj = tiempo
 		if tiempo >= _duracion and rol != "cliente":
 			_terminar()
 			return
@@ -1025,8 +1026,11 @@ func _physics_process(dt: float) -> void:
 			_ia_cacharro(c, dt * 4.0)
 			if _test_vel > 0.0 and tiempo > 5.0:   # TODO-TESTEO: va a esa velocidad (m/s)
 				var fv := c.adelante()
-				c.vel.x = fv.x * _test_vel
-				c.vel.z = fv.z * _test_vel
+				if c.via >= 0:
+					c.via_v.z = _test_vel if c.via_t <= 0.0 else c.via_v.z
+				elif not c.cae:
+					c.vel.x = fv.x * _test_vel
+					c.vel.z = fv.z * _test_vel
 			if _test_para > 0.0 and absf(tiempo - _test_para) < dt * 0.6:
 				c.vel = c.adelante() * 50.0 + Vector3(0, 9.0 if int(c.st["para"]) == 2 else 0.0, 0)
 				if int(c.st["para"]) == 2:
@@ -1182,8 +1186,11 @@ func _physics_process(dt: float) -> void:
 						armas.crear(d)
 					else:
 						pide_disparo.emit(d)
-		if float(c.st.get("vuela", 0.0)) > 0.0:
+		if float(c.st.get("vuela", 0.0)) > 0.0 and c.via < 0 and not c.cae:
 			c.volar(terreno, dt)
+		if c.via_ev != "":
+			_ver_torre(c, c.via_ev)
+			c.via_ev = ""
 		if c.remoto or c.es_jugador or movido:
 			_ruta(c)
 	_escobas(dt)
@@ -1306,13 +1313,15 @@ func _physics_process(dt: float) -> void:
 			printerr("PARADOS ", por)
 			var perdidos := 0
 			var arriba := 0
+			var saltos := 0
 			for cq: CocheSim in coches:
 				var ztq := cq.avance - float(terreno.torre.get("M", 1e9))
-				if ztq > 0.0 and ztq < Torre.Z1:
+				if cq.torre_fase == 1:
 					arriba += 1 if ztq > Torre.Z_GIRO + 815.0 else 0
-					perdidos += 1 if absf(cq.pos.y - Torre.suelo(ztq)) > 14.0 else 0
+					perdidos += 1 if absf(cq.pos.y - Torre.suelo(ztq)) > 14.0 and cq.via < 0 else 0
+				saltos += 1 if cq.torre_fase >= 2 else 0
 			if not terreno.torre.is_empty():
-				printerr("TORRE perdidos=%d en_la_segunda_vuelta_o_mas=%d" % [perdidos, arriba])
+				printerr("TORRE perdidos=%d salas=%d han_saltado=%d" % [perdidos, arriba, saltos])
 			avs.sort()
 			printerr("PELOTON t=%.0f min=%d q25=%d med=%d q75=%d max=%d parados=%s" % [tiempo, avs[0], avs[avs.size() / 4], avs[avs.size() / 2], avs[avs.size() * 3 / 4], avs[-1], parados])
 		printerr("LAT yr=%.4f tromp=%.3f gv=%.4f dano=%s l=%.2f dyaw=%.4f vlat=%.2f" % [tz.yaw_rate, tz.trompo, tz.giro_via, tz.ruedas_dano, tz.lateral, wrapf(tz.yaw - terreno.ruta.rumbo(tz.avance), -PI, PI), tz.vel.dot(tz.izquierda())])
@@ -1344,39 +1353,92 @@ func _medir_apreton() -> void:   # TODO-TESTEO: cómo de juntos van
 			printerr("ROTAS j%d %s ruedas=%s fuera=%s vuelcos=%d prog=%.0f" % [cj.jugador, cj.rotas, cj.ruedas_dano.map(func(x): return snappedf(x, 0.01)), cj.ruedas_fuera, cj.vueltas_dadas, cj.progreso])
 
 
-## Proyecta el coche sobre la ruta y le empuja de vuelta si se aleja demasiado
-func _ruta(c: CocheSim) -> void:
-	var r := terreno.ruta.proyectar(c.pos.x, c.pos.z, c.ruta_idx)
+## Metro del recorrido, lateral e índice de quien está subiendo la torre (o a punto de entrar, o cayendo desde arriba). INF = no toca
+func _en_torre(c: CocheSim) -> Vector3:
 	c.curva_via = 0.0
 	c.giro_via = 0.0
 	c.cuesta_k = 1.0
-	c.gasto_k = DURACION / _duracion if not terreno.torre.is_empty() else 1.0
+	c.gasto_k = DURACION / _duracion
 	var tt := terreno.torre
-	if not tt.is_empty() and r.x > float(tt["a0"]) and r.x < float(tt["a1"]):
-		var zt := r.x - float(tt["M"])
-		if zt > 60.0 and c.avance < float(tt["M"]) + 8.0 and c.pos.y < 40.0:
-			# anda por el desierto al lado de la torre: ahí la rampa le queda cerca, pero no la ha subido
-			var q := Torre.planta(tt, c.pos.x, c.pos.z)
-			zt = minf(q.y, 0.0)
-			r = Vector3(float(tt["M"]) + zt, q.x, terreno.ruta.indice(float(tt["M"]) + zt))
-		if zt > 200.0 and absf(c.pos.y - Torre.suelo(zt)) > 125.0 and Torre.piso(tt, c.pos.x, c.pos.z, c.pos.y) > -INF:
-			# se ha perdido el hilo (tele-transporte, rebobinado): el piso lo dice la altura
-			r = terreno.ruta.proyectar(c.pos.x, c.pos.z, terreno.ruta.indice(Torre._zt + float(tt["M"])))
-			zt = r.x - float(tt["M"])
-		if zt > Torre.Z_GIRO and zt < Torre.Z_CIMA:
-			c.curva_via = 1.0 / Torre.RT
-			c.dir_via = terreno.ruta.dirs[int(r.z)]
-		if c.es_jugador and zt > Torre.Z_GIRO and zt < Torre.Z_BOCA:          # altímetro: un aviso cada 100 m de subida
-			var piso_m := int(c.pos.y / 100.0)
-			if piso_m > c.metros_torre:
-				c.metros_torre = piso_m
-				c.avisar("%d METROS" % (piso_m * 100), 1.1)
-			if zt > Torre.Z_CIMA - 40.0 and c.metros_torre < 50:
-				c.metros_torre = 50
-				c.avisar("¡LA CIMA!", 1.6)
-		if zt > Torre.Z_GIRO:
-			c.cuesta_k = 0.22 if zt < Torre.Z_BOCA else 0.6
-			c.gasto_k *= 0.75
+	var M := float(tt["M"])
+	var q := Torre.planta(tt, c.pos.x, c.pos.z)
+	if c.torre_fase == 0:
+		if c.avance < float(tt["a0"]) - 150.0 or c.avance > M + 2.0 * Torre.Z_CARA or q.y < -150.0 or absf(q.x) > 1200.0:
+			return Vector3(INF, 0, 0)
+		if q.y > Torre.Z_CARA - 3.0 and absf(q.x) < Torre.ancho(Torre.Z_CARA) + 6.0 and q.y < Torre.Z_CARA + 60.0:
+			c.torre_fase = 1
+		var z0 := minf(q.y, Torre.Z_CARA - 1.0)
+		return Vector3(M + z0, q.x, terreno.ruta.indice(M + z0))
+	if c.torre_fase == 2:
+		var z2 := Torre.Z_SALTO + maxf(0.0, q.y - Torre.ZP_SALTO)
+		if z2 > Torre.LARGO - 40.0:
+			c.torre_fase = 3
+		return Vector3(M + z2, q.x - Torre.X_SALTO, terreno.ruta.indice(M + z2))
+	# dentro
+	if c.via >= 0:
+		c.gasto_k *= 0.6
+		return Vector3(c.avance, c.lateral, c.ruta_idx)
+	var zt := c.avance - M
+	var lat := c.lateral
+	var h := Torre.piso(tt, c.pos.x, c.pos.z, c.pos.y)
+	if h > -INF and Torre._pieza >= 0 and absf(Torre._zt - zt) < 90.0 and c.rebobina_t <= 0.0:
+		zt = Torre._zt
+		lat = Torre._lat
+	elif q.y > Torre.ZP_SALTO - 2.0 and c.pos.y > 700.0 or zt > Torre.Z_SALTO - 8.0:
+		# se acabó el puente: ¡a volar!
+		c.torre_fase = 2
+		if not c.remoto:
+			c.cae = true
+			c.via_t = 0.0
+			c.via_l = 0.0
+			c.via_yaw = 0.0
+			if c.es_jugador:
+				c.avisar("¡AL VACÍO!", 1.6)
+		return Vector3(M + Torre.Z_SALTO, q.x - Torre.X_SALTO, terreno.ruta.indice(M + Torre.Z_SALTO))
+	elif c.remoto or c.rebobina_t > 0.0 or c.en_suelo or c.pos.y < Torre.suelo(zt) - 12.0:
+		# ha perdido el hilo (rebobinado, tele-transporte, o es un coche de otro que va por una vía)
+		if Torre.busca(tt, c.pos) < 90.0 or not c.remoto:
+			zt = Torre._zt
+			lat = clampf(Torre._lat, -9.0, 9.0)
+			if not c.remoto and c.rebobina_t <= 0.0 and Torre.via_en(zt) < 0:
+				var p := Torre.mundo(tt, _planta_de(zt, lat))
+				c.pos = Vector3(p.x, Torre.suelo(zt) + 0.4, p.y)
+	if not c.remoto and c.rebobina_t <= 0.0:
+		var k := Torre.via_en(zt)
+		if k >= 0:
+			var vk: Dictionary = Torre.vias[k]
+			if zt > float(vk["z0"]) + float(vk["L"]) - 8.0:
+				zt = float(vk["z0"]) + float(vk["L"]) + 0.1          # acaba de salir de ella
+			else:
+				c.Vias.entra(c, tt, k, zt)
+				zt = float(vk["z0"]) + c.via_s
+	if Torre._pieza >= 0 and c.via < 0:
+		var pz: Dictionary = Torre.piezas[Torre._pieza]
+		if int(pz["t"]) == 1:
+			c.curva_via = 1.0 / float(pz["R"])
+			c.dir_via = terreno.ruta.dirs[terreno.ruta.indice(M + zt)]
+	if zt > Torre.Z_GIRO:
+		c.cuesta_k = 0.22
+		c.gasto_k *= 0.75
+	if c.es_jugador:          # altímetro: un aviso cada 100 m de subida
+		var piso_m := int((c.pos.y - Torre.YB) / 100.0)
+		if piso_m > c.metros_torre and piso_m < 10:
+			c.metros_torre = piso_m
+			c.avisar("%d METROS" % (piso_m * 100), 1.1)
+	return Vector3(M + zt, lat, terreno.ruta.indice(M + zt))
+
+
+func _planta_de(zt: float, lat: float) -> Vector2:
+	var i := clampi(int(zt / 5.0), 0, Torre.planta_ruta.size() / 2 - 1)
+	var d := Torre.planta_ruta[i * 2 + 1]
+	return Torre.planta_ruta[i * 2] + d * fmod(zt, 5.0) + Vector2(d.y, -d.x) * lat
+
+
+## Proyecta el coche sobre la ruta y le empuja de vuelta si se aleja demasiado
+func _ruta(c: CocheSim) -> void:
+	var r := _en_torre(c) if not terreno.torre.is_empty() and c.torre_fase < 3 else Vector3(INF, 0, 0)
+	if r.x == INF:
+		r = terreno.ruta.proyectar(c.pos.x, c.pos.z, c.ruta_idx)
 	c.avance = r.x
 	c.lateral = r.y
 	c.ruta_idx = int(r.z)
@@ -1430,7 +1492,12 @@ const VECINAS := [Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 1), Vector2i(0, 1
 ## Cada coche es una cápsula tumbada con su largo y su ancho de verdad (antes un círculo igual para todos: los largos se atravesaban)
 func _choques() -> void:
 	_rejilla.clear()
+	var en_via: Array = []
 	for c: CocheSim in coches:
+		if c.via >= 0 or c.cae:
+			if c.via >= 0 and not c.remoto:
+				en_via.append(c)
+			continue          # por la pared: se miran entre ellos en llano
 		if c.semi < 2.2:
 			_apunta(c, c.pos.x, c.pos.z)
 		else:
@@ -1439,6 +1506,26 @@ func _choques() -> void:
 			for k in n0 + 1:
 				var u := lerpf(-c.semi, c.semi, float(k) / n0)
 				_apunta(c, c.pos.x + c.base.z.x * u, c.pos.z + c.base.z.z * u)
+	for i in en_via.size():
+		var a: CocheSim = en_via[i]
+		for k in range(i + 1, en_via.size()):
+			var b: CocheSim = en_via[k]
+			if a.via != b.via or absf(a.via_s - b.via_s) > a.semi + b.semi + 1.4 or str(Torre.vias[a.via]["nom"]) in ["montacargas", "cañón"]:
+				continue
+			var dl := b.via_p.x - a.via_p.x
+			var junto := a.radio_c + b.radio_c
+			if absf(dl) >= junto or absf(a.via_p.y - b.via_p.y) > 2.0:
+				continue
+			var em := (junto - absf(dl)) * 0.5
+			var sg := 1.0 if dl >= 0.0 else -1.0
+			a.via_p.x -= sg * em * 0.5
+			b.via_p.x += sg * em * 0.5
+			a.via_v.x -= sg * 1.5
+			b.via_v.x += sg * 1.5
+			if absf(a.via_s - b.via_s) > (a.semi + b.semi) * 0.7:          # por detrás: se pasan la velocidad
+				var va := a.via_v.z
+				a.via_v.z = lerpf(va, b.via_v.z, 0.6)
+				b.via_v.z = lerpf(b.via_v.z, va, 0.6)
 	for clave: Vector2i in _rejilla.keys():
 		var aqui: Array = _rejilla[clave]
 		for ve: Vector2i in VECINAS:
@@ -1653,40 +1740,33 @@ const Torre := preload("res://scripts/Torre.gd")
 
 ## Muretes de los viaductos y de la rampa de la torre: un pasillo que sigue a la ruta
 func _muros_torre(tr: Dictionary) -> void:
+	var cen := Torre.mundo(tr, Vector2(Torre.CX, Torre.CZ))
 	for c: CocheSim in coches:
+		if c.remoto or c.torre_fase > 1 or c.via >= 0 or c.rebobina_t > 0.0:
+			continue
 		var zt := c.avance - float(tr["M"])
-		if c.remoto or zt < -26.0 or zt > Torre.Z1 - 8.0 or c.rebobina_t > 0.0:
-			continue
-		if zt < 40.0 and absf(c.lateral) > Torre.ancho(maxf(zt, -3.0)) + 3.0:
-			# al borde del abismo, fuera del viaducto: no se cae nadie ni se rodea la torre
-			var falta := zt + 7.0 + c.radio_c + c.semi
-			if falta > 0.0:
-				var ez := terreno.ruta.direccion(float(tr["M"]) - 20.0)
-				c.pos.x -= ez.x * falta
-				c.pos.z -= ez.y * falta
-				var ve := c.vel.x * ez.x + c.vel.z * ez.y
-				if ve > 0.0:
-					c.vel.x -= ez.x * ve * 1.3
-					c.vel.z -= ez.y * ve * 1.3
-					if ve > 8.0:
-						c.golpe = maxf(c.golpe, clampf(ve / 20.0, 0.25, 1.0))
-						c.golpe_dir = Vector3(ez.x, 0, ez.y)
-			continue
-		if zt < -3.0:
-			continue
+		if c.torre_fase == 0:
+			# por fuera, la torre es un muro redondo
+			var fu := Vector2(c.pos.x, c.pos.z) - cen
+			var dt := fu.length()
+			var falta := Torre.RE + 8.0 + c.radio_c + c.semi * 0.6 - dt
+			if falta > 0.0 and dt > 1.0 and not (absf(c.lateral) < Torre.ancho(zt) + 1.0 and zt > Torre.Z_CARA - 60.0):
+				var nf := fu / dt
+				c.pos.x += nf.x * falta
+				c.pos.z += nf.y * falta
+				var vf := c.vel.x * nf.x + c.vel.z * nf.y
+				if vf < 0.0:
+					c.vel.x -= nf.x * vf * 1.2
+					c.vel.z -= nf.y * vf * 1.2
+			if zt < Torre.Z_CARA - 60.0 or absf(c.lateral) > 80.0:
+				continue
 		var y := Torre.suelo(zt)
-		if zt > Torre.Z_CARA and zt < Torre.Z_BOCA:
+		if zt > Torre.Z_CARA:
 			var tope := y + maxf(0.3, Torre.techo(zt) - c.alto_total - c.elev)
 			if c.pos.y > tope:
 				c.pos.y = tope
 				c.vel.y = minf(c.vel.y, 0.0)
 		var w := Torre.ancho(zt)
-		if absf(c.lateral) > w + 9.0 or c.pos.y < y - 9.0:
-			# se ha colado fuera (no debería): vuelve a la pista
-			var p := terreno.ruta.punto(c.avance, clampf(c.lateral, -w * 0.5, w * 0.5))
-			c.pos = Vector3(p.x, y + 0.5, p.y)
-			c.vel = Vector3.ZERO
-			continue
 		var dirv := terreno.ruta.direccion(c.avance)
 		var sale := absf(c.lateral) + c.radio_c * 0.9 + 0.1 + c.semi * absf(c.base.z.x * dirv.y - c.base.z.z * dirv.x) - w
 		if sale <= 0.0:
@@ -1715,6 +1795,15 @@ func _muros_torre(tr: Dictionary) -> void:
 		if fuerte > 2.5 and _t_chispa <= 0.0 and _cerca_camara(c.pos, 45.0):
 			_t_chispa = 0.09
 			_echar_chispas(c.pos + Vector3(-n.x * c.radio_c, 0.7, -n.y * c.radio_c))
+
+
+## Humo y ruido de lo que pasa en la torre: el cañonazo que te sube y el morrazo al caer
+func _ver_torre(c: CocheSim, que: String) -> void:
+	if not _cerca_camara(c.pos, 260.0):
+		return
+	armas.boom_visual(-1, c.pos + (Vector3(0, 4, 0) if que == "canonazo" else Vector3(0, 0.5, 0)), true)
+	if que == "aterriza" and c.es_jugador:
+		c.avisar("¡ENTERO!", 1.4)
 
 
 ## Casas, murallas, pilares, bordes del submundo y paredes de la gruta: no se atraviesan ni saltando ni a 500 km/h
@@ -2003,14 +2092,29 @@ func _apartarse(c: CocheSim) -> float:
 
 
 func _ia_decidir(c: CocheSim, dt: float) -> void:
+	if c.via >= 0 or c.cae:
+		var dq := atan2(clampf(c.ia_carril * 0.2, -6.0, 6.0) - c.via_p.x, 26.0) - c.via_yaw if c.via >= 0 else 0.0
+		c.giro = clampf(-dq * 2.5, -1.0, 1.0)
+		c.gas = 1.0
+		c.freno = 0.0
+		return
 	c.ia_t -= dt
 	if c.ia_t <= 0.0:
 		c.ia_t = rng.randf_range(0.2, 0.35)
 		var mirar := 10.0 + absf(c.vf) * 1.6
+		if c.torre_fase == 1:
+			# dentro de la torre no se mira más allá de la próxima vía (la planta se cruza consigo misma)
+			for vi: Dictionary in Torre.vias:
+				var falta := float(terreno.torre["M"]) + float(vi["z0"]) - c.avance
+				if falta > -1.0:
+					mirar = clampf(falta - 1.0, 4.0, mirar)
+					break
 		var pw := float(c.st["hp"]) * 634.0 / float(c.st["masa_kg"])
 		var carril := terreno.tramos.carril_ia(c.avance + mirar, clampf(c.ia_carril, -60.0, 60.0), pw, float(c.st["top"]))
 		var objetivo := terreno.ruta.punto(c.avance + mirar, clampf(carril, -140.0, 140.0))
 		var base := atan2(objetivo.x - c.pos.x, objetivo.y - c.pos.z)
+		if c.torre_fase == 1:          # la pista ya le lleva por las curvas: solo busca su carril
+			base = terreno.ruta.rumbo(c.avance) + atan2(carril - c.lateral, 12.0 + absf(c.vf) * 0.9)
 		var mejor := base
 		var coste_min := INF
 		var mirar2 := 7.0 + absf(c.vf) * 1.2
@@ -2387,7 +2491,7 @@ func _luz_cueva(dt: float) -> void:
 						clima.color_ciudad = Color(1.0, 0.84, 0.68).lerp(Color(1.0, 0.62, 0.44), smoothstep(600.0, 740.0, zc))
 			if int(tq2["tipo"]) == Tramos.TORRE:
 				var zt := c.avance - float(tq2["M"])
-				if zt > -900.0 and zt < 240.0 or zt > Torre.Z_CIMA - 200.0 and zt < Torre.LARGO:
+				if zt > -900.0 and zt < Torre.Z_CARA or zt > Torre.Z_ULTIMA + 160.0:
 					desp = 0.85          # la torre se ve desde lejísimos
 				if not repartidos and Torre.bajo_techo(zt, c.lateral):
 					dentro = 1.0

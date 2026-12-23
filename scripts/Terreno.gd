@@ -133,7 +133,11 @@ const Torre := preload("res://scripts/Torre.gd")
 
 
 ## y = altura de quien pregunta: en la torre hay varios pisos en el mismo sitio
+var plano := false          # mientras un coche va por la pared (Vias.gd), para él el suelo es llano
+
 func altura(x: float, z: float, y := NAN) -> float:
+	if plano:
+		return 0.0
 	if not torre.is_empty():
 		var ht := Torre.piso(torre, x, z, y_ref if is_nan(y) else y)
 		if ht > -INF:
@@ -177,6 +181,8 @@ func base_llana(x: float, z: float) -> float:
 
 ## Vector4(altura, blandura 0..1, agarre del suelo, rugosidad)
 func muestra(x: float, z: float, y := NAN) -> Vector4:
+	if plano:
+		return Vector4(0.0, 0.02, 1.2, 0.09)
 	var zw := zonas(x, z)
 	# la altura sale de la malla (igual que altura()); del tramo solo hace falta saber lo blando que es
 	if tramos.b_peso > 0.0:
@@ -1238,7 +1244,7 @@ func _construir_fondo() -> void:
 	st.generate_normals()
 	fondo = MeshInstance3D.new()
 	fondo.mesh = st.commit()
-	fondo.material_override = material
+	fondo.material_override = _material_con_hueco() if not torre.is_empty() else material
 	fondo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(fondo)
 	if torre.is_empty():
@@ -1246,7 +1252,7 @@ func _construir_fondo() -> void:
 	var st2 := SurfaceTool.new()
 	st2.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var c_f: Color = mapa["fondo"]
-	for q in [[radio - 95.0, 560.0, -7.0, -2.0], [1690.0, 5000.0, -4.0, -40.0]]:
+	for q in [[radio - 95.0, 560.0, -7.0, -2.0], [1690.0, 6000.0, -4.0, -40.0]]:
 		for i in 80:
 			var v: Array = []
 			for w in [[0, i], [1, i], [0, i + 1], [1, i + 1]]:
@@ -1262,6 +1268,59 @@ func _construir_fondo() -> void:
 	fondo_alto.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	fondo_alto.visible = false
 	add_child(fondo_alto)
+	_cuenco()
+
+
+## El horizonte de mentira va a ras de suelo: dentro del cráter hay que recortarlo
+func _material_con_hueco() -> Material:
+	if not material is ShaderMaterial:
+		return material
+	var m2 := material.duplicate() as ShaderMaterial
+	var sh := Shader.new()
+	var cod := ((material as ShaderMaterial).shader as Shader).code
+	var i := cod.find("void fragment()")
+	var j := cod.find("{", i)
+	sh.code = cod.substr(0, i) + "uniform vec3 hueco = vec3(0.0);\n" + cod.substr(i, j - i + 1) + "\n	if (distance(wpos.xz, hueco.xy) < hueco.z) discard;\n" + cod.substr(j + 1)
+	m2.shader = sh
+	var c := Torre.mundo(torre, Vector2(Torre.CX, Torre.CZ))
+	m2.set_shader_parameter("hueco", Vector3(c.x, c.y, Torre.R_CRATER + 60.0))
+	return m2
+
+
+## El cráter entero, basto, un poco por debajo del terreno fino: así desde el borde se ve la otra punta
+func _cuenco() -> void:
+	var c := Torre.mundo(torre, Vector2(Torre.CX, Torre.CZ))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var radios := [0.0, 130.0, 210.0, 262.0, 300.0, 340.0, 380.0, 420.0, 460.0, 490.0, 510.0, 525.0, 545.0, 585.0, 660.0]
+	var N := 72
+	var v: Array = []
+	var cr: Array = []
+	for r: float in radios:
+		for i in N:
+			var a := TAU * i / N
+			var x := c.x + cos(a) * r
+			var z := c.y + sin(a) * r
+			tramos.evaluar(x, z)
+			var ht := Torre.terreno(torre, x, z, 0.0)
+			var h := ht.x + (tramos.n_monte.get_noise_2d(x * 0.9, z * 0.9) * 13.0 + tramos.n_monte2.get_noise_2d(x * 0.8, z * 0.8) * 4.0) * ht.z
+			v.append(Vector3(x, h - 2.6, z))
+			var co := (mapa["ham"] as Color).lerp(Color(0.58, 0.32, 0.23), ht.y)
+			cr.append(Color(co.r, co.g, co.b, 0.5))
+	for j in radios.size() - 1:
+		for i in N:
+			var i1 := (i + 1) % N
+			for k: int in [j * N + i, j * N + i1, (j + 1) * N + i, j * N + i1, (j + 1) * N + i1, (j + 1) * N + i]:
+				st.set_color(cr[k])
+				st.set_uv(Vector2(0.8 if (v[k] as Vector3).y > -68.0 else 0.0, 0.0))
+				st.set_uv2(Vector2(0.0, 1000.0))
+				st.add_vertex(v[k])
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = material
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
 
 
 ## Banderas cada 100 m a los dos lados de la ruta

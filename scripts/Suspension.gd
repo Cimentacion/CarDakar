@@ -116,5 +116,5 @@ func pisa(c: CocheSim, t: Transform3D, bases: Array, terreno: Terreno, dt: float
 			d = -rec * 0.6
 		elif c.en_suelo:
 			var p := t * Vector3(b.x, 0.0, b.z)
-			d = clampf((terreno.altura(p.x, p.z, p.y) - c.hundido - p.y) / up, -rec * 1.5, rec)
+			d = 0.0 if c.via >= 0 else clampf((terreno.altura(p.x, p.z, p.y) - c.hundido - p.y) / up, -rec * 1.5, rec)
 		ruedas[i] = lerpf(ruedas[i], d, k)

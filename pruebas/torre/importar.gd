@@ -27,12 +27,35 @@ func _init() -> void:
 		todo.set_meta("mallas", lista)
 		ResourceSaver.save(todo, "res://modelos/torre_%s.res" % nom, ResourceSaver.FLAG_COMPRESS)
 		print(nom, " ", lista.size(), " mallas ", FileAccess.get_file_as_bytes("res://modelos/torre_%s.res" % nom).size() / 1024, " KB")
-	if FileAccess.file_exists("/tmp/tr/plano.bin"):
-		var f2 := FileAccess.open("/tmp/tr/plano.bin", FileAccess.READ)
+	if FileAccess.file_exists("/tmp/tr/plano.json"):
+		var q: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("/tmp/tr/plano.json"))
 		var r := Resource.new()
-		var nz := 3881
-		r.set_meta("suelo", f2.get_buffer(nz * 4).to_float32_array())
-		r.set_meta("ancho", f2.get_buffer(nz * 4).to_float32_array())
+		r.set_meta("suelo", PackedFloat32Array(q["suelo"]))
+		r.set_meta("ancho", PackedFloat32Array(q["ancho"]))
+		var pr := PackedVector2Array()
+		for v: Array in q["planta"]:
+			pr.append(Vector2(v[0], v[1]))
+			pr.append(Vector2(v[2], v[3]))
+		r.set_meta("planta", pr)
+		var pz: Array = []
+		for p: Dictionary in q["piezas"]:
+			var d := {"t": int(p["t"]), "z0": float(p["z0"]), "L": float(p["L"]), "p": Vector2(p["p"][0], p["p"][1]), "h": float(p["h"]), "d": Vector2(sin(p["h"]), cos(p["h"])), "nom": str(p["nom"]), "y0": float(p["y0"]), "y1": float(p["y1"])}
+			if d["t"] == 1:
+				d["c"] = Vector2(p["c"][0], p["c"][1])
+				d["R"] = float(p["R"])
+				d["a0"] = float(p["h"]) + PI * 0.5
+			pz.append(d)
+		r.set_meta("piezas", pz)
+		var vs: Array = []
+		for v: Dictionary in q["vias"]:
+			var d := {"nom": str(v["nom"]), "z0": float(v["z0"]), "L": float(v["L"])}
+			for k in ["P", "T", "N"]:
+				var a := PackedVector3Array()
+				for u: Array in v[k]:
+					a.append(Vector3(u[0], u[1], u[2]))
+				d[k] = a
+			vs.append(d)
+		r.set_meta("vias", vs)
 		var cl := PackedColorArray([Color(1, 1, 1), Color(1, 1, 1)])
 		if FileAccess.file_exists("/tmp/tr/luz.bin"):          # luz horneada en el suelo cada 10 m
 			cl = FileAccess.get_file_as_bytes("/tmp/tr/luz.bin").to_color_array()
