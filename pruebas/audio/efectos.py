@@ -69,6 +69,22 @@ def b_legion():
         i=int((k*.5+.03)*n); m=min(n-i,int(.3*SR)); t=np.arange(m)/SR; x[i:i+m]+=sum(np.sin(2*np.pi*f*t)*cae(t,.05) for f in(2100,3170,4420,5230))*.10
     return x
 @fx
+def b_tambor():
+    # tambores de cofradía: redobles de caja, bombo y el racheo de las alpargatas
+    n=int(SR*3.0); x=np.zeros(n); neg=n/6.
+    def mete(i,y):
+        i=int(i)%n; m=min(len(y),n-i); x[i:i+m]+=y[:m]
+        if m<len(y): x[:len(y)-m]+=y[m:]
+    def caja(a): t=T(.16); return a*(bf(R(len(t)),900,7500,1)*cae(t,.035)*.8+(np.sin(2*np.pi*196*t)+.6*np.sin(2*np.pi*331*t))*cae(t,.03)*.6)
+    def bombo(a): t=T(.7); return a*(np.sin(barre(120,52,.03,t))*cae(t,.22)*1.6+bf(R(len(t)),100,900,1)*cae(t,.03)*.5)
+    pat=[(0,1.),(1,.75),(1.5,.5),(2,.95),(3,.75),(3.5,.45),(3.75,.55),(4,1.)]
+    for b,a in pat: mete(b*neg,caja(a)); mete(b*neg+.010*SR,caja(a*.35))
+    for k in range(12): mete((4.5+k*.125)*neg,caja(.28+.05*k))
+    for b,a in((0,1.),(2,.8),(4,1.)): mete(b*neg,bombo(a))
+    for k in range(12):
+        t=T(.3); mete((k*.5+.1)*neg,bf(R(len(t)),700,3800,1)*np.minimum(1,t/.05)*np.minimum(1,(.3-t)/.12)*.10)
+    return x+np.r_[np.zeros(int(.045*SR)),x[:-int(.045*SR)]]*.22
+@fx
 def b_viento():
     n=int(SR*6.5); x=bf(R(n),120,900,1); t=np.arange(n)/SR; y=cruza(x*(1+.45*np.sin(2*np.pi*t/3.)*np.sin(2*np.pi*t/2.)),.5); return y
 @fx
@@ -183,6 +199,14 @@ def _splat(): t=T(.45); n=len(t); return satura(bf(R(n),200,2200,1)*cae(t,.05)*1
 def _salpica(): t=T(.9); n=len(t); return rever(bf(R(n),500,5200,1)*(cae(t,.05)+.5*np.exp(-((t-.18)/.09)**2))+sum(np.where(t>=d,np.sin(barre(f*.6,f,.03,np.clip(t-d,0,9)))*np.exp(-np.clip(t-d,0,9)/.03),0) for d,f in((.12,700),(.2,980),(.27,620),(.36,1200),(.44,850)))*.3,.6,.2)
 @fx
 def _vaca(): t=T(1.25); n=len(t); f=(118+38*np.sin(np.pi*np.clip(t/1.0,0,1))-14*t)*(1+.012*np.sin(2*np.pi*5.5*t)); x=sierra(f,n); m=np.clip(t/.3,0,1); y=bf(x,240,420,1)*1.4+bf(x,560,900,1)*m*1.1+bf(x,2100,2900,1)*m*.25; return rever(y*np.minimum(1,t/.06)*np.minimum(1,(1.25-t)/.25),.6,.15)
+@fx
+def _cerdo():
+    # tres gruñidos y un chillido
+    x=np.zeros(int(1.5*SR))
+    for d,L,f,a in((0,.20,92,1.),(.24,.17,104,.9),(.46,.24,86,1.)):
+        t=T(L); n=len(t); g=sierra(f*(1+.12*np.sin(2*np.pi*19*t)),n)*(.45+.55*np.sign(np.sin(2*np.pi*31*t+.6*np.sin(2*np.pi*9*t))))+R(n)*.35; y=(bf(g,250,520,1)*1.3+bf(g,900,1500,1)*.9+bf(g,2300,3300,1)*.35)*np.minimum(1,t/.015)*np.minimum(1,(L-t)/.05)*a; i=int(d*SR); x[i:i+n]+=y
+    t=T(.55); n=len(t); f=620+520*np.sin(np.pi*np.clip(t/.5,0,1))+45*np.sin(2*np.pi*27*t); g=sierra(f,n)+R(n)*.2; y=(bf(g,700,1500,1)+bf(g,2200,3800,1)*.8)*np.minimum(1,t/.03)*np.minimum(1,(.55-t)/.12)*.75; i=int(.8*SR); x[i:i+n]+=y
+    return rever(satura(x,1.6),.5,.14)
 @fx
 def _gallina():
     o=[]

@@ -1209,6 +1209,34 @@ static func pieza(s: RefCounted, id: String) -> bool:
 				M.t(s, V(-0.42, -0.1, z), V(0.0, -0.3, z * 0.7), 0.035, 0.035, ALU, 7, M.METAL)
 				M.t(s, V(0.0, -0.3, z * 0.7), V(0.46, -0.16, z * 0.3), 0.035, 0.035, ALU, 7, M.METAL)
 				M.b(s, V(-0.41, 0.22, z), Vector3(0.03, 0.12, 0.2), M.C_ROJO)
+		"cuerda":
+			# la llave de dar cuerda
+			for l in [-1.0, 1.0]:
+				for k in 18:
+					var a := k * TAU / 18.0
+					var b := (k + 1) * TAU / 18.0
+					M.t(s, V(l * 0.29 + cos(a) * 0.22, 0.24 + sin(a) * 0.19, 0), V(l * 0.29 + cos(b) * 0.22, 0.24 + sin(b) * 0.19, 0), 0.075, 0.075, Color(1.0, 0.78, 0.12), 9, M.PLASTICO)
+			M.t(s, V(0, 0.36, 0), V(0, -0.52, 0), 0.10, 0.10, Color(1.0, 0.78, 0.12), 14, M.PLASTICO, M.PLASTICO)
+			M.t(s, V(0, -0.30, 0), V(0, -0.40, 0), 0.17, 0.17, Color(0.9, 0.62, 0.1), 14, M.PLASTICO, M.PLASTICO)
+		"cerdos":
+			var F = load("res://scripts/Figuras.gd")
+			for q in [["cerdo_cuerpo", Vector3(0, -0.45, -0.1)], ["cerdo_cabeza", Vector3(0, 0.17, 0.32)]]:
+				F.mete(s, q[0], Transform3D(Basis(Vector3.UP, 0.7), Basis(Vector3.UP, 0.7) * (q[1] as Vector3)), M.ESMALTE)
+			for l in [-1.0, 1.0]:
+				M.bola(s, Basis(Vector3.UP, 0.7) * Vector3(l * 0.086, 0.228, 0.515), V(0.024, 0.024, 0.024), Color(0.03, 0.02, 0.02), 8, M.ESMALTE)
+		"noria":
+			var N = load("res://scripts/Feria.gd")
+			var w := M.new()
+			N._rueda(w)
+			for k in N.CESTAS:
+				var ce := M.new()
+				N._cesta(ce)
+				var a: float = TAU * k / N.CESTAS
+				for i in ce.c.size():
+					if ce.c[i] == Color.WHITE:
+						ce.c[i] = N.COLS[k % 5]
+				w.suma(ce, Transform3D(Basis(), Vector3(0, sin(a), cos(a)) * float(N.RN)))
+			s.suma(w, Transform3D(Basis(Vector3.UP, 1.0).scaled(Vector3.ONE * 0.19), Vector3(0, 0.05, 0)))
 		"trago":
 			# la jarra de cerveza
 			M.t(s, V(0, -0.5), V(0, -0.42), 0.36, 0.38, Color(0.75, 0.85, 0.9), 20, M.LISA)

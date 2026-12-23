@@ -5,7 +5,9 @@ const M := preload("res://scripts/Malla.gd")
 const Hitos := preload("res://scripts/Hitos.gd")
 const Andante := preload("res://scripts/Andante.gd")
 
-const TIPOS := ["vaca", "gallina", "tarta", "guante", "yunque", "encoge", "agujero", "disco", "rayo", "te", "col", "escobazo", "pilum", "bolaza", "bala", "misil", "meteoro"]
+const Fig := preload("res://scripts/Figuras.gd")
+const Feria := preload("res://scripts/Feria.gd")
+const TIPOS := ["cerdo", "noria", "vaca", "gallina", "tarta", "guante", "yunque", "encoge", "agujero", "disco", "rayo", "te", "col", "escobazo", "pilum", "bolaza", "bala", "misil", "meteoro"]
 const Bombarda := preload("res://scripts/Bombarda.gd")
 const ARMAS := ["vacas", "gallinas", "tartas", "guante", "yunque", "encoge", "agujero", "disco", "rayo"]
 const NEGRO := Color(0.07, 0.07, 0.08)
@@ -277,6 +279,24 @@ static func visual(tipo: String) -> Node3D:
 		"vaca":
 			n.add_child(_nodo("vaca", func(s): Hitos._vaca(s, Vector3(0, -0.95, 0), 0.0, Color(0.13, 0.12, 0.12), false)))
 			(n.get_child(0) as Node3D).scale = Vector3.ONE * 1.35
+		"cerdo":
+			for q in [["cerdo_cuerpo", Vector3.ZERO, Fig.material()], ["cerdo_cabeza", Vector3(0, 0.62, 0.42), Fig.fino("cerdo")]]:
+				var mc := MeshInstance3D.new()
+				mc.mesh = Fig.malla(q[0])
+				mc.material_override = q[2]
+				mc.position = q[1]
+				n.add_child(mc)
+			n.scale = Vector3.ONE * 1.35
+		"noria":
+			var rn := _nodo("noria", func(s): Feria._rueda(s))
+			n.add_child(rn)
+			n.add_child(Feria.bombillas(Feria._luces_rueda()))
+			for k in Feria.CESTAS:
+				var ce := _nodo("cesta", func(s): Feria._cesta(s))
+				var ac := TAU * k / Feria.CESTAS
+				ce.position = Vector3(0, sin(ac), cos(ac)) * Feria.RN
+				ce.rotation.x = -ac - PI * 0.5
+				n.add_child(ce)
 		"gallina":
 			n.add_child(_nodo("gallina", func(s): gallina(s, Vector3.ZERO, 1.6)))
 		"tarta":

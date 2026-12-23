@@ -22,7 +22,7 @@ static var _mat_luz: StandardMaterial3D
 ## Mira si el coche quiere y puede disparar. Devuelve el disparo a crear o {}.
 const Son := preload("res://scripts/Audio.gd")
 const SON_CREA := {"clavos": "disparo", "perfora": "disparo", "escopeta": "disparo", "arpon": "gancho", "mina": "herramienta", "aceite": "salpica", "pinchos": "herramienta", "cohete": "misil", "misil": "misil", "proyectil": "canon", "obus": "canon", "bolaza": "canon", "bala": "canon",
-	"bomba": "clic", "vaca": "vaca", "gallina": "gallina", "tarta": "clic", "col": "clic", "te": "vapor", "meteoro": "meteoro", "agujero": "agujero", "charco": "salpica", "pilum": "clic"}
+	"bomba": "clic", "vaca": "vaca", "cerdo": "cerdo", "noria": "yunque", "gallina": "gallina", "tarta": "clic", "col": "clic", "te": "vapor", "meteoro": "meteoro", "agujero": "agujero", "charco": "salpica", "pilum": "clic"}
 
 
 func intentar(c: CocheSim, dt: float) -> Dictionary:
@@ -89,6 +89,17 @@ func _intentar_loca(c: CocheSim, fwd: Vector3) -> Dictionary:
 			d = {"tipo": "gallinas", "pos": c.pos + fwd * (morro + 0.8), "vel": fwd * (v0 + 9.0)}
 			for k in 4:
 				c._son(randf_range(900.0, 1500.0), 0.05, k * 0.07)
+		"cerdos":
+			espera = 3.0
+			d = {"tipo": "cerdos", "pos": c.pos - fwd * (morro + 0.9), "vel": fwd * maxf(v0, 6.0)}
+			c.suena("cerdo", 1.0)
+		"noria":
+			if c.noria_t > 0.0:
+				return {}
+			espera = 6.4
+			d = {"tipo": "noria", "pos": c.pos + fwd * (morro + 3.4) + Vector3(0, 2.8, 0), "vel": fwd * (v0 + 24.0)}
+			for k in 6:
+				c._son([523.0, 659.0, 784.0, 1047.0, 784.0, 1047.0][k], 0.09, k * 0.08)
 		"tartas":
 			espera = 0.55
 			var o := _objetivo(c)
@@ -465,6 +476,23 @@ func crear(d: Dictionary) -> void:
 				crear({"tipo": "bala", "pos": (d["pos"] as Vector3) + giro * Vector3(l * 2.7, 1.55, float(PORTAS[k])), "vel": (d["vel"] as Vector3) * 0.95 + f * randf_range(40.0, 48.0) + Vector3(0, randf_range(1.8, 3.2), 0),
 					"dueno": d["dueno"], "prenda": k})
 		return
+	if d["tipo"] == "cerdos":
+		# cuatro cerdos por la rampa: cada uno a por el que tenga más cerca, esté delante o detrás
+		if not autoridad:
+			return
+		var duc := _coche(int(d["dueno"]))
+		var cerca: Array = []
+		if duc != null:
+			for o: CocheSim in carrera.coches:
+				if o != duc and o.volcado_t <= 0.0 and o.pos.distance_squared_to(duc.pos) < 6400.0:
+					cerca.append([o.pos.distance_squared_to(duc.pos) * (0.5 if (o.pos - duc.pos).dot(duc.adelante()) > 0.0 else 1.0), o.id])
+			cerca.sort_custom(func(a, b): return a[0] < b[0])
+		var fc: Vector3 = (d["vel"] as Vector3).normalized()
+		var la := Vector3(fc.z, 0, -fc.x)
+		for k in 4:
+			crear({"tipo": "cerdo", "pos": (d["pos"] as Vector3) + la * (k - 1.5) * 1.3 - fc * (k % 2) * 1.2, "vel": (d["vel"] as Vector3) * 0.8 + la * (k - 1.5) * 5.0, "dueno": d["dueno"], "prenda": k,
+				"obj": int(cerca[mini(k, cerca.size() - 1)][1]) if not cerca.is_empty() else -1})
+		return
 	if d["tipo"] == "gallinas":
 		# tres gallinas, cada una a por uno distinto de los de delante
 		if not autoridad:
@@ -531,6 +559,11 @@ func crear(d: Dictionary) -> void:
 		"obj": int(d.get("obj", -1)), "prenda": int(d.get("prenda", 0)), "objs": d.get("objs", []), "n": 0, "fase": 0}
 	if d["tipo"] in ["encoge", "rayo"]:
 		_al_instante(d)
+	if d["tipo"] == "noria":
+		var dn := _coche(int(d["dueno"]))
+		if dn != null:
+			dn.noria_t = 6.0
+			dn.noria_fin = dn.t_vivo + 6.0
 	if d["tipo"] in ["misil", "meteoro"]:
 		objetos[oid]["estela"] = true
 		_fogonazo(d["pos"], (d["vel"] as Vector3).normalized())
@@ -829,6 +862,64 @@ func _paso_loca(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 					_quitar(oid)
 					return
 			elif ti > 11.0:
+				quita_visual(oid)
+				return
+		"cerdo":
+			# galopa pegado al suelo, a saltos, detrás del suyo
+			var cc := _coche(int(o["obj"]))
+			var vc := Vector2(v.x, v.z)
+			if cc != null and cc.volcado_t <= 0.0 and ti > 0.35:
+				var dc := Vector2(cc.pos.x - p.x, cc.pos.z - p.z)
+				vc = vc.lerp(dc.normalized() * maxf(19.0, Vector2(cc.vel.x, cc.vel.z).length() + 9.0), minf(1.0, dt * 2.6))
+			v = Vector3(vc.x, 0, vc.y)
+			p += v * dt
+			var tr := ti * 11.0 + oid
+			p.y = t.altura(p.x, p.z, p.y) + absf(sin(tr)) * 0.42
+			nodo.basis = Basis(Vector3.UP, atan2(v.x, v.z)) * Basis(Vector3.RIGHT, 0.30 * cos(tr)) * Basis(Vector3(0, 0, 1), 0.08 * sin(tr * 0.5))
+			if autoridad:
+				var g := _coche_cerca(p, 2.4, due)
+				if g != null and ti > 0.2:
+					_aplicar(g, "cerdo", v.normalized() * 6.5, due)
+					_quitar(oid)
+					return
+				if ti > 9.0:
+					_quitar(oid)
+					return
+			elif ti > 11.0:
+				quita_visual(oid)
+				return
+		"noria":
+			# rueda por la carretera, bota en los baches y se lleva por delante a todos los que pilla
+			v.y -= 16.0 * dt
+			p += v * dt
+			var sn := t.altura(p.x, p.z, p.y) + Locas.Feria.RN + 0.1
+			if p.y < sn:
+				if v.y < -5.0:
+					Locas.reventar(self, "vaca", carrera.M(p - Vector3(0, Locas.Feria.RN, 0)))
+				p.y = sn
+				v.y = maxf(0.0, -v.y * 0.35)
+			if carrera.terreno.costa or carrera.terreno.neon:
+				# por la carretera de la isla sigue la curva
+				var rn = carrera.terreno.ruta.proyectar(p.x, p.z, -1)
+				var dn = carrera.terreno.ruta.direccion(rn.x + 14.0)
+				var vh := Vector2(v.x, v.z)
+				vh = vh.lerp((dn - Vector2(dn.y, -dn.x) * clampf(rn.y * 0.04, -0.4, 0.4)).normalized() * vh.length(), minf(1.0, dt * 3.0))
+				v.x = vh.x
+				v.z = vh.y
+			var gv := Vector2(v.x, v.z).length()
+			nodo.basis = Basis(Vector3.UP, atan2(v.x, v.z)) * Basis(Vector3(0, 0, 1), 0.05 * sin(ti * 5.0)) * Basis(Vector3.RIGHT, fposmod(ti * gv / Locas.Feria.RN, TAU))
+			if autoridad:
+				for g: CocheSim in carrera.coches:
+					if g.id == due or g.volcado_t > 0.0 or (o["objs"] as Array).has(g.id):
+						continue
+					var dg := g.pos - p
+					if Vector2(dg.x, dg.z).length_squared() < 9.5 and absf(g.pos.y + g.elev - (p.y - Locas.Feria.RN)) < 4.5:
+						(o["objs"] as Array).append(g.id)
+						_aplicar(g, "noria", Vector3(v.x, 0, v.z) * 0.30 + Vector3(dg.x, 0, dg.z).normalized() * 3.0, due)
+				if ti > 5.4:
+					_explotar(oid, p, 6.0, "metralla", due)
+					return
+			elif ti > 6.2:
 				quita_visual(oid)
 				return
 		"tarta":

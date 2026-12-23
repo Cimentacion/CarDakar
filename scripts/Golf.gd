@@ -115,7 +115,7 @@ func _golpe(c: CocheSim, te: Terreno, yaw: float, d: float, sitio: float) -> Pac
 	var base := _rumbo(c, te, d)
 	for _i in 7:
 		var f := r[r.size() - 1]
-		var q := te.ruta.proyectar(f.x, f.z)
+		var q := te.ruta.proyectar(f.x, f.z, c.ruta_idx if te.costa else -1)
 		var mal := false
 		if q.x > c.avance + sitio:
 			d *= 0.8
@@ -123,9 +123,19 @@ func _golpe(c: CocheSim, te: Terreno, yaw: float, d: float, sitio: float) -> Pac
 		if absf(q.y) > Terreno.BORDE - 12.0:
 			yaw = lerp_angle(yaw, base, 0.5)
 			mal = true
+		if te.costa and not mal and not Terreno.Costa.cabe(f.x, f.z):          # en la isla, siempre a la carretera o a su orilla
+			yaw = lerp_angle(yaw, base, 0.5)
+			mal = true
 		if not mal:
-			break
+			return r
+		base = _rumbo(c, te, d)
 		r = _calcula(c, te, yaw, d)
+	if te.costa:
+		var fin := r[r.size() - 1]
+		if not Terreno.Costa.cabe(fin.x, fin.z):          # ni a la de siete: al centro de la calzada
+			var fila := Terreno.Costa.fila(te.ruta, c.avance + d)
+			var cen := te.ruta.punto(c.avance + d, Terreno.Costa.carril(fila, 0.0))
+			r = _calcula(c, te, atan2(cen.x - c.pos.x, cen.y - c.pos.z), Vector2(cen.x - c.pos.x, cen.y - c.pos.z).length())
 	return r
 
 

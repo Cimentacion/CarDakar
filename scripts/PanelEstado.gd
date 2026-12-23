@@ -290,7 +290,7 @@ func _cuadro(esq: Vector2) -> void:
 	var c_gas := ROJO if fr < 0.2 else AMBAR
 	var gw := esq.x - gx
 	var energia := str(coche.st.get("energia", "gasolina"))
-	_lcd({"carbon": "CARBÓN", "vapor": "PRESIÓN", "electrico": "BATERÍA", "animal": "VIDA", "vino": "VINO"}.get(energia, "GAS"), Vector2(gx, y_top + 12.0 * e), 11, AMBAR)
+	_lcd({"carbon": "CARBÓN", "vapor": "PRESIÓN", "electrico": "BATERÍA", "animal": "VIDA", "vino": "VINO", "cera": "CERA"}.get(energia, "GAS"), Vector2(gx, y_top + 12.0 * e), 11, AMBAR)
 	if int(coche.st.get("nitro_cargas", 0)) > 0 and not con_tactil:
 		var tn := "NITRO ×%d" % coche.nitro_cargas if coche.nitro_t <= 0.0 else "NITRO %.1f s" % coche.nitro_t
 		_lcd(tn, Vector2(gx + 110.0 * e, y_top + 12.0 * e), 11, Color(0.4, 0.75, 1.0) if (coche.nitro_cargas > 0 or coche.nitro_t > 0.0) else Color(0.4, 0.5, 0.6, 0.5))
@@ -306,7 +306,7 @@ func _cuadro(esq: Vector2) -> void:
 		litros = "∞" if coche.vapor_t <= 0.0 else "PURGA"
 	_lcd(litros, Vector2(gx, y_top + 44.0 * e), 32, c_gas)
 	if energia != "vapor":
-		_lcd({"carbon": "/ %d kg", "electrico": "/ %d kWh", "animal": "/ %d"}.get(energia, "/ %d L") % int(cap), Vector2(gx + _ancho(_mono, litros, 32) + 6.0 * e, y_top + 44.0 * e), 14, AMBAR)
+		_lcd({"carbon": "/ %d kg", "electrico": "/ %d kWh", "animal": "/ %d", "cera": "/ %d kg"}.get(energia, "/ %d L") % int(cap), Vector2(gx + _ancho(_mono, litros, 32) + 6.0 * e, y_top + 44.0 * e), 14, AMBAR)
 	var nseg := 12
 	var sw := gw / nseg
 	for k in nseg:
@@ -317,9 +317,9 @@ func _cuadro(esq: Vector2) -> void:
 	if energia == "vapor":
 		_lcd("CALDERA · SIN COMBUSTIBLE", Vector2(gx, y_top + 74.0 * e), 12, Color(AMBAR.r, AMBAR.g, AMBAR.b, 0.6))
 	elif en_garrafas > 0.05:
-		_lcd({"carbon": "+ %s kg EN SACOS", "electrico": "+ %s kWh EN BATERÍAS", "animal": "+ %s kg DE ZANAHORIAS", "vino": "+ %s L EN ÁNFORAS"}.get(energia, "+ %s L EN GARRAFAS") % _num(en_garrafas), Vector2(gx, y_top + 74.0 * e), 12, AMBAR)
+		_lcd({"carbon": "+ %s kg EN SACOS", "electrico": "+ %s kWh EN BATERÍAS", "animal": "+ %s kg DE ZANAHORIAS", "vino": "+ %s L EN ÁNFORAS", "cera": "+ %s kg EN CIRIOS"}.get(energia, "+ %s L EN GARRAFAS") % _num(en_garrafas), Vector2(gx, y_top + 74.0 * e), 12, AMBAR)
 	elif not con_tactil:
-		_lcd({"carbon": "SIN SACOS", "electrico": "SIN BATERÍAS EXTRA", "animal": "SIN ZANAHORIAS", "vino": "SIN ÁNFORAS"}.get(energia, "SIN GARRAFAS"), Vector2(gx, y_top + 74.0 * e), 12, Color(AMBAR.r, AMBAR.g, AMBAR.b, 0.5))
+		_lcd({"carbon": "SIN SACOS", "electrico": "SIN BATERÍAS EXTRA", "animal": "SIN ZANAHORIAS", "vino": "SIN ÁNFORAS", "cera": "SIN CIRIOS"}.get(energia, "SIN GARRAFAS"), Vector2(gx, y_top + 74.0 * e), 12, Color(AMBAR.r, AMBAR.g, AMBAR.b, 0.5))
 
 	# --- botón de cambiar rueda: solo con gato y motor apagado
 	rect_ruedas = Rect2()

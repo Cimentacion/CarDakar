@@ -325,6 +325,10 @@ func configurar(c: Dictionary) -> void:
 	_pas_max = 0.0
 	multa_t = 0.0
 	trago_t = 0.0
+	cuerda_t = 0.0
+	noria_t = 0.0
+	noria_fin = -9.0
+	sumo_t = 0.0
 	cach_usos = _usos_de(cacharro)
 	cach_cd = 0.0
 	cach_t = 0.0
@@ -351,6 +355,8 @@ func sitio_camara() -> float:
 		e += cola_larga * 0.75
 	if talla.x > 1.05:
 		e += (talla.x - 1.0) * 5.5
+	if bool(st.get("mini", false)) and e < 1.0:
+		return -4.3
 	var nr := 0 if rem == null else rem.todos().size() as int
 	return minf(e, 14.0 if nr < 2 else 19.0 + (nr - 2) * 2.4)
 
@@ -388,6 +394,8 @@ var cam_alta := 0.0           # metros de más de altura para la cámara (lo que
 
 ## A qué altura mira la cámara (a los robots, al pecho; a los que vuelan, más arriba)
 func mira_alto() -> float:
+	if bool(st.get("mini", false)):
+		return 0.62
 	return 1.3 + maxf(0.0, alto_total - 4.5) * 0.52 + elev * 0.8
 
 
@@ -509,6 +517,29 @@ func _cacharro(dt: float) -> void:
 				trago_t -= dt
 				if trago_t < 2.4 and en_suelo:
 					giro = clampf(giro + sin(t_vivo * 6.5) * 0.42, -1.0, 1.0)
+			return
+		"cuerda":
+			if cuerda_t > 0.0:
+				# para atrás, cric-cric-cric… y sale disparado
+				cuerda_t -= dt
+				if en_suelo:
+					var at := -adelante() * 3.2
+					vel.x = lerpf(vel.x, at.x, minf(1.0, dt * 9.0))
+					vel.z = lerpf(vel.z, at.z, minf(1.0, dt * 9.0))
+				if cuerda_t <= 0.0:
+					var ad := adelante()
+					vel.x = ad.x * maxf(16.0, _cuerda_v)
+					vel.z = ad.z * maxf(16.0, _cuerda_v)
+					cach_t = 3.0
+					cach_fuerza = 17.0
+					avisar("¡¡FIIIUUUUU!!", 0.9)
+					suena("muelle", 0.9, 1.3)
+			elif usa and de_pie and en_suelo and cach_cd <= 0.0:
+				_cuerda_v = absf(vf) * 1.25
+				cuerda_t = 0.55
+				cach_cd = 6.0
+				for k in 9:
+					_son(1500.0 + 90.0 * k, 0.018, k * 0.055)
 			return
 		"latigo":
 			if usa and de_pie and cach_cd <= 0.0:
@@ -690,6 +721,11 @@ func _cacharro(dt: float) -> void:
 
 
 var trago_t := 0.0
+var cuerda_t := 0.0           # dándole cuerda (El Chiquitín)
+var noria_t := 0.0            # la noria anda rodando por ahí
+var noria_fin := -9.0
+var sumo_t := 0.0             # por dónde va la pelea
+var respeto_cd := 0.0
 var derrama_ev := false
 var _derrame_t := 0.0
 
@@ -874,11 +910,16 @@ func _pierde_rueda() -> void:
 	avisar("¡TE HAN ROBADO UNA RUEDA!", 1.4)
 
 
+var _cuerda_v := 0.0
+
+
 func _usos_de(id: String) -> int:
 	if id == "":
 		return 0
 	if id == "remolque_trigo":
 		return 1
+	if id == "cuerda":
+		return -1
 	return 6 if id == "trago" else int((Datos.nivel_def(id).get("cacharro", {}) as Dictionary).get("usos", -1))
 
 
@@ -2112,7 +2153,7 @@ func suena(id: String, vol := 1.0, tono := 1.0) -> void:
 ## Qué suena al usar cada cacharro y al recibir cada cosa
 const SON_CACH := {"tostadora": "muelle", "microondas": "campana", "roomba": "robo", "vater": "salpica", "tendedero": "paraca", "piano": "yunque", "levadura": "gigante", "sabana": "fantasma", "cambiazo": "cambiazo",
 	"meteorito": "aviso_misil", "frio": "hielo", "extintor": "vapor", "vacas": "vaca", "gallinas": "gallina", "tartas": "splat", "guante": "muelle", "yunque": "clic", "encoge": "encoge", "agujero": "agujero", "disco": "campana", "rayo": "rayo", "martillo": "clic"}
-const SON_RECIBE := {"bendito": "coro", "robo_gas": "robo", "robo_rueda": "robo", "botin_gas": "cobro", "botin_rueda": "herramienta", "misil": "choque", "temblor": "aterriza", "hielo": "hielo", "balas": "chispa", "bolazo": "golpe3", "te": "salpica", "escupe": "agujero", "carrito": "golpe2", "abuelo": "golf", "metralla": "golpe2", "vaca": "vaca", "gallina": "gallina",
+const SON_RECIBE := {"cerdo": "cerdo", "noria": "choque", "sumo": "aterriza", "bendito": "coro", "robo_gas": "robo", "robo_rueda": "robo", "botin_gas": "cobro", "botin_rueda": "herramienta", "misil": "choque", "temblor": "aterriza", "hielo": "hielo", "balas": "chispa", "bolazo": "golpe3", "te": "salpica", "escupe": "agujero", "carrito": "golpe2", "abuelo": "golf", "metralla": "golpe2", "vaca": "vaca", "gallina": "gallina",
 	"tarta": "splat", "col": "splat", "piano": "yunque", "yunque": "yunque", "guante": "golpe3", "encoge": "encoge", "calambre": "rayo", "charco": "salpica", "tostada": "splat", "clavos": "reventon", "perfora": "reventon", "escopeta": "reventon", "pinchos": "reventon",
 	"arpon": "gancho", "aceite": "derrapa", "bomba": "explosion3", "mina": "explosion3", "disco": "campana", "apagon": "encoge", "humo": "vapor", "escobazo": "golpe1"}
 
@@ -2254,6 +2295,21 @@ func recibir(efecto: String, extra := Vector3.ZERO) -> void:
 			confuso_t = maxf(confuso_t, 0.8)
 			if aviso_t <= 0.0:
 				avisar("¡QUEMA!", 0.6)
+		"cerdo":
+			lanzar(Vector3(0, 5.0, 0) + extra, Vector3(randf_range(-2.4, 2.4), randf_range(-2.4, 2.4), randf_range(-2.4, 2.4)), "¡OIIINK!  TE HA PILLADO UN CERDO")
+			danar(0.9, -extra)
+		"noria":
+			lanzar(Vector3(0, 7.5, 0) + extra, Vector3(randf_range(-3, 3), randf_range(-2, 2), randf_range(-3, 3)), "¡UNA NORIA!")
+			danar(1.6, -extra)
+		"sumo":
+			lanzar(extra, Vector3(randf_range(-2.0, 2.0), randf_range(-1.5, 1.5), randf_range(-2.0, 2.0)), "¡PISOTÓN DE SUMO!")
+			danar(0.5)
+		"respeto":
+			vel.x *= 0.80
+			vel.z *= 0.80
+			lento_t = maxf(lento_t, 0.55)
+			if es_jugador and aviso_t <= 0.1:
+				avisar("UN RESPETO, QUE PASA LA VIRGEN", 1.2)
 		"bolazo":
 			lanzar(Vector3(0, 5.2, 0) + extra, Vector3(randf_range(-2.6, 2.6), randf_range(-2, 2), randf_range(-2.6, 2.6)), "¡BOLAZO DE PIEDRA!")
 			danar(1.3, -extra)

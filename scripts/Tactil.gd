@@ -260,6 +260,8 @@ func _accion(f: Font, a: Dictionary) -> void:
 				lleno = clampf(q.combustible / maxf(0.1, float(q.st["deposito"])), 0.0, 1.0)
 				col = Color(0.45, 0.75, 1.0) if ca == "rebobinar" else Color(1.0, 0.6, 0.15)
 				pie = ("◀◀" if q.rebobina_t > 0.0 else "ATRÁS") if ca == "rebobinar" else ("APAGAR" if q.cohete_on else "¡FUEGO!")
+			elif ca == "cuerda" and not listo:
+				lleno = 1.0 - clampf(q.cach_cd / 6.0, 0.0, 1.0)
 			elif ca == "trago" and not listo:
 				lleno = 1.0 - clampf(q.cach_cd / 5.0, 0.0, 1.0)
 			elif not listo:

@@ -918,7 +918,7 @@ func _mover_paracas(dt: float) -> void:
 func _medir(c: CocheSim, info: Dictionary) -> void:
 	var largo := float(info.get("largo", 3.8))
 	var ancho := float(info.get("ancho", 1.7))
-	c.radio_c = maxf(0.6, ancho * 0.5 + 0.05)
+	c.radio_c = maxf(0.6 if not info.has("mini") else 0.24, ancho * 0.5 + 0.05)
 	c.semi = maxf(0.0, largo * 0.5 - c.radio_c + 0.08)
 	var zs: Array = []
 	for p: Vector3 in info.get("ruedas", []):
@@ -1425,6 +1425,7 @@ var _test_usa := OS.get_environment("PYC_USA").split(",", false)   # TODO-TESTEO
 var _test_altos := OS.get_environment("PYC_ALTOS") != ""   # TODO-TESTEO
 var _test_vel := float(OS.get_environment("PYC_VEL")) if OS.get_environment("PYC_VEL") != "" else 0.0   # TODO-TESTEO
 var _test_para := float(OS.get_environment("PYC_PARA")) if OS.get_environment("PYC_PARA") != "" else 0.0   # TODO-TESTEO
+var _test_cruza := float(OS.get_environment("PYC_CRUZA")) if OS.get_environment("PYC_CRUZA") != "" else 0.0   # TODO-TESTEO
 var _test_gancho := OS.get_environment("PYC_GANCHO") != ""   # TODO-TESTEO
 var _test_rompe := OS.get_environment("PYC_ROMPE").split(",", false)
 var _test_apreton := OS.get_environment("PYC_APRETON") != ""   # TODO-TESTEO
@@ -2127,6 +2128,8 @@ func _choques() -> void:
 					# el que vuela pasa por encima; el que viaja en el tiempo no choca con nadie
 					if absf(o.elev - c.elev) > 1.9 or c.rebobina_t > 0.0 or o.rebobina_t > 0.0 or c.atraviesa() or o.atraviesa():
 						continue
+					if bool(c.st.get("mini", false)) != bool(o.st.get("mini", false)):          # el de plástico pasa por debajo
+						continue
 					# puntos más cercanos de los dos ejes: t en el de c, w en el de o
 					var ux := c.base.z.x
 					var uz := c.base.z.z
@@ -2275,11 +2278,11 @@ func _rail_costa(dt: float) -> void:
 	_t_chispa -= dt
 	var K := Terreno.Costa
 	for c: CocheSim in coches:
-		if c.remoto or c.rebobina_t > 0.0 or c.atraviesa():
+		if c.remoto or c.rebobina_t > 0.0 or c.golf != null and c.golf.fase != "libre":
 			continue
 		# palmeras, farolas, macetas, casetas: redondas, se resbala por el lado
 		var cerca = terreno.postes.get(Vector2i(int(floor(c.pos.x / Terreno.TAM_TROZO)), int(floor(c.pos.z / Terreno.TAM_TROZO))))
-		if cerca != null and c.pos.y < terreno.altura(c.pos.x, c.pos.z) + 5.0:
+		if cerca != null and c.fantasma_t <= 0.0 and c.pos.y < terreno.altura(c.pos.x, c.pos.z) + 5.0:
 			for e: PackedFloat32Array in cerca:
 				var dx := c.pos.x - e[0]
 				var dz := c.pos.z - e[1]
@@ -2331,6 +2334,8 @@ func _rail_costa(dt: float) -> void:
 		else:
 			c.varado_t = maxf(0.0, c.varado_t - dt * 2.0)
 		if not en_carretera:
+			# por el medio de la isla no se ataja, ni volando ni en modo fantasma
+			_a_la_carretera(c)
 			continue
 		var i := K.u_i
 		var l := K.u_l
@@ -2349,9 +2354,31 @@ func _rail_costa(dt: float) -> void:
 				c.avisar("¡AL AGUA!", 0.8)
 		var lado := 1.0 if l > 0.0 else -1.0
 		var lim := K.izq[i] if l > 0.0 else -K.der[i]
-		if lim > 74.0:
-			continue
 		var t := K.TG[i]
+		if lim > 74.0:
+			# campo abierto (el desierto): hay sitio de sobra, pero más allá te va devolviendo y al final no pasas
+			var pasa := absf(l) - (K.CAMPO if l < 0.0 else K.CAMPO + 10.0)
+			if pasa <= 0.0:
+				continue
+			var hx := -t.y * lado
+			var hz := t.x * lado
+			var va := c.vel.x * hx + c.vel.z * hz          # hacia la carretera
+			if va < 14.0:
+				var mete := (10.0 + pasa * 4.0) * dt
+				c.vel.x += hx * mete
+				c.vel.z += hz * mete
+			if pasa > 14.0:
+				c.pos.x += hx * (pasa - 14.0)
+				c.pos.z += hz * (pasa - 14.0)
+				if va < 0.0:
+					c.vel.x -= hx * va
+					c.vel.z -= hz * va
+			if absf(c.vf) > 3.0:
+				var hacia := atan2(t.x + hx * 0.5, t.y + hz * 0.5)
+				c.yaw = lerp_angle(c.yaw, hacia, 1.0 - exp(-1.6 * dt))
+			if c.es_jugador and c.aviso_t <= 0.0:
+				c.avisar("¡POR AHÍ NO SE ATAJA!", 1.0)
+			continue
 		var grueso := c.radio_c * 0.9 + 0.12 + c.semi * absf(c.base.z.x * t.y - c.base.z.z * t.x)
 		var sale := absf(l) - (lim - grueso)
 		if sale <= 0.0:
@@ -2896,6 +2923,9 @@ func _ia_costa(c: CocheSim) -> void:
 	var i := K.fila(terreno.ruta, c.avance + mirar)
 	var obj := terreno.ruta.punto(c.avance + mirar, K.carril(i, c.ia_carril))
 	c.ia_yaw = atan2(obj.x - c.pos.x, obj.y - c.pos.z) + rng.randf_range(-0.2, 0.2) * c.ia_nervio + _apartarse(c) * 0.4
+	if _test_cruza > 0.0 and c.es_jugador:   # TODO-TESTEO: derecho a otro punto de la isla, por el medio
+		var lejos: Vector2 = K.PT[int(_test_cruza / 5.0)]
+		c.ia_yaw = atan2(lejos.x - c.pos.x, lejos.y - c.pos.z)
 	var pide := 999.0
 	for m in 4:
 		var d := v * (0.35 + 0.55 * m)

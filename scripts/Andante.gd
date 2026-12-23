@@ -43,6 +43,9 @@ var _lado := 1.0
 # otras
 var _k := 0.0
 var _giro := 0.0
+var mm: MultiMesh              # cabezas de cerdo, cestas de la noria
+var tropas                     # luchadores, costaleros, nazarenos
+var extra: Node3D
 var tropa: RefCounted          # Carruaje o Legion: lo suyo va aparte
 
 
@@ -65,6 +68,7 @@ func empezar(n: Node3D, carro: String) -> void:
 				(p["ala_" + l] as Node3D).add_child(f)
 				llamas.append(f)
 	B.Dos.Futuro.empezar(self, tipo)
+	B.Dos.empezar(self, tipo)
 	if tipo == "tren_bruja":
 		largo_cola = B.VAGON_L * 0.5
 	if tipo == "trasatlantico":

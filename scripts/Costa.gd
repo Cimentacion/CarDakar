@@ -6,6 +6,7 @@ const ZONAS := ["PLAYA", "CIUDAD", "PUENTE", "DESIERTO", "MONTAÑA", "BOSQUE", "
 const AVISOS := ["PLAYA SOLANA", "CIUDAD BRISA", "PUENTE DE LA BAHÍA", "DESIERTO ROJO", "CORNISA DEL VOLCÁN", "BOSQUE HONDO", "CAMPOS DE FLORES", "PUERTO CAL"]
 const ANCHO := 12.0          # media calzada, con el piano
 const DUR := 120.0
+const CAMPO := 76.0          # donde no hay barrera, hasta aquí se puede uno apartar de la carretera
 const FONDO := -0.8          # los coches no se hunden más que esto en el mar
 
 static var _res: Resource
@@ -164,6 +165,14 @@ static func donde(x: float, z: float) -> bool:
 	u_f = clampf(f, 0.0, 1.0)
 	u_l = l
 	return l > -110.0 and l < 110.0
+
+
+## ¿Se puede estar aquí? (dentro de las barreras, con un margen)
+static func cabe(x: float, z: float, margen := 2.0) -> bool:
+	if not donde(x, z):
+		return false
+	var lim := izq[u_i] if u_l > 0.0 else -der[u_i]
+	return absf(u_l) < minf(lim, CAMPO) - margen and alto(x, z) > 0.1
 
 
 static func alto(x: float, z: float) -> float:

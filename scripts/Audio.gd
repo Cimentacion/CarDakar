@@ -223,7 +223,7 @@ func _musica(dt: float) -> void:
 func _tipo_motor(c: CocheSim) -> String:
 	var pa := str(c.st.get("pasos", ""))
 	if pa != "":
-		return "caballos" if pa == "caballos" else "legion"
+		return pa if pa in ["caballos", "tambor"] else "legion"
 	var en_ := str(c.st.get("energia", ""))
 	if en_.begins_with("elec"):
 		return "elec"
@@ -244,7 +244,7 @@ func _suena_motor(i: int, c: CocheSim, dt: float, reparto: float) -> void:
 	var tipo := _tipo_motor(c)
 	if m["tipo"] != tipo:
 		m["tipo"] = tipo
-		p.stream = _s("b_" + (tipo if tipo in ["caballos", "legion"] else "mot_" + tipo))
+		p.stream = _s("b_" + (tipo if tipo in ["caballos", "legion", "tambor"] else "mot_" + tipo))
 		p.play()
 	m["g"] = lerpf(float(m["g"]), c.gas if c.motor_on else 0.0, 1.0 - exp(-8.0 * dt))
 	var v := 0.0
@@ -254,6 +254,9 @@ func _suena_motor(i: int, c: CocheSim, dt: float, reparto: float) -> void:
 			var z := Carruaje.zancada(absf(c.vf)) if tipo == "caballos" else Legion.zancada(absf(c.vf))
 			tono = z / (2.0 if tipo == "caballos" else 1.0)
 			v = clampf(absf(c.vf) / 3.0, 0.0, 1.0) * 0.8 if c.en_suelo or c.via >= 0 else 0.0
+		"tambor":
+			tono = 0.92 + 0.30 * smoothstep(3.0, 45.0, absf(c.vf))
+			v = 0.95 if c.volcado_t <= 0.0 else 0.0
 		"turb", "elec", "vapor":
 			tono = {"turb": 0.6 + c.rpm * 0.95, "elec": 0.35 + c.rpm * 1.5, "vapor": 0.45 + c.rpm * 2.6}[tipo]
 			v = (0.3 + 0.45 * float(m["g"]) + 0.2 * c.rpm) if c.motor_on else 0.0

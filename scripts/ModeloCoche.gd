@@ -716,10 +716,10 @@ static func _motor_visto(s: RefCounted, zc: float, y: float, cfg: Dictionary) ->
 
 ## Cuánto sube la carrocería por nivel de suspensión (los que no tienen, no suben)
 const SIN_SUSP := ["cosechadora", "camion_minero", "tanque_ligero", "tanque_medio", "tanque_pesado", "moto_engranaje", "avispon", "transformer",
-	"cernicalo", "trasatlantico", "tanque_tortuga", "tanque_tetera", "record_plata", "cazacarros", "obus", "torreon", "carro_caballos", "testudo", "bombarda", "barco_pirata", "golfista", "moto_oruga", "torre_andante", "escarabajo", "aerotaxi", "bolido"]
+	"cernicalo", "trasatlantico", "tanque_tortuga", "tanque_tetera", "record_plata", "cazacarros", "obus", "torreon", "carro_caballos", "testudo", "bombarda", "barco_pirata", "golfista", "moto_oruga", "torre_andante", "escarabajo", "aerotaxi", "bolido", "paso_palio"]
 ## Tamaño de la rueda según el neumático
 const TAM_RUEDA := {"balonas": 1.18, "macizas": 0.9, "avion": 1.1, "carretilla": 0.55, "carruaje": 1.7, "oruga": 1.05, "oruga_gigante": 1.6, "tren": 1.1, "tractor": 1.5}
-const DE_CAMION := ["camion", "cisterna", "autobus", "camion_minero"]
+const DE_CAMION := ["camion", "cisterna", "autobus", "camion_minero", "camion_cerdos", "ring_sumo"]
 
 
 ## Aparta los ejes para que las ruedas de radio r no se toquen. Devuelve [z de cada rueda, radio que cabe]
@@ -960,6 +960,8 @@ static func _cuerpo(s: RefCounted, cfg: Dictionary, detalle: bool) -> Dictionary
 			M.t(s, Vector3(p.x * 0.05, r + 0.04, p.z), Vector3(p.x * 0.92, r, p.z), 0.05, 0.05, GRIS, 6)
 	if detalle:
 		_extras(s, pelado(cfg) if bool(cfg.get("limpio", false)) else cfg, info)
+	if str(cfg.get("carroceria", "")) == "chiquitin":
+		Bichos.Dos.Juguete.encoge(s, info)
 	return info
 
 
@@ -1706,7 +1708,7 @@ static func construir(cfg: Dictionary, col_jugador := Color(-1, 0, 0)) -> Node3D
 			var mp := MeshInstance3D.new()
 			mp.mesh = q["m"] if q.has("m") else (q["s"] as M).malla()
 			mp.material_override = q["mat"] if q.has("mat") else mat_p
-			mp.transform = Transform3D(Basis(), Vector3(0, float(info.get("sube", 0.0)), 0)) * (q["t"] as Transform3D)
+			mp.transform = Transform3D(Basis.from_scale(Vector3.ONE * float(info.get("mini", 1.0))), Vector3(0, float(info.get("sube", 0.0)), 0)) * (q["t"] as Transform3D)
 			mp.name = str(q["id"])
 			raiz.add_child(mp)
 			piezas[str(q["id"])] = mp

@@ -344,6 +344,8 @@ func _montar_items() -> void:
 					nom_g = "Batería extra de %d kWh" % int(gl)
 				elif energia == "animal":
 					nom_g = "Saco de zanahorias (+%d de vida)" % int(gl * 3)
+				elif energia == "cera":
+					nom_g = "Caja de cirios (%d kg de cera)" % int(gl)
 				elif energia == "vino":
 					nom_g = "Ánfora de vino de %d L" % int(gl)
 				var kg_g := gl * (0.35 if energia == "electrico" else 0.75) + 1.0

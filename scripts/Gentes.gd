@@ -4,6 +4,9 @@ extends RefCounted
 
 const Papa := preload("res://scripts/Papa.gd")
 const Viejo := preload("res://scripts/Viejo.gd")
+const Sumo := preload("res://scripts/Sumo.gd")
+const ALCANCE_SUMO := 24.0
+const ALCANCE_RESPETO := 20.0
 const ALCANCE_PAPA := 32.0
 const TARDA := 0.55           # lo que tarda en hacer efecto la mirada
 const DURA := 3.0
@@ -24,6 +27,12 @@ func paso(ca, dt: float) -> void:
 			_papa(ca, c, dt, toca, rayos)
 		if bool(c.st.get("mapaches", false)):
 			_mapaches(ca, c, dt, toca)
+		if bool(c.st.get("sumo", false)):
+			_sumo(ca, c, dt)
+		if bool(c.st.get("respeto", false)):
+			_respeto(ca, c, dt, toca)
+		if c.noria_t > 0.0:
+			c.noria_t = maxf(0.0, c.noria_t - dt)
 	if not rayos.is_empty() or _hay_rayo:
 		_pinta(ca, rayos)
 	_hay_rayo = not rayos.is_empty()
@@ -74,6 +83,47 @@ func _papa(ca, c: CocheSim, dt: float, toca: bool, rayos: Array) -> void:
 		return
 	var tr := c.transformacion()
 	rayos.append([ca.M(tr * (Papa.PAPA + Vector3(0, 0.75, 0.25))), ca.M(o.pos + Vector3(0, 0.9 + o.elev, 0)), c.mira_t, maxf(1.0, o.radio_c)])
+
+
+## Los luchadores: cuando cae el pie, la onda levanta y aparta a los que estén cerca
+func _sumo(ca, c: CocheSim, dt: float) -> void:
+	if c.volcado_t > 0.0 or ca.estado != "corriendo":
+		return
+	var antes := fposmod(c.sumo_t, Sumo.CICLO)
+	c.sumo_t += dt
+	if not (antes < Sumo.PISOTON and antes + dt >= Sumo.PISOTON):
+		return
+	ca.poderes._onda(c.pos + Vector3(0, 0.4, 0), ALCANCE_SUMO, 0.55, Color(1.0, 0.82, 0.5, 0.85))
+	Armas.Locas.reventar(ca, "vaca", ca.M(c.pos + Vector3(0, 0.5, 0)))
+	c.golpe = maxf(c.golpe, 0.28)
+	if ca._cerca_camara(c.pos, 120.0):
+		ca.Son.en("yunque", ca.M(c.pos), 0.8, 0.55, 140.0)
+	if not ca.armas.autoridad:
+		return
+	for o: CocheSim in ca.coches:
+		if not _vale(ca, c, o) or not o.en_suelo or o.elev > 1.5:
+			continue
+		var d: Vector3 = o.pos - c.pos
+		if absf(d.y) > 5.0:
+			continue
+		d.y = 0.0
+		var l := d.length()
+		if l < ALCANCE_SUMO and l > 0.1:
+			ca.armas._aplicar(o, "sumo", d / l * lerpf(10.0, 4.0, l / ALCANCE_SUMO) + Vector3(0, lerpf(7.5, 3.5, l / ALCANCE_SUMO), 0), c.id)
+
+
+## La procesión: el que pasa cerca corriendo, frena
+func _respeto(ca, c: CocheSim, dt: float, toca: bool) -> void:
+	c.respeto_cd = maxf(0.0, c.respeto_cd - dt)
+	if c.respeto_cd > 0.0 or not toca or not ca.armas.autoridad or c.volcado_t > 0.0 or ca.estado != "corriendo":
+		return
+	c.respeto_cd = 0.45
+	for o: CocheSim in ca.coches:
+		if not _vale(ca, c, o) or absf(o.vf) < 14.0:
+			continue
+		var d: Vector3 = o.pos - c.pos
+		if absf(d.y) < 6.0 and d.length_squared() < ALCANCE_RESPETO * ALCANCE_RESPETO:
+			ca.armas._aplicar(o, "respeto", Vector3.ZERO, c.id if not o.es_jugador else -1)
 
 
 func _mapaches(ca, c: CocheSim, dt: float, toca: bool) -> void:

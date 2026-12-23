@@ -213,7 +213,7 @@ func _todo() -> void:
 			var s := M.new()
 			MI.simbolo(s, id)
 			return _malla(s), 22.0, -16.0])
-	for id in ["rebobinar", "trago", "latigo"]:
+	for id in ["rebobinar", "trago", "latigo", "cuerda"]:
 		L.append([id, _nivel.bind(id), 20.0, -14.0])
 	var vistos := {}
 	for q in L:

@@ -6,11 +6,15 @@ const M := preload("res://scripts/Malla.gd")
 const NEGRO := Color(0.06, 0.06, 0.07)
 const ORO := Color(1.0, 0.76, 0.24)
 const MA := M.MADERA
-const TIPOS := ["hamburguesa", "barco_pirata", "golfista", "mafiosos", "papamovil", "cuatrolatas", "moto_oruga", "torre_andante", "escarabajo", "aerotaxi", "rodadiscos", "bolido"]
+const TIPOS := ["hamburguesa", "barco_pirata", "golfista", "mafiosos", "papamovil", "cuatrolatas", "moto_oruga", "torre_andante", "escarabajo", "aerotaxi", "rodadiscos", "bolido", "camion_cerdos", "furgo_noria", "paso_palio", "ring_sumo", "chiquitin"]
 const Mafia := preload("res://scripts/Mafia.gd")
 const Marcha := preload("res://scripts/Marcha.gd")
 const Futuro := preload("res://scripts/Futuro.gd")
 const Papa := preload("res://scripts/Papa.gd")
+const Feria := preload("res://scripts/Feria.gd")
+const Paso := preload("res://scripts/Paso.gd")
+const Sumo := preload("res://scripts/Sumo.gd")
+const Juguete := preload("res://scripts/Juguete.gd")
 const Viejo := preload("res://scripts/Viejo.gd")
 const Golfista := preload("res://scripts/Golfista.gd")
 
@@ -805,6 +809,16 @@ static func cuerpo(s: RefCounted, tipo: String, info: Dictionary) -> void:
 			Futuro.rodadiscos(s, info)
 		"bolido":
 			Futuro.bolido(s, info)
+		"camion_cerdos":
+			Feria.cerdos(s, info)
+		"furgo_noria":
+			Feria.noria(s, info)
+		"paso_palio":
+			Paso.cuerpo(s, info)
+		"ring_sumo":
+			Sumo.cuerpo(s, info)
+		"chiquitin":
+			Juguete.cuerpo(s, info)
 
 
 static func partes(tipo: String, pon: Callable, r: Array) -> void:
@@ -833,6 +847,12 @@ static func partes(tipo: String, pon: Callable, r: Array) -> void:
 			Viejo.partes(pon, r)
 		"moto_oruga", "torre_andante", "escarabajo":
 			Marcha.partes(tipo, pon, r)
+		"furgo_noria":
+			Feria.partes("noria", pon)
+		"paso_palio":
+			Paso.partes(pon, r)
+		"chiquitin":
+			Juguete.partes(pon)
 
 
 static func _sitio_diablo(k: int, t: float) -> Transform3D:
@@ -900,3 +920,26 @@ static func mueve(d: RefCounted, tipo: String, v: float, gas: float, c: CocheSim
 			Marcha.mueve(d, tipo, c, dt)
 		"aerotaxi", "bolido":
 			Futuro.mueve(d, tipo, v, gas, c, dt)
+		"camion_cerdos":
+			Feria.mueve(d, "cerdos", v, c, dt)
+		"furgo_noria":
+			Feria.mueve(d, "noria", v, c, dt)
+		"paso_palio":
+			Paso.mueve(d, v, c, dt)
+		"ring_sumo":
+			Sumo.mueve(d, v, c, dt)
+		"chiquitin":
+			Juguete.mueve(d, v, c, dt)
+
+
+## Lo que se monta una vez al sacar el coche: gente en MultiMesh, bombillas, velas, letreros
+static func empezar(d: RefCounted, tipo: String) -> void:
+	match tipo:
+		"camion_cerdos":
+			Feria.empezar(d, "cerdos")
+		"furgo_noria":
+			Feria.empezar(d, "noria")
+		"paso_palio":
+			Paso.empezar(d)
+		"ring_sumo":
+			Sumo.empezar(d)
