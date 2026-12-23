@@ -1314,7 +1314,7 @@ func _cuenco() -> void:
 	for j in radios.size() - 1:
 		for i in N:
 			var i1 := (i + 1) % N
-			for k: int in [j * N + i, j * N + i1, (j + 1) * N + i, j * N + i1, (j + 1) * N + i1, (j + 1) * N + i]:
+			for k: int in [j * N + i, (j + 1) * N + i, j * N + i1, j * N + i1, (j + 1) * N + i, (j + 1) * N + i1]:
 				st.set_color(cr[k])
 				st.set_uv(Vector2(0.8 if (v[k] as Vector3).y > -68.0 else 0.0, 0.0))
 				st.set_uv2(Vector2(0.0, 1000.0))

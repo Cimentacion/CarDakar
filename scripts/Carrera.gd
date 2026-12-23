@@ -2496,7 +2496,7 @@ func _luz_cueva(dt: float) -> void:
 			if int(tq2["tipo"]) == Tramos.TORRE:
 				var zt := c.avance - float(tq2["M"])
 				if zt > -900.0 and zt < Torre.Z_CARA or zt > Torre.Z_ULTIMA + 160.0:
-					desp = 0.85 if zt < Torre.Z_ULTIMA else 1.17          # la torre se ve desde lejísimos; y desde arriba, el desierto entero
+					desp = (1.02 if zt > -60.0 else 0.85) if zt < Torre.Z_ULTIMA else 1.17          # la torre se ve desde lejísimos; y desde arriba, el desierto entero
 				if not repartidos and Torre.bajo_techo(zt, c.lateral):
 					dentro = 1.0
 					calido = 1.0
