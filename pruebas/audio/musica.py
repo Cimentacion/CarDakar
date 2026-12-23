@@ -267,7 +267,50 @@ def costa():
     mz=P['b'].b*.88+P['c'].b*.62+P['h'].b*.55+rever(P['con'].b,.9,.2)*.9+compri(P['bajo'].b,.3,3)*.86+rever(coro(P['rho'].b),1.1,.18)*.92+rever(P['ace'].b,1.6,.32)*.80+rever(P['met'].b,1.3,.26)*.86+rever(eco(P['lead'].b,s*3,.28,.18),1.6,.32)*.86+rever(P['pad'].b,1.8,.35)*.55+rever(P['gtr'].b,.7,.2)*.7
     return remata(mz,nb*B)
 
-T={'neon':neon,'desierto':desierto,'taller':taller,'piedra':piedra,'valle':valle,'costa':costa}
+def abismo():
+    # la fábrica y las piscinas: máquina que late, golpes de llave inglesa, coro y campanas mojadas con mucho eco. 136 pulsos, do# menor
+    bpm=136; s=60/bpm/4; B=16*s; nb=44; P={k:Pista(nb*B+5) for k in 'b c h fer bajo sec camp coro pad met lead gtr'.split()}
+    pA=[('c#2',"g#3 c#4 e4"),('c#2',"g#3 c#4 e4"),('a1',"a3 c#4 e4"),('b1',"f#3 b3 d#4"),('c#2',"g#3 c#4 e4"),('e2',"g#3 b3 e4"),('d2',"a3 d4 f#4"),('g#1',"g#3 c4 d#4")]
+    pW=[('a1',"e4 g#4 c#5"),('e2',"e4 g#4 b4"),('f#2',"c#4 e4 a4"),('c#2',"e4 g#4 c#5"),('a1',"e4 a4 c#5"),('b1',"d#4 f#4 b4"),('g#1',"d#4 g#4 b4"),('g#1',"d#4 f#4 c5")]
+    pB=[('c#2',"e4 g#4 c#5"),('a1',"e4 a4 c#5"),('e2',"e4 g#4 b4"),('b1',"d#4 f#4 b4"),('c#2',"e4 g#4 c#5"),('a1',"e4 a4 c#5"),('d2',"f#4 a4 d5"),('g#1',"d#4 g#4 c5")]
+    forma=['I']*4+['A']*8+['A2']*8+['W']*8+['B']*8+['B2']*8; cnt={}
+    for i,sec in enumerate(forma):
+        j=cnt.get(sec,0); cnt[sec]=j+1; t0=i*B; r,ch={'W':pW,'B':pB}.get(sec[0],pA)[j%8]; r=nota(r); r=r+12 if r<33 else r; ch=ac(ch); fin=j==7 or (sec=='I' and j==3)
+        if sec!='W':          # la máquina: bombo, bajo de secuenciador y chapas
+            if sec!='I': bateria(P,t0,B,s,{'b':"x...x...x...x...",'h':"..x...x...x...x." if sec=='A' else "x-o-x-o-x-o-x-ox",'c':"....x.......x..." if sec!='A' else "............x..."} if not fin else {'b':"x...x...x.x.x.x.",'c':"....x...x.x.xxxx",'t':"........x.......",'u':"..........xx....",'w':"............xxxx"},1)
+            for a,f,v,p in((3,1500,.42,.5),(6,1150,.55,-.5),(10,1900,.36,.35),(11,1500,.30,.5),(14,900,.60,-.35)): P['fer'].pon(llave(f),t0+a*s,v*(.6 if sec=='I' else 1),p)
+            P['fer'].pon(taiko(52),t0,.95); P['fer'].pon(taiko(70),t0+10*s,.5,.2)
+            sq=[0,0,12,0,0,7,0,12,0,0,10,0,12,0,7,3 if ch[1]-ch[0]!=4 else 4]
+            for a in range(16):
+                if sec=='I' and j<2: continue
+                n=int(s*.95*SR); f=n2f(r+sq[a]); x=(sierra(f,n)*.6+pulso(f*.5,n,.4)*.6)*env(n,.002,.05,.35,.02,s*.8); P['bajo'].pon(filtro_env(x,(500+380*np.sin((i*16+a)*.05))*(1.5 if a%4==0 else 1),180,.05,3.),t0+a*s,.62)
+        else:
+            for a,v in((0,.5),(6,.22),(8,.3),(12,.2)): P['h'].pon(ride(),t0+a*s,v*.5,-.35)
+            P['fer'].pon(taiko(52),t0,.8); j%2 and P['fer'].pon(taiko(44),t0+12*s,.6)
+            P['bajo'].pon(bajo_sin(r,B*.95),t0,.8)
+        # gotas: campanas en arpegio con eco largo
+        if sec in('I','W','B2') or (sec=='A' and j%2):
+            pat=[0,None,1,None,2,None,None,1,None,2,None,0,None,1,None,None] if sec!='W' else [0,None,None,2,None,None,1,None,None,None,2,None,None,None,1,None]
+            for a,k in enumerate(pat):
+                if k is not None: P['camp'].pon(campana(ch[k]+(24 if (a+j)%3==0 else 12),1.6,.55),t0+a*s,.42 if sec!='W' else .62,.6*np.sin(a*1.7+j))
+        P['pad'].pon(supersierra([m-(12 if sec[0]=='A' else 0) for m in ch],B*.98,350 if sec!='B' else 800,1300 if sec!='B2' else 2600,.9,.25,.3),t0,.5)
+        if sec in('W','B','B2'): P['coro'].pon(coro_voz(ch,B*.97,'o' if sec=='W' else 'a'),t0,.85 if sec=='W' else .7)
+        if sec=='B2':
+            for a in(0,3,6,8,11,14): P['gtr'].pon(guitarra([r+12,r+19],1.7*s,0,0,9),t0+a*s,.30,-.6 if a%2 else .6)
+        if j==0: P['h'].pon(plato(1),t0,.55)
+    def canta(txt,c,f,pi,v,p=0.,oc=0):
+        for a,du,ms in mel(txt):
+            for z,m in enumerate(ms): P[pi].pon(f(m+oc,du*s*.94),c*B+a*s,v*(1 if z==0 else .8),p+.25*z)
+    TR=lambda m,d:metal(m,d,.9,.04); L=lambda m,d:lead(m,d,0,.3,None); CA=lambda m,d:campana(m,max(d,1.4),.7)
+    tA="c#4:6 d#4:2 e4:4 g#4:4 | f#4:6 e4:2 d#4:4 b3:4 | c#4:4 e4:4 a4:6 g#4:2 | f#4:8 d#4:4 f#4:4 | g#4:6 a4:2 g#4:4 e4:4 | b4:8 g#4:4 e4:4 | a4:6 f#4:2 d4:4 f#4:4 | g#4:12 -:4"
+    canta(tA,12,TR,'met',.82,-.15); canta(tA,12,TR,'met',.45,.25,-12)
+    canta("c#6:6 b5:2 g#5:8 | e6:6 d#6:2 b5:8 | c#6:4 a5:4 f#5:8 | g#5:12 -:4 | e6:6 c#6:2 a5:8 | f#6:6 d#6:2 b5:8 | d#6:4 b5:4 g#5:8 | c6:16",20,CA,'camp',.85,.1)
+    tB="g#4+e4:4 c#5+g#4:4 e5+c#5:6 d#5+b4:2 | c#5+a4:8 e5+c#5:4 c#5+a4:4 | b4+g#4:6 e5+b4:2 g#5+e5:8 | f#5+d#5:6 e5:2 d#5+b4:4 b4+f#4:4 | c#5+g#4:4 e5+c#5:4 g#5+e5:6 f#5+d#5:2 | a5+e5:8 g#5+e5:4 e5+c#5:4 | f#5+d5:6 a5+f#5:2 d6+a5:4 a5+f#5:4 | g#5+d#5:12 -:4"
+    canta(tB,28,TR,'met',.74,-.2); canta(tB,36,TR,'met',.72,-.2); canta(tB,36,L,'lead',.36,.3)
+    mz=P['b'].b*.92+P['c'].b*.6+P['h'].b*.5+rever(P['fer'].b,1.8,.35)*.62+compri(P['bajo'].b,.3,3)*.72+rever(eco(P['camp'].b,s*3,.5,.42),3.2,.5)*.72+rever(P['coro'].b,3.6,.6)*.75+rever(P['pad'].b,2.6,.4)*.55+rever(P['met'].b,2.2,.4)*.84+rever(eco(P['lead'].b,s*3,.3,.2),2.,.35)*.8+rever(P['gtr'].b,.9,.2)*.62
+    return remata(mz,nb*B)
+
+T={'abismo':abismo,'neon':neon,'desierto':desierto,'taller':taller,'piedra':piedra,'valle':valle,'costa':costa}
 if __name__=='__main__':
     for k in (sys.argv[1:] or T):
         y=T[k](); guarda('m_'+k,y,4); np.save('/tmp/aud/%s.npy'%k,y.astype(np.float32))

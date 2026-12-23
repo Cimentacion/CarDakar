@@ -1,5 +1,7 @@
 extends SceneTree
 ## Pasa /tmp/costa/*.json + .bin + juego.npz (vía datos.json) a modelos/costa_*.res. Uso: -- suelo piezas …
+var DE := OS.get_environment("PYC_DE") if OS.get_environment("PYC_DE") != "" else "costa"          # costa o abismo
+
 func _init() -> void:
 	for nom in OS.get_cmdline_user_args():
 		if nom == "datos":
@@ -7,13 +9,13 @@ func _init() -> void:
 			continue
 		if nom == "sitios":
 			var r := Resource.new()
-			r.set_meta("tabla", JSON.parse_string(FileAccess.get_file_as_string("/tmp/costa/sitios.json")))
-			r.set_meta("buf", FileAccess.get_file_as_bytes("/tmp/costa/sitios.bin").to_float32_array())
-			ResourceSaver.save(r, "res://modelos/costa_sitios.res", ResourceSaver.FLAG_COMPRESS)
-			print("costa_sitios.res ", FileAccess.get_file_as_bytes("res://modelos/costa_sitios.res").size() / 1024, " KB")
+			r.set_meta("tabla", JSON.parse_string(FileAccess.get_file_as_string("/tmp/%s/" % DE + "sitios.json")))
+			r.set_meta("buf", FileAccess.get_file_as_bytes("/tmp/%s/" % DE + "sitios.bin").to_float32_array())
+			ResourceSaver.save(r, "res://modelos/%s_sitios.res" % DE, ResourceSaver.FLAG_COMPRESS)
+			print("costa_sitios.res ", FileAccess.get_file_as_bytes("res://modelos/%s_sitios.res" % DE).size() / 1024, " KB")
 			continue
-		var cab: Array = JSON.parse_string(FileAccess.get_file_as_string("/tmp/costa/%s.json" % nom))
-		var f := FileAccess.open("/tmp/costa/%s.bin" % nom, FileAccess.READ)
+		var cab: Array = JSON.parse_string(FileAccess.get_file_as_string("/tmp/%s/%s.json" % [DE, nom]))
+		var f := FileAccess.open("/tmp/%s/%s.bin" % [DE, nom], FileAccess.READ)
 		var todo := Resource.new()
 		var lista: Array = []
 		var por := {}
@@ -38,15 +40,15 @@ func _init() -> void:
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
 			m.surface_set_name(m.get_surface_count() - 1, p[0])
 		todo.set_meta("mallas", lista)
-		var sal := "res://modelos/costa_%s.res" % nom
+		var sal := "res://modelos/%s_%s.res" % [DE, nom]
 		ResourceSaver.save(todo, sal, ResourceSaver.FLAG_COMPRESS)
 		print(sal, " ", lista.size(), " mallas ", FileAccess.get_file_as_bytes(sal).size() / 1024, " KB")
 	quit()
 
 
 func _datos() -> void:
-	var cab: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("/tmp/costa/datos.json"))
-	var f := FileAccess.open("/tmp/costa/datos.bin", FileAccess.READ)
+	var cab: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("/tmp/%s/" % DE + "datos.json"))
+	var f := FileAccess.open("/tmp/%s/" % DE + "datos.bin", FileAccess.READ)
 	var todo := Resource.new()
 	for k: String in cab["arr"]:
 		var q: Array = cab["arr"][k]          # [pos, bytes, tipo]
@@ -59,5 +61,5 @@ func _datos() -> void:
 			"b": todo.set_meta(k, b)
 	for k: String in cab["num"]:
 		todo.set_meta(k, cab["num"][k])
-	ResourceSaver.save(todo, "res://modelos/costa_datos.res", ResourceSaver.FLAG_COMPRESS)
-	print("costa_datos.res ", FileAccess.get_file_as_bytes("res://modelos/costa_datos.res").size() / 1024, " KB")
+	ResourceSaver.save(todo, "res://modelos/%s_datos.res" % DE, ResourceSaver.FLAG_COMPRESS)
+	print("costa_datos.res ", FileAccess.get_file_as_bytes("res://modelos/%s_datos.res" % DE).size() / 1024, " KB")

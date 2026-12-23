@@ -102,7 +102,7 @@ func _draw() -> void:
 		draw_rect(rm, Color(c_med.r, c_med.g, c_med.b, sale))
 		_txt(Vector2(rm.position.x, rm.position.y + rm.size.y * 0.78), "%dº" % p, int(17 * e), Color(0.1, 0.08, 0.05, sale) if p <= 3 else Color(1, 1, 1, sale), rm.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		_txt(Vector2(rf.position.x + 62 * e, rf.position.y + rf.size.y * 0.72), str(f["nombre"]), int(18 * e), Color(c_fila.r, c_fila.g, c_fila.b, sale), ancho_t - 320 * e)
-		_txt(Vector2(rf.end.x - 230 * e, rf.position.y + rf.size.y * 0.72), "%d" % int(f["metros"]), int(17 * e), Color(1, 1, 1, 0.85 * sale))
+		_txt(Vector2(rf.end.x - 230 * e, rf.position.y + rf.size.y * 0.72), ("%d" % int(f["metros"])) if float(f.get("llega", -1.0)) < 0.0 else "%d:%04.1f" % [int(float(f["llega"]) / 60.0), fmod(float(f["llega"]), 60.0)], int(17 * e), Color(1, 1, 1, 0.85 * sale))
 		_txt(Vector2(rf.end.x - 104 * e, rf.position.y + rf.size.y * 0.72), "%d" % int(f["kmh"]), int(17 * e), Color(1, 1, 1, 0.85 * sale))
 
 	# tarjetas de los jugadores: puesto en grande y el dinero cobrado, que va subiendo

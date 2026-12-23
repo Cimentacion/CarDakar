@@ -3,8 +3,8 @@ extends Node3D
 ## Tiempo de la carrera: cielo, niebla, viento con rachas, remolinos de arena y rayos.
 ## También aplica sus efectos a los coches (los levanta por los aires).
 
-enum Tipo {DESPEJADO, VENDAVAL, ARENA, TORMENTA, NOCHE, NEON, COSTA}
-const NOMBRES := ["Despejado", "Vendaval", "Tormenta de arena", "Tormenta eléctrica", "Noche", "Circuito de neón", "La isla"]
+enum Tipo {DESPEJADO, VENDAVAL, ARENA, TORMENTA, NOCHE, NEON, COSTA, RUTA}
+const NOMBRES := ["Despejado", "Vendaval", "Tormenta de arena", "Tormenta eléctrica", "Noche", "Circuito de neón", "La isla", "Ruta al abismo"]
 # hora del día (con cielo despejado o vendaval): cambia el sol, el cielo y el largo de las sombras
 const HORAS := ["mañana", "mediodía", "tarde", "atardecer"]
 const CONSEJOS := ["Sol y calor. Ideal para correr.",
@@ -13,7 +13,8 @@ const CONSEJOS := ["Sol y calor. Ideal para correr.",
 	"Lluvia y rayos. La arena mojada se hunde menos, pero agarra peor.",
 	"De noche no se ve nada sin faros. Compra luces en CARROCERÍA: las largas ven más lejos.",
 	"Pista flotante sobre Ciudad Voltio. Pisa las flechas naranjas y pasa por la banda verde y rosa para recargar.",
-	"Carretera de costa alrededor de la isla: playa, ciudad, puente, desierto, montaña, bosque, flores y pueblo."]
+	"Carretera de costa alrededor de la isla: playa, ciudad, puente, desierto, montaña, bosque, flores y pueblo.",
+	"Solo de ida: playa, bosque de árboles gigantes, presa, fábrica y piscinas bajo tierra. El primero que llega al fondo, gana."]
 
 var tipo := Tipo.DESPEJADO
 var hora := -1
@@ -267,9 +268,11 @@ func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 			amplitud_racha = 0.0
 			fuerza_sombra = 0.75
 			color_sombra = Color(0.02, 0.01, 0.06)
-		Tipo.COSTA:
+		Tipo.COSTA, Tipo.RUTA:
 			_cielo(Color(0.05, 0.3, 0.8), Color(0.76, 0.91, 0.98), Color(1.0, 0.96, 0.89), 1.3, Color(0.66, 0.83, 0.96), 0.00026,
 				Color(0.25, 0.6, 0.96), Color(1.0, 0.96, 0.86), 0.0)
+			if tipo == Tipo.RUTA:
+				hora = 0
 			Terreno.Costa.ambiente(entorno, sol, hora)
 			if not Datos.compatible:
 				sky.sky_material = Terreno.Costa.cielo()

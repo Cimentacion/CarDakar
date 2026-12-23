@@ -615,22 +615,24 @@ func _nueva_carrera(semilla: int, tipo: int, jugadores: Array, demo: bool, rival
 func _elegir_clima(n: int) -> int:
 	if OS.get_environment("PYC_CLIMA") != "":   # TODO-TESTEO
 		return int(OS.get_environment("PYC_CLIMA"))
-	# de cada cuatro carreras, una es en la isla y otra en el circuito de neón (y desde el taller se puede cambiar)
-	if n % 4 == 1:
+	# de cada seis carreras, una es en la isla, otra en el circuito de neón y otra en la ruta al abismo (y desde el taller se puede cambiar)
+	if n % 6 == 1:
+		return Clima.Tipo.RUTA
+	if n % 6 == 3:
 		return Clima.Tipo.COSTA
-	if n % 4 == 3:
+	if n % 6 == 5:
 		return Clima.Tipo.NEON
 	return _clima_desierto(n)
 
 
-## Botón del taller: desierto (0), la isla (1) o el circuito de neón (2) para la carrera que viene
+## Botón del taller: desierto (0), la isla (1), el circuito de neón (2) o la ruta al abismo (3) para la carrera que viene
 func _cambiar_pista(cual: int) -> void:
 	if estado != Estado.GARAJE or _preparando or carrera == null:
 		return
 	if modo == "cliente":
 		_avisar_garajes("La pista la elige quien ha creado la partida")
 		return
-	var tipo: int = [_clima_desierto(1), Clima.Tipo.COSTA, Clima.Tipo.NEON][cual]
+	var tipo: int = [_clima_desierto(1), Clima.Tipo.COSTA, Clima.Tipo.NEON, Clima.Tipo.RUTA][cual]
 	Datos.guardar()
 	if modo == "host":
 		_host_empezar(tipo)
@@ -760,7 +762,7 @@ func _preparar_local(tipo_forzado: int) -> void:
 	estado = Estado.CARGANDO
 	menu.visible = false
 	resultados.visible = false
-	cargando.text = {Clima.Tipo.NEON: "Encendiendo el neón…", Clima.Tipo.COSTA: "Rumbo a la isla…"}.get(tipo_forzado, "Generando desierto…")
+	cargando.text = {Clima.Tipo.NEON: "Encendiendo el neón…", Clima.Tipo.COSTA: "Rumbo a la isla…", Clima.Tipo.RUTA: "Bajando al abismo…"}.get(tipo_forzado, "Generando desierto…")
 	cargando.visible = true
 	tactil.modo = "oculto"
 	await get_tree().process_frame
@@ -840,12 +842,12 @@ func _mostrar_resultados(txt: String, puestos: Array, mercado: Array, cobros: Di
 		var c: CocheSim = carrera.clasificacion[i]
 		var ij := carrera.jugadores_coches.find(c)
 		vistos[ij] = true
-		filas.append({"pos": i + 1, "nombre": c.nombre, "metros": c.progreso, "kmh": c.st["top_kmh"], "jugador": ij,
+		filas.append({"pos": i + 1, "nombre": c.nombre, "metros": c.progreso, "llega": c.llegada, "kmh": c.st["top_kmh"], "jugador": ij,
 			"color": Datos.COLORES[ij % Datos.COLORES.size()] if ij >= 0 else Color.WHITE})
 	for ij in carrera.jugadores_coches.size():
 		if not vistos.has(ij):
 			var c2: CocheSim = carrera.jugadores_coches[ij]
-			filas.append({"pos": int(puestos[ij]), "nombre": c2.nombre, "metros": c2.progreso, "kmh": c2.st["top_kmh"], "jugador": ij,
+			filas.append({"pos": int(puestos[ij]), "nombre": c2.nombre, "metros": c2.progreso, "llega": c2.llegada, "kmh": c2.st["top_kmh"], "jugador": ij,
 				"color": Datos.COLORES[ij % Datos.COLORES.size()]})
 	var tarjetas: Array = []
 	for ij in cobros.keys():
@@ -1359,6 +1361,8 @@ func _crear_vistas(indices: Array, n: int) -> void:
 		if carrera != null and carrera.terreno.costa:          # la isla se ve entera
 			cam.near = 0.25
 			cam.far = 5200.0 if not Datos.graficos_bajos else 3600.0
+			if Terreno.Costa.cual == 1:          # cada jugador con su luz: uno puede ir por la playa y otro bajo tierra
+				cam.environment = Terreno.Costa.Abismo.entorno()
 		cam.cull_mask = 0x3FF | (1 << (10 + i)) | Carrera.CAPAS_HUMANOS
 		sv.add_child(cam)
 		cam.current = true
@@ -1687,6 +1691,8 @@ func _camara_golf(v: Dictionary, c: CocheSim, cam: Camera3D, dt: float) -> bool:
 	v["gk"] = minf(1.0, float(v["gk"]) + dt * 2.0)
 	v["cam_pos"] = (v["cam_pos"] as Vector3).lerp(sitio, 1.0 - exp(-lerpf(3.0, 9.0, float(v["gk"])) * dt))
 	v["rap"] = lerpf(float(v.get("rap", 0.0)), 0.0, 1.0 - exp(-4.0 * dt))
+	if carrera.terreno.costa and Terreno.Costa.cual == 1:
+		v["cam_pos"] = Terreno.Costa.Abismo.corrige_camara(v["cam_pos"], Terreno.Costa.fila(carrera.terreno.ruta, c.avance))
 	cam.global_position = v["cam_pos"]
 	var d := (mira - cam.global_position).normalized()
 	v["gd"] = (v["gd"] as Vector3).lerp(d, 1.0 - exp(-lerpf(4.0, 11.0, float(v["gk"])) * dt)).normalized()
@@ -1803,6 +1809,8 @@ func _camaras(dt: float) -> void:
 		if not _test_cam.is_empty():   # TODO-TESTEO: PYC_CAMARA="ángulo:distancia:altura"
 			deseada = p - f.rotated(Vector3.UP, deg_to_rad(float(_test_cam[0]))) * float(_test_cam[1]) + Vector3(0, float(_test_cam[2]), 0)
 			v["cam_pos"] = deseada
+		if carrera.terreno.costa and Terreno.Costa.cual == 1:
+			Terreno.Costa.Abismo.tinte(cam.environment, Terreno.Costa.fila(carrera.terreno.ruta, c.avance - 6.0) * 5.0, dt, v)
 		carrera.camaras[c.jugador] = cam.global_position
 		if c.golf != null and c.golf.fase != "libre" and _test_cam.is_empty():
 			if _camara_golf(v, c, cam, dt):
@@ -1838,6 +1846,8 @@ func _camaras(dt: float) -> void:
 			cp2 = G.corrige_camara(tr_c, cp2)
 			# y que no salga por el techo
 			cp2.y = minf(cp2.y, carrera.terreno.altura(cp2.x, cp2.z, cp2.y) + float(G.techo(c.avance - float(tr_c["M"]))) - 0.8)
+		if carrera.terreno.costa and Terreno.Costa.cual == 1:
+			cp2 = Terreno.Costa.Abismo.corrige_camara(cp2, Terreno.Costa.fila(carrera.terreno.ruta, c.avance))
 		if not por_riel:
 			cp2.y = maxf(cp2.y, carrera.terreno.altura(cp2.x, cp2.z, cp2.y) + 1.4)
 		v["cam_pos"] = cp2

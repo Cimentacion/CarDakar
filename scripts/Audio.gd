@@ -173,6 +173,10 @@ func _que_musica() -> String:
 	if carrera.terreno.neon:
 		return "neon"
 	if carrera.terreno.costa:
+		if carrera.clima.tipo == Clima.Tipo.RUTA:          # la presa, la fábrica y las piscinas tienen la suya
+			for c: CocheSim in carrera.jugadores_coches:
+				if not c.remoto:
+					return "costa" if Terreno.Costa.fila(carrera.terreno.ruta, c.avance) < 612 else "abismo"
 		return "costa"
 	for c: CocheSim in carrera.jugadores_coches:
 		if not c.remoto:

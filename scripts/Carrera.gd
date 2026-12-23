@@ -69,7 +69,8 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	terreno.radio = 320.0 if Datos.graficos_bajos else Terreno.RADIO
 	terreno.calidad_baja = Datos.graficos_bajos
 	terreno.neon = tipo_clima == Clima.Tipo.NEON
-	terreno.costa = tipo_clima == Clima.Tipo.COSTA
+	terreno.costa = tipo_clima in [Clima.Tipo.COSTA, Clima.Tipo.RUTA]
+	Terreno.Costa.cual = 1 if tipo_clima == Clima.Tipo.RUTA else 0
 	add_child(terreno)
 	terreno.configurar(semilla, angulo)
 	terreno.construir()
@@ -231,10 +232,11 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 					c.normal_suelo = terreno.normal(c.pos.x, c.pos.z, c.pos.y)
 					c._orientar()
 				break
-	_duracion = 90.0 if terreno.neon else (Terreno.Costa.DUR if terreno.costa else DURACION + Torre.tiempo_extra(terreno.torre))
+	_duracion = 90.0 if terreno.neon else (Terreno.Costa.duracion() if terreno.costa else DURACION + Torre.tiempo_extra(terreno.torre))
 	if terreno.costa:          # dos minutos de carrera: gasta bastante menos, que aquí se viene a correr
 		for c: CocheSim in coches:
-			c.gasto_k = 0.32
+			c.gasto_k = 0.32 if Terreno.Costa.cual == 0 else 0.16
+		_meta = Terreno.Costa.meta(terreno.ruta)
 	if OS.get_environment("PYC_DURACION") != "":   # TODO-TESTEO: carreras más cortas
 		_duracion = float(OS.get_environment("PYC_DURACION"))
 	_crear_multimesh()
@@ -1749,6 +1751,8 @@ func _fisica(dt: float) -> void:
 	_mover_trigo(dt)
 	if terreno.costa:
 		_rail_costa(dt)
+	if _meta < INF:
+		_frena_en_meta(dt)
 	_rail_valle()
 	_muros_ciudad(dt)
 	if _test_altos and int(tiempo * 2.0) != int((tiempo - dt) * 2.0):   # TODO-TESTEO
@@ -2012,6 +2016,10 @@ func _ruta(c: CocheSim) -> void:
 	c.lateral = r.y
 	c.ruta_idx = int(r.z)
 	c.progreso = c.avance - c.avance_salida
+	if _meta < INF:
+		if c.llegada < 0.0 and c.avance >= _meta and estado == "corriendo":
+			_llega(c)
+		c.progreso = minf(c.progreso, _meta - c.avance_salida)
 	if c.es_jugador:
 		c.cobra_pasaje(1.0, 1.0 / Engine.physics_ticks_per_second)
 	if c.es_jugador and _log_tramo and Engine.get_physics_frames() % 15 == 0:   # TODO-TESTEO
@@ -2032,7 +2040,7 @@ func _ruta(c: CocheSim) -> void:
 		var zc := int(Terreno.Costa.zi[Terreno.Costa.fila(terreno.ruta, c.avance - 40.0)])
 		if zc != c.tramo_visto and c.avance > 45.0:
 			c.tramo_visto = zc
-			c.avisar(Terreno.Costa.AVISOS[zc], 1.8)
+			c.avisar(Terreno.Costa.avisos()[zc], 1.8)
 	if not c.remoto and absf(c.lateral) > Terreno.BORDE:
 		var t := terreno.ruta.direccion(c.avance)
 		var izq := Vector3(t.y, 0, -t.x)
@@ -2041,9 +2049,53 @@ func _ruta(c: CocheSim) -> void:
 			c.avisar("¡Te sales de la ruta!", 0.8)
 
 
+## La meta de la ruta de ida: se apunta la hora y el coche se va parando solo. Cuando han llegado todos los humanos, se acaba
+var _meta := INF
+var _llegados := 0
+var _fin_t := -1.0
+
+func _llega(c: CocheSim) -> void:
+	c.llegada = tiempo
+	_llegados += 1
+	if not c.es_jugador:
+		return
+	c.avisar("¡META!  %dº" % _llegados, 4.0)
+	for q: CocheSim in jugadores_coches:
+		if q.llegada < 0.0:
+			return
+	_fin_t = 2.6
+
+
+func _frena_en_meta(dt: float) -> void:
+	for c: CocheSim in coches:
+		if c.llegada < 0.0 or c.remoto:
+			continue
+		var pasa := c.avance - _meta - 300.0          # al fondo hay una pared
+		if pasa > 0.0:
+			var d := terreno.ruta.direccion(c.avance)
+			c.pos.x -= d.x * pasa
+			c.pos.z -= d.y * pasa
+			var vd := maxf(0.0, c.vel.x * d.x + c.vel.z * d.y)
+			c.vel.x -= d.x * vd * 1.2
+			c.vel.z -= d.y * vd * 1.2
+		c.gas = 0.0
+		c.freno = 0.7
+		c.disparar = false
+		var k := exp(-1.0 * dt)
+		c.vel.x *= k
+		c.vel.z *= k
+	if _fin_t > 0.0 and rol != "cliente":
+		_fin_t -= dt
+		if _fin_t <= 0.0:
+			_terminar()
+
+
 func _ordenar() -> void:
 	clasificacion = coches.duplicate()
-	clasificacion.sort_custom(func(a, b): return a.progreso > b.progreso)
+	if _meta < INF:          # primero los que ya han llegado, por orden de llegada
+		clasificacion.sort_custom(func(a, b): return (a.llegada < b.llegada if b.llegada >= 0.0 else true) if a.llegada >= 0.0 else (false if b.llegada >= 0.0 else a.progreso > b.progreso))
+	else:
+		clasificacion.sort_custom(func(a, b): return a.progreso > b.progreso)
 	for i in clasificacion.size():
 		clasificacion[i].puesto = i + 1
 		# rebufo: justo detrás de otro coche (lo aprovecha quien lleva piezas de rebufo)
@@ -2333,6 +2385,8 @@ func _rail_costa(dt: float) -> void:
 				continue
 		else:
 			c.varado_t = maxf(0.0, c.varado_t - dt * 2.0)
+		if en_carretera and K.cual == 1:
+			_bajo_techo_ruta(c, dt)
 		if not en_carretera:
 			# por el medio de la isla no se ataja, ni volando ni en modo fantasma
 			_a_la_carretera(c)
@@ -2410,6 +2464,34 @@ func _rail_costa(dt: float) -> void:
 			if fuerte > 2.5 and _t_chispa <= 0.0 and _cerca_camara(c.pos, 45.0):
 				_t_chispa = 0.09
 				_echar_chispas(c.pos + Vector3(-n.x * c.radio_c, 0.7, -n.y * c.radio_c))
+
+
+## En la ruta al abismo: los techos paran a los que vuelan, y en las piscinas se chapotea
+func _bajo_techo_ruta(c: CocheSim, dt: float) -> void:
+	var K := Terreno.Costa
+	var te := K.techo[K.u_i]
+	if te < 900.0:
+		var y := K.YR[K.u_i] + te - minf(3.0, c.alto_total * 0.5)
+		if c.pos.y > y:
+			c.pos.y = y
+			c.vel.y = minf(c.vel.y, 0.0)
+	var moja := K.charco() and c.pos.y < K.YR[K.u_i] + 0.5
+	if not moja:
+		c.charco_t = 0.0
+		c.en_charco = false
+		return
+	var v := Vector2(c.vel.x, c.vel.z).length()
+	if c.charco_t <= 0.0:
+		c.charco_t = 0.12 + randf() * 0.1
+		if v > 5.0 and _cerca_camara(c.pos, 70.0):
+			_saltar_trozos(c.pos + Vector3(0, 0.4, 0), Vector3(c.vel.x * 0.45, 3.0 + v * 0.07, c.vel.z * 0.45), 5, Color(0.72, 0.95, 0.96))
+			if not c.en_charco:
+				c.suena("salpica", 0.8)
+		c.en_charco = true
+	c.charco_t -= dt
+	var k := exp(-0.35 * dt)
+	c.vel.x *= k
+	c.vel.z *= k
 
 
 ## La grúa: de vuelta al centro de la calzada, parado y mirando hacia delante
@@ -3297,6 +3379,9 @@ var _noche_puesta := 0.0
 var _polvo_coches := Color.WHITE
 
 func _luz_cueva(dt: float) -> void:
+	if _meta < INF:
+		Terreno.Costa.Abismo.luz_coches(self, dt)
+		return
 	var repartidos := false          # en pantalla partida, unos bajo techo y otros en la calle: manda la luz de fuera
 	var bajo := {}
 	for tc: Dictionary in terreno.tramos.lista:

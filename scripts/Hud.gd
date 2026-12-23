@@ -316,6 +316,8 @@ func _process(_dt: float) -> void:
 	var w3 := Vector3(w.x, 0, w.y).normalized()
 	flecha_viento.rotation = -atan2(cf.cross(w3).y, cf.dot(w3))
 	l_dist.text = "%d m" % int(maxf(0.0, coche.progreso))
+	if carrera._meta < INF:
+		l_dist.text = "META a %d m" % int(maxf(0.0, carrera._meta - coche.avance)) if coche.llegada < 0.0 else "¡HAS LLEGADO!"
 	l_dist.size.x = 200 * esc
 	l_dist.position = Vector2(s.x * 0.5 - 100 * esc, 72.0 * esc)
 

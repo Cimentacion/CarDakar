@@ -9,6 +9,13 @@ const DUR := 120.0
 const CAMPO := 76.0          # donde no hay barrera, hasta aquí se puede uno apartar de la carretera
 const FONDO := -0.8          # los coches no se hunden más que esto en el mar
 
+## Dos recorridos con las mismas tablas: 0 = la isla (cerrada), 1 = la ruta al abismo (de ida, ver Abismo.gd)
+const Abismo := preload("res://scripts/Abismo.gd")
+static var cual := 0
+static var _cargado := -1
+static var techo := PackedFloat32Array()          # en la ruta: hasta dónde se puede subir, sobre la rasante
+static var charcos := {}                          # en la ruta: fila -> [desde, hasta, …] con agua de piscina
+
 static var _res: Resource
 static var N := 0
 static var NC := 0
@@ -39,9 +46,11 @@ static var _tex := {}
 
 
 static func plano() -> void:
-	if _res != null:
+	if _cargado == cual:
 		return
-	_res = load("res://modelos/costa_datos.res")
+	_cargado = cual
+	_mats.erase("mar")
+	_res = load("res://modelos/%s_datos.res" % ["costa", "abismo"][cual])
 	N = int(_res.get_meta("N"))
 	NC = int(_res.get_meta("NC"))
 	PT = _res.get_meta("PT")
@@ -65,6 +74,17 @@ static func plano() -> void:
 	_cz = int(_res.get_meta("cz"))
 	marcas = _res.get_meta("marcas")
 	zin = _res.get_meta("zin")
+	techo = PackedFloat32Array()
+	charcos = {}
+	if cual == 1:
+		techo = _res.get_meta("techo")
+		var ch: PackedFloat32Array = _res.get_meta("charcos")
+		for q in ch.size() / 4:
+			for f in range(ceili(ch[q * 4] * 0.2), floori(ch[q * 4 + 1] * 0.2) + 1):
+				if not charcos.has(f):
+					charcos[f] = PackedFloat32Array()
+				charcos[f].append(ch[q * 4 + 2])
+				charcos[f].append(ch[q * 4 + 3])
 	_col.resize(221)
 	var c := 0
 	for i in 221:
@@ -79,6 +99,8 @@ static func salida(semilla: int) -> int:
 	var e := OS.get_environment("PYC_COSTA_S")          # TODO-TESTEO
 	if e != "":
 		return int(float(e) / 5.0) % N
+	if cual == 1:
+		return int(float(_res.get_meta("SAL")) / 5.0)
 	var sitios := [60.0, 60.0, 60.0, float(marcas["arco"][0]) + 130.0, float(marcas["molinos"][0]) + 235.0]
 	return int(float(sitios[posmod(semilla, sitios.size())]) / 5.0)
 
@@ -86,6 +108,13 @@ static func salida(semilla: int) -> int:
 ## Recorrido de la carrera: la isla desde la salida, y otra vez si hace falta
 static func trazar(r: Ruta, semilla: int) -> void:
 	var i0 := salida(semilla)
+	if cual == 1:          # de ida: no hay vuelta que valga
+		r.lazo0 = i0
+		r.puntos = PT.slice(i0)
+		r.dirs = TG.slice(i0)
+		r._llenar_rejilla(r.puntos.size())
+		_curvas(r, i0, r.puntos.size())
+		return
 	r.lazo = N
 	r.lazo0 = i0
 	var n := N * 2
@@ -96,7 +125,11 @@ static func trazar(r: Ruta, semilla: int) -> void:
 		r.puntos[i] = PT[k]
 		r.dirs[i] = TG[k]
 	r._llenar_rejilla(N)
-	# las curvas para el libro de ruta
+	_curvas(r, i0, n)
+
+
+## Las curvas para el libro de ruta
+static func _curvas(r: Ruta, i0: int, n: int) -> void:
 	var i := 0
 	while i < n - 1:
 		var c := CU[(i0 + i) % N]
@@ -115,7 +148,33 @@ static func trazar(r: Ruta, semilla: int) -> void:
 
 ## Fila de las tablas para un metro de la carrera
 static func fila(r: Ruta, avance: float) -> int:
+	if cual == 1:
+		return clampi(r.lazo0 + int(floorf(avance * 0.2)), 0, N - 1)
 	return posmod(r.lazo0 + int(floorf(avance * 0.2)), N)
+
+
+static func avisos() -> Array:
+	return AVISOS if cual == 0 else Abismo.AVISOS
+
+
+static func duracion() -> float:
+	return DUR if cual == 0 else Abismo.DUR
+
+
+## Metros de carrera hasta la meta (solo la ruta de ida la tiene)
+static func meta(r: Ruta) -> float:
+	return float(_res.get_meta("META")) - r.lazo0 * 5.0 if cual == 1 else INF
+
+
+## ¿Hay agua de piscina en este sitio? (el último preguntado con donde)
+static func charco() -> bool:
+	var c = charcos.get(u_i)
+	if c == null:
+		return false
+	for q in c.size() / 2:
+		if u_l > c[q * 2] and u_l < c[q * 2 + 1]:
+			return true
+	return false
 
 
 ## [x, z, radio] de lo que no se atraviesa
@@ -151,7 +210,7 @@ static func donde(x: float, z: float) -> bool:
 	var l := dx * t.y - dz * t.x
 	f /= maxf(0.35, 1.0 - l * CU[i])
 	if f < -0.5 or f > 0.5:
-		i = posmod(i + roundi(f), N)
+		i = clampi(i + roundi(f), 0, N - 1) if cual == 1 else posmod(i + roundi(f), N)
 		p = PT[i]
 		t = TG[i]
 		dx = x - p.x
@@ -159,7 +218,7 @@ static func donde(x: float, z: float) -> bool:
 		l = dx * t.y - dz * t.x
 		f = (dx * t.x + dz * t.y) * 0.2 / maxf(0.35, 1.0 - l * CU[i])
 	if f < 0.0:
-		i = i - 1 if i > 0 else N - 1
+		i = i - 1 if i > 0 else (N - 1 if cual == 0 else 0)
 		f += 1.0
 	u_i = i
 	u_f = clampf(f, 0.0, 1.0)
@@ -180,7 +239,7 @@ static func alto(x: float, z: float) -> float:
 		var c := _col[int(u_l + 110.0)]
 		var t := (u_l - LC[c]) / (LC[c + 1] - LC[c])
 		var a := u_i * NC + c
-		var b := a + NC if u_i < N - 1 else c
+		var b := a + NC if u_i < N - 1 else (c if cual == 0 else a)
 		var h0 := H[a] + (H[a + 1] - H[a]) * t
 		return maxf(FONDO, h0 + (H[b] + (H[b + 1] - H[b]) * t - h0) * u_f)
 	var gx := clampf((x - _mn.x) * 0.1, 0.0, _gx - 1.001)
@@ -202,6 +261,8 @@ static func muestra(x: float, z: float) -> Vector4:
 	var al := absf(absf(u_l) - OFF[u_i])
 	if al < ANCHO + 0.4 or absf(u_l) < ANCHO + 0.4 and OFF[u_i] < ANCHO:
 		return Vector4(h, 0.0, 1.28, 0.02)
+	if cual == 1:
+		return Abismo.muestra(h, u_l, zi[u_i], charco())
 	if h < 0.05:
 		return Vector4(h, 0.46, 0.8, 0.2)          # chapoteando
 	match zi[u_i]:
@@ -594,7 +655,7 @@ static func material(nom: String) -> Material:
 			m.set_shader_parameter("ruido", ruido())
 			var im := Image.create_from_data(int(_res.get_meta("ow")), int(_res.get_meta("oh")), false, Image.FORMAT_RH, _res.get_meta("orilla"))
 			m.set_shader_parameter("orilla", ImageTexture.create_from_image(im))
-			m.set_shader_parameter("mn", _mn)
+			m.set_shader_parameter("mn", _mn if cual == 0 else Vector2(float(_res.get_meta("omx")), float(_res.get_meta("omz"))))
 			m.set_shader_parameter("tam", Vector2(im.get_width(), im.get_height()) * 5.0)
 	_mats[nom] = m
 	return m
@@ -659,6 +720,13 @@ static func cielo() -> ShaderMaterial:
 
 static func montar(raiz: Node3D, baja := false) -> void:
 	plano()
+	if cual == 1:
+		Abismo.montar(raiz, baja)
+		_piezas(raiz, baja)
+		_mar(raiz)
+		if Datos.compatible:
+			_firme_sencillo(raiz)
+		return
 	var ms: Resource = load("res://modelos/costa_suelo.res")
 	for q: Array in ms.get_meta("mallas"):
 		var mi := MeshInstance3D.new()
@@ -685,11 +753,15 @@ static func montar(raiz: Node3D, baja := false) -> void:
 	_piezas(raiz, baja)
 	if Datos.compatible:
 		_firme_sencillo(raiz)
+	_mar(raiz)
+
+
+static func _mar(raiz: Node3D) -> void:
 	var mar := MeshInstance3D.new()
 	var pl := PlaneMesh.new()
 	pl.size = Vector2(16000, 16000)
 	mar.mesh = pl
-	mar.position = Vector3(_mn.x + _gx * 5.0, 0.0, _mn.y + _gz * 5.0)
+	mar.position = Vector3(_mn.x + _gx * 5.0, 0.0, _mn.y + _gz * 5.0) if cual == 0 else Vector3(1200, 0, 1500)
 	mar.material_override = material("mar")
 	mar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	raiz.add_child(mar)
@@ -703,14 +775,22 @@ static func _piezas(raiz: Node3D, baja: bool) -> void:
 		for i in m.get_surface_count():
 			m.surface_set_material(i, material(m.surface_get_name(i)))
 		por[int(q[1])] = m
-	var st: Resource = load("res://modelos/costa_sitios.res")
+	var pre: String = ["costa", "abismo"][cual]
+	if cual == 1:          # las piezas propias de la ruta van detrás, con el número en negativo
+		for q: Array in (load("res://modelos/abismo_piezas.res") as Resource).get_meta("mallas"):
+			var m: ArrayMesh = q[2]
+			for i in m.get_surface_count():
+				m.surface_set_material(i, Abismo.material(m.surface_get_name(i)))
+			por[-10 - int(q[1])] = m
+	var st: Resource = load("res://modelos/%s_sitios.res" % pre)
 	var buf: PackedFloat32Array = st.get_meta("buf")
 	var k := 0.7 if baja else 1.0
 	for q: Array in st.get_meta("tabla"):
 		var n := int(q[2])
 		var p0 := int(q[3])
 		var b := buf.slice(p0, p0 + n * 20)
-		if Datos.compatible:          # sin shader no hay tinte por pieza: va en el color
+		var propia: bool = q.size() > 14 and int(q[14]) == 1
+		if Datos.compatible and not propia:          # sin shader no hay tinte por pieza: va en el color
 			for i in n:
 				for j in 3:
 					b[i * 20 + 12 + j] = lerpf(1.0, b[i * 20 + 16 + j], 0.7)
@@ -723,7 +803,7 @@ static func _piezas(raiz: Node3D, baja: bool) -> void:
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_colors = true
 			mm.use_custom_data = true
-			mm.mesh = por[int(q[v])]
+			mm.mesh = por[int(q[v]) if not propia else -10 - int(q[0])]
 			mm.instance_count = n
 			mm.buffer = b
 			var mi := MultiMeshInstance3D.new()
@@ -737,7 +817,7 @@ static func _piezas(raiz: Node3D, baja: bool) -> void:
 				mi.visibility_range_begin = cerca
 				mi.visibility_range_end = float(q[5]) * k
 			raiz.add_child(mi)
-	for q: Array in (load("res://modelos/costa_sombras.res") as Resource).get_meta("mallas"):
+	for q: Array in (load("res://modelos/%s_sombras.res" % pre) as Resource).get_meta("mallas"):
 		var mi := MeshInstance3D.new()
 		mi.mesh = q[2]
 		mi.position = q[3]
