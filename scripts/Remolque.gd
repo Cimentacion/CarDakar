@@ -7,6 +7,8 @@ const Piezas := preload("res://scripts/Piezas.gd")
 const Trigo := preload("res://scripts/Trigo.gd")
 # d = de la bola al eje · largo, ancho, alto = bulto · centro = del eje al medio del bulto · kg en vacío
 const TIPOS := {
+	"remolque_gasolinera": {"d": 11.9, "largo": 13.6, "ancho": 3.2, "alto": 4.7, "centro": 4.4, "kg": 11000.0},
+	"remolque_misiles": {"d": 5.0, "largo": 6.4, "ancho": 2.3, "alto": 3.0, "centro": 1.05, "kg": 4200.0},
 	"pack_carbon": {"d": 2.0, "largo": 3.1, "ancho": 1.6, "alto": 1.6, "centro": 0.0, "kg": 400.0},
 	"remolque_gasolina": {"d": 2.2, "largo": 3.6, "ancho": 1.7, "alto": 2.0, "centro": 0.0, "kg": 420.0},
 	"remolque_10000": {"d": 8.8, "largo": 10.2, "ancho": 2.3, "alto": 3.0, "centro": 3.37, "kg": 3400.0},
@@ -14,7 +16,7 @@ const TIPOS := {
 	"remolque_trigo": {"d": 9.4, "largo": 11.0, "ancho": 2.8, "alto": 3.9, "centro": 2.7, "kg": 5200.0},
 	"remolque_cohete": {"d": 5.6, "largo": 7.8, "ancho": 1.9, "alto": 2.4, "centro": 1.4, "kg": 900.0}}
 # de la bola del coche al origen de cada malla
-const Z_MALLA := {"pack_carbon": 2.1, "remolque_gasolina": 2.3, "remolque_10000": 8.92, "remolque_50000": 12.0, "remolque_trigo": 9.5, "remolque_cohete": 5.7}
+const Z_MALLA := {"remolque_gasolinera": 12.0, "remolque_misiles": 5.12, "pack_carbon": 2.1, "remolque_gasolina": 2.3, "remolque_10000": 8.92, "remolque_50000": 12.0, "remolque_trigo": 9.5, "remolque_cohete": 5.7}
 const TOBERA := Vector3(0, 1.5, -2.75)      # boca del cohete, en la malla del remolque
 
 static var _mallas := {}
@@ -52,15 +54,17 @@ func soltar_postura() -> void:
 
 
 ## Malla del remolque con el origen en el suelo bajo su eje
-static func malla(k: String) -> ArrayMesh:
-	if not _mallas.has(k):
+## (vivo = sin lo que se mueve, que lo pone RemolqueVivo.gd)
+static func malla(k: String, vivo := false) -> ArrayMesh:
+	var c := k + ("|v" if vivo else "")
+	if not _mallas.has(c):
 		var s := M.new()
-		Piezas._remolque(s, k, {"largo": 0.0, "ancho": 1.8, "techo": 1.5}, 0.52, "remolque")
+		Piezas._remolque(s, k, {"largo": 0.0, "ancho": 1.8, "techo": 1.5, "vivo": vivo}, 0.52, "remolque")
 		var z: float = Z_MALLA[k]
 		for i in s.v.size():
 			s.v[i].z += z
-		_mallas[k] = s.malla()
-	return _mallas[k]
+		_mallas[c] = s.malla()
+	return _mallas[c]
 
 
 ## El volquete por piezas: 1 bastidor, 2 caja (con el origen en la bisagra)

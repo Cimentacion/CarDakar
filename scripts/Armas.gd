@@ -255,6 +255,18 @@ func soltar(c: CocheSim) -> Array:
 			return [{"tipo": "ropa", "pos": c.pos - fwd * 2.5 + Vector3(0, 2.6, 0), "vel": Vector3(c.vel.x, 0, c.vel.z) * 0.35 - fwd * 3.0 + Vector3(0, 3.0, 0), "dueno": c.id, "prenda": randi() % 3}]
 		"piano":
 			return [{"tipo": "piano", "pos": c.pos - fwd * 3.8 + Vector3(0, 1.6, 0), "vel": Vector3(c.vel.x, 0, c.vel.z) * 0.55 + Vector3(0, 3.0, 0), "dueno": c.id}]
+		"levadura", "sabana", "cambiazo", "martillo", "frio":
+			return [{"tipo": "poder", "que": id, "pos": c.pos, "vel": Vector3.ZERO, "dueno": c.id}]
+		"meteorito":
+			# le cae al primero; si el primero eres tú, al segundo
+			var o: CocheSim = null
+			for q: CocheSim in carrera.clasificacion:
+				if q != c:
+					o = q
+					break
+			if o == null:
+				return []
+			return [{"tipo": "meteoro", "pos": o.pos + Vector3(-40.0, 120.0, -30.0), "vel": Vector3.ZERO, "dueno": c.id, "obj": o.id}]
 		"extintor":
 			return [{"tipo": "nube", "pos": c.pos - fwd * 4.0, "vel": Vector3.ZERO, "dueno": c.id}]
 	return []
@@ -391,8 +403,15 @@ func _quitar(oid: int, con := false) -> void:
 		quita_visual(oid)
 
 
+## La estela de humo se queda flotando cuando el misil ya no está
+func _suelta_estela(o: Dictionary) -> void:
+	if o.has("estela") and o.has("oid_e"):
+		carrera.poderes.corta_humo(int(o["oid_e"]))
+
+
 func quita_visual(oid: int) -> void:
 	if objetos.has(oid):
+		_suelta_estela(objetos[oid])
 		if objetos[oid]["tipo"] in ["gallina", "tarta", "col"]:
 			Locas.reventar(self, objetos[oid]["tipo"], objetos[oid]["pos"])
 		objetos[oid]["nodo"].queue_free()
@@ -459,7 +478,7 @@ func crear(d: Dictionary) -> void:
 		_oid += 1
 		oid = _oid * 8 + (1 if autoridad else 0)
 		d["oid"] = oid
-	if d["tipo"] in ["para", "escobazo", "cohete_rem", "trigo", "rebobina", "golf"]:
+	if d["tipo"] in ["para", "escobazo", "cohete_rem", "trigo", "rebobina", "golf", "poder"]:
 		# no es un objeto: es algo que hace un coche (abrir o soltar el paracaídas, encender el cohete, viajar en el tiempo…)
 		var cp := _coche(int(d["dueno"]))
 		if cp != null:
@@ -480,6 +499,8 @@ func crear(d: Dictionary) -> void:
 				"trigo":
 					if cp.remoto:
 						cp.trigo_t = 7.0
+				"poder":
+					carrera.poderes.usar(cp, d)
 				"golf":
 					if cp.remoto and cp.golf != null:
 						cp.golf.desde_red(d, carrera.terreno)
@@ -499,6 +520,11 @@ func crear(d: Dictionary) -> void:
 		"obj": int(d.get("obj", -1)), "prenda": int(d.get("prenda", 0)), "objs": d.get("objs", []), "n": 0, "fase": 0}
 	if d["tipo"] in ["encoge", "rayo"]:
 		_al_instante(d)
+	if d["tipo"] in ["misil", "meteoro"]:
+		objetos[oid]["estela"] = true
+		_fogonazo(d["pos"], (d["vel"] as Vector3).normalized())
+		if d["tipo"] == "misil":
+			carrera.sale_misil(int(d["dueno"]), int(d.get("prenda", 0)))
 	if d["tipo"] in ["proyectil", "obus"] or (d["tipo"] in ["bolaza", "bala"] and int(d.get("prenda", 0)) % (2 if not Datos.graficos_bajos else 4) == 0):
 		_fogonazo(d["pos"], (d["vel"] as Vector3).normalized())
 	if d["tipo"] == "ding" and autoridad:
@@ -511,6 +537,7 @@ func crear(d: Dictionary) -> void:
 
 func boom_visual(oid: int, p: Vector3, grande: bool) -> void:
 	if objetos.has(oid):
+		_suelta_estela(objetos[oid])
 		objetos[oid]["nodo"].queue_free()
 		objetos.erase(oid)
 	var fx := Efectos.explosion(grande)
@@ -965,6 +992,71 @@ func _paso_loca(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 			elif ti > 3.4:
 				quita_visual(oid)
 				return
+		"misil":
+			var c := _coche(int(o["obj"]))
+			var vel := v.length()
+			if ti < 0.4 or c == null:
+				vel = minf(95.0, vel + 60.0 * dt)
+				v = v.normalized() * vel
+				if c == null and ti > 0.4:
+					v.y -= 14.0 * dt
+			else:
+				# se va girando hacia su presa, un poco por delante, y haciendo eses
+				var d := c.pos + Vector3(0, 0.9 + c.elev, 0) - p
+				var dist := maxf(1.0, d.length())
+				d += c.vel * minf(1.2, dist / maxf(30.0, vel))
+				d += Vector3(sin(ti * 7.0 + oid), cos(ti * 6.0 + oid * 2.0), cos(ti * 8.0 + oid)) * minf(9.0, dist * 0.16)
+				vel = lerpf(vel, maxf(78.0, c.vel.length() + 48.0), minf(1.0, dt * 2.5))
+				v = (v.normalized().slerp(d.normalized(), minf(1.0, dt * (3.2 + 60.0 / dist))) if v.normalized().dot(d.normalized()) > -0.98 else d.normalized()) * vel
+			p += v * dt
+			var alto := t.altura(p.x, p.z, p.y)
+			if c != null and p.y < alto + 1.4 and Vector2(c.pos.x - p.x, c.pos.z - p.z).length() > 7.0:
+				p.y = alto + 1.4
+				v.y = maxf(v.y, 4.0)
+			nodo.basis = Basis.looking_at(-v.normalized(), Vector3.UP if absf(v.normalized().y) < 0.97 else Vector3.RIGHT)
+			o["oid_e"] = oid
+			carrera.poderes.humo(oid, p - v.normalized() * 1.2)
+			if autoridad:
+				var g := _coche_cerca(p, 3.0, due)
+				if g != null and (c == null or g == c or ti > 0.6):
+					_aplicar(g, "misil", Vector3(v.x, 0, v.z).normalized() * 6.0, due)
+					evento.emit({"t": "arma_fx", "op": "boom", "oid": oid, "p": p, "g": true})
+					boom_visual(oid, p, true)
+					return
+				if ti > 8.0 or (p.y < alto and ti > 0.5):
+					evento.emit({"t": "arma_fx", "op": "boom", "oid": oid, "p": p, "g": true})
+					boom_visual(oid, p, true)
+					return
+			elif ti > 8.6:
+				quita_visual(oid)
+				return
+		"meteoro":
+			# baja en diagonal hacia donde va a estar el primero
+			var c := _coche(int(o["obj"]))
+			var falta := maxf(0.05, 2.7 - ti)
+			var fin := (c.pos + c.vel * minf(falta, 0.35)) if c != null else Vector3(p.x, t.altura(p.x, p.z, p.y), p.z)
+			v = (fin - p) / falta
+			p += v * dt
+			nodo.basis = Basis(Vector3(0.6, 0.3, 0.7).normalized(), ti * 3.0)
+			o["oid_e"] = oid
+			carrera.poderes.humo(oid, p, 3.6, 3.5, Color(0.42, 0.34, 0.3))
+			if ti >= 2.68:
+				if autoridad:
+					for g: CocheSim in carrera.coches:
+						if g.id == due:
+							continue
+						var d := g.pos - p
+						d.y = 0.0
+						var l := d.length()
+						if l < 26.0:
+							_aplicar(g, "temblor", (d / maxf(0.5, l)) * lerpf(12.0, 4.0, l / 26.0) + Vector3(0, lerpf(15.0, 5.0, l / 26.0), 0), due)
+					evento.emit({"t": "arma_fx", "op": "boom", "oid": oid, "p": p, "g": true})
+				if autoridad or ti > 3.0:
+					carrera.poderes._onda(p + Vector3(0, 0.4, 0), 30.0, 0.8, Color(1.0, 0.6, 0.25, 0.95))
+					for k in 3:
+						boom_visual(-1, p + Vector3(cos(k * 2.1) * 3.0, 1.0, sin(k * 2.1) * 3.0), true)
+					boom_visual(oid, p, true)
+					return
 		"bala":
 			v.y -= 9.8 * dt
 			p += v * dt

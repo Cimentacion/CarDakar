@@ -109,6 +109,124 @@ def cuadros(c, v):       # tela de cuadros, discreta
     x, y, z = v.T; a = np.arctan2(x, z) * .10
     c = pon(c, cuadro(a, .055, .0085) * .55, (.62, .74, .60)); return pon(c, cuadro(y, .055, .0085) * .55, (.62, .74, .60))
 
+
+# ------------------------------------------------------------ cabeza de adulto (cero en la base del cuello), para los demás
+def dos(f, lo, hi, yc, h1, n1, h2, n2):
+    """Cuerpo por debajo de yc y cabeza por encima, cada uno con su detalle"""
+    a = malla(lambda p: np.maximum(f(p), p[..., 1] - yc - .012), lo, (hi[0], yc + .05, hi[2]), h1, n1)
+    b = malla(lambda p: np.maximum(f(p), yc - p[..., 1]), (max(lo[0], -.27), yc - .03, max(lo[2], -.20)), (min(hi[0], .27), hi[1], min(hi[2], .42)), h2, n2)
+    v = np.concatenate([a[0], b[0]]); n = np.concatenate([a[1], b[1]]); t = np.concatenate([a[2], b[2] + len(a[0])]); return v, n, t
+def cabeza_b(p, gordo=0.0, nariz=1.0):
+    d = caps(p, (0, -.05, -.012), (0, .09, .012), .056 + gordo*.4, .054 + gordo*.3)
+    d = u(d, elip(p, (0, .205, .005), (.078, .108, .098)), .03); d = u(d, elip(p, (0, .128, .040), (.062 + gordo, .060, .066)), .035)
+    d = u(d, elip(p, (0, .082, .068), (.036, .026, .032)), .02)
+    for s in (-1, 1):
+        d = u(d, elip(p, (s*.045, .150, .080), (.026, .022, .022)), .015); d = res(d, elip(p, (s*.031, .183, .106), (.018, .012, .015)), .010)
+        d = u(d, elip(p, (s*.031, .1825, .089), (.0135, .011, .012)), .002); d = u(d, elip(p, (s*.031, .193, .096), (.018, .005, .010)), .004); d = u(d, elip(p, (s*.033, .207, .097), (.024, .007, .010)), .008)
+        d = u(d, elip(p, (s*.082, .168, -.002), (.010, .031, .019)), .008)
+    d = u(d, elip(p, (0, .166, .108), (.012, .032, .016*nariz)), .009); d = u(d, elip(p, (0, .147, .120), (.018*nariz, .015, .017*nariz)), .008)
+    d = u(d, elip(p, (0, .114, .098), (.027, .010, .013)), .006); return res(d, caps(p, (-.027, .1135, .114), (.027, .1135, .114), .003, .003), .004)
+def cara_b(c, v, pelo, ojos=(.25, .16, .10), labio=(.72, .38, .35), mejilla=.35):
+    x, y, z = v.T; ax = np.abs(x)
+    def man(c, cx, cy, cz, r, f, col=(.86, .42, .36)): return pon(c, np.exp(-((ax-cx)**2 + (y-cy)**2 + (z-cz)**2) / r**2) * f, col)
+    c = man(c, 0, .147, .13, .028, mejilla); c = man(c, .046, .145, .088, .030, mejilla)
+    for s in (-1, 1):
+        q = np.linalg.norm((v - V(s*.031, .1825, .098)) / V(.0125, .0085, .010), axis=1); c = pon(c, ss(1.15, .9, q), (.97, .96, .94))
+        q = np.hypot(x - s*.030, y - .1825); c = pon(c, (q < .0060) & (z > .094), ojos); c = pon(c, (q < .0030) & (z > .094), (.02, .02, .03))
+    c = pon(c, (np.abs(ax - .033) < .024) & (np.abs(y - .2085) < .0062) & (z > .085), pelo)
+    c = pon(c, ss(.013, .009, np.abs(y - .1135)) * (ax < .027) * (z > .09) * .7, labio); return pon(c, (np.abs(y - .1135) < .0024) & (ax < .026) & (z > .088), (.30, .10, .10))
+
+# ------------------------------------------------------------ gasolinero (de pie, suelo en 0): mono, gorra y bigote; los brazos van aparte
+def s_cuerpo(p):
+    d = elip(p, (0, 1.02, .01), (.175, .16, .135)); d = u(d, elip(p, (0, 1.09, .06), (.155, .13, .12)), .07); d = u(d, elip(p, (0, 1.30, -.01), (.19, .19, .12)), .09)
+    for s in (-1, 1): d = u(d, elip(p, (s*.185, 1.41, -.01), (.075, .065, .075)), .05)
+    d = u(d, elip(p, (0, .92, -.02), (.175, .11, .135)), .05)
+    for s in (-1, 1):
+        d = u(d, capas(p, [(s*.095, .88, 0, .098), (s*.12, .50, .015, .078), (s*.13, .13, -.005, .074)], .03), .03); b = elip(p, (s*.135, .045, .05), (.052, .05, .13)); d = np.minimum(d, np.maximum(u(b, elip(p, (s*.135, .09, -.03), (.05, .07, .055)), .02), -p[..., 1]))
+    q = p - V(0, 1.455, 0); d = u(d, cabeza_b(q, .008, 1.25), .012)
+    c = np.maximum(np.abs(np.hypot(p[..., 0], p[..., 2] * 1.05) - .080) - .010, np.abs(p[..., 1] - 1.475 + .16 * p[..., 2]) - .024) if False else np.maximum(np.abs(np.hypot(p[..., 0], p[..., 2] * 1.05) - .080) - .010, np.abs(p[..., 1] - 1.468 + .16 * p[..., 2]) - .020); d = u(d, c, .008)
+    for s in (-1, 1): d = u(d, capas(q, [(s*.004, .128, .118, .010), (s*.028, .124, .110, .011), (s*.046, .112, .092, .005)], .008), .003)          # bigotazo
+    g = np.maximum(elip(q, (0, .235, .0), (.094, .085, .110)), .222 - q[..., 1]); d = np.minimum(d, g)                                                   # gorra
+    d = np.minimum(d, np.maximum(elip(q, (0, .226, .085), (.078, .012, .095)), -(q[..., 2] - .06))); return d
+def s_brazo(p): return caps(p, (0, .01, 0), (0, -.29, 0), .070, .054)
+def s_ante(p):
+    d = capas(p, [(0, 0, 0, .054), (0, -.20, 0, .046)], .02); d = np.minimum(d, np.maximum(np.hypot(p[..., 0], p[..., 2]) - .052, np.abs(p[..., 1] + .215) - .018))
+    d = u(d, elip(p, (0, -.305, .004), (.036, .047, .042)), .012); d = np.minimum(d, caps(p, (0, -.2, 0), (0, -.27, 0), .035, .034))
+    for k in range(4): d = u(d, caps(p, (-.032, -.285 - .016*k, .032), (.024, -.285 - .016*k, .042), .0135, .0125), .005)
+    return d
+MONO, MONO2 = (.12, .46, .34), (.98, .92, .72)
+def pinta_s(v, que):
+    x, y, z = v.T; ax = np.abs(x); g = np.zeros(len(v)); c = np.tile(V(*MONO), (len(v), 1))
+    if que == 'cuerpo':
+        c = pon(c, (ax < .006) & (z > .05) & (y > .88) & (y < 1.46), (.92, .78, .32)); c = pon(c, (np.abs(ax - .10) < .045) & (np.abs(y - 1.31) < .030) & (z > .04) & (x > 0), MONO2); c = pon(c, (np.abs(ax - .10) < .032) & (np.abs(y - 1.31) < .008) & (z > .04) & (x > 0), (.12, .16, .4))
+        ci = np.abs(y - .965) < .018; c = pon(c, ci, (.14, .11, .10)); g[ci] = .4; c = pon(c, (y > .30) & (y < .345) | (y > .62) & (y < .665), MONO2)
+        bo = (y < .125) & (y > -.1); c = pon(c, bo, (.13, .11, .10)); g[bo] = .4
+        q = v - V(0, 1.455, 0); cab = (np.hypot(x, z - .03) < .128) & (y > 1.482 - .16*z); c2 = cara_b(np.tile(PIEL * .97, (len(v), 1)), q, (.62, .60, .58)); c = np.where(cab[:, None], c2, c)
+        c = pon(c, cab & (q[:, 1] < .134) & (q[:, 1] > .100) & (q[:, 2] > .096) & (np.abs(q[:, 1] - .122 + .22*np.maximum(0, ax - .02)) < .013), (.62, .60, .58))
+        pel = cab & (q[:, 1] > .13) & ((q[:, 2] < .02) & (ax > .066) & (ax < .085) | (q[:, 2] < -.045)); c = pon(c, pel, (.62, .60, .58))
+        go = (q[:, 1] > .2235) & (np.hypot(x, z) < .2); c = pon(c, go, MONO); c = pon(c, go & (q[:, 1] < .240) & (q[:, 2] < .1), MONO2); c = pon(c, go & (np.hypot(x, q[:, 1] - .272) < .026) & (z > .05), MONO2); c = pon(c, (q[:, 1] > .21) & (q[:, 1] < .2415) & (z > .098), MONO)
+    elif que == 'ante': k = y < -.197; c = pon(c, k, MONO2); c = pon(c, y < -.236, (.16, .14, .13)); g[y < -.236] = .4
+    return c, g
+
+# ------------------------------------------------------------ mafioso asomado (cero en la cintura, mira a +z; los brazos ya van sujetando la metralleta)
+M_MAN = [(-.075, .30, .27), (.055, .335, .50)]          # mano de atrás (gatillo) y de delante
+def m_busto(p):
+    d = elip(p, (0, .05, 0), (.175, .16, .125)); d = u(d, elip(p, (0, .28, -.01), (.205, .21, .13)), .09)
+    for s in (-1, 1): d = u(d, elip(p, (s*.205, .405, -.01), (.085, .062, .08)), .05)
+    d = u(d, caps(p, (0, .44, -.01), (0, .53, .01), .066, .058), .03)
+    for s, cod, man in ((-1, (-.33, .16, .10), M_MAN[0]), (1, (.31, .20, .28), M_MAN[1])):
+        d = u(d, caps(p, (s*.215, .39, .0), cod, .070, .058), .03); m = V(*man); c0 = V(*cod); d = u(d, caps(p, cod, tuple(c0 + (m - c0) * .80), .058, .046), .02)
+        d = np.minimum(d, caps(p, tuple(c0 + (m - c0) * .74), tuple(c0 + (m - c0) * .88), .043, .043)); d = u(d, elip(p, man, (.040, .044, .044)), .012)
+        for k in range(4): d = u(d, caps(p, tuple(m + V(s*.030, -.024 + .016*k, .012)), tuple(m + V(-s*.022, -.022 + .016*k, .036)), .0125, .011), .005)
+    for s in (-1, 1): d = u(d, capas(p, [(s*.055, .46, .055, .016), (s*.070, .36, .112, .018), (s*.030, .20, .128, .012)], .01), .010)          # solapas
+    d = u(d, capas(p, [(0, .43, .080, .014), (0, .30, .130, .018), (0, .18, .135, .012)], .01), .006)                                          # corbata
+    q = p - V(0, .462, .01); d = np.minimum(d, cabeza_b(q, .006, 1.1))
+    cop = np.maximum(elip(q, (0, .245, -.004), (.090, .100, .112)), .212 - q[..., 1]); cop = np.maximum(cop, q[..., 1] - .315); cop = res(cop, elip(q, (0, .335, -.01), (.022, .035, .09)), .02)
+    r = np.hypot(q[..., 0] / 1.0, (q[..., 2] - .006) / 1.13); y0 = .213 + .55 * np.clip(r - .10, 0, 1) * np.clip(np.abs(q[..., 0]) * 7 - .25, 0, 1) - .22 * np.clip(q[..., 2] - .08, 0, 1)
+    ala = np.maximum(np.abs(q[..., 1] - y0) - .0065, r - .160) * .8; d = np.minimum(d, np.minimum(cop, ala))
+    return np.minimum(d, caps(q, (.018, .112, .112), (.040, .100, .185), .0085, .0095))                                                                  # puro
+def pinta_m(v):
+    x, y, z = v.T; ax = np.abs(x); g = np.zeros(len(v)); TR = V(.25, .26, .33); c = np.tile(TR, (len(v), 1)); c = c * (1 + .06 * np.sin(x * 160))[:, None]
+    cam = (ax < .055 * ss(.12, .40, y) + .004) & (z > .06) & (y > .14) & (y < .47); c = pon(c, cam, (.95, .95, .93)); c = pon(c, (ax < .020) & (z > .085) & (y > .14) & (y < .452), (.72, .06, .08))
+    c = pon(c, (np.hypot(x, z) < .080) & (y > .452) & (y < .49 - .10*z), (.95, .95, .93)); c = pon(c, (np.hypot(x - .115, y - .33) < .022) & (z > .05), (.85, .08, .10))          # clavel
+    for s, cod, man in ((-1, (-.33, .16, .10), M_MAN[0]), (1, (.31, .20, .28), M_MAN[1])):
+        c0, m = V(*cod), V(*man); t = ((v - c0) @ (m - c0)) / ((m - c0) @ (m - c0)); cerca = np.linalg.norm(v - (c0 + np.clip(t, 0, 1.3)[:, None] * (m - c0)), axis=1) < .075; c = pon(c, cerca & (t > .80), (.95, .95, .93)); c = pon(c, cerca & (t > .875), PIEL)
+    q = v - V(0, .462, .01); cab = (np.hypot(x, z - .035) < .135) & (y > .488 - .10*z); c2 = cara_b(np.tile(PIEL, (len(v), 1)), q, (.09, .07, .06), mejilla=.2); bar = ss(.135, .115, q[:, 1]) * ss(.055, .075, q[:, 1]) * (q[:, 2] > .0) * .35; c2 = pon(c2, bar, (.45, .40, .42)); c = np.where(cab[:, None], c2, c)
+    c = pon(c, cab & (q[:, 1] > .12) & (q[:, 1] < .22) & ((q[:, 2] < .018) & (ax > .064) & (ax < .083) | (q[:, 2] < -.045)), (.09, .07, .06))
+    som = (q[:, 1] > .205 + .0*x) & (y > .60); som &= ~((q[:, 1] < .222) & (np.hypot(x, q[:, 2] - .02) < .110) & (q[:, 2] > .05) & (np.hypot(x, q[:, 2] - .07) < .062)); c = pon(c, som, (.21, .21, .27)); c = pon(c, (q[:, 1] > .218) & (q[:, 1] < .243) & (np.hypot(x, q[:, 2]) < .118), (.80, .78, .74))
+    pu = (q[:, 2] > .124) & (q[:, 1] < .125) & (q[:, 1] > .08) & (ax < .06); c = pon(c, pu, (.36, .20, .11)); c = pon(c, pu & (q[:, 2] > .182), (1.0, .42, .12)); return c, g
+
+# ------------------------------------------------------------ motorista (cero en el sillín, mira a +z, manos en el manillar)
+def r_chica(p):
+    d = elip(p, (0, .04, -.03), (.155, .11, .135)); d = u(d, elip(p, (0, .20, .035), (.122, .15, .095)), .07); d = u(d, elip(p, (0, .36, .13), (.150, .13, .10)), .07)
+    for s in (-1, 1):
+        d = u(d, elip(p, (s*.058, .345, .205), (.062, .055, .045)), .04); d = u(d, elip(p, (s*.150, .43, .15), (.058, .05, .058)), .04)
+        d = u(d, capas(p, [(s*.165, .425, .155, .048), (s*.265, .28, .30, .036), (s*.285, .185, .52, .026)], .03), .02); d = u(d, elip(p, (s*.285, .175, .575), (.036, .038, .045)), .015)
+        d = u(d, capas(p, [(s*.095, .02, .02, .100), (s*.235, -.06, .36, .078), (s*.255, -.09, .40, .072)], .04), .04); d = u(d, capas(p, [(s*.255, -.09, .40, .068), (s*.27, -.30, .30, .062), (s*.275, -.42, .24, .052)], .03), .02)
+        d = u(d, caja(p, (s*.215, -.015, .22), (.055, .055, .05), .02), .02)                                                                       # bolsillos del pantalón
+        b = capas(p, [(s*.275, -.34, .275, .066), (s*.28, -.50, .20, .060)], .02); b = u(b, elip(p, (s*.285, -.555, .275), (.052, .048, .125)), .03); d = np.minimum(d, np.maximum(b, -.600 - p[..., 1]))
+    d = u(d, caps(p, (0, .44, .155), (0, .50, .18), .050, .044), .03)
+    q = p - V(0, .460, .175); d = np.minimum(d, cabeza_b(q * V(1.05, 1, 1.03), -.006, .82))
+    cas = np.maximum(elip(q, (0, .225, -.012), (.103, .112, .122)), .185 + .25*np.clip(q[..., 2], 0, 1) - q[..., 1]); d = np.minimum(d, cas); d = np.minimum(d, np.maximum(elip(q, (0, .245, .09), (.075, .012, .070)), -(q[..., 2] - .08)))
+    for s in (-1, 1):
+        d = np.minimum(d, elip(q, (s*.042, .262, .100), (.036, .029, .026))); d = np.minimum(d, elip(q, (s*.098, .165, .0), (.014, .050, .034)))      # gafas subidas y orejeras
+        d = np.minimum(d, capas(q, [(s*.105, .150, -.03, .022), (s*.175, .165, -.05, .040), (s*.215, .09, -.055, .042), (s*.225, .0, -.05, .032), (s*.215, -.085, -.045, .008)], .03))          # coletas
+    return d
+def pinta_r(v):
+    x, y, z = v.T; ax = np.abs(x); g = np.zeros(len(v)); PI = V(.96, .76, .64); CAQ, NEG = (.47, .47, .33), (.12, .12, .13); c = np.tile(PI, (len(v), 1))
+    cam = (y > .10) & (y < .478 - .5*(ax < .055)*np.clip(z - .13, 0, 1)) & (ax < .165) & (z < .30) & (z > -.1); c = pon(c, cam, NEG)
+    ch = cam & (ax > .040 + .25*np.clip(y - .2, 0, 1)) & (y > .14); c = pon(c, ch, (.42, .24, .14)); g[ch] = .45                                      # chaleco de cuero
+    pan = (y < .125 - .10*np.clip(z, 0, .6)) & ~((ax > .24) & (y > .1)) & (y > -.61) & ~((z > .43) & (y > .03)); c = pon(c, pan, CAQ); c = pon(c, pan & (np.abs(y - .095 + .10*np.clip(z, 0, .6)) < .018) & (z < .2), (.20, .13, .09))
+    ro = pan & (np.linalg.norm((v - V(0, -.075, .45)) * V(0, 1, 1), axis=1) < .060) & (z > .36); c = pon(c, ro, (.17, .17, .18))                                            # rodilleras
+    bo = (y < -.325 + .3*(z - .28)) & (ax > .18); c = pon(c, bo, (.16, .11, .08)); g[bo] = .5; c = pon(c, bo & (np.abs((y + .42) % .07 - .035) < .010), (.55, .42, .20)); c = pon(c, bo & (y < -.585), (.05, .05, .05))
+    man = (ax > .22) & (z > .485) & (y > .1); c = pon(c, man, (.18, .15, .13)); g[man] = .45
+    q = v - V(0, .460, .175); cab = (y > .50) & (np.hypot(x, q[:, 2] - .03) < .125); c2 = cara_b(np.tile(PI, (len(v), 1)), q * V(1.05, 1, 1.03), (.52, .26, .10), (.16, .45, .30), (.85, .18, .22), .22); c = np.where(cab[:, None], c2, c)
+    cas = (y > .49) & ((q[:, 1] > .188 + .25*np.clip(q[:, 2], 0, 1)) | (q[:, 2] < -.05)) & (np.hypot(x, q[:, 2]) < .17); c = pon(c, cas, (.60, .17, .12)); g[cas] = .5; c = pon(c, cas & (ax < .014), (.95, .92, .84))
+    ore = (np.abs(ax - .100) < .017) & (np.abs(q[:, 1] - .165) < .052) & (np.abs(q[:, 2]) < .037); c = pon(c, ore, (.30, .17, .10)); g[ore] = .45
+    co = (ax > .112) & (y > .36) & (q[:, 2] < .02) & (np.abs(ax - .17) < .10) & ~((ax < .195) & (y < .485)); heb = .85 + .15*np.sin(y*230 + ax*90); c = pon(c, co, (.90, .40, .14)); c[co] *= heb[co][:, None]; c = pon(c, co & (np.abs(ax - .128) < .012) & (q[:, 1] > .1), (.15, .45, .50))
+    ga = (np.abs(ax - .042) < .038) & (np.abs(q[:, 1] - .262) < .031) & (q[:, 2] > .098); c = pon(c, ga, (.72, .56, .26)); g[ga] = 1; le = ga & (np.hypot((ax - .042) / .030, (q[:, 1] - .262) / .023) < 1) & (q[:, 2] > .112); c = pon(c, le, (.30, .62, .72)); g[le] = 1
+    return c, g
+
 P = {
  'golf_torso': (g_torso, (-.29, -.14, -.19), (.29, .58, .25), .0085, 2600, lambda v: pinta_g(v, 'torso')),
  'golf_cadera': (g_cadera, (-.23, -.20, -.2), (.23, .17, .18), .012, 420, lambda v: pinta_g(v, 'cadera')),
@@ -117,12 +235,17 @@ P = {
  'golf_ante': (g_ante, (-.07, -.37, -.07), (.07, .06, .08), .0055, 620, lambda v: pinta_g(v, 'ante')),
  'golf_anteg': (g_ante, (-.07, -.37, -.07), (.07, .06, .08), .0055, 620, lambda v: pinta_g(v, 'anteg')),
  'golf_muslo': (g_muslo, (-.13, -.49, -.13), (.13, .13, .13), .009, 620, lambda v: pinta_g(v, 'muslo')),
+ 'gas_cuerpo': (s_cuerpo, (-.30, -.02, -.2), (.30, 1.80, .24), (1.485, .0085, 2600, .0048, 2600), 0, lambda v: pinta_s(v, 'cuerpo')),
+ 'gas_brazo': (s_brazo, (-.1, -.37, -.1), (.1, .1, .1), .011, 180, lambda v: pinta_s(v, 'brazo')),
+ 'gas_ante': (s_ante, (-.08, -.37, -.08), (.08, .07, .08), .007, 480, lambda v: pinta_s(v, 'ante')),
+ 'maf_busto': (m_busto, (-.44, -.13, -.21), (.44, .82, .60), (.485, .0085, 2700, .0050, 2700), 0, pinta_m),
+ 'mot_chica': (r_chica, (-.38, -.62, -.24), (.38, .84, .66), (.488, .0080, 5200, .0050, 3600), 0, pinta_r),
  'golf_pierna': (g_pierna, (-.075, -.475, -.12), (.075, .06, .2), .0062, 1100, lambda v: pinta_g(v, 'pierna')),
 }
 solo = sys.argv[1:]
 out = {}
 for k, (f, lo, hi, h, n, pin) in P.items():
     if solo and not any(k.startswith(s) for s in solo): continue
-    v, nn, t = malla(f, lo, hi, h, n); c, g = pin(v); print(k, len(v), len(t))
+    v, nn, t = malla(f, lo, hi, h, n) if not isinstance(h, tuple) else dos(f, lo, hi, *h); c, g = pin(v); print(k, len(v), len(t))
     out[k] = dict(v=np.round(v, 4).ravel().tolist(), n=np.round(nn, 3).ravel().tolist(), c=np.round(np.clip(c, 0, 1), 3).ravel().tolist(), g=np.round(g, 2).tolist(), t=t.ravel().tolist())
 json.dump(out, open('/tmp/figuras.json', 'w'))

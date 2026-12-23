@@ -90,6 +90,16 @@ var rival := -1
 # ruedas, motor y armas
 var desgaste := 0.0
 var ladera_k := 0.0               # cuánta más ladera aguanta sin volcar
+var parado_t := 0.0             # le ha dado un misil: motor muerto
+var misil_cola := 0             # misiles que faltan por salir de esta tanda
+var misil_t := 0.0
+var misil_ev := -1              # acaba de salir este (0..7)
+var crece_t := 0.0              # levadura: gigante
+var fantasma_t := 0.0           # sábana: nadie le toca
+var hielo_t := 0.0              # dentro de un cubito
+var mafia := [null, null]        # a quién disparan los de cada ventanilla (izquierda, derecha)
+var mafia_t := [9.0, 9.0, 9.0, 9.0]
+var mafia_n := [0, 0]
 var golf = null                 # Golf.gd si es el golfista
 var arana := false                # patas de araña: sube por donde sea y no se despega
 var sin_gomas := false            # orugas propias, robots, barco: ni se gastan ni se pinchan
@@ -271,6 +281,14 @@ func configurar(c: Dictionary) -> void:
 	encoge_t = 0.0
 	aplasta_t = 0.0
 	baila_t = 0.0
+	parado_t = 0.0
+	misil_cola = 0
+	misil_ev = -1
+	crece_t = 0.0
+	fantasma_t = 0.0
+	hielo_t = 0.0
+	mafia = [null, null]
+	mafia_t = [9.0, 9.0, 9.0, 9.0]
 	talla = Vector3.ONE
 	calambre_t = 0.0
 	cacharro = str(st.get("cacharro", ""))
@@ -305,9 +323,11 @@ func sitio_camara() -> float:
 	var e := maxf(0.0, semi + radio_c - 2.4) * 0.9 + maxf(0.0, alto_total - 2.6) * 0.75
 	if rem != null:
 		for m in rem.todos():
-			e += {"remolque_10000": 8.5, "remolque_50000": 11.5, "remolque_trigo": 9.5, "remolque_cohete": 6.0}.get(m.id, 2.6)
+			e += {"remolque_10000": 8.5, "remolque_50000": 11.5, "remolque_trigo": 9.5, "remolque_cohete": 6.0, "remolque_gasolinera": 12.0, "remolque_misiles": 5.0}.get(m.id, 2.6)
 	if cola_larga > 0.0:
 		e += cola_larga * 0.75
+	if talla.x > 1.05:
+		e += (talla.x - 1.0) * 5.5
 	return minf(e, 14.0 if rem == null or rem.detras == null else 19.0)
 
 
@@ -462,6 +482,35 @@ func _cacharro(dt: float) -> void:
 			if usa:
 				_empezar_rebobinar()
 			return
+		"remolque_misiles":
+			if misil_cola > 0:
+				misil_t -= dt
+				if misil_t <= 0.0:
+					misil_t = 0.17
+					if combustible < 3000.0:
+						misil_cola = 0
+						avisar("¡Sin litros para más misiles!", 1.2)
+						return
+					combustible -= 3000.0
+					temp = minf(1.3, temp + 0.055)
+					misil_ev = 8 - misil_cola
+					misil_cola -= 1
+					golpe = maxf(golpe, 0.3)
+					_son(90.0, 0.2, 0.0)
+					_son(240.0, 0.25, 0.03)
+			elif usa and de_pie:
+				if cach_cd > 0.0:
+					avisar("Recargando misiles…", 0.7)
+				elif combustible < 3000.0:
+					avisar("Cada misil gasta 3000 litros: engancha una cisterna", 2.0)
+				else:
+					misil_cola = 8
+					misil_t = 0.4
+					cach_cd = 9.0
+					avisar("¡¡MISILES FUERA!!", 1.4)
+					for k in 5:
+						_son(880.0, 0.05, k * 0.09)
+			return
 		"remolque_cohete":
 			if usa and de_pie:
 				if cohete_on:
@@ -559,6 +608,27 @@ func _cacharro(dt: float) -> void:
 			avisar("¡PIANO VA!", 1.2)
 			for k in 6:
 				_son([262.0, 311.0, 392.0, 233.0, 370.0, 175.0][k], 0.12, k * 0.1)
+		"levadura":
+			avisar("¡TE HINCHAS!", 1.3)
+			for k in 10:
+				_son(140.0 + 45.0 * k, 0.07, k * 0.05)
+		"sabana":
+			avisar("¡BUUUUUH!", 1.3)
+			for k in 12:
+				_son(520.0 + 160.0 * sin(k * 0.7), 0.09, k * 0.08)
+		"cambiazo":
+			for k in 6:
+				_son([1200.0, 700.0, 1500.0, 600.0, 1900.0, 500.0][k], 0.05, k * 0.045)
+		"martillo":
+			avisar("¡MARTILLAZO!", 1.2)
+		"meteorito":
+			avisar("¡QUE CAIGA!", 1.3)
+			for k in 12:
+				_son(1900.0 - 110.0 * k, 0.09, k * 0.1)
+		"frio":
+			avisar("¡OLA DE FRÍO!", 1.2)
+			for k in 8:
+				_son(2400.0 + 190.0 * (k % 3), 0.05, k * 0.05)
 		"extintor":
 			avisar("¡PFFFFSSS!", 1.0)
 			cach_t = 2.0
@@ -1093,6 +1163,25 @@ func paso(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> void:
 		var vh := Vector2(vel.x, vel.z).length()
 		combustible = minf(float(st["deposito"]), combustible + float(st["consumo"]) * 0.25 * clampf(vh / maxf(10.0, float(st["top"])), 0.0, 1.0) * dt)
 	confuso_t = maxf(0.0, confuso_t - dt)
+	if parado_t > 0.0:
+		parado_t -= dt
+		gas = 0.0
+		giro *= 0.3
+		freno = 0.0 if absf(vf) < 1.0 else 1.0
+		nitro_t = 0.0
+		cach_t = 0.0
+		cohete_on = false
+		if en_suelo:
+			vel.x *= exp(-2.2 * dt)
+			vel.z *= exp(-2.2 * dt)
+		if es_jugador and aviso_t <= 0.15:
+			avisar("MOTOR TOCADO · %d s" % int(ceilf(parado_t)), 0.4)
+	if hielo_t > 0.0:
+		# en el cubito no manda nadie: resbala con lo que llevara
+		gas = 0.0
+		freno = 0.0
+		giro = 0.0
+		nitro_t = 0.0
 	_cacharro(dt)
 	# cabrestante: si te atascas, tira de ti
 	if bool(st.get("cabrestante", false)) and atasco > 0.35:
@@ -1176,17 +1265,22 @@ func _tallas(dt: float) -> void:
 	encoge_t = maxf(0.0, encoge_t - dt)
 	aplasta_t = maxf(0.0, aplasta_t - dt)
 	baila_t = maxf(0.0, baila_t - dt)
-	if encoge_t <= 0.0 and aplasta_t <= 0.0 and talla == Vector3.ONE:
+	crece_t = maxf(0.0, crece_t - dt)
+	fantasma_t = maxf(0.0, fantasma_t - dt)
+	hielo_t = maxf(0.0, hielo_t - dt)
+	if encoge_t <= 0.0 and aplasta_t <= 0.0 and crece_t <= 0.0 and talla == Vector3.ONE:
 		return
 	var q := Vector3.ONE
 	if encoge_t > 0.0:
 		q *= 0.42
 	if aplasta_t > 0.0:
 		q *= Vector3(1.28, 0.26, 1.18)
+	if crece_t > 0.0:
+		q *= 3.0
 	# vuelve a su tamaño con un par de rebotes
 	_v_talla += ((q - talla) * 160.0 - _v_talla * 11.0) * minf(dt, 0.04)
 	talla += _v_talla * minf(dt, 0.04)
-	talla = talla.clamp(Vector3.ONE * 0.2, Vector3.ONE * 1.6)
+	talla = talla.clamp(Vector3.ONE * 0.2, Vector3.ONE * (1.6 if crece_t <= 0.0 and talla.x < 1.7 else 3.4))
 	if q == Vector3.ONE and (talla - q).length() < 0.01 and _v_talla.length() < 0.1:
 		talla = q
 		_v_talla = Vector3.ZERO
@@ -1210,7 +1304,7 @@ func _bailar(_dt: float) -> void:
 
 ## No choca con nadie: el carrito de golf lanzado, el fantasma…
 func atraviesa() -> bool:
-	return golf != null and golf.fase != "libre"
+	return golf != null and golf.fase != "libre" or fantasma_t > 0.0
 
 
 ## Suelo normal bajo las ruedas (ni torre ni vías)
@@ -1934,7 +2028,7 @@ func boing() -> void:
 const REBOTAN := ["clavos", "perfora", "escopeta", "arpon", "tostada", "mina", "bomba", "col", "vaca", "piano", "gallina"]
 
 func recibir(efecto: String, extra := Vector3.ZERO) -> void:
-	if rebobina_t > 0.0:
+	if rebobina_t > 0.0 or fantasma_t > 0.0:
 		return
 	if bool(st.get("caparazon", false)) and efecto in REBOTAN:
 		golpe = maxf(golpe, 0.5)
@@ -2006,6 +2100,29 @@ func recibir(efecto: String, extra := Vector3.ZERO) -> void:
 		"bolazo":
 			lanzar(Vector3(0, 5.2, 0) + extra, Vector3(randf_range(-2.6, 2.6), randf_range(-2, 2), randf_range(-2.6, 2.6)), "¡BOLAZO DE PIEDRA!")
 			danar(1.3, -extra)
+		"misil":
+			# un cuarto del depósito y seis segundos parado
+			combustible = maxf(0.0, combustible - 0.25 * float(st["deposito"]))
+			parado_t = 6.0
+			lanzar(Vector3(0, 6.0, 0) + extra, Vector3(randf_range(-1.6, 1.6), randf_range(-1.5, 1.5), randf_range(-1.6, 1.6)), "¡MISIL!  −25 % DE GASOLINA")
+			danar(1.2, -extra)
+		"balas":
+			# extra.x = cuántas; cada una, un 1 % del depósito
+			combustible = maxf(0.0, combustible - 0.01 * extra.x * float(st["deposito"]))
+			golpe = maxf(golpe, 0.22)
+			golpe_dir = Vector3(0, 0, 0)
+			if es_jugador and aviso_t <= 0.1:
+				avisar("¡TE ESTÁN AGUJEREANDO EL DEPÓSITO!", 0.7)
+			for k in 2:
+				_son(randf_range(1800.0, 3200.0), 0.015, k * 0.05)
+		"temblor":
+			lanzar(extra, Vector3(randf_range(-2.0, 2.0), randf_range(-1.5, 1.5), randf_range(-2.0, 2.0)), "¡TERREMOTO!")
+			danar(0.5)
+		"hielo":
+			hielo_t = 3.5
+			avisar("¡CONGELADO!", 1.4)
+			for k in 5:
+				_son(2600.0 - 200.0 * k, 0.05, k * 0.04)
 		"carrito":
 			lanzar(Vector3(0, 7.5, 0) + extra, Vector3(randf_range(-3, 3), randf_range(-3, 3), randf_range(-3, 3)), "¡TE HA PILLADO EL CARRITO DE GOLF!")
 			danar(1.0, -extra)

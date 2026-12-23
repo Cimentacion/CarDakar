@@ -18,6 +18,8 @@ const Roturas := preload("res://scripts/Roturas.gd")
 const Malla3 := preload("res://scripts/Malla.gd")
 const Andante := preload("res://scripts/Andante.gd")
 const GolfVista := preload("res://scripts/GolfVista.gd")
+const RemolqueVivo := preload("res://scripts/RemolqueVivo.gd")
+const Poderes := preload("res://scripts/Poderes.gd")
 const DURACION := 60.0
 const N_COCHES := 100
 var n_coches := 100           # 20 con gráficos bajos (el anfitrión manda en el online)
@@ -29,6 +31,7 @@ const CELDA := 5.0             # rejilla de los choques
 var terreno: Terreno
 var clima: Clima
 var armas: Armas
+var poderes: Node3D
 var coches: Array = []
 var jugadores_coches: Array = []
 var dispositivos: Array = []
@@ -86,6 +89,9 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	armas.carrera = self
 	armas.autoridad = rol != "cliente"
 	add_child(armas)
+	poderes = Poderes.new()
+	poderes.carrera = self
+	add_child(poderes)
 	armas.evento.connect(func(d): arma_evento.emit(d))
 	armas.golpe.connect(func(id, ef, ex): arma_golpe.emit(id, ef, ex))
 
@@ -387,6 +393,121 @@ func abrir_paracaidas(c: CocheSim) -> void:
 
 
 ## Lo que ha hecho este coche y tienen que ver los demás
+## A quién van los misiles: los ocho más cercanos (mejor los de delante)
+func _para_misiles(c: CocheSim) -> Array:
+	var f := c.adelante()
+	var l: Array = []
+	for o: CocheSim in coches:
+		if o == c or o.volcado_t > 0.0 or o.parado_t > 0.0 or o.fantasma_t > 0.0:
+			continue
+		var d := o.pos - c.pos
+		var dist := d.length()
+		if dist < 340.0 and dist > 6.0:
+			l.append([dist * (1.0 if f.dot(d / dist) > 0.1 else 2.6), o.id])
+	l.sort_custom(func(a, b): return a[0] < b[0])
+	return l.slice(0, 8).map(func(q): return q[1])
+
+
+func sale_misil(id: int, k: int) -> void:
+	var c: CocheSim = coches[id]
+	if c.es_jugador and c.jugador < visuales.size() and visuales[c.jugador] != null and visuales[c.jugador].has("misiles"):
+		visuales[c.jugador]["misiles"].dispara(k)
+
+
+## Los de las metralletas: cada banda tira a quien tenga al lado. El dibujo se lo calcula cada aparato; las balas, quien manda
+const ALCANCE_MAFIA := 30.0
+var _mafia_mira := 0.0
+var _mafia_im: MeshInstance3D
+func _mafiosos(dt: float) -> void:
+	var hay := false
+	_mafia_mira -= dt
+	var busca := _mafia_mira <= 0.0
+	if busca:
+		_mafia_mira = 0.12
+	for c: CocheSim in jugadores_coches:
+		if not bool(c.st.get("mafia", false)):
+			continue
+		hay = true
+		for k in 4:
+			c.mafia_t[k] = float(c.mafia_t[k]) + dt
+		if c.volcado_t > 0.0 or estado != "corriendo":
+			c.mafia = [null, null]
+			continue
+		if busca:
+			var lat := c.izquierda()
+			for l in 2:
+				var sg := 1.0 if l == 0 else -1.0
+				var mejor: CocheSim = null
+				var dm := ALCANCE_MAFIA
+				for o: CocheSim in coches:
+					if o == c or o.volcado_t > 0.0 or o.fantasma_t > 0.0 or o.combustible <= 0.0:
+						continue
+					var d := o.pos - c.pos
+					var dist := d.length()
+					if dist < dm and dist > 1.0 and absf(d.y) < 6.0 and lat.dot(d / dist) * sg > 0.7:
+						dm = dist
+						mejor = o
+				c.mafia[l] = mejor
+		for l in 2:
+			var o: CocheSim = c.mafia[l]
+			if o == null:
+				continue
+			for k in [l, l + 2]:
+				if float(c.mafia_t[k]) >= 0.18 + 0.02 * k:
+					c.mafia_t[k] = 0.0
+					c.mafia_n[l] = int(c.mafia_n[l]) + 1
+					if not c.remoto or _cerca_camara(c.pos, 80.0):
+						c._son(randf_range(150.0, 210.0), 0.025, 0.0)
+						c._son(randf_range(1100.0, 1700.0), 0.012, 0.0)
+					_bala_visual(c, k, o)
+			if int(c.mafia_n[l]) >= 5:
+				if armas.autoridad:
+					armas._aplicar(o, "balas", Vector3(int(c.mafia_n[l]), 0, 0), c.id)
+				c.mafia_n[l] = 0
+	if hay:
+		_pinta_balas(dt)
+
+
+var _balas: Array = []          # [de, a, t]
+func _bala_visual(c: CocheSim, k: int, o: CocheSim) -> void:
+	var s: Vector3 = ModeloCoche.Bichos.Dos.Mafia.SITIOS[k]
+	var de := c.transformacion() * (s + Vector3(signf(s.x) * 1.15, 0.2, 0.0))
+	var a := o.pos + Vector3(randf_range(-0.8, 0.8), 0.8 + randf_range(-0.4, 0.5) + o.elev, randf_range(-1.2, 1.2))
+	_balas.append([de, a, 0.0])
+	if randf() < 0.35:
+		_echar_chispas(a)
+
+
+func _pinta_balas(dt: float) -> void:
+	if _mafia_im == null:
+		_mafia_im = MeshInstance3D.new()
+		_mafia_im.mesh = ImmediateMesh.new()
+		_mafia_im.material_override = Armas.Locas._brillo()
+		_mafia_im.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_mafia_im.top_level = true
+		_mafia_im.custom_aabb = AABB(Vector3(-20000, -2000, -20000), Vector3(40000, 5000, 40000))
+		add_child(_mafia_im)
+	var im: ImmediateMesh = _mafia_im.mesh
+	im.clear_surfaces()
+	for i in range(_balas.size() - 1, -1, -1):
+		_balas[i][2] = float(_balas[i][2]) + dt
+		if float(_balas[i][2]) > 0.09:
+			_balas.remove_at(i)
+	if _balas.is_empty():
+		return
+	var cam: Vector3 = _focos_cam[0] if not _focos_cam.is_empty() else Vector3.ZERO
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for b: Array in _balas:
+		var u := clampf(float(b[2]) / 0.09, 0.0, 1.0)
+		var p0: Vector3 = (b[0] as Vector3).lerp(b[1], maxf(0.0, u * 1.2 - 0.35))
+		var p1: Vector3 = (b[0] as Vector3).lerp(b[1], minf(1.0, u * 1.2 + 0.1))
+		var x := (p1 - p0).cross((p0 + p1) * 0.5 - cam).normalized() * 0.045
+		for q in [p0 - x, p0 + x, p1 + x, p0 - x, p1 + x, p1 - x]:
+			im.surface_set_color(Color(1.0, 0.85, 0.35, 0.95))
+			im.surface_add_vertex(q)
+	im.surface_end()
+
+
 ## Los golfistas: el carrito va tan lanzado que a quien pilla lo manda por los aires
 func _golfistas(dt: float) -> void:
 	for c: CocheSim in jugadores_coches:
@@ -453,6 +574,13 @@ func _avisos_de(c: CocheSim) -> Array:
 		c.golf.evento = {}
 		eg.merge({"tipo": "golf", "pos": c.pos, "vel": Vector3.ZERO, "dueno": c.id})
 		l.append(eg)
+	if c.misil_ev >= 0:
+		var km := c.misil_ev
+		c.misil_ev = -1
+		var vm: Dictionary = visuales[c.jugador] if c.es_jugador and c.jugador < visuales.size() and visuales[c.jugador] != null else {}
+		var bm: Transform3D = vm["misiles"].boca(km) if vm.has("misiles") else Transform3D(Basis(Vector3.UP, c.yaw), c.pos + Vector3(0, 3, 0))
+		var obs := _para_misiles(c)
+		l.append({"tipo": "misil", "pos": bm.origin, "vel": c.vel * 0.7 + bm.basis.z * 34.0 + Vector3(0, 9.0, 0), "dueno": c.id, "prenda": km, "obj": int(obs[km % obs.size()]) if not obs.is_empty() else -1})
 	if c.rebobina_ev:
 		c.rebobina_ev = false
 		l.append({"tipo": "rebobina", "pos": c.pos, "vel": Vector3.ZERO, "dueno": c.id})
@@ -773,7 +901,7 @@ func _crear_visual(c: CocheSim) -> void:
 		for k in idrs.size():
 			var idr: String = idrs[k]
 			var mr2 := MeshInstance3D.new()
-			mr2.mesh = Remolque.malla(idr)
+			mr2.mesh = Remolque.malla(idr, RemolqueVivo.tiene(idr))
 			mr2.material_override = ModeloCoche.material_pintura(Color.html(str(c.cfg.get("c1", "c83a24"))), Color.html(str(c.cfg.get("c2", "e8e2d0"))), 0)
 			mr2.layers = 1 << (14 + c.jugador % 4)
 			if a_cuestas:
@@ -784,6 +912,14 @@ func _crear_visual(c: CocheSim) -> void:
 				add_child(mr2)
 				v["remolques"].append(mr2)
 			_pon_cohete(c, v, mr2, idr)
+			if RemolqueVivo.tiene(idr):
+				var rv := RemolqueVivo.new()
+				rv.montar(idr, float(Remolque.Z_MALLA[idr]), mr2.material_override)
+				rv.coche = c
+				mr2.add_child(rv)
+				_poner_capas(rv, 1 << (14 + c.jugador % 4))
+				if idr == "remolque_misiles":
+					v["misiles"] = rv
 	_poner_capas(nodo, 1 << (14 + c.jugador % 4))
 	c.pot_clima = float(c.st.get("tormenta", 0.0)) if clima != null and clima.tipo in [Clima.Tipo.VENDAVAL, Clima.Tipo.ARENA, Clima.Tipo.TORMENTA] else 0.0
 	if bool(info.get("con_patas", false)):
@@ -1119,7 +1255,10 @@ func _physics_process(dt: float) -> void:
 				for tr in OS.get_environment("PYC_RECIBE").split(",", false):      # "efecto:segundo:extra"
 					var q := tr.split(":")
 					if absf(tiempo - float(q[1])) < dt * 0.6:
-						c.recibir(q[0], Vector3(float(q[2]) if q.size() > 2 else 0.0, 0, 0))
+						if q[0] == "meteoro":
+							armas.crear({"tipo": "meteoro", "pos": c.pos + Vector3(-40.0, 120.0, -30.0), "vel": Vector3.ZERO, "dueno": 50, "obj": c.id})
+						else:
+							c.recibir(q[0], Vector3(float(q[2]) if q.size() > 2 else 0.0, 0, 0))
 				for tu in _test_usa:
 					if absf(tiempo - float(tu)) < dt * 0.6:
 						c.usa_cacharro = true
@@ -1273,6 +1412,7 @@ func _physics_process(dt: float) -> void:
 			_ruta(c)
 	_escobas(dt)
 	_golfistas(dt)
+	_mafiosos(dt)
 	_q = _pt("paso+ruta", _q)
 	_choques()
 	_choques_remolques()
@@ -2079,7 +2219,7 @@ func _choca_remolque(c: CocheSim, m: Remolque) -> void:
 						var lado := Vector3(u.z, 0, -u.x).dot(n)
 						m.w = clampf(m.w + lado * -rel * brazo * 0.05 * minf(1.5, float(o.st["masa"]) / maxf(0.5, float(m.t["kg"]) / 900.0)), -2.5, 2.5)
 						if not c.remoto:
-							c.vel += n * rel * 0.12
+							c.vel += n * rel * 0.12 * clampf(o.masa_kg() / c.masa_kg() * 1.5, 0.02, 1.0)
 							c.golpe = maxf(c.golpe, clampf(-rel / 25.0, 0.0, 0.7))
 
 
@@ -3519,7 +3659,7 @@ func _mover_fuegos(dt: float) -> void:
 				(e["p"] as GPUParticles3D).emitting = false
 		return
 	for c: CocheSim in coches:
-		c.fuego_t = maxf(0.0, c.fuego_t - dt)
+		c.fuego_t = maxf(0.0, c.fuego_t - dt) if c.golf == null else 0.0          # el abuelo no arde
 		# al volcar, a veces se prende
 		var v := c.volcado_t > 0.0
 		if v and not c._volc_visto and randf() < 0.45:
@@ -3531,7 +3671,7 @@ func _mover_fuegos(dt: float) -> void:
 		var quieren: Array = []
 		for c: CocheSim in coches:
 			var tocado := c.es_jugador and c.rotas.size() >= 3
-			if c.fuego_t <= 0.0 and not c.roto_en_carrera and not tocado:
+			if c.golf != null or c.fuego_t <= 0.0 and not c.roto_en_carrera and not tocado:
 				continue
 			var d := 0.0
 			if not c.es_jugador:
@@ -3584,7 +3724,7 @@ func _mover_fuegos(dt: float) -> void:
 		if c.fuego_t > 0.0 or c.roto_en_carrera:
 			var vq: Dictionary = visuales[c.jugador]
 			var q0 := float(vq.get("quemado", 0.0))
-			var q1 := minf(0.9, q0 + dt * 0.14)
+			var q1 := minf(0.25 if ModeloCoche.Bichos.TIPOS.has(str(c.cfg.get("carroceria", ""))) else 0.9, q0 + dt * 0.14)
 			vq["quemado"] = q1
 			if int(q1 * 30.0) != int(q0 * 30.0):
 				(((vq["nodo"] as Node3D).get_node("Cuerpo") as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("quemado", q1)

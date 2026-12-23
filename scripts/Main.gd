@@ -192,7 +192,8 @@ func _ready() -> void:
 						r3["coche"]["slots"][k3] = ps0[k3] if k3 < ps0.size() else ""
 				if OS.get_environment("PYC_CARRO") != "":
 					r3["coche"]["carroceria"] = OS.get_environment("PYC_CARRO")
-				for k in pl.split(","):
+				var plj := pl.split("|")      # "|" entre jugadores
+				for k in plj[Datos.ranuras.find(r3) % plj.size()].split(","):
 					if k != "ia" and k != "-":
 						r3["coche"]["niv"][k] = 1
 		_preparar_local(int(partes[1]) if partes.size() > 1 else -1)

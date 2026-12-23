@@ -455,6 +455,8 @@ static func malla_rueda_tipo(tipo: String, lados := 16) -> ArrayMesh:
 			Bichos.Bombarda.rueda(s)
 		"calesa":
 			Bichos.Carruaje.rueda(s)
+		"banda_blanca":
+			Bichos.Dos.Mafia.rueda(s)
 		"carruaje":
 			# aro de hierro, pinas de madera, radios torneados y buje
 			for f in [[0.18, 1.0, 0.95, Color(0.35, 0.35, 0.37), M.METAL], [0.17, 0.95, 0.82, Color.WHITE, M.MADERA]]:

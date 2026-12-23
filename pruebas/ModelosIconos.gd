@@ -1116,6 +1116,46 @@ static func pieza(s: RefCounted, id: String) -> bool:
 				M.b(s, V(-0.2, -0.42, z), Vector3(1.0, 0.18, 0.18), Color(1, 0.97, 0.92), 0, 0, 0, false, M.MADERA)
 			for q in [[0.30, -0.36, 0.52], [0.66, -0.36, 0.40], [0.48, -0.10, 0.46]]:
 				M.bola(s, V(q[0], q[1], q[2]), Vector3(0.17, 0.17, 0.17), Color(0.62, 0.60, 0.57), 12, M.PLASTICO)
+		"levadura":
+			# un bollo hinchado con su flecha hacia arriba
+			M.bola(s, V(-0.12, -0.28, 0), Vector3(0.62, 0.4, 0.5), Color(0.93, 0.64, 0.3), 18, M.ESMALTE)
+			for k in 3:
+				M.co(s, V(-0.42 + k * 0.28, 0.06 - 0.05 * absf(k - 1.0), 0.12), Vector3(0.05, 0.02, 0.0), Vector3(0, 0.02, 0.02), Vector3(0.08, 0, 0.2), Color(1.0, 0.9, 0.7), M.LISA)
+			M.b(s, V(0.52, 0.18, 0.2), Vector3(0.2, 0.6, 0.12), Color(0.25, 0.85, 0.35), 0, 0, 0.02)
+			for f in [1.0, -1.0]:
+				s.trian(V(0.24, 0.46, 0.2 + 0.07 * f), V(0.8, 0.46, 0.2 + 0.07 * f), V(0.52, 0.86, 0.2 + 0.07 * f), Color(0.3, 0.95, 0.4), M.LISA, Vector3(0, 0, f))
+		"sabana":
+			var sb := M.new()
+			load("res://scripts/Poderes.gd").sabana(sb)
+			s.suma(sb, Transform3D(Basis(Vector3.UP, 0.5).scaled(Vector3(0.75, 1.25, 0.75)), V(0, -0.7)))
+		"cambiazo":
+			for l in [1.0, -1.0]:
+				var col := Color(0.25, 0.65, 1.0) if l > 0.0 else Color(1.0, 0.45, 0.2)
+				var ant := V(cos(0.35) * 0.6 * l, sin(0.35) * 0.6 * l)
+				for k in 12:
+					var a := 0.35 + (k + 1) * 2.0 / 12.0
+					var p := V(cos(a) * 0.6 * l, sin(a) * 0.6 * l)
+					M.t(s, ant, p, 0.12, 0.12, col, 10, M.ESMALTE)
+					ant = p
+				var dd := V(-sin(2.35) * l, cos(2.35) * l)
+				M.t(s, ant, ant + dd * 0.42, 0.28, 0.0, col, 12, M.ESMALTE)
+		"martillo":
+			var mz := M.new()
+			load("res://scripts/Poderes.gd").mazo(mz)
+			s.suma(mz, Transform3D(Basis(Vector3(0, 0, 1), -0.6).scaled(Vector3(0.24, 0.24, 0.24)), V(-0.5, -0.75)))
+		"meteorito":
+			var mt := M.new()
+			load("res://scripts/Poderes.gd").meteoro(mt)
+			s.suma(mt, Transform3D(Basis().scaled(Vector3(0.24, 0.24, 0.24)), V(-0.35, -0.4)))
+			for q in [[0.34, 0.36, 1.05, Color(1.0, 0.4, 0.05, 0.75)], [0.24, 0.28, 0.85, Color(1.0, 0.75, 0.15, 0.75)], [0.14, 0.2, 0.62, Color(1.0, 0.97, 0.7, 0.75)]]:
+				M.t(s, V(-0.3, -0.35, 0.02 * float(q[0])), V(-0.3, -0.35) + V(1, 1).normalized() * float(q[2]) * 1.35, q[1], 0.0, q[3], 12, M.LISA)
+		"frio":
+			M.redonda(s, V(0, 0), Vector3(1.05, 1.05, 1.05), 0.14, Color(0.6, 0.86, 1.0))
+			for k in 6:
+				var a := k * PI / 3.0
+				M.t(s, V(0, 0, 0.56), V(cos(a) * 0.4, sin(a) * 0.4, 0.56), 0.035, 0.03, Color(1, 1, 1), 6, M.LISA)
+				for l in [-1.0, 1.0]:
+					M.t(s, V(cos(a) * 0.24, sin(a) * 0.24, 0.56), V(cos(a) * 0.24 + cos(a + l * 0.8) * 0.13, sin(a) * 0.24 + sin(a + l * 0.8) * 0.13, 0.56), 0.025, 0.02, Color(1, 1, 1), 6, M.LISA)
 		"andanada":
 			# cañón de barco en su cureña, con el fogonazo
 			var bro2 := Color(0.80, 0.54, 0.24)

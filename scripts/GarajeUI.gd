@@ -2020,6 +2020,8 @@ func _pintar_consumo(r: Rect2, t: Dictionary, tn: Dictionary) -> void:
 	if hay and absf(an - au) > 0.5:
 		txt = "%d s → %d s a fondo" % [int(round(au)), int(round(an))]
 		col = VERDE if an > au else ROJO
+	if minf(au, an) > 900.0:
+		txt = "te sobra"
 	_rotulo(Vector2(r.position.x, r.position.y + 12.0 * e), r.size.x, "Gasolina: %d L · gasta %s L/s" % [int(round(float(tn.get("litros", t["litros"])))), _num(float(tn.get("fondo", t["fondo"])), 2)], txt, col)
 	var esc := 120.0
 	var br := Rect2(r.position.x, r.position.y + 21.0 * e, r.size.x, 11.0 * e)

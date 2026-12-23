@@ -152,9 +152,9 @@ func _hacer_fotos() -> void:
 			lejos = 16.0
 		if ej[1] == "transformer" or ej[1] == "camion_minero":
 			lejos = 24.0
-		if ej[3].has("remolque_10000"):
+		if ej[3].has("remolque_10000") or ej[3].has("remolque_gasolinera"):
 			lejos = 19.0
-		if ej[3].has("pack_carbon") or ej[3].has("remolque_gasolina") or ej[3].has("globo") or ej[3].has("bola_demolicion"):
+		if ej[3].has("pack_carbon") or ej[3].has("remolque_misiles") or ej[3].has("remolque_gasolina") or ej[3].has("globo") or ej[3].has("bola_demolicion"):
 			lejos = 13.5
 		var alto_v := 1.3 if lejos < 10 else 2.0
 		if ModeloCoche.Bichos.TIPOS.has(ej[1]):
@@ -186,7 +186,7 @@ func _hacer_fotos() -> void:
 		cam.position = Vector3(-lejos * 0.62, lejos * 0.38, lejos * 0.72) + Vector3(0, 0, -1.0 if lejos > 10 else 0.0)
 		if fx == "canon" or fx == "reactores":
 			cam.position = Vector3(-8.5, 4.2, -9.5)
-		cam.look_at(Vector3(0, 5.0 if ej[1] == "transformer" else (1.3 if lejos < 10 else 2.0), -4.0 if ej[3].has("remolque_10000") else (-1.2 if lejos > 10 else 0.0)))
+		cam.look_at(Vector3(0, 5.0 if ej[1] == "transformer" else (1.3 if lejos < 10 else 2.0), -4.0 if ej[3].has("remolque_10000") or ej[3].has("remolque_gasolinera") else (-1.2 if lejos > 10 else 0.0)))
 		cam.position *= cerca
 		if detras:
 			cam.position.z *= -1.0

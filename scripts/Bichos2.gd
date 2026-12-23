@@ -6,7 +6,8 @@ const M := preload("res://scripts/Malla.gd")
 const NEGRO := Color(0.06, 0.06, 0.07)
 const ORO := Color(1.0, 0.76, 0.24)
 const MA := M.MADERA
-const TIPOS := ["hamburguesa", "barco_pirata", "golfista"]
+const TIPOS := ["hamburguesa", "barco_pirata", "golfista", "mafiosos"]
+const Mafia := preload("res://scripts/Mafia.gd")
 const Golfista := preload("res://scripts/Golfista.gd")
 
 
@@ -782,6 +783,8 @@ static func cuerpo(s: RefCounted, tipo: String, info: Dictionary) -> void:
 			_pirata(s, info)
 		"golfista":
 			Golfista.cuerpo(s, info)
+		"mafiosos":
+			Mafia.cuerpo(s, info)
 
 
 static func partes(tipo: String, pon: Callable, r: Array) -> void:
@@ -802,6 +805,8 @@ static func partes(tipo: String, pon: Callable, r: Array) -> void:
 			pon.call("timon", Transform3D(Basis(), Vector3(0, P_ALC + 1.0, -2.75)), _timon)
 		"golfista":
 			Golfista.partes(pon, r)
+		"mafiosos":
+			Mafia.partes(pon, r)
 
 
 static func _sitio_diablo(k: int, t: float) -> Transform3D:
@@ -859,3 +864,5 @@ static func mueve(d: RefCounted, tipo: String, v: float, gas: float, c: CocheSim
 			d._pon("timon", Basis(Vector3(0, 0, 1), d._incl))
 		"golfista":
 			Golfista.mueve(d, v, c, dt)
+		"mafiosos":
+			Mafia.mueve(d, c, dt)

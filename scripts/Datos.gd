@@ -128,6 +128,9 @@ const CARROCERIAS := [
 	{"id": "golfista", "nombre": "El golfista", "precio": 27000, "peso": 620, "cda": 0.7, "estab": 2.0, "arena": 0.5, "viento": 0.5, "raro": true,
 		"sin_eje": true, "orugas_propias": true, "golf": true, "agarre_x": 1.2, "consumo_x": 0.4, "umbral_k": 1.4,
 		"desc": "No es un coche: es un señor con visera jugando al golf. Mantén el GAS, suéltalo y le pega a la bola; cuanto más motor lleves, más lejos llega. Al caer, saca su carrito y va a por ella a toda pastilla."},
+	{"id": "mafiosos", "nombre": "El coche de la Familia", "precio": 31000, "peso": 1900, "cda": 0.62, "estab": 1.5, "arena": 0.85, "viento": 0.8, "raro": true,
+		"mafia": true, "agarre_x": 1.15, "hp_x": 1.2, "umbral_k": 1.2,
+		"desc": "Una berlina negra de los años 40 con cuatro tipos de traje asomados a las ventanillas, cada uno con su metralleta. Disparan solos al que se ponga al lado, y cada bala le quita un 1 % del depósito. Hacia delante y hacia atrás no llegan."},
 	{"id": "salchicha", "nombre": "El Salchicha", "precio": 6500, "peso": 1500, "cda": 0.7, "estab": 1.3, "arena": 0.85, "viento": 0.9, "raro": true,
 		"olfato": true, "agarre_x": 1.15, "consumo_x": 0.75,
 		"desc": "Una limusina con forma de perro salchicha. Las orejas vuelan con el viento y mueve el rabo cuando adelanta. Huele a los de delante: a rebufo corre un 25 % más."},
@@ -561,6 +564,12 @@ const NIVELES := [
 	{"id": "remolque_50000", "sec": "GASOLINA", "nombre": "Remolque cisterna de 50000 L", "icono": "deposito", "max": 1, "base": 18000, "peso": 6800, "ia": 0.0, "raro": true,
 		"fx": {"dep_l": 50000.0, "cda_x": 1.6, "giro": -1.8, "top_x": 0.74, "baile_x": 1.6},
 		"desc": "Media gasolinera a cuestas: 14 metros de cisterna y 50000 litros. Lleno pesa más de 20 toneladas, así que hace falta un motorazo para moverlo. Con el remolque aeroespacial detrás, el cohete dura 20 segundos en vez de 7."},
+	{"id": "remolque_gasolinera", "sec": "GASOLINA", "nombre": "Remolque gasolinera de 100000 L", "icono": "deposito", "max": 1, "base": 65000, "peso": 8200, "ia": 0.0, "raro": true,
+		"fx": {"dep_l": 100000.0, "cda_x": 1.8, "giro": -2.0, "top_x": 0.72, "baile_x": 1.6},
+		"desc": "Una gasolinera entera enganchada detrás: marquesina, surtidores, tienda y un señor echándote gasolina con la manguera sin parar. 100000 litros. Lleno pesa 26 toneladas: sin un motor de los gordos no la mueves."},
+	{"id": "remolque_misiles", "sec": "ARMAS", "nombre": "Remolque lanzamisiles", "icono": "torreta", "max": 1, "base": 34000, "peso": 4200, "ia": 0.0, "raro": true,
+		"fx": {"cda_x": 1.3, "giro": -1.0, "top_x": 0.88}, "cacharro": {"usos": -1, "espera": 9.0},
+		"desc": "Botón CACHARRO: ocho misiles que persiguen cada uno a un rival. Al que le dan pierde el 25 % del depósito y se queda parado 6 segundos. Cada misil se bebe 3000 litros y calienta el motor, así que hace falta una buena cisterna."},
 	{"id": "remolque_trigo", "sec": "GASOLINA", "nombre": "Volquete con 25000 kg de trigo", "icono": "deposito", "max": 1, "base": 14000, "peso": 5200, "ia": 0.0, "raro": true,
 		"fx": {"cda_x": 1.5, "giro": -1.5, "top_x": 0.8, "baile_x": 1.5},
 		"desc": "Un volquete de cosecha hasta arriba. Botón CACHARRO: levanta la caja y suelta los 25000 kilos por la pista. Al que pasa por encima se le atascan las ruedas en el grano y se le destrozan. Cargado cuesta moverlo; vacío, sales disparado."},
@@ -687,6 +696,25 @@ const NIVELES := [
 	{"id": "extintor", "sec": "ARMAS", "nombre": "Extintores de la comunidad", "icono": "extintor", "max": 1, "base": 750, "peso": 22, "ia": 0.02, "raro": true,
 		"cacharro": {"usos": 3, "espera": 5.0}, "fx": {},
 		"desc": "Botón CACHARRO: los vacías hacia atrás. Enfría el motor de golpe, te empuja 2 segundos como un cohete y deja una nube blanca. 3 cargas por carrera."},
+	# ---- PODERES: un botón y pasa algo gordo
+	{"id": "levadura", "sec": "LOCURAS", "nombre": "Levadura de coche", "icono": "levadura", "max": 1, "base": 9000, "peso": 6, "ia": 0.0, "raro": true,
+		"cacharro": {"usos": 2, "espera": 16.0}, "fx": {},
+		"desc": "Botón CACHARRO: el coche se hincha hasta hacerse gigante durante 8 segundos y aplasta a todo el que pisa. 2 usos por carrera."},
+	{"id": "sabana", "sec": "LOCURAS", "nombre": "Sábana de fantasma", "icono": "sabana", "max": 1, "base": 7000, "peso": 3, "ia": 0.0, "raro": true,
+		"cacharro": {"usos": 3, "espera": 12.0}, "fx": {},
+		"desc": "Botón CACHARRO: te echas la sábana por encima y eres un fantasma 7 segundos. Atraviesas a los demás y ninguna arma te hace nada. 3 usos por carrera."},
+	{"id": "cambiazo", "sec": "LOCURAS", "nombre": "El cambiazo", "icono": "cambiazo", "max": 1, "base": 12000, "peso": 5, "ia": 0.0, "raro": true,
+		"cacharro": {"usos": 3, "espera": 9.0}, "fx": {},
+		"desc": "Botón CACHARRO: te cambias de sitio con el rival más adelantado que tengas a menos de 700 metros. Él aparece donde estabas tú. 3 usos por carrera."},
+	{"id": "martillo", "sec": "LOCURAS", "nombre": "Martillo sísmico", "icono": "martillo", "max": 1, "base": 8000, "peso": 60, "ia": 0.0, "raro": true,
+		"cacharro": {"usos": 4, "espera": 7.0}, "fx": {},
+		"desc": "Botón CACHARRO: sale un mazo gigante del techo, pega en el suelo y todos los que estén a menos de 58 metros salen volando. 4 usos por carrera."},
+	{"id": "meteorito", "sec": "LOCURAS", "nombre": "Mando de meteoritos", "icono": "meteorito", "max": 1, "base": 11000, "peso": 4, "ia": 0.0, "raro": true,
+		"cacharro": {"usos": 2, "espera": 15.0}, "fx": {},
+		"desc": "Botón CACHARRO: le cae un meteorito encima al que vaya primero, y a todos los que tenga cerca. Si el primero eres tú, le cae al segundo. 2 usos por carrera."},
+	{"id": "frio", "sec": "LOCURAS", "nombre": "Ola de frío", "icono": "frio", "max": 1, "base": 8500, "peso": 12, "ia": 0.0, "raro": true,
+		"cacharro": {"usos": 3, "espera": 10.0}, "fx": {},
+		"desc": "Botón CACHARRO: congela a todos los que tengas a menos de 42 metros. Se quedan metidos en un cubito de hielo, sin gas, sin freno y sin volante, 3,5 segundos. 3 usos por carrera."},
 	{"id": "batidora", "sec": "ARMAS", "nombre": "Batidora de vaso", "icono": "batidora", "max": 1, "base": 1000, "peso": 14, "ia": 0.02, "raro": true,
 		"cacharro": {"usos": -1, "espera": 0.0}, "fx": {},
 		"desc": "¡MACHACA el botón CACHARRO! Cuanto más rápido pulses, más bate y más corre el coche (hasta +45 % de potencia). Si te pasas, el motor se calienta."},
@@ -885,7 +913,7 @@ const COLOR_SECCION := {
 const GARRAFAS := [{"litros": 5.0, "precio": 15}, {"litros": 10.0, "precio": 25}, {"litros": 20.0, "precio": 45}]
 const PROB_ARMA := 0.06
 ## Lo recién añadido: en cada chatarrería sale siempre al menos una de estas cosas
-const ESTRENOS := ["hamburguesa", "barco_pirata", "golfista", "arana"]          # lo último de lo último: siempre sale una más de estas
+const ESTRENOS := ["hamburguesa", "barco_pirata", "golfista", "arana", "mafiosos", "remolque_gasolinera", "remolque_misiles", "levadura", "sabana", "cambiazo", "martillo", "meteorito", "frio"]          # lo último de lo último: siempre sale una más de estas
 const NOVEDADES := ["bombarda", "carro_caballos", "testudo", "cernicalo", "trasatlantico", "tren_bruja", "cazacarros", "obus", "torreon", "tanque_tortuga", "tanque_tetera", "cazatormentas", "record_plata", "cronomovil", "salchicha", "jacuzzi",
 	"cafetera_nuclear", "volcan_bolsillo", "corazon_dragon", "sol_enlatado", "remolque_cohete", "remolque_50000", "remolque_trigo", "enganche_doble", "vacas", "gallinas", "tartas", "guante", "yunque", "encoge", "agujero", "disco", "rayo"]
 
@@ -1051,7 +1079,7 @@ const TECHO := ["chimenea", "cohete_feria", "butano", "sofa", "nitro_lejia", "ve
 
 
 ## Remolques en el orden en que van enganchados: el cohete, siempre el último
-const REMOLQUES := ["remolque_50000", "remolque_10000", "remolque_gasolina", "pack_carbon", "remolque_trigo", "remolque_cohete"]
+const REMOLQUES := ["remolque_gasolinera", "remolque_50000", "remolque_10000", "remolque_gasolina", "pack_carbon", "remolque_trigo", "remolque_misiles", "remolque_cohete"]
 
 
 ## Los que lleva puestos este coche, del más cercano al último (dos como mucho, y solo con el enganche doble)
@@ -1089,7 +1117,7 @@ func excluidos(id: String, cfg := {}) -> Array:
 		var otros: Array = REMOLQUES.filter(func(k): return k != id and (cfg.is_empty() or int(niv.get(k, 0)) > 0) and not r.has(k))
 		if int(niv.get("enganche_doble", 0)) > 0:
 			# sobra uno si ya van dos: se suelta el más pequeño
-			var lleva: Array = ["remolque_gasolina", "pack_carbon", "remolque_10000", "remolque_trigo", "remolque_50000", "remolque_cohete"].filter(func(k): return otros.has(k))
+			var lleva: Array = ["remolque_gasolina", "pack_carbon", "remolque_10000", "remolque_trigo", "remolque_misiles", "remolque_50000", "remolque_cohete", "remolque_gasolinera"].filter(func(k): return otros.has(k))
 			otros = lleva.slice(0, maxi(0, lleva.size() - 1))
 		r.append_array(otros)
 	# un solo cacharro montado a la vez (comparten botón)
@@ -1434,7 +1462,7 @@ func stats(cfg: Dictionary) -> Dictionary:
 		"despierta": float(lx["despierta"]) > 0.0, "aspira": float(lx["aspira"]) > 0.0,
 		"eyectable": float(lx["eyectable"]) > 0.0, "ataud": str(cfg["carroceria"]) == "funebre",
 		"vuela": float(car.get("vuela", 0.0)), "barco": bool(car.get("barco", false)), "camina": bool(car.get("camina", false)), "caparazon": bool(car.get("caparazon", false)),
-		"escoba": bool(car.get("escoba", false)), "golf": bool(car.get("golf", false)), "tormenta": float(car.get("tormenta", 0.0)), "olfato": bool(car.get("olfato", false)), "jacuzzi": bool(car.get("jacuzzi", false)),
+		"escoba": bool(car.get("escoba", false)), "golf": bool(car.get("golf", false)), "mafia": bool(car.get("mafia", false)), "tormenta": float(car.get("tormenta", 0.0)), "olfato": bool(car.get("olfato", false)), "jacuzzi": bool(car.get("jacuzzi", false)),
 		"giro_k": float(car.get("giro_x", 1.0)), "arma_serie": str(car.get("arma", "")), "toberas": str(r.get("visual", "")) == "ninguna",
 		"pincha": bool(r.get("pincha", false)), "sin_ruedas": str(r.get("visual", "")) in ["ninguna", "arana"] or bool(car.get("orugas_propias", false)) or bool(car.get("camina", false)) or animal,
 		"arana": bool(r.get("arana", false)),
@@ -1450,7 +1478,7 @@ func stats(cfg: Dictionary) -> Dictionary:
 
 ## Kilos de lo que lleva en el depósito. A partir de 10000 litros pesa menos de lo que debería: si no, la cisterna grande no hay quien la mueva
 func peso_combustible(litros: float, kg_litro: float) -> float:
-	return minf(litros, 10000.0) * kg_litro + maxf(0.0, litros - 10000.0) * kg_litro * 0.25
+	return minf(litros, 10000.0) * kg_litro + clampf(litros - 10000.0, 0.0, 40000.0) * kg_litro * 0.25 + maxf(0.0, litros - 50000.0) * kg_litro * 0.08
 
 
 ## Velocidad a la que la potencia iguala al aire y la rodadura (m/s)
