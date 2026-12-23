@@ -6,8 +6,10 @@ const M := preload("res://scripts/Malla.gd")
 const NEGRO := Color(0.06, 0.06, 0.07)
 const ORO := Color(1.0, 0.76, 0.24)
 const MA := M.MADERA
-const TIPOS := ["hamburguesa", "barco_pirata", "golfista", "mafiosos", "papamovil", "cuatrolatas"]
+const TIPOS := ["hamburguesa", "barco_pirata", "golfista", "mafiosos", "papamovil", "cuatrolatas", "moto_oruga", "torre_andante", "escarabajo", "aerotaxi", "rodadiscos", "bolido"]
 const Mafia := preload("res://scripts/Mafia.gd")
+const Marcha := preload("res://scripts/Marcha.gd")
+const Futuro := preload("res://scripts/Futuro.gd")
 const Papa := preload("res://scripts/Papa.gd")
 const Viejo := preload("res://scripts/Viejo.gd")
 const Golfista := preload("res://scripts/Golfista.gd")
@@ -791,6 +793,18 @@ static func cuerpo(s: RefCounted, tipo: String, info: Dictionary) -> void:
 			Papa.cuerpo(s, info)
 		"cuatrolatas":
 			Viejo.cuerpo(s, info)
+		"moto_oruga":
+			Marcha.moto(s, info)
+		"torre_andante":
+			Marcha.torre(s, info)
+		"escarabajo":
+			Marcha.escarabajo(s, info)
+		"aerotaxi":
+			Futuro.taxi(s, info)
+		"rodadiscos":
+			Futuro.rodadiscos(s, info)
+		"bolido":
+			Futuro.bolido(s, info)
 
 
 static func partes(tipo: String, pon: Callable, r: Array) -> void:
@@ -817,6 +831,8 @@ static func partes(tipo: String, pon: Callable, r: Array) -> void:
 			Papa.partes(pon, r)
 		"cuatrolatas":
 			Viejo.partes(pon, r)
+		"moto_oruga", "torre_andante", "escarabajo":
+			Marcha.partes(tipo, pon, r)
 
 
 static func _sitio_diablo(k: int, t: float) -> Transform3D:
@@ -880,3 +896,7 @@ static func mueve(d: RefCounted, tipo: String, v: float, gas: float, c: CocheSim
 			Papa.mueve(d, c, dt)
 		"cuatrolatas":
 			Viejo.mueve(d, c, dt)
+		"moto_oruga", "torre_andante", "escarabajo":
+			Marcha.mueve(d, tipo, c, dt)
+		"aerotaxi", "bolido":
+			Futuro.mueve(d, tipo, v, gas, c, dt)

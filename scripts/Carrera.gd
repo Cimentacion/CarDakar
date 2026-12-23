@@ -732,17 +732,18 @@ func _mafiosos(dt: float) -> void:
 			c.mafia = [null, null]
 			continue
 		if busca:
-			var lat := c.izquierda()
+			var frente := bool(c.st.get("mafia_frente", false))
+			var lat := c.izquierda() if not frente else c.adelante()
 			for l in 2:
-				var sg := 1.0 if l == 0 else -1.0
+				var sg := 1.0 if l == 0 or frente else -1.0
 				var mejor: CocheSim = null
-				var dm := ALCANCE_MAFIA
+				var dm := ALCANCE_MAFIA if not frente else 48.0
 				for o: CocheSim in coches:
 					if o == c or o.volcado_t > 0.0 or o.fantasma_t > 0.0 or o.combustible <= 0.0:
 						continue
 					var d := o.pos - c.pos
 					var dist := d.length()
-					if dist < dm and dist > 1.0 and absf(d.y) < 6.0 and lat.dot(d / dist) * sg > 0.7:
+					if dist < dm and dist > 1.0 and absf(d.y) < 6.0 and lat.dot(d / dist) * sg > (0.7 if not frente else 0.94):
 						dm = dist
 						mejor = o
 				c.mafia[l] = mejor
@@ -767,8 +768,12 @@ func _mafiosos(dt: float) -> void:
 
 var _balas: Array = []          # [de, a, t]
 func _bala_visual(c: CocheSim, k: int, o: CocheSim) -> void:
-	var s: Vector3 = ModeloCoche.Bichos.Dos.Mafia.SITIOS[k]
-	var de := M(c.transformacion() * (s + Vector3(signf(s.x) * 1.15, 0.2, 0.0)))
+	var de := Vector3.ZERO
+	if str(c.st["carroceria"]) == "mafiosos":
+		var s: Vector3 = ModeloCoche.Bichos.Dos.Mafia.SITIOS[k]
+		de = M(c.transformacion() * (s + Vector3(signf(s.x) * 1.15, 0.2, 0.0)))
+	else:
+		de = M(c.transformacion() * (ModeloCoche.Bichos.Dos.Marcha.bocas(str(c.st["carroceria"]))[k] as Vector3))
 	var a := M(o.pos + Vector3(randf_range(-0.8, 0.8), 0.8 + randf_range(-0.4, 0.5) + o.elev, randf_range(-1.2, 1.2)))
 	_balas.append([de, a, 0.0])
 	if randf() < 0.35:
@@ -1732,7 +1737,7 @@ func _fisica(dt: float) -> void:
 		_choques_remolques()
 	_mover_trigo(dt)
 	_rail_valle()
-	_muros_ciudad()
+	_muros_ciudad(dt)
 	if _test_altos and int(tiempo * 2.0) != int((tiempo - dt) * 2.0):   # TODO-TESTEO
 		var na := 0
 		var mx := 0.0
@@ -2422,7 +2427,7 @@ func _ver_torre(c: CocheSim, que: String) -> void:
 
 
 ## Casas, murallas, pilares, bordes del submundo y paredes de la gruta: no se atraviesan ni saltando ni a 500 km/h
-func _muros_ciudad() -> void:
+func _muros_ciudad(dt: float) -> void:
 	for tr: Dictionary in terreno.tramos.lista:
 		if not int(tr["tipo"]) in Tramos.ENTEROS:
 			continue
@@ -2438,6 +2443,7 @@ func _muros_ciudad() -> void:
 		for c: CocheSim in coches:
 			if c.remoto or c.avance < a0 or c.avance > a1 or c.rebobina_t > 0.0:
 				continue
+			c.clavado = maxf(0.0, c.clavado - dt)
 			var zt := c.avance - float(tr["M"])
 			if zt > (Ciudad.Z_CAT if G == Ciudad else 0.0) and zt < float(G.Z_BOCA):
 				# techo: ni los robots con cohete lo atraviesan
@@ -2488,8 +2494,15 @@ func _muros_ciudad() -> void:
 							t = -t
 						if c.gas > 0.1 and c.vf > -0.5:
 							c.yaw = lerp_angle(c.yaw, atan2(t.x, t.y), 0.03 if c.es_jugador else 0.07)
+							c.clavado += dt * 2.0
 					elif a_lo_largo < 0.0:
 						t = -t
+					if c.gas > 0.1 and absf(a_lo_largo) < 9.0 and absf(c.vf) < 9.0:
+						# arrimado y despacio: la pared lo endereza; y si lleva un rato clavado, lo va escupiendo hacia la calle
+						c.yaw = lerp_angle(c.yaw, atan2(t.x, t.y), 0.09 if c.clavado > 0.8 else 0.035)
+						if c.clavado > 0.8:
+							c.vel.x += t.x * 20.0 * dt
+							c.vel.z += t.y * 20.0 * dt
 					if fuerte > 1.0 and c.vf > 3.0:
 						c.yaw = lerp_angle(c.yaw, atan2(t.x, t.y), clampf(fuerte * 0.022, 0.02, 0.3))
 					if fuerte > 8.0:

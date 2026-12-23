@@ -126,8 +126,8 @@ static func _arana_pieza(s: RefCounted, cual: int) -> void:
 		_pelos(s, -0.2, -1.95, 0.085, 30, 0.12)
 
 
-static func _torre_pieza(_s: RefCounted, _cual: int) -> void:
-	pass
+static func _torre_pieza(s: RefCounted, cual: int) -> void:
+	load("res://scripts/Marcha.gd").pata_torre(s, cual)
 
 
 static func _mosca_pieza(_s: RefCounted, _cual: int) -> void:

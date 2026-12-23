@@ -137,6 +137,24 @@ const CARROCERIAS := [
 	{"id": "cuatrolatas", "nombre": "La Tartana de los Mapaches", "precio": 9500, "peso": 640, "cda": 0.8, "estab": 0.6, "arena": 0.95, "viento": 1.1, "raro": true,
 		"mapaches": true, "consumo_x": 0.7, "humo_x": 1.8,
 		"desc": "Hecho polvo: abollado, a parches y con la bici de segunda mano atada detrás. Dentro va una banda de mapaches con antifaz: al coche que pase cerca le birlan 25 litros de gasolina para ti o una rueda, que te guardas de repuesto."},
+	{"id": "moto_oruga", "nombre": "Moto oruga", "precio": 26000, "peso": 1150, "cda": 0.7, "estab": 2.2, "arena": 0.4, "viento": 0.5, "raro": true,
+		"orugas_propias": true, "sin_eje": true, "mafia": "frente", "agarre_x": 1.5, "hp_x": 1.35, "umbral_k": 1.6, "pend_k": 0.5,
+		"desc": "Media moto y medio tanque: una sola oruga enorme y su piloto agarrada al manillar. Las dos ametralladoras del faro disparan solas al que lleves delante (1 % del depósito por bala). Agarra como un tractor y sube por donde sea."},
+	{"id": "torre_andante", "nombre": "La Torre Andante", "precio": 52000, "peso": 8800, "cda": 1.4, "estab": 4.5, "arena": 0.3, "viento": 0.2, "raro": true,
+		"orugas_propias": true, "sin_eje": true, "arana": true, "arma": "canon_torre", "mafia": true, "dep_l": 120.0, "agarre_x": 1.6, "top_x": 0.7, "hp_x": 1.9, "umbral_k": 2.4,
+		"desc": "Un torreón de planchas remachadas que anda con seis patas acorazadas y trepa por lo que le pongas. Botón ARMA: el cañón de la cúpula apunta solo. Las dos torretas de los costados disparan por su cuenta al que se arrime."},
+	{"id": "escarabajo", "nombre": "Escarabajo rinoceronte", "precio": 41000, "peso": 5600, "cda": 0.9, "estab": 3.8, "arena": 0.45, "viento": 0.3, "raro": true,
+		"sin_eje": true, "caparazon": true, "arma": "canon_75", "dep_l": 70.0, "agarre_x": 1.5, "top_x": 0.85, "hp_x": 1.6, "umbral_k": 2.0, "pend_k": 0.45,
+		"desc": "Un escarabajo de hierro con ruedas en las cuatro patas y un cuerno que es un cañón (botón ARMA). Los disparos y las bombas le rebotan en el caparazón."},
+	{"id": "aerotaxi", "nombre": "Aerotaxi", "precio": 24000, "peso": 720, "cda": 0.75, "estab": 1.6, "arena": 0.5, "viento": 1.2, "raro": true,
+		"sin_eje": true, "orugas_propias": true, "flota": true, "taxi": true, "agarre_x": 1.15, "consumo_x": 0.85, "umbral_k": 1.4,
+		"desc": "Un taxi volador de una plaza, medio desguazado por abajo. Lleva el taxímetro puesto: 300 € por kilómetro, y cada golpe que te den se descuenta. Pasa por encima de la arena y del barro."},
+	{"id": "rodadiscos", "nombre": "El Rodadiscos", "precio": 29000, "peso": 1050, "cda": 0.28, "estab": 2.4, "arena": 0.9, "viento": 0.6, "raro": true,
+		"sin_eje": true, "agarre_x": 1.25, "top_x": 1.28, "hp_x": 1.25, "umbral_k": 1.8,
+		"desc": "Bajo, larguísimo y roñoso, con cuatro ruedas tapadas como discos y las de atrás enormes. Corta el aire como nada: +28 % de punta y no se pincha nunca."},
+	{"id": "bolido", "nombre": "El Bólido Flotante", "precio": 46000, "peso": 860, "cda": 0.3, "estab": 2.2, "arena": 0.5, "viento": 0.7, "raro": true,
+		"sin_eje": true, "orugas_propias": true, "flota": true, "agarre_x": 1.2, "top_x": 1.4, "hp_x": 1.4, "consumo_x": 1.15, "umbral_k": 1.6,
+		"desc": "Un deportivo que no toca el suelo: dos góndolas con faros, boca de tiburón y cuatro toberas debajo. +40 % de punta y de fuerza, y ni la arena blanda ni el barro lo frenan."},
 	{"id": "salchicha", "nombre": "El Salchicha", "precio": 6500, "peso": 1500, "cda": 0.7, "estab": 1.3, "arena": 0.85, "viento": 0.9, "raro": true,
 		"olfato": true, "agarre_x": 1.15, "consumo_x": 0.75,
 		"desc": "Una limusina con forma de perro salchicha. Las orejas vuelan con el viento y mueve el rabo cuando adelanta. Huele a los de delante: a rebufo corre un 25 % más."},
@@ -942,7 +960,7 @@ const COLOR_SECCION := {
 const GARRAFAS := [{"litros": 5.0, "precio": 15}, {"litros": 10.0, "precio": 25}, {"litros": 20.0, "precio": 45}]
 const PROB_ARMA := 0.06
 ## Lo recién añadido: en cada chatarrería sale siempre al menos una de estas cosas
-const ESTRENOS := ["papamovil", "cuatrolatas", "hamburguesa", "barco_pirata", "golfista", "arana", "mafiosos", "remolque_gasolinera", "remolque_misiles", "enganche_seis", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_bala"]          # lo último de lo último: siempre sale una más de estas
+const ESTRENOS := ["moto_oruga", "torre_andante", "escarabajo", "aerotaxi", "rodadiscos", "bolido", "papamovil", "cuatrolatas", "hamburguesa", "barco_pirata", "golfista", "arana", "mafiosos", "remolque_gasolinera", "remolque_misiles", "enganche_seis", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_bala"]          # lo último de lo último: siempre sale una más de estas
 const NOVEDADES := ["bombarda", "carro_caballos", "testudo", "cernicalo", "trasatlantico", "tren_bruja", "cazacarros", "obus", "torreon", "tanque_tortuga", "tanque_tetera", "cazatormentas", "record_plata", "cronomovil", "salchicha", "jacuzzi",
 	"cafetera_nuclear", "volcan_bolsillo", "corazon_dragon", "sol_enlatado", "remolque_cohete", "remolque_50000", "remolque_trigo", "enganche_doble", "levadura", "sabana", "cambiazo", "martillo", "meteorito", "frio", "vacas", "gallinas", "tartas", "guante", "yunque", "encoge", "agujero", "disco", "rayo"]
 
@@ -1129,6 +1147,8 @@ func caben_remolques(cfg: Dictionary) -> int:
 ## [viajeros, euros por km] de todos los vagones que lleva
 func pasaje(cfg: Dictionary) -> Array:
 	var r := [0, 0]
+	if bool(carroceria(str(cfg.get("carroceria", ""))).get("taxi", false)):
+		r = [1, 300]
 	for k in remolques(cfg):
 		if PASAJE.has(k):
 			r[0] += int(PASAJE[k][0])
@@ -1508,8 +1528,8 @@ func stats(cfg: Dictionary) -> Dictionary:
 			* (1.5 if energia == "carbon" else (0.6 if energia == "electrico" else 1.0)),
 		"energia": energia, "kg_litro": 0.0 if animal else (0.35 if electrico else 0.75), "animal": animal,
 		"nitro": float(lx["nitro"]), "nitro_cargas": int(lx["nitro_cargas"]), "vuelo": float(lx["vuelo"]),
-		"flota": bool(r.get("flota", false)), "autorep": int(niv.get("autorreparacion", 0)), "barro_k": float(r.get("barro", 1.0)), "gancho": float(lx["gancho"]) > 0.0,
-		"trepa": bool(r.get("trepa", false)), "vuelo_libre": float(lx["vuelo_libre"]) > 0.0,
+		"flota": bool(r.get("flota", false)) or bool(car.get("flota", false)), "autorep": int(niv.get("autorreparacion", 0)), "barro_k": float(r.get("barro", 1.0)), "gancho": float(lx["gancho"]) > 0.0,
+		"trepa": bool(r.get("trepa", false)) or bool(car.get("arana", false)), "vuelo_libre": float(lx["vuelo_libre"]) > 0.0,
 		"cabrestante": float(lx["cabrestante"]) > 0.0, "dinamo": float(lx["dinamo"]) > 0.0, "ancla_giro": float(lx["ancla_giro"]) > 0.0,
 		"flota_globo": float(lx["flota_globo"]), "distrae": float(lx["distrae"]) > 0.0 or bool(car.get("distrae", false)),
 		"cacharro": cacharro_de(cfg), "rebota": float(lx["rebota"]) > 0.0, "surf": float(lx["surf"]) > 0.0,
@@ -1517,11 +1537,11 @@ func stats(cfg: Dictionary) -> Dictionary:
 		"despierta": float(lx["despierta"]) > 0.0, "aspira": float(lx["aspira"]) > 0.0,
 		"eyectable": float(lx["eyectable"]) > 0.0, "ataud": str(cfg["carroceria"]) == "funebre",
 		"vuela": float(car.get("vuela", 0.0)), "barco": bool(car.get("barco", false)), "camina": bool(car.get("camina", false)), "caparazon": bool(car.get("caparazon", false)),
-		"escoba": bool(car.get("escoba", false)), "golf": bool(car.get("golf", false)), "mafia": bool(car.get("mafia", false)), "papa": bool(car.get("papa", false)), "mapaches": bool(car.get("mapaches", false)), "tormenta": float(car.get("tormenta", 0.0)), "olfato": bool(car.get("olfato", false)), "jacuzzi": bool(car.get("jacuzzi", false)),
+		"escoba": bool(car.get("escoba", false)), "golf": bool(car.get("golf", false)), "mafia": car.has("mafia"), "mafia_frente": str(car.get("mafia", "")) == "frente", "papa": bool(car.get("papa", false)), "mapaches": bool(car.get("mapaches", false)), "tormenta": float(car.get("tormenta", 0.0)), "olfato": bool(car.get("olfato", false)), "jacuzzi": bool(car.get("jacuzzi", false)),
 		"giro_k": float(car.get("giro_x", 1.0)), "arma_serie": str(car.get("arma", "")), "toberas": str(r.get("visual", "")) == "ninguna",
-		"pincha": bool(r.get("pincha", false)), "sin_ruedas": str(r.get("visual", "")) in ["ninguna", "arana"] or bool(car.get("orugas_propias", false)) or bool(car.get("camina", false)) or animal,
-		"arana": bool(r.get("arana", false)),
-		"pend_k": 0.08 if bool(r.get("arana", false)) else 0.35 if bool(r.get("trepa", false)) else float(car.get("pend_k", 1.0)), "rampa": float(lx["rampa"]) > 0.0 or bool(car.get("patada", false)),
+		"pincha": bool(r.get("pincha", false)), "sin_ruedas": str(r.get("visual", "")) in ["ninguna", "arana"] or str(car["id"]) in ["escarabajo", "rodadiscos"] or bool(car.get("orugas_propias", false)) or bool(car.get("camina", false)) or animal,
+		"arana": bool(r.get("arana", false)) or bool(car.get("arana", false)),
+		"pend_k": 0.08 if bool(r.get("arana", false)) or bool(car.get("arana", false)) else 0.35 if bool(r.get("trepa", false)) else float(car.get("pend_k", 1.0)), "rampa": float(lx["rampa"]) > 0.0 or bool(car.get("patada", false)),
 		"humo": (0.5 + 1.0 / (1.0 + hp / 40.0)) * float(car.get("humo_x", 1.0)) * float(pot["humo_k"]) * (0.3 if animal or bool(car.get("legion", false)) else 1.0),
 		"pasos": "caballos" if animal else ("legion" if bool(car.get("legion", false)) else ""),
 		"tono": float(motor(cfg["motor"])["tono"]),

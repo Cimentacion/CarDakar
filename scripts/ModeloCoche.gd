@@ -256,14 +256,14 @@ static func material_pintura(c1: Color, c2: Color, patron: int) -> ShaderMateria
 	return m
 
 
-const SERIOS := ["cazacarros", "obus", "torreon"]
+const SERIOS := {"cazacarros": 0.62, "obus": 0.62, "torreon": 0.88, "torre_andante": 0.9, "escarabajo": 0.86, "moto_oruga": 0.8, "rodadiscos": 0.88}      # cuánto tira a verde oliva
 
 ## Pintura militar: el color elegido, apagado y tirando a oliva, mate, con desconchones y óxido. Nunca lleva luz de juguete
-static func material_militar(c1: Color, c2: Color, patron: int, oliva := 0.62) -> ShaderMaterial:
+static func material_militar(c1: Color, c2: Color, patron: int, oliva := 0.62, verde := Color(0.33, 0.34, 0.2)) -> ShaderMaterial:
 	var gris := c1.get_luminance()
 	var m := _material(0.6)
 	m.shader = _militar()
-	m.set_shader_parameter("c1", c1.lerp(Color(gris, gris, gris), 0.45).lerp(Color(0.33, 0.34, 0.2), oliva))
+	m.set_shader_parameter("c1", c1.lerp(Color(gris, gris, gris), 0.45).lerp(verde, oliva))
 	m.set_shader_parameter("c2", c2.lerp(Color(0.5, 0.46, 0.33), 0.6))
 	m.set_shader_parameter("patron", float(patron))
 	_militares = _militares.filter(func(w): return w.get_ref() != null)
@@ -460,6 +460,10 @@ static func malla_rueda_tipo(tipo: String, lados := 16) -> ArrayMesh:
 			Bichos.Carruaje.rueda(s)
 		"banda_blanca":
 			Bichos.Dos.Mafia.rueda(s)
+		"aro_gordo":
+			Bichos.Dos.Marcha.rueda_gorda(s)
+		"disco_tapado":
+			Bichos.Dos.Futuro.disco(s)
 		"carruaje":
 			# aro de hierro, pinas de madera, radios torneados y buje
 			for f in [[0.18, 1.0, 0.95, Color(0.35, 0.35, 0.37), M.METAL], [0.17, 0.95, 0.82, Color.WHITE, M.MADERA]]:
@@ -712,7 +716,7 @@ static func _motor_visto(s: RefCounted, zc: float, y: float, cfg: Dictionary) ->
 
 ## Cuánto sube la carrocería por nivel de suspensión (los que no tienen, no suben)
 const SIN_SUSP := ["cosechadora", "camion_minero", "tanque_ligero", "tanque_medio", "tanque_pesado", "moto_engranaje", "avispon", "transformer",
-	"cernicalo", "trasatlantico", "tanque_tortuga", "tanque_tetera", "record_plata", "cazacarros", "obus", "torreon", "carro_caballos", "testudo", "bombarda", "barco_pirata", "golfista"]
+	"cernicalo", "trasatlantico", "tanque_tortuga", "tanque_tetera", "record_plata", "cazacarros", "obus", "torreon", "carro_caballos", "testudo", "bombarda", "barco_pirata", "golfista", "moto_oruga", "torre_andante", "escarabajo", "aerotaxi", "bolido"]
 ## Tamaño de la rueda según el neumático
 const TAM_RUEDA := {"balonas": 1.18, "macizas": 0.9, "avion": 1.1, "carretilla": 0.55, "carruaje": 1.7, "oruga": 1.05, "oruga_gigante": 1.6, "tren": 1.1, "tractor": 1.5}
 const DE_CAMION := ["camion", "cisterna", "autobus", "camion_minero"]
@@ -1519,6 +1523,8 @@ static func _cuerpo_base(s: RefCounted, cfg: Dictionary, q: Array, detalle: bool
 		_:
 			if Bichos.TIPOS.has(tipo):
 				r = Bichos.cuerpo(s, tipo, info, bool(cfg.get("_vivo", false)))
+				if info.has("patas") and not bool(cfg.get("_vivo", false)):
+					Patas.estatica(s, info["patas"])
 	info["radio"] = r
 	return info
 
@@ -1667,7 +1673,7 @@ static func _extras(s: RefCounted, cfg: Dictionary, info: Dictionary) -> void:
 
 static func _pintura_de(carro: String, c1: Color, cfg: Dictionary) -> ShaderMaterial:
 	var c2 := Color.html(str(cfg.get("c2", "e8e2d0")))
-	return material_militar(c1, c2, int(cfg.get("patron", 0)), 0.88 if carro == "torreon" else 0.62) if SERIOS.has(carro) else material_pintura(c1, c2, int(cfg.get("patron", 0)))
+	return material_militar(c1, c2, int(cfg.get("patron", 0)), float(SERIOS.get(carro, 0.62)), Color(0.33, 0.44, 0.19) if carro in ["torre_andante", "escarabajo", "moto_oruga", "rodadiscos"] else Color(0.33, 0.34, 0.2)) if SERIOS.has(carro) else material_pintura(c1, c2, int(cfg.get("patron", 0)))
 
 
 ## Coche de jugador: nodo con malla pintada, ruedas que giran y marcadores de escape

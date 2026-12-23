@@ -49,5 +49,5 @@ const MAPA := {
 	"volante_carreras": 336, "volante_ligero": 337, "yunque": 338, "andanada": 339, "c:barco_pirata": 340, "c:golfista": 341, "c:hamburguesa": 342, "r:arana": 343,
 	"c:mafiosos": 344, "cambiazo": 345, "frio": 346, "levadura": 347, "martillo": 348, "meteorito": 349, "remolque_gasolinera": 350, "remolque_misiles": 351,
 	"sabana": 352, "c:cuatrolatas": 353, "c:papamovil": 354, "enganche_seis": 355, "vagon_1830": 356, "vagon_1880": 357, "vagon_1930": 358, "vagon_1960": 359,
-	"vagon_bala": 360,
+	"vagon_bala": 360, "c:aerotaxi": 361, "c:bolido": 362, "c:escarabajo": 363, "c:moto_oruga": 364, "c:rodadiscos": 365, "c:torre_andante": 366,
 }

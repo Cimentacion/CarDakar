@@ -26,6 +26,7 @@ var normal_suelo := Vector3.UP
 var giro_aire := Vector3.ZERO
 var vuelco := 0.0
 var volcado_t := 0.0
+var clavado := 0.0          # cuánto lleva de morro contra una pared de la ciudad
 var atasco := 0.0
 var meneo := 0.0
 var ultimo_sentido := 0.0

@@ -173,6 +173,9 @@ func _intentar_loca(c: CocheSim, fwd: Vector3) -> Dictionary:
 		"canon_75":
 			espera = 1.0
 			d = {"tipo": "proyectil", "pos": c.pos + fwd * (morro + 2.8) + Vector3(0, 1.5, 0), "vel": fwd * (v0 + 95.0)}
+			if str(c.st.get("carroceria", "")) == "escarabajo":          # por la boca del cuerno, un poco picado
+				d["pos"] = c.pos + fwd * 4.4 + Vector3(0, 2.6, 0)
+				d["vel"] = fwd * (v0 + 95.0) - Vector3(0, 3.5, 0)
 			_retroceso(c, fwd, 1.6)
 		"canon_torre":
 			# la torre gira: vale cualquiera que no esté justo detrás
@@ -188,12 +191,13 @@ func _intentar_loca(c: CocheSim, fwd: Vector3) -> Dictionary:
 					dm = l * (1.35 - 0.35 * fwd.dot(dq / l))
 					mejor = q
 			var hacia := fwd
-			var ini := c.pos + Vector3(0, 2.5, 0)
+			var torre := str(c.st.get("carroceria", "")) == "torre_andante"
+			var ini := c.pos + Vector3(0, 5.25 if torre else 2.5, 0)
 			if mejor != null:
 				var tq := mejor.pos.distance_to(c.pos) / 95.0
 				hacia = (mejor.pos + mejor.vel * tq + Vector3(0, 0.7 + mejor.elev, 0) - ini).normalized()
 			c.torre_yaw = wrapf(atan2(hacia.x, hacia.z) - c.yaw, -PI, PI)
-			d = {"tipo": "proyectil", "pos": ini + hacia * 4.4, "vel": hacia * 95.0}
+			d = {"tipo": "proyectil", "pos": ini + hacia * (3.0 if torre else 4.4), "vel": hacia * 95.0}
 			_retroceso(c, Vector3(hacia.x, 0, hacia.z).normalized(), 2.2)
 		"canon_155":
 			espera = 2.0

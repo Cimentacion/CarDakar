@@ -64,6 +64,7 @@ func empezar(n: Node3D, carro: String) -> void:
 				f.position = Vector3(q.x * (1.0 if l == "i" else -1.0), q.y - 0.78, q.z)
 				(p["ala_" + l] as Node3D).add_child(f)
 				llamas.append(f)
+	B.Dos.Futuro.empezar(self, tipo)
 	if tipo == "tren_bruja":
 		largo_cola = B.VAGON_L * 0.5
 	if tipo == "trasatlantico":
