@@ -241,9 +241,13 @@ void fragment() {
 const SUELO := """
 uniform sampler2D tex : source_color, repeat_enable, filter_linear_mipmap;
 varying vec2 q;
-void vertex() { q = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz / 400.0; }
+void vertex() {
+	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	q = w.xz / 400.0;
+}
 void fragment() {
-	ALBEDO = mix(texture(tex, q).rgb * 1.4, vec3(0.42, 0.14, 0.36), 0.35);
+	float l = length(VERTEX);
+	ALBEDO = mix(mix(texture(tex, q).rgb * 1.4, vec3(0.42, 0.14, 0.36), 0.35), vec3(0.42, 0.15, 0.44), smoothstep(700.0, 3200.0, l));
 }
 """
 const CIELO := """
@@ -268,7 +272,7 @@ static func material(nom: String) -> Material:
 	if _mats.has(nom):
 		return _mats[nom]
 	var cod: String = {"firme": FIRME, "casco": CASCO, "muro": MURO, "puente": PUENTE, "impulso": IMPULSO, "recarga": RECARGA, "letrero": LETRERO, "fachada": FACHADA, "trafico": TRAFICO, "suelo": SUELO}[nom]
-	var modo: String = {"muro": ", blend_add, cull_disabled, depth_draw_never, fog_disabled", "puente": ", blend_add, cull_disabled, depth_draw_never, fog_disabled", "trafico": ", fog_disabled"}.get(nom, "")
+	var modo: String = {"muro": ", blend_add, cull_disabled, depth_draw_never, fog_disabled", "puente": ", blend_add, cull_disabled, depth_draw_never, fog_disabled", "trafico": ", fog_disabled", "suelo": ", fog_disabled"}.get(nom, "")
 	var s := Shader.new()
 	s.code = CAB % modo + cod
 	var m := ShaderMaterial.new()
@@ -345,7 +349,7 @@ static func montar(raiz: Node3D, baja := false) -> void:
 	# calles de abajo
 	var su := MeshInstance3D.new()
 	var pl := PlaneMesh.new()
-	pl.size = Vector2(9000, 9000)
+	pl.size = Vector2(14000, 14000)
 	su.mesh = pl
 	su.material_override = material("suelo")
 	su.position = Vector3(1200, -330, 300)

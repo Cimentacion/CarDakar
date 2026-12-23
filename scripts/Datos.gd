@@ -1639,6 +1639,8 @@ func cache_shader(sh: Shader) -> Shader:
 # ------------------------------------------------------------------ ajustes (no van en la partida)
 
 var graficos_bajos := false
+var vol_musica := 2            # 0 nada … 3 alto
+var vol_sonido := 2
 ## Modo compatible: terreno, cielo y demás con materiales normales de Godot, para móviles cuya
 ## gráfica no compila los shaders propios (se veía todo gris)
 var compatible := false
@@ -1663,6 +1665,8 @@ func cargar_ajustes() -> void:
 	var cf := ConfigFile.new()
 	if cf.load(RUTA_AJUSTES) == OK:
 		graficos_bajos = bool(cf.get_value("graficos", "bajos", false))
+		vol_musica = clampi(int(cf.get_value("audio", "musica", 2)), 0, 3)
+		vol_sonido = clampi(int(cf.get_value("audio", "sonido", 2)), 0, 3)
 		if cf.has_section_key("graficos", "compatible"):
 			compatible = bool(cf.get_value("graficos", "compatible", false))
 		else:
@@ -1682,6 +1686,8 @@ func guardar_ajustes() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("graficos", "bajos", graficos_bajos)
 	cf.set_value("graficos", "compatible", compatible)
+	cf.set_value("audio", "musica", vol_musica)
+	cf.set_value("audio", "sonido", vol_sonido)
 	cf.set_value("graficos", "luz_coches", ModeloCoche.estilo)
 	cf.save(RUTA_AJUSTES)
 

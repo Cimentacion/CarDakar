@@ -20,6 +20,7 @@ const Andante := preload("res://scripts/Andante.gd")
 const GolfVista := preload("res://scripts/GolfVista.gd")
 const RemolqueVivo := preload("res://scripts/RemolqueVivo.gd")
 const Neon := preload("res://scripts/Neon.gd")
+const Son := preload("res://scripts/Audio.gd")
 const Poderes := preload("res://scripts/Poderes.gd")
 const DURACION := 60.0
 const N_COCHES := 100
@@ -414,7 +415,7 @@ func _pista_neon(c: CocheSim, dt: float) -> void:
 					c.ll_toca = 0.16
 					if c.es_jugador:
 						c.golpe = maxf(c.golpe, clampf(fuerte * 0.04, 0.12, 0.6))
-						c._son(1400.0 + randf() * 600.0, 0.03, 0.0)
+						c.suena("barrera", clampf(fuerte / 14.0, 0.25, 0.8))
 					if _cerca_camara(c.pos, 90.0):
 						_echar_chispas(c.pos + Vector3(sg * c.radio_c, 0.7, 0.0))
 	# flechas de impulso
@@ -430,8 +431,7 @@ func _pista_neon(c: CocheSim, dt: float) -> void:
 				c.vel.z = maxf(c.vel.z, minf(c.vel.z + 34.0, float(c.st["top_caja"]) * 1.5))
 				if c.es_jugador:
 					c.golpe = maxf(c.golpe, 0.16)
-					for t in 4:
-						c._son(520.0 + 260.0 * t, 0.05, t * 0.035)
+					c.suena("turbo", 0.8)
 		# banda de recarga: gasolina, ruedas y motor
 		for q: PackedFloat32Array in Neon.recargas:
 			if z1 > q[0] and z1 < q[0] + q[3] and absf(c.pos.x - q[1]) < q[2] + 0.5:
@@ -754,8 +754,7 @@ func _mafiosos(dt: float) -> void:
 					c.mafia_t[k] = 0.0
 					c.mafia_n[l] = int(c.mafia_n[l]) + 1
 					if not c.remoto or _cerca_camara(c.pos, 80.0):
-						c._son(randf_range(150.0, 210.0), 0.025, 0.0)
-						c._son(randf_range(1100.0, 1700.0), 0.012, 0.0)
+						Son.en("metralla", M(c.pos), 0.5, 1.0, 90.0)
 					_bala_visual(c, k, o)
 			if int(c.mafia_n[l]) >= 5:
 				if armas.autoridad:
@@ -4091,6 +4090,7 @@ func _mover_fuegos(dt: float) -> void:
 
 func _echar_chispas(p: Vector3) -> void:
 	p = M(p)
+	Son.en("chispa", p, 0.3, 1.0, 40.0)
 	if _chispas.size() < 3:
 		var h := Efectos.chispas()
 		add_child(h)

@@ -24,6 +24,7 @@ const AZUL := Color(0.42, 0.74, 1.0)
 const VERDE := Color(0.42, 0.95, 0.48)
 const ROJO := Color(1.0, 0.46, 0.38)
 
+const Son := preload("res://scripts/Audio.gd")
 var jugador := 0
 var ranura_idx := 0
 var color := Color.WHITE
@@ -141,6 +142,7 @@ func _hecho(t: String) -> void:
 	Datos.guardar()
 	comprado.emit(jugador)
 	_avisar(t)
+	Son.ui("compra", 0.75)
 	_t_compra = _t
 	if taller:
 		taller.celebrar()
@@ -840,6 +842,7 @@ func _mover_taller(dt: float) -> void:
 
 ## Toque o clic en coordenadas de esta vista (lo manda Main)
 func pulsar(p: Vector2) -> void:
+	Son.ui("clic", 0.5)
 	for q in _r_secciones:
 		if (q[0] as Rect2).has_point(p):
 			_cambiar_seccion(q[1])

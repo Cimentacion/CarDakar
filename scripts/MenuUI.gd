@@ -19,6 +19,7 @@ const TINTA := Color(0.07, 0.055, 0.02)
 const AZULADO := Color(0.22, 0.3, 0.42)
 const VERDE := Color(0.28, 0.78, 0.38)
 
+const Son := preload("res://scripts/Audio.gd")
 var version := 0
 var unidos: Array = []          # nombres de dispositivo ya unidos a la pantalla partida
 var carrera_num := 1
@@ -186,6 +187,8 @@ func _draw() -> void:
 	var r_g := Rect2(m, yb, 330.0 * e, 42.0 * e)
 	_boton("graficos", r_g, c_g, Color.WHITE, gr, "", 17)
 	_boton("luz", Rect2(m, yb - 66.0 * e, 330.0 * e, 42.0 * e), Color(0.42, 0.2, 0.5), Color.WHITE, "LUZ DE LOS COCHES · " + ModeloCoche.LUCES[ModeloCoche.estilo], "", 17)
+	_boton("musica", Rect2(m, yb - 118.0 * e, 160.0 * e, 42.0 * e), Color(0.1, 0.36, 0.5) if Datos.vol_musica > 0 else Color(0.2, 0.2, 0.22), Color.WHITE, "MÚSICA · " + Son.NOMBRE_VOL[Datos.vol_musica], "", 16)
+	_boton("sonido", Rect2(m + 170.0 * e, yb - 118.0 * e, 160.0 * e, 42.0 * e), Color(0.1, 0.36, 0.5) if Datos.vol_sonido > 0 else Color(0.2, 0.2, 0.22), Color.WHITE, "SONIDO · " + Son.NOMBRE_VOL[Datos.vol_sonido], "", 16)
 	_txt("Carrera %d · progreso guardado" % carrera_num, Vector2(r_g.end.x + 18.0 * e, yb + 17.0 * e), 16, CREMA, -1, fuente)
 	_txt("Gráfica: " + Datos.nombre_gpu() + ("  · si lo ves todo gris, pon COMPATIBLE" if not Datos.compatible else ""),
 		Vector2(r_g.end.x + 18.0 * e, yb + 37.0 * e), 14, GRIS, S.x - m - 290.0 * e - r_g.end.x - 18.0 * e, fuente)
@@ -280,7 +283,16 @@ func _gui_input(ev: InputEvent) -> void:
 		return
 	_pulsado = ""
 	accept_event()
+	Son.ui("clic", 0.6)
 	match id:
+		"musica", "sonido":
+			if id == "musica":
+				Datos.vol_musica = (Datos.vol_musica + 1) % 4
+			else:
+				Datos.vol_sonido = (Datos.vol_sonido + 1) % 4
+			Datos.guardar_ajustes()
+			Son.yo.volumen()
+			Son.ui("compra", 0.6)
 		"jugar": jugar.emit()
 		"crear": crear_sala.emit()
 		"unirse": unirse.emit(campo.text)

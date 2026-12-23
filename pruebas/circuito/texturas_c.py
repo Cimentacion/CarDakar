@@ -146,6 +146,8 @@ def fbm(esc):
     o=np.zeros((H,W),np.float32);a=1
     for k in range(6):
         gg=R.random((3*2**k*esc[1],4*2**k*esc[0])).astype(np.float32); gg=np.hstack([gg,gg[:,:2]]); q=cv2.resize(gg,(int(W*(1+2/(4*2**k*esc[0]))),H),interpolation=cv2.INTER_CUBIC)[:,:W]; o+=q*a;a*=.55
+    # sin costura: junto al borde manda la misma nube corrida media vuelta
+    w=np.abs(np.linspace(-1,1,W))**5; o=o*(1-w)+np.roll(o,W//2,1)*w
     o-=o.min();return o/o.max()
 nb=fbm((1,1)); nb2=fbm((1,1)); band=np.exp(-((alt-.52-.22*np.sin(ang*1+.8))/.16)**2)
 im+=(s(.5,.95,nb)*band)[...,None]*np.array([.30,.16,.62])*.9+(s(.55,.95,nb2)*band)[...,None]*np.array([.10,.40,.62])*.7

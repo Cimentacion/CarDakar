@@ -20,6 +20,11 @@ static var _mat_luz: StandardMaterial3D
 
 
 ## Mira si el coche quiere y puede disparar. Devuelve el disparo a crear o {}.
+const Son := preload("res://scripts/Audio.gd")
+const SON_CREA := {"clavos": "disparo", "perfora": "disparo", "escopeta": "disparo", "arpon": "gancho", "mina": "herramienta", "aceite": "salpica", "pinchos": "herramienta", "cohete": "misil", "misil": "misil", "proyectil": "canon", "obus": "canon", "bolaza": "canon", "bala": "canon",
+	"bomba": "clic", "vaca": "vaca", "gallina": "gallina", "tarta": "clic", "col": "clic", "te": "vapor", "meteoro": "meteoro", "agujero": "agujero", "charco": "salpica", "pilum": "clic"}
+
+
 func intentar(c: CocheSim, dt: float) -> Dictionary:
 	var cd: float = _cd.get(c.id, 0.0) - dt
 	_cd[c.id] = cd
@@ -514,6 +519,8 @@ func crear(d: Dictionary) -> void:
 	var nodo := _visual_casa(d["tipo"], int(d.get("prenda", 0))) if d["tipo"] in DE_CASA else (Locas.visual(d["tipo"]) if d["tipo"] in Locas.TIPOS else _visual(d["tipo"]))
 	add_child(nodo)
 	nodo.global_position = d["pos"]
+	if SON_CREA.has(d["tipo"]):
+		Son.en(SON_CREA[d["tipo"]], carrera.M(d["pos"]), 0.75 if d["tipo"] != "misil" else 0.4, 1.0, 120.0)
 	if d["tipo"] == "pinchos":
 		nodo.rotation.y = atan2(d["vel"].x, d["vel"].z)
 	objetos[oid] = {"tipo": d["tipo"], "pos": d["pos"], "vel": d["vel"], "dueno": d["dueno"], "nodo": nodo, "t": 0.0,
@@ -543,6 +550,7 @@ func boom_visual(oid: int, p: Vector3, grande: bool) -> void:
 	var fx := Efectos.explosion(grande)
 	add_child(fx)
 	fx.global_position = carrera.M(p)
+	Son.en("explosion%d" % (1 + randi() % 2) if grande else "explosion3", fx.global_position, 1.0 if grande else 0.6, 1.0, 260.0 if grande else 120.0)
 	fx.emitting = true
 	var luz := OmniLight3D.new()
 	luz.light_color = Color(1, 0.6, 0.25)

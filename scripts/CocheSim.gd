@@ -375,7 +375,7 @@ func _paracaidas(dt: float) -> void:
 	if antes < 0.3 and para_t >= 0.3:
 		golpe = 1.0
 		golpe_dir = adelante()
-		_son(95.0, 0.22, 0.0)
+		suena("paraca", 0.9)
 	var peso := clampf(sqrt(1000.0 / maxf(250.0, masa_kg())), 0.5, 1.35)
 	var fr := minf(46.0, 6.0 + v * 0.92) * k * peso * (0.72 if alto and en_suelo else 1.0)
 	if v > 0.5:
@@ -495,7 +495,7 @@ func _cacharro(dt: float) -> void:
 					temp = minf(1.3, temp + 0.055)
 					misil_ev = 8 - misil_cola
 					misil_cola -= 1
-					golpe = maxf(golpe, 0.3)
+					golpe = maxf(golpe, 0.2)
 					_son(90.0, 0.2, 0.0)
 					_son(240.0, 0.25, 0.03)
 			elif usa and de_pie:
@@ -508,6 +508,7 @@ func _cacharro(dt: float) -> void:
 					misil_t = 0.4
 					cach_cd = 9.0
 					avisar("¡¡MISILES FUERA!!", 1.4)
+					suena("aviso_misil", 0.7)
 					for k in 5:
 						_son(880.0, 0.05, k * 0.09)
 			return
@@ -581,6 +582,7 @@ func _cacharro(dt: float) -> void:
 	if cach_usos > 0:
 		cach_usos -= 1
 	suelta = cacharro
+	suena(str(SON_CACH.get(cacharro, "")))
 	match cacharro:
 		"tostadora":
 			avisar("¡TOSTADAS VAN!", 0.9)
@@ -683,6 +685,7 @@ func _empezar_rebobinar() -> void:
 	_reb_tot = rebobina_t
 	rebobina_ev = true
 	avisar("◀◀  ATRÁS EN EL TIEMPO", rebobina_t + 0.2)
+	suena("rebobina")
 	for k in 14:
 		_son(1500.0 - 85.0 * k, 0.05, k * 0.1)
 
@@ -742,6 +745,7 @@ func usar_nitro() -> void:
 		return
 	nitro_cargas -= 1
 	nitro_t = 3.0
+	suena("nitro", 0.9)
 	avisar("¡NITRO!", 1.0)
 
 
@@ -1865,6 +1869,8 @@ func _aterrizar(t: Terreno, impacto: float) -> void:
 		impacto *= 0.3
 	var aguante := 3.0 + float(st["susp"]) * 1.2 + float(st["bajos"]) * 1.0
 	golpe = clampf(impacto / 9.0, 0.0, 1.0)
+	if impacto > 2.5:
+		suena("aterriza", clampf(impacto / 11.0, 0.2, 1.0))
 	if impacto > aguante:
 		var dano := impacto - aguante
 		var k := clampf(1.0 - dano * 0.12 / (1.0 + 0.4 * maxf(0.0, float(st["bajos"]))), 0.3, 1.0)
@@ -2013,13 +2019,35 @@ func lanzar(impulso: Vector3, giro_extra: Vector3, texto := "¡VUELAS!") -> void
 	avisar(texto, 1.4)
 
 
+var _mudo_f := -1
+
+## Un sonido de la carpeta sonido/ (sin el "s_"). Los pitidos de este mismo paso sobran
+func suena(id: String, vol := 1.0, tono := 1.0) -> void:
+	if id == "":
+		return
+	_mudo_f = Engine.get_physics_frames()
+	if jugador >= 0 and not remoto and sonidos.size() < 30:
+		sonidos.append([id, vol, tono])
+
+
+## Qué suena al usar cada cacharro y al recibir cada cosa
+const SON_CACH := {"tostadora": "muelle", "microondas": "campana", "roomba": "robo", "vater": "salpica", "tendedero": "paraca", "piano": "yunque", "levadura": "gigante", "sabana": "fantasma", "cambiazo": "cambiazo",
+	"meteorito": "aviso_misil", "frio": "hielo", "extintor": "vapor", "vacas": "vaca", "gallinas": "gallina", "tartas": "splat", "guante": "muelle", "yunque": "clic", "encoge": "encoge", "agujero": "agujero", "disco": "campana", "rayo": "rayo", "martillo": "clic"}
+const SON_RECIBE := {"misil": "choque", "temblor": "aterriza", "hielo": "hielo", "balas": "chispa", "bolazo": "golpe3", "te": "salpica", "escupe": "agujero", "carrito": "golpe2", "abuelo": "golf", "metralla": "golpe2", "vaca": "vaca", "gallina": "gallina",
+	"tarta": "splat", "col": "splat", "piano": "yunque", "yunque": "yunque", "guante": "golpe3", "encoge": "encoge", "calambre": "rayo", "charco": "salpica", "tostada": "splat", "clavos": "reventon", "perfora": "reventon", "escopeta": "reventon", "pinchos": "reventon",
+	"arpon": "gancho", "aceite": "derrapa", "bomba": "explosion3", "mina": "explosion3", "disco": "campana", "apagon": "encoge", "humo": "vapor", "escobazo": "golpe1"}
+
+
 ## Apunta un pitido para Audio (solo suenan los coches de los jugadores de este aparato)
 func _son(f: float, t: float, retraso: float) -> void:
+	if _mudo_f == Engine.get_physics_frames():
+		return          # ya ha sonado el efecto de verdad
 	if jugador >= 0 and not remoto and sonidos.size() < 30:
 		sonidos.append([f, t, retraso])
 
 
 func boing() -> void:
+	suena("muelle", 0.8)
 	if aviso_t <= 0.4:
 		avisar("¡BOING!", 0.7)
 	_son(180.0, 0.05, 0.0)
@@ -2078,6 +2106,8 @@ var ia_x := 0.0
 func recibir(efecto: String, extra := Vector3.ZERO) -> void:
 	if rebobina_t > 0.0 or fantasma_t > 0.0:
 		return
+	if SON_RECIBE.has(efecto) and SON_RECIBE[efecto] != "derrapa":
+		suena(SON_RECIBE[efecto], 0.9)
 	if bool(st.get("caparazon", false)) and efecto in REBOTAN:
 		golpe = maxf(golpe, 0.5)
 		avisar("¡REBOTA EN EL CAPARAZÓN!", 0.9)

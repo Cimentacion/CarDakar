@@ -264,6 +264,7 @@ func _process(dt: float) -> void:
 		var tr := c.transformacion()
 		(q[0] as Node3D).global_transform = Transform3D((Basis(Vector3.UP, c.yaw) if not carrera.terreno.neon else c.base.orthonormalized()) * Basis(Vector3.RIGHT, a) * Basis.from_scale(Vector3.ONE * maxf(0.02, e)), tr.origin + Vector3(0, minf(c.alto_total, 3.0) * 0.6 + 0.6, 0))
 		if antes < 0.45 and t >= 0.45:
+			Armas.Son.en("martillo", c.pos, 1.2, 1.0, 260.0)
 			var p := c.pos + c.adelante() * 5.5
 			if carrera.terreno.neon:
 				p = c.pos + c.base.z * 5.5

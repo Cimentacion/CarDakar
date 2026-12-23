@@ -38,6 +38,7 @@ func _process(dt: float) -> void:
 func _gui_input(ev: InputEvent) -> void:
 	var pulsa: bool = (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or (ev is InputEventScreenTouch and ev.pressed)
 	if pulsa and _t > 0.8 and _r_boton.has_point(ev.position):
+		preload("res://scripts/Audio.gd").ui("clic", 0.6)
 		ir_taller.emit()
 		accept_event()
 

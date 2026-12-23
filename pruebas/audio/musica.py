@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""Música original del juego. Uso: musica.py [neon desierto taller piedra valle]"""
+import sys
+from sinte import *
+
+def bateria(P,t0,bar,s16,pat,vel):
+    """pat = {'b': 'x...x...', …} por compás de 16"""
+    for k,f in pat.items():
+        for i,ch in enumerate(f):
+            if ch=='.' : continue
+            v={'x':1.,'o':.72,'-':.45,"'":.25}[ch]*(1+.05*RG.standard_normal()); t=t0+i*s16
+            {'b':lambda:P['b'].pon(bombo(),t,v*.95),'c':lambda:P['c'].pon(caja(),t,v*.8),'g':lambda:P['c'].pon(caja(1),t,v*.35),'h':lambda:P['h'].pon(charles(),t,v*.42,.3),'a':lambda:P['h'].pon(charles(1),t,v*.4,.3),'r':lambda:P['h'].pon(ride(),t,v*.6,-.35),
+             'p':lambda:P['h'].pon(plato(1),t,v*.62,.2),'t':lambda:P['c'].pon(tom(165),t,v*.7,-.4),'u':lambda:P['c'].pon(tom(118),t,v*.75,.1),'w':lambda:P['c'].pon(tom(84),t,v*.8,.5),'k':lambda:P['h'].pon(palma(),t,v*.5,-.1),'m':lambda:P['h'].pon(pandero(),t,v*.4,.45),'n':lambda:P['h'].pon(pandero(1),t,v*.4,.45)}[k]()
+
+def neon():
+    # fusión a toda pastilla: bajo de pulgar, guitarra solista, metales de sinte y batería con puerta. 174 pulsos, si menor
+    bpm=174; s=60/bpm/4; B=16*s; nb=56; P={k:Pista(nb*B+4) for k in 'b c h bajo gtr lead met arp pad'.split()}
+    A=[('b2',"b3 d4 f#4 a4"),('g2',"b3 d4 f#4 g4"),('a2',"c#4 e4 a4 b4"),('f#2',"c#4 e4 f#4 a4"),('b2',"b3 d4 f#4 a4"),('g2',"b3 d4 f#4 a4"),('e2',"b3 d4 e4 g4"),('f#2',"a#3 c#4 e4 f#4")]
+    Bc=[('d2',"d4 f#4 a4 e5"),('a2',"c#4 e4 a4 e5"),('b2',"d4 f#4 b4 c#5"),('g2',"d4 g4 b4 f#5"),('e2',"d4 g4 b4 e5"),('f#2',"c#4 f#4 a4 e5"),('g2',"d4 g4 a4 d5"),('a2',"c#4 e4 a4 d5")]
+    C=[('d2',"f4 a4 c5 e5"),('d2',"f4 a4 c5 e5"),('bb1',"f4 a4 bb4 d5"),('c2',"e4 g4 bb4 d5"),('d2',"f4 a4 c5 e5"),('d2',"f4 a4 c5 e5"),('g2',"f4 bb4 d5 a5"),('a2',"g4 c#5 e5 a5")]
+    forma=[('I',A,0)]*4+[('A',A,0)]*8+[('A2',A,0)]*8+[('B',Bc,0)]*8+[('C',C,0)]*8+[('S',A,0)]*8+[('B2',Bc,0)]*8+[('F',A,0)]*4
+    cnt={}
+    slap=[(0,2,0),(2,1,0),(3,1,12),(5,1,0),(6,2,7),(8,1,0),(9,1,12),(10,1,10),(12,1,0),(13,1,0),(14,1,12),(15,1,14)]
+    slap2=[(0,1.5,0),(2,1,12),(3,1,0),(4,1.5,0),(6,1,12),(7,1,0),(8,1.5,0),(10,1,12),(11,1,7),(12,1.5,10),(14,2,12)]
+    for i,(sec,pr,_) in enumerate(forma):
+        j=cnt.get(sec,0); cnt[sec]=j+1; t0=i*B; r,ch=pr[j%8]; r=nota(r); ch=ac(ch)
+        if r<30: r+=12
+        # batería
+        fin=(j%8==7) or (sec in('I','F') and j%4==3)
+        if sec=='I': d={'h':"x-x-x-x-x-x-x-x-",'b':"x...x...x...x...",'k':"....x.......x..."} if j<3 else {'c':"x.xxx.xxoxxxxxxx",'b':"x...x...x.x.x.x."}
+        elif sec in('B','B2'): d={'b':"x..x..x.x..x..x.",'c':"....x.......x...",'r':"x-o-x-o-x-o-x-o-",'m':"..x...x...x...x."}
+        elif sec=='C': d={'b':"x.....x.x.x.....",'c':"....x..'.'..x..'",'h':"x-xxx-xxx-xxx-xx"}
+        else: d={'b':"x.x...x.x.x..x..",'c':"....x..'.-..x...",'h':"x-x-x-x-x-x-x-x-",'g':".......o.......o"}
+        if fin and sec!='I': d={'b':"x.x...x.x...x.x.",'c':"....x...xx......",'t':"..........xx....",'u':"............xx..",'w':"..............xx",'h':"x-x-x-x-........"}
+        if j==0 and sec!='I': d=dict(d); d['p']="x..............."
+        bateria(P,t0,B,s,d,1)
+        # bajo
+        for (a,du,iv) in (slap2 if sec in('B','B2') else slap):
+            if sec=='I' and j<2: continue
+            m=r+iv; pop=iv>=10; P['bajo'].pon(bajo_slap(m,du*s*.88,pop),t0+a*s,.85 if not pop else .7)
+        # acordes
+        if sec in('A','A2','S'):
+            for a,du in((0,1.5),(3,1),(6,2.5),(11,1),(14,1.5)): P['met'].pon(supersierra([m+0 for m in ch],du*s*.8,900,6500,.07,.003,.03),t0+a*s,.42)
+        if sec in('B','B2'):
+            P['pad'].pon(supersierra(ch,B*.98,900,2600,.8,.03,.12),t0,.55)
+            for a,du in((0,3),(6,2),(12,2)): P['met'].pon(acorde_metal([m+12 for m in ch[:3]],du*s*.8),t0+a*s,.42)
+        if sec=='C': P['pad'].pon(supersierra(ch,B*.98,500,1700,.6,.02,.1),t0,.5)
+        if sec in('I','A2','C','F','S'):
+            ar=[0,1,2,3,2,1,3,2,0,2,1,3,2,3,1,2]
+            for a in range(16):
+                m=ch[ar[a]]+12; n=int(s*1.9*SR); x=pulso(n2f(m),n,.25)*env(n,.002,.05,.15,.03,s*.7); P['arp'].pon(filtro_env(x,900+2600*(a/16 if sec=='I' else .5),6000,.04),t0+a*s,.30,.7*np.sin(a*1.3))
+        if sec in('A','A2','F') : P['gtr'].pon(guitarra([r+12,r+19],.9*s*2,0,0,9),t0,.42,-.55); P['gtr'].pon(guitarra([r+12,r+19],.9*s*2,0,0,9),t0+6*s,.38,.55)
+        if sec in('B2','S'):
+            for a in(0,3,6,8,11,14): P['gtr'].pon(guitarra([r+12,r+19,r+24],1.6*s,0,0,9),t0+a*s,.30,-.6 if a%2 else .6)
+    def canta(txt,comp,f,pista,v,oct=0,pn=0.,dob=None):
+        ant=None
+        for a,du,ms in mel(txt):
+            m=ms[0]+oct; x=f(m,du*s*.93,ant); P[pista].pon(x,comp*B+a*s,v,pn); 
+            if dob is not None: P[pista].pon(f(m+dob,du*s*.93,None),comp*B+a*s,v*.6,-pn)
+            ant=m
+    L=lambda m,d,ant:lead(m,d,0,.35,ant); G=lambda m,d,ant:guitarra(m,d,7,-1.2 if d>.3 else -.4,6.)
+    temaA="f#5:3 b5:3 c#6:2 d6:4 c#6:2 b5:2 | a5:3 b5:3 g5:6 -:2 d5:2 | e5:3 a5:3 b5:2 c#6:4 b5:2 a5:2 | f#5:6 a5:2 c#6:2 b5:6 | f#5:3 b5:3 c#6:2 d6:4 e6:2 f#6:2 | g6:3 f#6:3 d6:6 -:2 b5:2 | e6:2 d6:2 c#6:2 b5:2 c#6:3 d6:3 e6:2 | c#6:4 a#5:4 f#5:4 a#5:2 c#6:2"
+    temaA2="f#5:3 b5:3 c#6:2 d6:4 f#6:4 | e6:3 d6:3 b5:6 -:2 d6:2 | c#6:3 b5:3 a5:2 e6:6 c#6:2 | a5:3 c#6:3 f#6:8 e6:2 | d6:3 c#6:3 b5:2 f#6:4 a6:4 | g6:3 f#6:3 d6:4 b5:2 d6:2 g6:2 | b6:2 a6:2 g6:2 e6:2 g6:3 f#6:3 e6:2 | f#6:10 c#6:2 e6:2 f#6:2"
+    temaB="a5:6 d6:6 f#6:4 | e6:8 c#6:4 a5:4 | b5:6 d6:6 c#6:4 | b5:8 g5:4 b5:4 | g5:6 b5:6 e6:4 | c#6:8 a5:4 c#6:4 | d6:6 e6:6 f#6:4 | e6:12 c#6:4"
+    temaB2="a5:6 d6:6 f#6:4 | a6:8 e6:4 c#6:4 | b5:6 d6:6 f#6:4 | g6:8 d6:4 b5:4 | b5:6 e6:6 g6:4 | f#6:8 c#6:4 a5:4 | g6:6 f#6:6 e6:4 | a6:14 -:2"
+    canta(temaA,4,L,'lead',.62,0,.12); canta(temaA2,12,G,'lead',.72,0,-.1); canta(temaB,20,L,'lead',.6,0,.1,-12)
+    # sección C: preguntas de metales y respuestas de guitarra
+    pc="d5+a5:2 -:1 f5+c6:2 -:1 d5+a5:2 -:8 | -:16 | bb4+f5:2 -:1 d5+a5:2 -:1 f5+bb5:2 -:8 | -:16 | d5+a5:2 -:1 f5+c6:2 -:1 a5+e6:2 -:8 | -:16 | g5+d6:3 f5+bb5:3 d5+a5:2 g5+d6:8 | a5+e6:3 g5+c#6:3 e5+a5:2 a5+e6:8"
+    for a,du,ms in mel(pc): P['met'].pon(acorde_metal(ms+[ms[0]-12],du*s*.85,1.2),28*B+a*s,.62)
+    rc="-:16 | a5:1 c6:1 d6:2 f6:1 e6:1 d6:2 c6:1 d6:1 a5:2 c6:2 d6:2 | -:16 | c6:1 d6:1 e6:2 g6:1 f6:1 e6:2 d6:1 e6:1 c6:2 bb5:2 g5:2 | -:16 | d6:1 e6:1 f6:1 a6:1 g6:1 f6:1 e6:1 d6:1 c6:1 d6:1 e6:1 c6:1 a5:4"
+    canta(rc,28,G,'lead',.7,0,.15)
+    # solo de guitarra: carreras de semicorcheas sobre los acordes de A
+    esc=[59,61,62,64,66,67,69,71,73,74,76,78,79,81,83,85,86]; r2=np.random.default_rng(21); sol=[]; pos=9
+    mot=[[0,1,2,1],[0,2,1,3],[3,2,1,0],[0,-1,1,0],[0,3,2,1]]
+    for b in range(8):
+        for q in range(4):
+            if b in(1,3,5) and q>=2: 
+                if q==2: sol.append((b*16+8,7,esc[min(16,pos+2)]))
+                continue
+            if b==7: 
+                if q==0: sol.append((b*16,14,78)); 
+                continue
+            mm=mot[int(r2.integers(0,5))]
+            for z,dz in enumerate(mm): sol.append((b*16+q*4+z,1,esc[int(np.clip(pos+dz,0,16))]))
+            pos=int(np.clip(pos+r2.choice([-2,-1,1,2,3]),3,13))
+    ant=None
+    for a,du,m in sol: P['lead'].pon(guitarra(m+(12 if m<66 else 0),du*s*.95,8,-1.5 if du>2 else 0,6.5),36*B+a*s,.72,-.05)
+    canta(temaB2,44,G,'lead',.66,0,-.12); canta(temaB2,44,L,'lead',.36,0,.35)
+    canta("f#5:2 b5:2 d6:2 f#6:2 e6:2 d6:2 c#6:2 a5:2 | b5:4 d6:4 g6:8 | a6:4 g6:4 e6:4 c#6:4 | f#6:12 -:4",52,L,'lead',.55)
+    mz=P['b'].b*.72+P['c'].b*.85+P['h'].b*.8+compri(P['bajo'].b,.3,4)*.92
+    duck=np.ones(len(mz)); 
+    e=np.abs(P['b'].b).max(1); e=np.convolve(e,np.ones(900)/900,'same'); duck=1-.35*np.clip(e/.25,0,1)
+    mz+=rever(P['met'].b,1.1,.25)*.85*duck[:,None]+rever(eco(P['lead'].b,s*6,.4,.24),1.5,.2)*1.2+eco(P['arp'].b,s*3,.45,.4)*.8*duck[:,None]+rever(P['gtr'].b,.8,.15)*.8+rever(P['pad'].b,1.8,.3)*.62*duck[:,None]
+    return remata(mz,nb*B)
+
+def desierto():
+    # rally por el desierto: escala frigia, guitarra con trémolo, palmas, darbuka y trompetas de película del oeste. 140 pulsos, mi
+    bpm=140; s=60/bpm/4; B=16*s; nb=48; P={k:Pista(nb*B+4) for k in 'b c h perc bajo twa trom sil gtr acu coro'.split()}
+    pr=[('e2',"e3 b3 e4 g#4"),('f2',"f3 c4 f4 a4"),('e2',"e3 b3 e4 g#4"),('d2',"d3 a3 d4 f4"),('e2',"e3 b3 e4 g#4"),('f2',"f3 c4 f4 a4"),('g2',"g3 b3 d4 g4"),('e2',"e3 b3 e4 g#4")]
+    pB=[('a2',"a3 c4 e4 a4"),('g2',"g3 b3 d4 g4"),('f2',"f3 a3 c4 f4"),('e2',"e3 g#3 b3 e4"),('a2',"a3 c4 e4 a4"),('c3',"g3 c4 e4 g4"),('f2',"f3 a3 c4 f4"),('e2',"e3 g#3 b3 e4")]
+    forma=['I']*4+['A']*8+['A2']*8+['B']*8+['C']*8+['B2']*8+['O']*4; cnt={}
+    for i,sec in enumerate(forma):
+        j=cnt.get(sec,0); cnt[sec]=j+1; t0=i*B; r,ch=(pB if sec[0]=='B' else pr)[j%8]; r=nota(r); ch=ac(ch)
+        fin=j%8==7 or (sec in 'IO' and j==3)
+        # percusión: dum - ta dum - dum ta -
+        for a,k,v in((0,0,1),(3,1,.7),(4,2,.4),(6,1,.8),(8,0,.9),(10,0,.5),(11,2,.45),(12,1,.9),(14,2,.5),(15,2,.35)): P['perc'].pon(darbuka(k),t0+a*s,v*.62,.35)
+        for a in(4,12): P['perc'].pon(palma(),t0+a*s,.5,-.35); P['perc'].pon(palma(),t0+a*s+.012,.35,.4)
+        for a in range(0,16,2): P['perc'].pon(pandero(a%8==4),t0+a*s,.28 if a%4 else .4,-.5)
+        if sec not in('I',):
+            d={'b':"x...x...x...x...",'c':"....x.......x...",'h':"..x...x...x...x."} if sec!='C' else {'b':"x.......x.......",'g':"....x..o....x..o"}
+            if fin: d={'b':"x...x...x.x.x.x.",'c':"....x...x.xxxxxx",'t':"........x.......",'w':"..........x.x..."}
+            if j==0: d=dict(d); d['p']="x..............."
+            bateria(P,t0,B,s,d,1)
+        gal=[(0,0),(3,0),(4,7),(6,0),(8,12),(10,7),(11,0),(12,0),(14,7)]
+        for a,iv in gal:
+            if sec=='I' and j<2: continue
+            P['bajo'].pon(bajo_sin(r+iv-(12 if r+iv>45 else 0),s*1.5),t0+a*s,.72)
+        # rasgueo
+        for a,v,u in((0,1,0),(3,.5,1),(4,.8,0),(6,.6,1),(8,.9,0),(10,.5,1),(11,.5,1),(12,.9,0),(14,.6,1)):
+            P['acu'].pon(acustica(ch,s*1.4,u),t0+a*s,v*(.75 if sec!='C' else .5),.45)
+        if sec[0]=='B' or sec=='A2':
+            for a in(0,8) if sec!='B2' else (0,3,6,8,11,14): P['gtr'].pon(guitarra([r+12,r+19],s*(6 if sec!='B2' else 2),0,0,8),t0+a*s,.34,-.5)
+        if sec in('B2','C'): P['coro'].pon(coro_voz([m+12 for m in ch[1:]],B*.97,'a'),t0,.42)
+    def canta(txt,comp,f,pi,v,p=0.,oc=0):
+        for a,du,ms in mel(txt):
+            for z,m in enumerate(ms): P[pi].pon(f(m+oc,du*s*.93),comp*B+a*s,v*(1 if z==0 else .8),p+(.3*z))
+    rif="e4:3 f4:1 g#4:2 a4:2 g#4:2 f4:2 e4:4 | f4:3 g#4:1 a4:2 c5:2 a4:2 g#4:2 f4:4 | e4:3 f4:1 g#4:2 b4:2 a4:2 g#4:2 e4:4 | d4:2 f4:2 a4:2 g#4:2 f4:4 d4:4"
+    canta("e3:2 -:1 e3:1 g#3:2 a3:2 b3:4 -:4 | f3:2 -:1 f3:1 a3:2 b3:2 c4:4 -:4 | e3:2 -:1 e3:1 g#3:2 a3:2 b3:4 c4:2 b3:2 | a3:2 g#3:2 f3:2 g#3:2 e3:8",0,twang,'twa',.8,-.2)
+    canta(rif+" | "+"e4:3 f4:1 g#4:2 a4:2 b4:2 c5:2 b4:4 | a4:3 c5:1 f5:4 e5:2 c5:2 a4:4 | b4:3 d5:1 g5:4 f5:2 d5:2 b4:4 | g#4:2 a4:2 b4:2 g#4:2 e4:8",4,twang,'twa',.85,-.1)
+    silb="b5:6 c6:2 b5:2 a5:2 g#5:4 | a5:6 g#5:2 f5:8 | g#5:4 b5:4 e6:6 d6:2 | d6:4 c6:2 b5:2 a5:8 | b5:6 c6:2 b5:2 a5:2 g#5:4 | c6:6 b5:2 a5:8 | b5:4 d6:4 g6:4 f6:2 d6:2 | e6:14 -:2"
+    canta(silb,12,silbido,'sil',.95,.05); canta(rif,12,twang,'twa',.45,-.45); canta(rif,16,twang,'twa',.45,-.45)
+    tr="e5+c5:6 e5+c5:1 e5+c5:1 a5+e5:4 b5+g5:4 | b5+g5:6 a5+f5:2 g5+d5:8 | a5+f5:3 g5+e5:3 f5+c5:2 a5+f5:4 c6+a5:4 | b5+g#5:12 -:4 | e5+c5:6 e5+c5:1 e5+c5:1 a5+e5:4 c6+a5:4 | e6+c6:6 d6+b5:2 c6+g5:8 | c6+a5:3 b5+g5:3 a5+f5:2 c6+a5:4 a5+f5:4 | g#5+e5:4 b5+g#5:4 e6+b5:8"
+    TM=lambda m,d:metal(m,d,1.25,.012)
+    canta(tr,20,TM,'trom',.72,-.15); canta(tr,36,TM,'trom',.78,-.15)
+    canta("e5:8 f5:4 g#5:4 | a5:6 g#5:2 f5:8 | g#5:4 a5:4 b5:8 | a5:2 g#5:2 f5:4 d5:8 | e5:4 g#5:4 b5:4 d6:4 | c6:6 b5:2 a5:8 | b5:2 a5:2 g#5:2 f5:2 g5:4 d5:4 | e5:16",28,twang,'twa',1.0,.1)
+    canta(silb.split(' | ')[0]+" | "+silb.split(' | ')[1]+" | "+silb.split(' | ')[2]+" | e6:14 -:2",36,silbido,'sil',.6,.3); canta(silb.split(' | ')[4]+" | "+silb.split(' | ')[5]+" | a5:8 c6:8 | b5:16",40,silbido,'sil',.6,.3)
+    canta(rif,44,twang,'twa',.9,0)
+    mz=P['b'].b*.9+P['c'].b*.6+P['h'].b*.55+rever(P['perc'].b,.7,.22)*.95+P['bajo'].b*.85+rever(P['twa'].b,2.0,.42,3800)*.85+rever(P['trom'].b,1.7,.32)*.95+rever(eco(P['sil'].b,s*4,.3,.2),2.4,.45)*.85+rever(P['gtr'].b,1.,.2)*.7+rever(P['acu'].b,1.,.15)*.75+rever(P['coro'].b,2.4,.5)*.6
+    return remata(mz,nb*B)
+
+def taller():
+    # taller de noche: funk tranquilo con piano eléctrico y llaves inglesas de percusión. 94 pulsos, con balanceo
+    bpm=94; s=60/bpm/4; B=16*s; nb=24; P={k:Pista(nb*B+4) for k in 'b c h llave bajo rho gtr lead'.split()}; sw=lambda a:(a+(.28 if a%2==1 else 0))*s
+    pr=[('d2',"f3 a3 c4 e4"),('g2',"f3 a3 b3 e4"),('c2',"e3 g3 b3 d4"),('a1',"c#3 g3 bb3 f4"),('d2',"f3 a3 c4 e4"),('e2',"g3 bb3 d4 f#4"),('f2',"a3 c4 e4 g4"),('a1',"g3 c#4 f4 bb4")]
+    for i in range(nb):
+        t0=i*B; r,ch=pr[i%8]; r=nota(r); r=r+12 if r<33 else r; ch=ac(ch); j=i%8
+        for a,v in((0,1),(7,.6),(10,.9)) if i%2==0 else ((0,1),(3,.5),(10,.9),(15,.4)): P['b'].pon(bombo(1),t0+sw(a),v*.85)
+        for a in(4,12): P['c'].pon(caja(1),t0+sw(a),.72); P['c'].pon(palma(),t0+sw(a),.28,.2)
+        for a in(7,9,15): P['c'].pon(caja(1),t0+sw(a),.12)
+        for a in range(16): P['h'].pon(charles(a in(6,14) and i%2==1),t0+sw(a),(.36 if a%4==0 else (.26 if a%2==0 else .15)),.3)
+        for a,f,v in((2,1900,.22),(6,2450,.16),(11,1500,.2),(14,2900,.12)) if i>=4 else (): P['llave'].pon(llave(f),t0+sw(a),v,-.5+.09*a)
+        for a,du,iv in((0,3,0),(3,1,0),(6,1,7),(7,2,10),(10,2,12),(13,1,10),(14,2,7)) if i%2==0 else ((0,2,0),(3,1,12),(4,2,10),(7,1,7),(8,2,0),(11,1,3 if ch[0]%12!=1 else 4),(12,2,5),(14,2,7)): P['bajo'].pon(bajo_slap(r+iv,du*s*.8,iv>=12),t0+sw(a),.62)
+        for a,du,v in((0,5,1),(7,2,.6),(10,5,.8)): P['rho'].pon(rhodes(ch,du*s,v),t0+sw(a),.95)
+        if i>=8:
+            for a in(2,3,6,10,11,14): n=int(.05*SR); x=bf(sum(cuerda(n2f(m+12),.06,.9,.96) for m in ch[1:]),900,4500)*np.exp(-np.arange(int(.06*SR))/SR/.018); P['gtr'].pon(x,t0+sw(a),.16,.6)
+    m1="a4:3 c5:1 d5:4 -:2 f5:2 e5:2 c5:2 | d5:6 b4:2 -:4 a4:2 b4:2 | c5:3 b4:1 g4:4 -:2 e4:2 g4:2 b4:2 | bb4:3 a4:3 g4:2 e4:8 | a4:3 c5:1 d5:4 -:2 f5:2 g5:2 a5:2 | f#5:4 d5:4 bb4:4 d5:4 | c5:3 e5:3 g5:4 e5:2 c5:2 a4:2 | bb4:4 a4:4 -:8"
+    for c0 in(8,16):
+        for a,du,ms in mel(m1):
+            P['lead'].pon(rhodes([ms[0]+12],du*s*.9,1.6) if c0==8 else pan(silbido(ms[0]+12,du*s*.9),.1),c0*B+sw(int(a)%16)+int(a)//16*B,1.0 if c0==8 else .5)
+    mz=P['b'].b+P['c'].b*.85+P['h'].b*.8+rever(P['llave'].b,1.3,.5)*.75+compri(P['bajo'].b,.3,3)*.95+rever(coro(P['rho'].b),1.2,.2)*.95+rever(P['gtr'].b,.6,.2)*.8+rever(eco(P['lead'].b,s*3,.35,.25),1.4,.3)*.8
+    return remata(mz,nb*B,.85)
+
+def piedra():
+    # torre, catedral y cavernas: tambores grandes, coro, órgano y cuerdas en carrera. 150 pulsos, re menor
+    bpm=150; s=60/bpm/4; B=16*s; nb=40; P={k:Pista(nb*B+5) for k in 'tai c h bajo cue coro org met'.split()}
+    pr=[('d2',"d4 f4 a4"),('bb1',"d4 f4 bb4"),('f2',"c4 f4 a4"),('c2',"c4 e4 g4"),('d2',"d4 f4 a4"),('g1',"d4 g4 bb4"),('a1',"c#4 e4 a4"),('a1',"c#4 e4 g4")]
+    pB=[('bb1',"d4 f4 bb4"),('c2',"e4 g4 c5"),('d2',"f4 a4 d5"),('f2',"f4 a4 c5"),('g1',"g4 bb4 d5"),('d2',"f4 a4 d5"),('e2',"g4 bb4 d5"),('a1',"a4 c#5 e5")]
+    forma=['A']*8+['A2']*8+['B']*8+['C']*8+['B2']*8; cnt={}
+    for i,sec in enumerate(forma):
+        j=cnt.get(sec,0); cnt[sec]=j+1; t0=i*B; r,ch=(pB if sec[0]=='B' else pr)[j]; r=nota(r); r=r+12 if r<34 else r; ch=ac(ch)
+        for a,f,v in((0,62,1),(3,62,.5),(6,78,.7),(8,62,.8),(11,78,.45),(12,95,.8),(14,95,.6)) if sec!='C' else ((0,62,1),(8,62,.6),(14,78,.4),(15,78,.5)): P['tai'].pon(taiko(f),t0+a*s,v*.75,-.3 if f>70 else .1)
+        if j==7:
+            for a in range(8,16): P['tai'].pon(taiko(78+4*(a-8)),t0+a*s,.45+.05*(a-8),(a-12)*.12)
+        if sec in('A2','B','B2'): bateria(P if 'b' in P else {**P,'b':P['tai']},t0,B,s,{'c':"....x.......x...",'h':"x.-.x.-.x.-.x.-.",'b':"x.....x.x......."} if sec!='A2' else {'g':"x..x..x.x..x..xx"},1)
+        if j==0: P['h'].pon(plato(1),t0,.6)
+        ost=[0,1,2,1,0,2,1,2,0,1,2,1,2,1,0,1]
+        for a in range(16): P['cue'].pon(cuerdas(ch[ost[a]]+(12 if sec in('B2',) else 0),s*.8,.006,.03),t0+a*s,.55 if a%4==0 else .38)
+        for a in(0,6,8,14) if sec!='C' else (0,): P['bajo'].pon(bajo_sin(r,s*(2 if sec!='C' else 14)),t0+a*s,.7); P['bajo'].pon(cuerdas([r+12],s*(2 if sec!='C' else 14)),t0+a*s,.5)
+        P['org'].pon(organo([r+12]+ch,B*.96),t0,.34 if sec!='C' else .6)
+        if sec in('A2','B','B2','C'): P['coro'].pon(coro_voz([m+(12 if sec!='C' else 0) for m in ch],B*.96,'a' if sec!='C' else 'o'),t0,.75 if sec!='C' else .95)
+    def canta(txt,c,f,pi,v,p=0.):
+        for a,du,ms in mel(txt):
+            for z,m in enumerate(ms): P[pi].pon(f(m,du*s*.95),c*B+a*s,v,p+.35*z)
+    TR=lambda m,d:metal(m,d,1.,.03)
+    tA="d5:6 e5:2 f5:4 a5:4 | bb5:8 a5:4 f5:4 | a5:6 g5:2 f5:4 c5:4 | e5:10 c5:2 d5:2 e5:2 | f5:6 e5:2 d5:4 a5:4 | bb5:6 a5:2 g5:4 d5:4 | e5:6 f5:2 g5:4 a5:4 | a5:12 -:4"
+    tB="d6+bb5:8 c6+a5:4 bb5+f5:4 | c6+g5:8 g5+e5:4 c6+g5:4 | d6+a5:6 e6+c6:2 f6+d6:8 | f6+c6:4 e6+c6:4 d6+a5:4 c6+a5:4 | d6+bb5:8 g5+d5:4 bb5+g5:4 | a5+f5:6 bb5+g5:2 a5+f5:4 f5+d5:4 | g5+d5:4 a5+e5:4 bb5+g5:4 d6+bb5:4 | c#6+a5:12 e6+c#6:4"
+    canta(tA,8,TR,'met',.8,-.2); canta(tB,16,TR,'met',.72,-.2); canta(tB,32,TR,'met',.78,-.2)
+    canta("d5:16 | d5:12 f5:4 | c5:16 | e5:12 g5:4 | a5:16 | g5:8 bb5:8 | a5:8 g5:4 e5:4 | a5:16",24,lambda m,d:campana(m+12,2.0),'met',.7,.2)
+    for a,du,ms in mel(tB): P['cue'].pon(cuerdas([m+12 for m in ms],du*s*.95),32*B+a*s,.45)
+    mz=P['tai'].b*.66+P['c'].b*.65+P['h'].b*.6+rever(P['bajo'].b,1.2,.15)*.8+rever(P['cue'].b,1.8,.35)*.85+rever(P['coro'].b,3.2,.6)*.7+rever(P['org'].b,3.2,.5)*.6+rever(P['met'].b,2.4,.45)*.85
+    return remata(mz,nb*B)
+
+def valle():
+    # carretera verde: ska con acordeón, metales y guitarra a contratiempo. 158 pulsos, sol mayor
+    bpm=158; s=60/bpm/4; B=16*s; nb=40; P={k:Pista(nb*B+4) for k in 'b c h bajo acu acor met lead'.split()}
+    pr=[('g2',"g3 b3 d4 g4"),('e2',"g3 b3 e4 g4"),('c2',"g3 c4 e4 g4"),('d2',"f#3 a3 d4 f#4"),('g2',"g3 b3 d4 g4"),('b2',"f#3 b3 d4 f#4"),('c2',"g3 c4 e4 g4"),('d2',"f#3 a3 c4 f#4")]
+    pB=[('c2',"g3 c4 e4 g4"),('d2',"f#3 a3 d4 f#4"),('b2',"f#3 b3 d4 f#4"),('e2',"g3 b3 e4 g4"),('a2',"g3 c4 e4 a4"),('d2',"f#3 a3 d4 a4"),('g2',"g3 b3 d4 g4"),('g2',"g3 b3 f4 g4")]
+    forma=['A']*8+['A2']*8+['B']*8+['A3']*8+['B2']*8; cnt={}
+    for i,sec in enumerate(forma):
+        j=cnt.get(sec,0); cnt[sec]=j+1; t0=i*B; r,ch=(pB if sec[0]=='B' else pr)[j]; r=nota(r); ch=ac(ch); r=r+12 if r<33 else r
+        d={'b':"x.......x.......",'c':"....x.......x...",'h':"x.x.x.x.x.x.x.x.",'m':"..x...x...x...x."}
+        if j==7: d={'b':"x...x...x...x...",'c':"....x...x.x.xxxx",'t':"......x.........",'h':"x.x.x.x........."}
+        if j==0: d=dict(d); d['p']="x..............."
+        bateria(P,t0,B,s,d,1)
+        for a,iv in((0,0),(2,4),(4,7),(6,9),(8,12),(10,9),(12,7),(14,4)): 
+            iv=iv if ch[0]%12 not in(4,11,9) or iv!=4 else 3; P['bajo'].pon(bajo_sin(r+iv-(12 if r+iv>52 else 0),s*1.7),t0+a*s,.62)
+        for a in(2,6,10,14): P['acu'].pon(acustica([m+12 for m in ch],s*.7,a%4==2),t0+a*s,.95,.4); P['acor'].pon(acordeon(ch[1:],s*.8),t0+a*s,.38,)
+        if sec in('A2','B2','A3'):
+            for a,du in((0,2),(3,1),(6,2),(12,3)): P['met'].pon(acorde_metal([m+12 for m in ch[1:]],du*s*.75),t0+a*s,.38)
+    def canta(txt,c,f,pi,v,p=0.):
+        for a,du,ms in mel(txt):
+            for z,m in enumerate(ms): P[pi].pon(f(m,du*s*.92),c*B+a*s,v,p)
+    tA="d5:2 g5:2 b5:4 a5:2 g5:2 e5:4 | g5:2 e5:2 b4:4 e5:2 g5:2 b5:4 | c6:4 b5:2 a5:2 g5:4 e5:4 | f#5:4 a5:4 d5:8 | d5:2 g5:2 b5:4 d6:2 b5:2 g5:4 | f#5:2 b5:2 d6:4 c6:2 b5:2 f#5:4 | e5:2 g5:2 c6:4 b5:2 a5:2 g5:4 | a5:4 f#5:4 g5:2 a5:2 b5:2 c6:2"
+    tB="e6:6 d6:2 c6:4 g5:4 | f#5:4 a5:4 d6:8 | d6:6 c6:2 b5:4 f#5:4 | g5:4 b5:4 e6:8 | c6:4 e6:4 a6:4 g6:4 | f#6:6 e6:2 d6:4 a5:4 | b5:4 d6:4 g6:8 | f6:6 d6:2 b5:4 g5:4"
+    canta(tA,0,lambda m,d:acordeon([m],d),'acor',.95); canta(tA,8,lambda m,d:metal(m,d,1.2),'met',.7,-.2); canta(tA,8,lambda m,d:acordeon([m-12],d),'acor',.5)
+    canta(tB,16,silbido,'lead',.9); canta(tB,16,lambda m,d:acordeon([m-12],d),'acor',.6); canta(tA,24,lambda m,d:twang(m,d),'lead',.8); canta(tB,32,lambda m,d:metal(m,d,1.2),'met',.72,-.2); canta(tB,32,silbido,'lead',.55,.3)
+    mz=P['b'].b*.9+P['c'].b*.65+P['h'].b*.6+P['bajo'].b*.85+rever(P['acu'].b,.8,.18)*.8+rever(P['acor'].b,1.,.2)*.85+rever(P['met'].b,1.2,.25)*.85+rever(P['lead'].b,1.6,.35)*.85
+    return remata(mz,nb*B)
+
+T={'neon':neon,'desierto':desierto,'taller':taller,'piedra':piedra,'valle':valle}
+if __name__=='__main__':
+    for k in (sys.argv[1:] or T):
+        y=T[k](); guarda('m_'+k,y,4); np.save('/tmp/aud/%s.npy'%k,y.astype(np.float32))
