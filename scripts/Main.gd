@@ -615,20 +615,22 @@ func _nueva_carrera(semilla: int, tipo: int, jugadores: Array, demo: bool, rival
 func _elegir_clima(n: int) -> int:
 	if OS.get_environment("PYC_CLIMA") != "":   # TODO-TESTEO
 		return int(OS.get_environment("PYC_CLIMA"))
-	# una de cada tres carreras es en el circuito de neón (y desde el taller se puede cambiar)
-	if n % 3 == 2:
+	# de cada cuatro carreras, una es en la isla y otra en el circuito de neón (y desde el taller se puede cambiar)
+	if n % 4 == 1:
+		return Clima.Tipo.COSTA
+	if n % 4 == 3:
 		return Clima.Tipo.NEON
 	return _clima_desierto(n)
 
 
-## Botón del taller: desierto o circuito para la carrera que viene
-func _cambiar_pista(neon: bool) -> void:
+## Botón del taller: desierto (0), la isla (1) o el circuito de neón (2) para la carrera que viene
+func _cambiar_pista(cual: int) -> void:
 	if estado != Estado.GARAJE or _preparando or carrera == null:
 		return
 	if modo == "cliente":
 		_avisar_garajes("La pista la elige quien ha creado la partida")
 		return
-	var tipo := Clima.Tipo.NEON if neon else _clima_desierto(1)
+	var tipo: int = [_clima_desierto(1), Clima.Tipo.COSTA, Clima.Tipo.NEON][cual]
 	Datos.guardar()
 	if modo == "host":
 		_host_empezar(tipo)
@@ -758,7 +760,7 @@ func _preparar_local(tipo_forzado: int) -> void:
 	estado = Estado.CARGANDO
 	menu.visible = false
 	resultados.visible = false
-	cargando.text = "Generando desierto…" if tipo_forzado != Clima.Tipo.NEON else "Encendiendo el neón…"
+	cargando.text = {Clima.Tipo.NEON: "Encendiendo el neón…", Clima.Tipo.COSTA: "Rumbo a la isla…"}.get(tipo_forzado, "Generando desierto…")
 	cargando.visible = true
 	tactil.modo = "oculto"
 	await get_tree().process_frame
@@ -810,7 +812,7 @@ func _on_terminada() -> void:
 
 func _cobrar(r: Dictionary, i: int, puesto: int) -> Dictionary:
 	var c: CocheSim = carrera.jugadores_coches[i]
-	var cb := Datos.cobro(r, puesto, carrera.n_coches, c.progreso * (0.35 if carrera.terreno.neon else 1.0), float(c.st.get("premio_k", 1.0)), int(c.billetes))
+	var cb := Datos.cobro(r, puesto, carrera.n_coches, c.progreso * (0.35 if carrera.terreno.neon else (0.6 if carrera.terreno.costa else 1.0)), float(c.st.get("premio_k", 1.0)), int(c.billetes))
 	r["dinero"] = int(r["dinero"]) + int(cb["total"])
 	return cb
 
@@ -1354,6 +1356,9 @@ func _crear_vistas(indices: Array, n: int) -> void:
 			cam.near = 0.15        # más precisión de profundidad en móviles con búfer de 16 bits
 			cam.far = 1200.0
 		cam.near = 0.15
+		if carrera != null and carrera.terreno.costa:          # la isla se ve entera
+			cam.near = 0.25
+			cam.far = 5200.0 if not Datos.graficos_bajos else 3600.0
 		cam.cull_mask = 0x3FF | (1 << (10 + i)) | Carrera.CAPAS_HUMANOS
 		sv.add_child(cam)
 		cam.current = true

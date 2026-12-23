@@ -172,6 +172,8 @@ func _que_musica() -> String:
 		return "taller"
 	if carrera.terreno.neon:
 		return "neon"
+	if carrera.terreno.costa:
+		return "costa"
 	for c: CocheSim in carrera.jugadores_coches:
 		if not c.remoto:
 			var tr: Dictionary = carrera.terreno.tramos.tramo_en(c.avance + 25.0)

@@ -11,6 +11,8 @@ const Valle := preload("res://scripts/Valle.gd")
 const Ciudad := preload("res://scripts/Ciudad.gd")
 const Gruta := preload("res://scripts/Gruta.gd")
 const Neon := preload("res://scripts/Neon.gd")
+const Costa := preload("res://scripts/Costa.gd")
+var costa := false            # la carrera es la isla: el suelo sale de sus tablas (ver Costa.gd)
 var neon := false             # la carrera es el circuito de neón: aquí no hay desierto (ver Neon.gd)
 const TAM_TROZO := 64.0
 const RADIO := 470.0
@@ -67,6 +69,13 @@ func configurar(sem: int, angulo: float) -> void:
 		lado = Vector3(1, 0, 0)
 		ruta.recta(34000.0)
 		Neon.plano()
+		return
+	if costa:
+		mapa = mapa.duplicate()
+		mapa.merge({"nombre": "Carretera de la costa", "bruma": Color(0.86, 0.93, 0.98), "erg": Color(0.96, 0.88, 0.70), "fesh": Color(0.96, 0.88, 0.72)}, true)
+		Costa.trazar(ruta, sem)
+		dir = Vector3(ruta.dirs[0].x, 0, ruta.dirs[0].y)
+		lado = Vector3(dir.z, 0, -dir.x)
 		return
 	ruta.construir(sem, angulo)
 	tramos.construir(ruta, sem, mapa.get("zonas", []))
@@ -144,6 +153,8 @@ const Torre := preload("res://scripts/Torre.gd")
 var plano := false          # mientras un coche va por la pared (Vias.gd), para él el suelo es llano
 
 func altura(x: float, z: float, y := NAN) -> float:
+	if costa:
+		return Costa.alto(x, z)
 	if neon:
 		return Neon.alto(z) if plano else -330.0
 	if plano:
@@ -183,6 +194,8 @@ func altura(x: float, z: float, y := NAN) -> float:
 
 ## Altura del suelo sin contar los monolitos (donde se apoyan)
 func base_llana(x: float, z: float) -> float:
+	if costa:
+		return Costa.alto(x, z)
 	tramos.llano = true
 	var h := _altura_con(x, z, zonas(x, z))
 	tramos.llano = false
@@ -191,6 +204,8 @@ func base_llana(x: float, z: float) -> float:
 
 ## Vector4(altura, blandura 0..1, agarre del suelo, rugosidad)
 func muestra(x: float, z: float, y := NAN) -> Vector4:
+	if costa:
+		return Costa.muestra(x, z)
 	if neon:
 		return Vector4(altura(x, z), 0.0, 1.25, 0.0)
 	if plano:
@@ -271,6 +286,19 @@ func construir() -> void:
 	if neon:
 		material = StandardMaterial3D.new()
 		Neon.montar(self, calidad_baja)
+		return
+	if costa:
+		material = Costa.material("suelo")
+		Costa.montar(self, calidad_baja or OS.has_feature("mobile"))
+		for e: PackedFloat32Array in Costa.duros():
+			# postes, palmeras y casetas: contra esto se choca. Cada uno, en todos los trozos que toca
+			for a in [-e[2] - 2.0, e[2] + 2.0]:
+				for b in [-e[2] - 2.0, e[2] + 2.0]:
+					var k := Vector2i(int(floor((e[0] + a) / TAM_TROZO)), int(floor((e[1] + b) / TAM_TROZO)))
+					if not postes.has(k):
+						postes[k] = []
+					if (postes[k] as Array).is_empty() or postes[k][-1] != e:
+						postes[k].append(e)
 		return
 	var sh := Shader.new()
 	sh.code = """
@@ -558,7 +586,7 @@ func _obras_ciudad(focos: Array, todo := false) -> void:
 
 ## Mantiene generados los trozos alrededor de los focos (cámaras). presupuesto = trozos nuevos por llamada
 func actualizar(focos: Array, presupuesto := 3) -> void:
-	if neon:
+	if neon or costa:
 		return
 	if fondo and not focos.is_empty():
 		var f0: Vector3 = focos[0]
@@ -930,6 +958,7 @@ func poner_nubes(k: float) -> void:
 		(material as ShaderMaterial).set_shader_parameter("nubes", k)
 
 
+var postes := {}                     # en la isla: trozo -> [x, z, radio] de palmeras, farolas, casetas… (los aparta Carrera._rail_costa)
 var hitos := {}                      # trozo -> [x, z, radio]: contra esto se choca
 
 

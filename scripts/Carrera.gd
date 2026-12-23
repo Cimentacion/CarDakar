@@ -69,6 +69,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	terreno.radio = 320.0 if Datos.graficos_bajos else Terreno.RADIO
 	terreno.calidad_baja = Datos.graficos_bajos
 	terreno.neon = tipo_clima == Clima.Tipo.NEON
+	terreno.costa = tipo_clima == Clima.Tipo.COSTA
 	add_child(terreno)
 	terreno.configurar(semilla, angulo)
 	terreno.construir()
@@ -102,7 +103,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	var huecos: Array = []
 	for i in n_coches:
 		huecos.append(i)
-	var huecos_jug := [6, 7, 5, 8]
+	var huecos_jug := [6, 7, 5, 8] if not terreno.costa else [2, 3, 1, 4]          # en la isla, en primera fila
 	for h in huecos_jug.slice(0, jugadores.size()):
 		huecos.erase(h)
 	var rng_p := RandomNumberGenerator.new()
@@ -176,7 +177,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 		var col := hueco % COLUMNAS
 		var av := -5.0 - fila * HUECO_FILA
 		var la := (col - (COLUMNAS - 1) * 0.5) * HUECO_LADO + (HUECO_LADO * 0.5 if fila % 2 == 1 else 0.0)
-		if terreno.neon:          # seis por fila, dentro de la pista
+		if terreno.neon or terreno.costa:          # seis por fila, dentro de la pista
 			fila = hueco / 6
 			av = -6.0 - fila * 11.0
 			la = (hueco % 6 - 2.5) * 4.9 + (1.2 if fila % 2 == 1 else -1.2)
@@ -189,6 +190,9 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 			if terreno.neon:
 				c.sale_t = 0.05 * fila + rng_p.randf_range(0.0, 0.3)
 				c.ia_carril = rng_p.randf_range(-0.8, 0.8)
+			if terreno.costa:
+				c.sale_t = 0.05 * fila + rng_p.randf_range(0.0, 0.3)
+				c.ia_carril = clampf(la * 5.0 + rng_p.randf_range(-12.0, 12.0), -42.0, 42.0)
 		c.pos = terreno.punto(av, la)
 		c.yaw = terreno.ruta.rumbo(0.0)
 		c.ia_yaw = c.yaw
@@ -227,7 +231,10 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 					c.normal_suelo = terreno.normal(c.pos.x, c.pos.z, c.pos.y)
 					c._orientar()
 				break
-	_duracion = 90.0 if terreno.neon else DURACION + Torre.tiempo_extra(terreno.torre)
+	_duracion = 90.0 if terreno.neon else (Terreno.Costa.DUR if terreno.costa else DURACION + Torre.tiempo_extra(terreno.torre))
+	if terreno.costa:          # dos minutos de carrera: gasta bastante menos, que aquí se viene a correr
+		for c: CocheSim in coches:
+			c.gasto_k = 0.32
 	if OS.get_environment("PYC_DURACION") != "":   # TODO-TESTEO: carreras más cortas
 		_duracion = float(OS.get_environment("PYC_DURACION"))
 	_crear_multimesh()
@@ -252,7 +259,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 			for _k in 6:
 				nombres.append(nom)
 	# (sin carteles ni público: Publico.gd queda en el proyecto por si se quiere volver a poner)
-	if not terreno.neon:
+	if not terreno.neon and not terreno.costa:
 		banderas = Banderas.new()
 		add_child(banderas)
 		banderas.construir(terreno, coches, clima)
@@ -263,7 +270,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 		for c: CocheSim in jugadores_coches:
 			if not c.remoto:
 				n_cam += 1
-		ambiente.solo_rayas = terreno.neon
+		ambiente.solo_rayas = terreno.neon or terreno.costa
 		ambiente.preparar(terreno, clima, maxi(1, n_cam), Datos.graficos_bajos or OS.has_feature("mobile") or OS.get_environment("PYC_MOVIL") != "")
 	for i in 14:
 		var h := Efectos.humo(28)
@@ -1460,6 +1467,9 @@ func empezar() -> void:
 	estado = "cuenta"
 	cuenta = 3.0
 	tiempo = 0.0
+	if terreno.costa:          # la carretera es estrecha para cien: los primeros segundos los rivales no te tiran nada
+		for c: CocheSim in jugadores_coches:
+			c.inmune_ms = Time.get_ticks_msec() + 11000
 	# ¿se romperá el motor trucado en esta carrera?
 	for c: CocheSim in coches:
 		if not c.remoto and not c.roto and rng.randf() < float(c.st["riesgo"]):
@@ -1657,7 +1667,7 @@ func _fisica(dt: float) -> void:
 	var _t0 := Time.get_ticks_usec()
 	var v := clima.viento
 	var locales: Array = []
-	var calor: float = [1.05, 0.95, 1.2, 0.85, 0.8][clamp(int(clima.tipo), 0, 4)]
+	var calor: float = [1.05, 0.95, 1.2, 0.85, 0.8, 0.8, 1.0][clampi(int(clima.tipo), 0, 6)]
 	# los rivales lejos de todas las cámaras se simulan menos veces (nadie los ve): 1 de cada 3 o de cada 6 pasos
 	_tick += 1
 	var focos_h: Array = []
@@ -1736,6 +1746,8 @@ func _fisica(dt: float) -> void:
 	if not terreno.neon:
 		_choques_remolques()
 	_mover_trigo(dt)
+	if terreno.costa:
+		_rail_costa(dt)
 	_rail_valle()
 	_muros_ciudad(dt)
 	if _test_altos and int(tiempo * 2.0) != int((tiempo - dt) * 2.0):   # TODO-TESTEO
@@ -2015,6 +2027,11 @@ func _ruta(c: CocheSim) -> void:
 				c.avisar("¡PRECIPICIO!  salta por la duna o cruza el puente", 2.2)
 	if not c.remoto:
 		_caida_cornisa(c)
+	if terreno.costa and c.es_jugador and not c.remoto:
+		var zc := int(Terreno.Costa.zi[Terreno.Costa.fila(terreno.ruta, c.avance - 40.0)])
+		if zc != c.tramo_visto and c.avance > 45.0:
+			c.tramo_visto = zc
+			c.avisar(Terreno.Costa.AVISOS[zc], 1.8)
 	if not c.remoto and absf(c.lateral) > Terreno.BORDE:
 		var t := terreno.ruta.direccion(c.avance)
 		var izq := Vector3(t.y, 0, -t.x)
@@ -2251,6 +2268,145 @@ func _choque_neon(c: CocheSim, o: CocheSim, n: Vector3, mete: float) -> void:
 		if _t_chispa <= 0.0 and _cerca_camara(c.pos, 60.0):
 			_t_chispa = 0.08
 			_echar_chispas(c.pos + n * c.radio_c + Vector3(0, 0.7, 0))
+
+
+## La isla: barandillas, muros y casas a los lados (por dentro, macizos) y el mar, que frena y te devuelve a la arena
+func _rail_costa(dt: float) -> void:
+	_t_chispa -= dt
+	var K := Terreno.Costa
+	for c: CocheSim in coches:
+		if c.remoto or c.rebobina_t > 0.0 or c.atraviesa():
+			continue
+		# palmeras, farolas, macetas, casetas: redondas, se resbala por el lado
+		var cerca = terreno.postes.get(Vector2i(int(floor(c.pos.x / Terreno.TAM_TROZO)), int(floor(c.pos.z / Terreno.TAM_TROZO))))
+		if cerca != null and c.pos.y < terreno.altura(c.pos.x, c.pos.z) + 5.0:
+			for e: PackedFloat32Array in cerca:
+				var dx := c.pos.x - e[0]
+				var dz := c.pos.z - e[1]
+				var u := clampf(-(dx * c.base.z.x + dz * c.base.z.z), -c.semi, c.semi)          # el punto del coche más cercano al poste
+				dx += c.base.z.x * u
+				dz += c.base.z.z * u
+				var r := e[2] + c.radio_c * 0.75
+				var d2 := dx * dx + dz * dz
+				if d2 >= r * r or d2 < 0.0001:
+					continue
+				var dd := sqrt(d2)
+				dx /= dd
+				dz /= dd
+				c.pos.x += dx * (r - dd)
+				c.pos.z += dz * (r - dd)
+				var vp := c.vel.x * dx + c.vel.z * dz
+				if vp < 0.0:
+					c.vel.x -= dx * vp * 1.2
+					c.vel.z -= dz * vp * 1.2
+					# de morro: el coche se va hacia el lado que tenga más fácil
+					var sg := 1.0 if dx * c.base.z.z - dz * c.base.z.x > 0.0 else -1.0
+					c.yaw += sg * minf(0.06, 0.02 - vp * 0.002)
+					if vp < -8.0:
+						c.danar((-vp - 8.0) * 0.05, Vector3(-dx, 0, -dz), 0.2)
+						c.golpe = maxf(c.golpe, clampf(-vp / 22.0, 0.25, 1.0))
+						c.golpe_dir = Vector3(-dx, 0, -dz)
+						if _t_chispa <= 0.0 and _cerca_camara(c.pos, 45.0):
+							_t_chispa = 0.09
+							_echar_chispas(Vector3(e[0], c.pos.y + 0.8, e[1]))
+		var en_carretera := K.donde(c.pos.x, c.pos.z)
+		if c.pos.y < 0.25 and terreno.altura(c.pos.x, c.pos.z) < -0.05:
+			# al mar: salpicón, y si no es la orilla de una playa, la grúa lo devuelve a la carretera
+			if c.mojado_t <= 0.0 and _cerca_camara(c.pos, 90.0):
+				_saltar_trozos(c.pos + Vector3(0, 0.6, 0), Vector3(c.vel.x * 0.4, 7.0, c.vel.z * 0.4), 14, Color(0.86, 0.96, 1.0))
+				c.suena("salpica", 1.0)
+			c.mojado_t += dt
+			var playa: bool = en_carretera and K.agua[K.u_i] < 900.0 and K.u_l > 0.0
+			if c.mojado_t > (12.0 if bool(c.st.get("barco", false)) or bool(c.st.get("flota", false)) else (7.0 if playa else 1.1)):
+				_a_la_carretera(c)
+				continue
+		else:
+			c.mojado_t = maxf(0.0, c.mojado_t - dt * 2.0)
+		# acelerando a fondo y sin moverse (en un terraplén, contra algo): a los pocos segundos viene la grúa
+		if c.gas > 0.5 and c.motor_on and absf(c.vf) < 1.6 and c.volcado_t <= 0.0 and c.parado_t <= 0.0 and c.hielo_t <= 0.0 and c.rezo_t <= 0.0 and tiempo > 6.0:
+			c.varado_t += dt
+			if c.varado_t > 4.5:
+				_a_la_carretera(c)
+				continue
+		else:
+			c.varado_t = maxf(0.0, c.varado_t - dt * 2.0)
+		if not en_carretera:
+			continue
+		var i := K.u_i
+		var l := K.u_l
+		# mar adentro no se va nadie
+		var fondo := l - K.agua[i]
+		if fondo > 0.0:
+			var tm := K.TG[i]
+			c.vel.x -= tm.y * (6.0 + fondo * 2.0) * dt
+			c.vel.z += tm.x * (6.0 + fondo * 2.0) * dt
+			c.vel.x *= exp(-1.2 * dt)
+			c.vel.z *= exp(-1.2 * dt)
+			if fondo > 14.0:
+				c.pos.x -= tm.y * (fondo - 14.0)
+				c.pos.z += tm.x * (fondo - 14.0)
+			if c.es_jugador and c.aviso_t <= 0.0:
+				c.avisar("¡AL AGUA!", 0.8)
+		var lado := 1.0 if l > 0.0 else -1.0
+		var lim := K.izq[i] if l > 0.0 else -K.der[i]
+		if lim > 74.0:
+			continue
+		var t := K.TG[i]
+		var grueso := c.radio_c * 0.9 + 0.12 + c.semi * absf(c.base.z.x * t.y - c.base.z.z * t.x)
+		var sale := absf(l) - (lim - grueso)
+		if sale <= 0.0:
+			continue
+		var j := (i + 1) % K.N
+		var pend := ((K.izq[j] if l > 0.0 else -K.der[j]) - lim) * 0.2          # la barrera se abre o se cierra
+		var iz := Vector2(t.y, -t.x)
+		var n := (-iz * lado + t * clampf(pend, -0.6, 0.6)).normalized()
+		c.pos.x -= iz.x * lado * sale
+		c.pos.z -= iz.y * lado * sale
+		var vn := c.vel.x * n.x + c.vel.z * n.y
+		if vn < 0.0:
+			var fuerte := -vn
+			var rebote := 1.12 if c.es_jugador else 1.04
+			c.vel.x -= n.x * vn * rebote
+			c.vel.z -= n.y * vn * rebote
+			var roza := 1.0 - minf(0.1, fuerte * 0.006)
+			c.vel.x *= roza
+			c.vel.z *= roza
+			var a_favor := t if c.vel.x * t.x + c.vel.z * t.y >= 0.0 else -t
+			if c.gas > 0.1 and absf(c.vf) < 6.0:
+				c.yaw = lerp_angle(c.yaw, atan2(t.x, t.y), 0.05)          # de morro y parado: se va enderezando solo
+			elif fuerte > 1.0 and c.vf > 3.0:
+				c.yaw = lerp_angle(c.yaw, atan2(a_favor.x, a_favor.y), clampf(fuerte * 0.02, 0.02, 0.25))
+			if fuerte > 8.0:
+				c.danar((fuerte - 8.0) * 0.06, Vector3(-n.x, 0, -n.y), 0.3)
+				c.golpe = maxf(c.golpe, clampf(fuerte / 20.0, 0.25, 1.0))
+				c.golpe_dir = Vector3(-n.x, 0, -n.y)
+			if fuerte > 2.5 and _t_chispa <= 0.0 and _cerca_camara(c.pos, 45.0):
+				_t_chispa = 0.09
+				_echar_chispas(c.pos + Vector3(-n.x * c.radio_c, 0.7, -n.y * c.radio_c))
+
+
+## La grúa: de vuelta al centro de la calzada, parado y mirando hacia delante
+func _a_la_carretera(c: CocheSim) -> void:
+	c.mojado_t = 0.0
+	c.varado_t = 0.0
+	var i := Terreno.Costa.fila(terreno.ruta, c.avance)
+	var p := terreno.punto(c.avance, Terreno.Costa.carril(i, c.ia_carril))
+	c.pos = p + Vector3(0, 1.6, 0)
+	c.vel = Vector3.ZERO
+	c.vf = 0.0
+	c.yaw = terreno.ruta.rumbo(c.avance)
+	c.ia_yaw = c.yaw
+	c.yaw_rate = 0.0
+	c.giro_aire = Vector3.ZERO
+	c.base = Basis(Vector3.UP, c.yaw)
+	c.normal_suelo = Vector3.UP
+	c.volcado_t = 0.0
+	c.en_suelo = false
+	if c.es_jugador:
+		c.avisar("¡LA GRÚA TE SACA!", 1.4)
+	if c.rem != null:
+		for r in c.rem.todos():
+			r._listo = false
 
 
 func _rail_valle() -> void:
@@ -2731,6 +2887,26 @@ func _apartarse(c: CocheSim) -> float:
 	return c.ia_esquiva
 
 
+## Por la carretera de la isla: su carril (o su calzada, cuando se parte en dos) y levantar el pie antes de las curvas
+func _ia_costa(c: CocheSim) -> void:
+	var K := Terreno.Costa
+	c.ia_t = rng.randf_range(0.12, 0.2)
+	var v := maxf(0.0, c.vf)
+	var mirar := 12.0 + v * 0.95
+	var i := K.fila(terreno.ruta, c.avance + mirar)
+	var obj := terreno.ruta.punto(c.avance + mirar, K.carril(i, c.ia_carril))
+	c.ia_yaw = atan2(obj.x - c.pos.x, obj.y - c.pos.z) + rng.randf_range(-0.2, 0.2) * c.ia_nervio + _apartarse(c) * 0.4
+	var pide := 999.0
+	for m in 4:
+		var d := v * (0.35 + 0.55 * m)
+		var k := absf(K.CU[K.fila(terreno.ruta, c.avance + d)])
+		if k > 0.0006:
+			pide = minf(pide, sqrt(12.0 * float(c.st["grip_duro"]) / k + 2.0 * 7.0 * d * 0.8))
+	c.set_meta("tope_curva", pide)
+	if c.atascado():
+		c.ia_sentido = -c.ia_sentido
+
+
 func _ia_decidir(c: CocheSim, dt: float) -> void:
 	if terreno.neon:
 		_ia_neon(c, dt)
@@ -2742,7 +2918,9 @@ func _ia_decidir(c: CocheSim, dt: float) -> void:
 		c.freno = 0.0
 		return
 	c.ia_t -= dt
-	if c.ia_t <= 0.0:
+	if c.ia_t <= 0.0 and terreno.costa:
+		_ia_costa(c)
+	elif c.ia_t <= 0.0:
 		c.ia_t = rng.randf_range(0.2, 0.35)
 		var mirar := 10.0 + absf(c.vf) * 1.6
 		if c.torre_fase == 1:
@@ -2809,6 +2987,11 @@ func _ia_decidir(c: CocheSim, dt: float) -> void:
 		if absf(d) > 0.5 and c.vf > 25.0:
 			c.gas = 0.0
 			c.freno = 0.5
+		if terreno.costa:
+			var tc := float(c.get_meta("tope_curva", 999.0))
+			if c.vf > tc:
+				c.gas = 0.0
+				c.freno = clampf((c.vf - tc) * 0.12, 0.0, 0.9)
 
 
 func _persistir(c: CocheSim) -> void:

@@ -8,7 +8,7 @@ extends Control
 
 signal comprado(jugador: int)
 signal pide_chatarra(oferta_id: String)
-signal pide_pista(neon: bool)            # cambiar la próxima carrera: desierto o circuito
+signal pide_pista(cual: int)            # cambiar la próxima carrera: 0 desierto, 1 la isla, 2 circuito de neón
 signal dona(a: int, cantidad: int)      # donar dinero al jugador de índice a
 
 
@@ -864,7 +864,7 @@ func pulsar(p: Vector2) -> void:
 		_clave_dibujo = ""
 		return
 	if _r_pista.has_point(p):
-		pide_pista.emit(not carrera.terreno.neon)
+		pide_pista.emit(2 if carrera.terreno.costa else (0 if carrera.terreno.neon else 1))
 		return
 	if _r_limpio.has_point(p):
 		_cfg()["limpio"] = not bool(_cfg().get("limpio", false))
@@ -1207,10 +1207,11 @@ func _pintar() -> void:
 		var info := "Carrera %d · %s" % [numero, carrera.clima.nombre()]
 		# la próxima pista: desierto o circuito de neón
 		var nn: bool = carrera.terreno.neon
-		var tp := "CIRCUITO DE NEÓN" if nn else "DESIERTO"
+		var is_: bool = carrera.terreno.costa
+		var tp := "CIRCUITO DE NEÓN" if nn else ("LA ISLA" if is_ else "DESIERTO")
 		var wp := _ancho(tp, 14) + 62.0 * e
 		_r_pista = Rect2(x_der - wp - 8.0 * e, rd.position.y + 2.0 * e, wp, rd.size.y - 4.0 * e)
-		_caja(_r_pista, Color(0.2, 0.05, 0.34) if nn else Color(0.36, 0.2, 0.07), Color(0.35, 0.93, 1.0) if nn else Color(1.0, 0.7, 0.3), 6.0, 1.5)
+		_caja(_r_pista, Color(0.2, 0.05, 0.34) if nn else (Color(0.03, 0.24, 0.42) if is_ else Color(0.36, 0.2, 0.07)), Color(0.35, 0.93, 1.0) if nn else (Color(0.35, 0.85, 1.0) if is_ else Color(1.0, 0.7, 0.3)), 6.0, 1.5)
 		_txt_en(Rect2(_r_pista.position.x + 10.0 * e, _r_pista.position.y, wp, _r_pista.size.y), tp, 14, Color.WHITE)
 		_txt_en(Rect2(_r_pista.end.x - 46.0 * e, _r_pista.position.y, 36.0 * e, _r_pista.size.y), "⇄", 20, Color(1.0, 0.4, 0.85) if nn else Color(1.0, 0.8, 0.4), HORIZONTAL_ALIGNMENT_RIGHT)
 		x_der = _r_pista.position.x

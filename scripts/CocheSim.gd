@@ -26,6 +26,8 @@ var normal_suelo := Vector3.UP
 var giro_aire := Vector3.ZERO
 var vuelco := 0.0
 var volcado_t := 0.0
+var mojado_t := 0.0         # cuánto lleva en el mar (la isla)
+var varado_t := 0.0         # cuánto lleva acelerando sin moverse (la isla)
 var clavado := 0.0          # cuánto lleva de morro contra una pared de la ciudad
 var atasco := 0.0
 var meneo := 0.0
@@ -1452,7 +1454,7 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 		mu_suelo = maxf(mu_suelo, 0.95 * mult_agarre)
 		barro *= 0.15
 	en_arena = s
-	asfalto = _suelo_tipo == Tramos.VALLE and _suelo_peso > 0.5 and m4.w < 0.2
+	asfalto = m4.w < 0.03 if t.costa else _suelo_tipo == Tramos.VALLE and _suelo_peso > 0.5 and m4.w < 0.2
 	_ruedas(dt, m4.w)
 	# bordes (puente, grieta, pared): no cuentan como pendiente bajo las ruedas
 	var h_del := h + (clampf(t.altura(pos.x + fwd.x, pos.z + fwd.z, pos.y) - h, -1.5, 1.5) if not arana else clampf(t.altura(pos.x + fwd.x, pos.z + fwd.z, pos.y) - h, -6.0, 6.0))

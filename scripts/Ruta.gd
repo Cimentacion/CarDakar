@@ -10,6 +10,8 @@ const CELDA := 60.0
 var puntos := PackedVector2Array()    # x, z
 var dirs := PackedVector2Array()      # tangente unitaria
 var origen := Vector2.ZERO
+var lazo := 0                          # carretera cerrada (la isla): muestras por vuelta. "puntos" trae dos vueltas
+var lazo0 := 0                         # por qué muestra de la isla se sale
 var _rejilla := {}                    # Vector2i -> PackedInt32Array de índices
 var curvas: Array = []                # [{"avance": a, "signo": +1 derecha / -1 izquierda}]
 var crater: Dictionary = {}           # curva enorme por dentro de un cráter: {a0, a1, c (centro), rr (radio de la ruta)}
@@ -151,7 +153,11 @@ func construir(semilla: int, angulo0: float) -> void:
 			crater = {}
 	else:
 		crater = {}
-	for i in puntos.size():
+	_llenar_rejilla(puntos.size())
+
+
+func _llenar_rejilla(n: int) -> void:
+	for i in n:
 		var c := _celda(puntos[i])
 		for ox in range(-1, 2):
 			for oz in range(-1, 2):
@@ -196,13 +202,22 @@ func proyectar(x: float, z: float, pista := -1) -> Vector3:
 				if d2 < dmin:
 					dmin = d2
 					mejor = i
+	if lazo > 0 and mejor >= 0 and pista >= 0:
+		# la rejilla solo conoce la primera vuelta: a la que lleva el coche (puede salir negativo detrás de la salida)
+		mejor -= roundi(float(mejor - pista) / lazo) * lazo
+		if mejor < 0:
+			var tn := dirs[mejor + lazo]
+			var rn := q - puntos[mejor + lazo]
+			return Vector3(mejor * PASO + rn.dot(tn), rn.dot(Vector2(tn.y, -tn.x)), 0)
 	if mejor < 0:
 		# lejos de todo: busca a lo bruto (pasa muy poco)
-		for i in range(0, puntos.size(), 4):
+		for i in range(0, lazo if lazo > 0 else puntos.size(), 4):
 			var d3 := q.distance_squared_to(puntos[i])
 			if d3 < dmin:
 				dmin = d3
 				mejor = i
+		if lazo > 0 and pista >= 0:
+			mejor = maxi(0, mejor - roundi(float(mejor - pista) / lazo) * lazo)
 	var t := dirs[mejor]
 	var rel := q - puntos[mejor]
 	var izq := Vector2(t.y, -t.x)          # eje +X local cuando se mira hacia t
@@ -215,6 +230,10 @@ func indice(avance: float) -> int:
 
 ## Punto del mundo (x, z) a "avance" metros y "lateral" metros a la izquierda
 func punto(avance: float, lateral := 0.0) -> Vector2:
+	if lazo > 0 and avance < 0.0:
+		var k := int(floorf(avance / PASO))
+		var tk := dirs[k + lazo]
+		return puntos[k + lazo] + tk * (avance - k * PASO) + Vector2(tk.y, -tk.x) * lateral
 	var i := indice(avance)
 	var t := dirs[i]
 	var resto := avance - i * PASO
