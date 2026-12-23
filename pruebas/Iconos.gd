@@ -105,6 +105,15 @@ func _rueda(id: String) -> Node3D:
 				M.t(s, Vector3(0.0, r, z), Vector3(0.22, r, z), r * 0.62, r * 0.62, Color(0.55, 0.6, 0.4) if id != "oruga_ligera" else Color(1.0, 0.6, 0.1), 18)
 				M.t(s, Vector3(0.22, r, z), Vector3(0.24, r, z), r * 0.25, r * 0.25, Color(0.85, 0.86, 0.9), 12)
 			return _malla(s)
+		"arana":
+			var l: Array = []
+			for k in 4:
+				var a := lerpf(-1.0, 1.0, k / 3.0)
+				for l2 in [-1.0, 1.0]:
+					l.append({"cad": Vector3(l2 * 0.25, 1.35, a * 0.5), "pie": Vector3(l2 * (1.75 - 0.3 * absf(a)), 0.0, a * 1.5)})
+			ModeloCoche.Patas.estatica(s, {"patas": l, "L1": 1.45, "L2": 2.25, "tipo": "arana"})
+			M.redonda(s, Vector3(0, 1.4, 0), Vector3(0.75, 0.5, 1.5), 0.2, Color(0.8, 0.16, 0.12))
+			return _malla(s)
 		"sin_ruedas":
 			for z in [-0.42, 0.42]:
 				M.t(s, Vector3(0, 0.1, z), Vector3(0, 0.3, z), 0.34, 0.26, Color(0.82, 0.84, 0.88), 24, M.METAL)
@@ -164,6 +173,8 @@ func _foto(clave: String, n: Node3D, yaw := 35.0, pitch := -22.0) -> void:
 		lista.append(n)
 	var cz := 0.0
 	for mi: MeshInstance3D in lista:
+		if not mi.is_visible_in_tree():
+			continue
 		var t := mi.global_transform
 		for v in (mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
 			var q := t * v
@@ -185,7 +196,7 @@ func _todo() -> void:
 	var L: Array = []
 	for i in Datos.CARROCERIAS.size():
 		var id: String = Datos.CARROCERIAS[i]["id"]
-		L.append(["c:" + id, _coche.bind(id, i), 38.0, -16.0])
+		L.append(["c:" + id, _coche.bind(id, i), 38.0 if id != "golfista" else -48.0, -16.0])
 	for r in Datos.RUEDAS:
 		L.append(["r:" + r["id"], _rueda.bind(r["id"]), 58.0, -14.0])
 	for m in Datos.MOTORES:

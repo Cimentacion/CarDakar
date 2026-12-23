@@ -17,6 +17,7 @@ const Ambiente := preload("res://scripts/Ambiente.gd")
 const Roturas := preload("res://scripts/Roturas.gd")
 const Malla3 := preload("res://scripts/Malla.gd")
 const Andante := preload("res://scripts/Andante.gd")
+const GolfVista := preload("res://scripts/GolfVista.gd")
 const DURACION := 60.0
 const N_COCHES := 100
 var n_coches := 100           # 20 con gráficos bajos (el anfitrión manda en el online)
@@ -65,6 +66,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	add_child(terreno)
 	terreno.configurar(semilla, angulo)
 	terreno.construir()
+	ModeloCoche.Patas.suelo = terreno.altura
 	clima = Clima.new()
 	add_child(clima)
 	clima.configurar(tipo_clima, semilla + 5, terreno, (jugadores.size() <= 2 or rol != "local") and not Datos.graficos_bajos)
@@ -385,6 +387,53 @@ func abrir_paracaidas(c: CocheSim) -> void:
 
 
 ## Lo que ha hecho este coche y tienen que ver los demás
+## Los golfistas: el carrito va tan lanzado que a quien pilla lo manda por los aires
+func _golfistas(dt: float) -> void:
+	for c: CocheSim in jugadores_coches:
+		if c.golf == null:
+			continue
+		if c.remoto:
+			c.golf.paso_remoto(c, dt)
+		if c.golf.puf:
+			c.golf.puf = false
+			Armas.Locas.reventar(self, "te", c.pos + Vector3(0, 1.2, 0))
+			Armas.Locas.reventar(self, "vaca", c.pos + Vector3(0, 0.4, 0))
+		if armas.autoridad and c.golf.fase in ["apunta", "golpe", "vuelo"] and corriendo_ya():
+			# de pie es como un bolardo: el que se le echa encima sale rebotado
+			for o: CocheSim in coches:
+				if o == c or o.volcado_t > 0.0 or o.elev > 2.5 or absf(o.pos.y - c.pos.y) > 2.0 or o.atraviesa():
+					continue
+				var q := Vector2(o.pos.x - c.pos.x, o.pos.z - c.pos.z)
+				if q.length_squared() > 160.0:
+					continue
+				var ej := Vector2(o.base.z.x, o.base.z.z)
+				var cerca := q - ej * clampf(q.dot(ej), -o.semi, o.semi)
+				var d2 := cerca.length()
+				var junto := o.radio_c + 0.75
+				if d2 >= junto:
+					continue
+				var n := cerca / d2 if d2 > 0.05 else Vector2(c.adelante().z, -c.adelante().x)
+				var ve := -Vector2(o.vel.x, o.vel.z).dot(n)
+				if ve > 7.0 and o.en_suelo:
+					armas._aplicar(o, "abuelo", Vector3(n.x, 0, n.y) * clampf(ve * 0.5, 4.0, 11.0), c.id)
+					c._son(90.0, 0.1, 0.0)
+				elif not (o.remoto and o.es_jugador):
+					o.pos += Vector3(n.x, 0, n.y) * (junto - d2)
+					o.vel += Vector3(n.x, 0, n.y) * maxf(0.0, ve + 1.0)
+		if armas.autoridad and c.golf.fase == "carro":
+			var v := Vector2(c.vel.x, c.vel.z)
+			if v.length() < 25.0:
+				continue
+			var d := v.normalized()
+			for o: CocheSim in coches:
+				if o == c or o.volcado_t > 0.0 or not o.en_suelo or o.elev > 2.5:
+					continue
+				var q := Vector2(c.pos.x - o.pos.x, c.pos.z - o.pos.z)
+				var al := q.dot(d)          # lo que ha recorrido en este paso, y un poco más
+				if al > -2.0 and al < v.length() * dt + 2.5 and absf(q.cross(d)) < o.radio_c + 1.3:
+					armas._aplicar(o, "carrito", Vector3(d.x, 0, d.y) * 9.0 + Vector3(d.y, 0, -d.x) * (4.0 if q.cross(d) > 0.0 else -4.0), c.id)
+
+
 func _avisos_de(c: CocheSim) -> Array:
 	var l: Array = []
 	if c.para_fin_ev:
@@ -399,6 +448,11 @@ func _avisos_de(c: CocheSim) -> Array:
 	if c.derrama_ev:
 		c.derrama_ev = false
 		l.append({"tipo": "charco", "pos": c.pos - c.adelante() * (c.semi + c.radio_c + 0.6), "vel": Vector3.ZERO, "dueno": c.id})
+	if c.golf != null and not c.golf.evento.is_empty():
+		var eg: Dictionary = c.golf.evento
+		c.golf.evento = {}
+		eg.merge({"tipo": "golf", "pos": c.pos, "vel": Vector3.ZERO, "dueno": c.id})
+		l.append(eg)
 	if c.rebobina_ev:
 		c.rebobina_ev = false
 		l.append({"tipo": "rebobina", "pos": c.pos, "vel": Vector3.ZERO, "dueno": c.id})
@@ -704,6 +758,9 @@ func _crear_visual(c: CocheSim) -> void:
 				pp.emitting = false
 				v["vida"].pisadas.append(pp)
 			v["pisadas"] = v["vida"].pisadas
+	if c.golf != null:
+		v["golf"] = GolfVista.new()
+		add_child(v["golf"])
 	c.cola_larga = 0.0
 	if str(c.cfg.get("carroceria", "")) == "tren_bruja":
 		c.cola_larga = 9.4
@@ -976,7 +1033,11 @@ func actualizar_terreno(focos: Array) -> void:
 	_focos_cam = focos
 	if terreno:
 		var _qa := Time.get_ticks_usec()
-		terreno.actualizar(focos, 2)
+		var mas := focos
+		for c: CocheSim in jugadores_coches:
+			if c.golf != null and c.golf.fase in ["golpe", "vuelo", "carro"] and not c.golf.camino.is_empty():
+				mas = mas + [c.golf.camino[c.golf.camino.size() - 1] + Vector3(0, 5, 0)]          # el terreno de donde va a caer la bola se prepara ya
+		terreno.actualizar(mas, 2)
 		if _perf:
 			_pz["terreno_frame"] = int(_pz.get("terreno_frame", 0)) + Time.get_ticks_usec() - _qa
 
@@ -1029,6 +1090,10 @@ func _physics_process(dt: float) -> void:
 			c.disparar = false
 		elif dev == "bot":   # TODO-TESTEO
 			_ia_decidir(c, dt)
+			if c.golf != null:
+				c.golf.auto = true
+				if c.golf.fase != "libre":
+					c.giro = 0.0
 			c.disparar = c.arma != ""
 			_ia_cacharro(c, dt * 4.0)
 			if _test_vel > 0.0 and tiempo > 5.0:   # TODO-TESTEO: va a esa velocidad (m/s)
@@ -1059,6 +1124,12 @@ func _physics_process(dt: float) -> void:
 					if absf(tiempo - float(tu)) < dt * 0.6:
 						c.usa_cacharro = true
 						printerr("USA %s t=%.1f usos=%d v=%.1f" % [c.cacharro, tiempo, c.cach_usos, c.vf])
+			for tg in OS.get_environment("PYC_GIRO").split(",", false):   # TODO-TESTEO: "desde:hasta:giro"
+				var qg := tg.split(":")
+				if tiempo >= float(qg[0]) and tiempo < float(qg[1]):
+					c.giro = float(qg[2])
+					c.gas = 1.0
+					c.freno = 0.0
 			if _test_recto:
 				c.giro = 0.0
 				c.gas = 1.0
@@ -1201,6 +1272,7 @@ func _physics_process(dt: float) -> void:
 		if c.remoto or c.es_jugador or movido:
 			_ruta(c)
 	_escobas(dt)
+	_golfistas(dt)
 	_q = _pt("paso+ruta", _q)
 	_choques()
 	_choques_remolques()
@@ -1575,7 +1647,7 @@ func _choques() -> void:
 					if dx * dx + dz * dz >= lejos * lejos or absf(o.pos.y - c.pos.y) > maxf(1.6, min_d * 0.9):
 						continue
 					# el que vuela pasa por encima; el que viaja en el tiempo no choca con nadie
-					if absf(o.elev - c.elev) > 1.9 or c.rebobina_t > 0.0 or o.rebobina_t > 0.0:
+					if absf(o.elev - c.elev) > 1.9 or c.rebobina_t > 0.0 or o.rebobina_t > 0.0 or c.atraviesa() or o.atraviesa():
 						continue
 					# puntos más cercanos de los dos ejes: t en el de c, w en el de o
 					var ux := c.base.z.x
@@ -1699,6 +1771,9 @@ func _rail_valle() -> void:
 			if c.remoto or c.avance < a0 or c.avance > a1:
 				if c.valle_lado != 0 and (c.avance < a0 - 5.0 or c.avance > a1 + 5.0) and c.valle_a0 == a0:
 					c.valle_lado = 0
+				continue
+			if c.atraviesa():          # el carrito de golf lanzado se los salta
+				c.valle_lado = 0
 				continue
 			var p := terreno.ruta.proyectar(c.pos.x, c.pos.z, c.ruta_idx)
 			var m := tm.medio_valle(tr, p.x)
@@ -2057,6 +2132,16 @@ func _chupar(dt: float) -> void:
 					c.avisar("CHUPANDO GASOLINA  +0,6 L/s", 0.6)
 				c._son(240.0, 0.12, 0.0)
 				break
+
+
+## Dónde está la cámara que sigue a este coche (o la primera que haya)
+var camaras := {}
+func camara_de(c: CocheSim) -> Vector3:
+	return camaras.get(c.jugador, _focos_cam[0] if not _focos_cam.is_empty() else c.pos + Vector3(0, 3, -8))
+
+
+func corriendo_ya() -> bool:
+	return estado == "corriendo"
 
 
 func en_carrera() -> bool:
@@ -2804,6 +2889,8 @@ func _process_real(dt: float) -> void:
 		nodo.transform = post
 		if v.has("vida"):
 			v["vida"].paso(c, terreno, dt)
+		if v.has("golf") and c.golf != null:
+			v["golf"].actualiza(c, camara_de(c), not c.remoto, dt)
 		v["marcador"].position = c.pos + Vector3(0, float(v["techo"]) + 1.6 + c.elev, 0)
 		if v.has("cohete"):
 			var co: Array = v["cohete"]
@@ -3516,6 +3603,7 @@ func _echar_chispas(p: Vector3) -> void:
 
 
 func _exit_tree() -> void:
+	ModeloCoche.Patas.suelo = Callable()
 	if _tarea >= 0:
 		WorkerThreadPool.wait_for_task_completion(_tarea)
 		_tarea = -1

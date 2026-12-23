@@ -140,6 +140,11 @@ func _ready() -> void:
 	ind.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ind.draw.connect(_pintar_cacharro)
 	add_child(ind)
+	golf = preload("res://scripts/GolfHud.gd").new()
+	golf.set_anchors_preset(Control.PRESET_FULL_RECT)
+	golf.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	golf.visible = false
+	add_child(golf)
 	l_gasolina.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	gas_fondo = ColorRect.new()
 	gas_fondo.color = Color(0, 0, 0, 0.45)
@@ -165,6 +170,7 @@ func _ready() -> void:
 
 var tapa: Control
 var ind: Control
+var golf: Control
 
 
 ## Prenda o tostada pegada en el cristal: entra de golpe, tiembla con el aire y al final resbala hacia abajo
@@ -269,6 +275,8 @@ func _process(_dt: float) -> void:
 			if n is Label:
 				n.label_settings.font_size = int(float(n.get_meta("tam")) * esc)
 				n.label_settings.outline_size = int(maxf(3.0, 6.0 * esc))
+	golf.coche = coche if flecha.visible else null
+	golf.con_tactil = con_tactil
 	if carrera == null or coche == null or not flecha.visible:
 		return
 	var m := 16.0 * esc

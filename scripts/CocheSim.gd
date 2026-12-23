@@ -90,6 +90,8 @@ var rival := -1
 # ruedas, motor y armas
 var desgaste := 0.0
 var ladera_k := 0.0               # cuánta más ladera aguanta sin volcar
+var golf = null                 # Golf.gd si es el golfista
+var arana := false                # patas de araña: sube por donde sea y no se despega
 var sin_gomas := false            # orugas propias, robots, barco: ni se gastan ni se pinchan
 var pinchado := false
 var repuestos := 0
@@ -226,6 +228,9 @@ func configurar(c: Dictionary) -> void:
 	var clase := Datos.carroceria(c["carroceria"])
 	# un robot va de pie por una ladera; un tanque ancho y bajo aguanta bastante más que un coche
 	ladera_k = 9.0 if bool(clase.get("camina", false)) else (0.07 * maxf(0.0, float(clase.get("estab", 1.0)) - 1.0) if bool(clase.get("orugas_propias", false)) else 0.0)
+	arana = bool(st.get("arana", false))
+	if arana:
+		ladera_k = 9.0          # con patas no hay ladera que la tumbe
 	desgaste = 0.0 if sin_gomas else float(c.get("desgaste", 0.0))
 	ruedas_dano = [0.0, 0.0, 0.0, 0.0]
 	ruedas_fuera = [false, false, false, false]
@@ -261,6 +266,7 @@ func configurar(c: Dictionary) -> void:
 	cohete_ev = false
 	rebobina_t = 0.0
 	rebobina_ev = false
+	golf = Golf.new() if bool(st.get("golf", false)) else null
 	_hist.clear()
 	encoge_t = 0.0
 	aplasta_t = 0.0
@@ -1096,6 +1102,8 @@ func paso(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> void:
 		vel.z += fw.z * 6.0 * dt
 		if aviso_t <= 0.0 and es_jugador:
 			avisar("CABRESTANTE", 0.6)
+	if golf != null and golf.fase in ["golpe", "vuelo"]:
+		gas = 0.0          # viendo volar la bola no se gasta
 	_temperatura(dt)
 	_combustible(dt)
 	calambre_t = maxf(0.0, calambre_t - dt)
@@ -1114,6 +1122,8 @@ func paso(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> void:
 		return
 	if cae:
 		Vias.caida(self, dt, t)
+		return
+	if golf != null and golf.paso(self, dt, t):
 		return
 	if curva_via != 0.0:
 		_seguir_via(dt)
@@ -1198,9 +1208,21 @@ func _bailar(_dt: float) -> void:
 			pos.y += 0.03
 
 
+## No choca con nadie: el carrito de golf lanzado, el fantasma…
+func atraviesa() -> bool:
+	return golf != null and golf.fase != "libre"
+
+
+## Suelo normal bajo las ruedas (ni torre ni vías)
+func tiene_suelo_firme() -> bool:
+	return en_suelo and via < 0 and not cae and curva_via == 0.0
+
+
+static var Golf: GDScript = load("res://scripts/Golf.gd")
+
 ## El barco y los robots voladores no despegan nunca del suelo por las rampas
 func pegado() -> bool:
-	return bool(st.get("barco", false)) or float(st.get("vuela", 0.0)) > 0.0
+	return arana or bool(st.get("barco", false)) or float(st.get("vuela", 0.0)) > 0.0
 
 
 ## Robots voladores: `pos` va por el suelo y `elev` es lo que vuelan por encima, mirando lo que viene (no copia los baches)
@@ -1255,7 +1277,7 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	asfalto = _suelo_tipo == Tramos.VALLE and _suelo_peso > 0.5 and m4.w < 0.2
 	_ruedas(dt, m4.w)
 	# bordes (puente, grieta, pared): no cuentan como pendiente bajo las ruedas
-	var h_del := h + clampf(t.altura(pos.x + fwd.x, pos.z + fwd.z, pos.y) - h, -1.5, 1.5)
+	var h_del := h + (clampf(t.altura(pos.x + fwd.x, pos.z + fwd.z, pos.y) - h, -1.5, 1.5) if not arana else clampf(t.altura(pos.x + fwd.x, pos.z + fwd.z, pos.y) - h, -6.0, 6.0))
 	var h_lat := h + clampf(t.altura(pos.x + lat.x, pos.z + lat.z, pos.y) - h, -1.2, 1.2)
 	var ritmo := 8.0
 	if es_jugador:
@@ -1318,7 +1340,7 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	# pendiente
 	var pend := h_del - h
 	# orugas trepadoras: los tacos se clavan y la cuesta casi no frena
-	acc -= G * pend / sqrt(1.0 + pend * pend) * (float(st.get("pend_k", 1.0)) if pend > 0.0 else 1.0) * cuesta_k
+	acc -= G * pend / sqrt(1.0 + pend * pend) * (float(st.get("pend_k", 1.0)) if pend > 0.0 or arana else 1.0) * cuesta_k
 	# empujón del váter o de los extintores
 	if cach_t > 0.0:
 		acc += cach_fuerza
@@ -1485,6 +1507,22 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	# pared (desfiladero, grieta, montaña): no se trepa, se rebota
 	var paso := Vector2(vel.x, vel.z).length() * dt
 	var tope_pared := maxf(1.6, paso * 4.0) if bool(st.get("trepa", false)) else (maxf(0.9, paso * 2.2) if float(st.get("pend_k", 1.0)) < 0.9 else maxf(0.45, paso * 1.3))
+	if arana:
+		# a cuatro… a ocho patas: por una pared avanza lo que da de sí la superficie, no de golpe
+		var sube_max := clampf(paso * 1.3, 7.0 * dt, 45.0 * dt)
+		if absf(h2 - h) > maxf(sube_max, paso * 1.3) and (h - h2 < 8.0 or t.torre.is_empty()):
+			var k0 := 0.0
+			var k1 := 1.0
+			for _i in 7:
+				var km := (k0 + k1) * 0.5
+				if absf(t.altura(pos.x + vel.x * dt * km, pos.z + vel.z * dt * km, pos.y) - h) > sube_max:
+					k1 = km
+				else:
+					k0 = km
+			nx = pos.x + vel.x * dt * k1
+			nz = pos.z + vel.z * dt * k1
+			h2 = t.altura(nx, nz, pos.y)
+		tope_pared = INF
 	if h2 - h > tope_pared or not t.plano and (t.tramos.choca_barrera(pos.x, pos.z, nx, nz) or t.choca_hito(nx, nz)):
 		_chocar_pared(t, nx, nz)
 		nx = pos.x
@@ -1558,7 +1596,8 @@ func _caida_morro() -> float:
 func _apoyar(t: Terreno, fwd: Vector3, h: float) -> void:
 	var hs := PackedFloat32Array()
 	for z in ejes:
-		hs.push_back(h + clampf(t.altura(pos.x + fwd.x * z, pos.z + fwd.z * z, pos.y) - h, -1.3 * absf(z) - 0.3, 1.3 * absf(z) + 0.3))
+		var mk := 1.3 if not arana else 6.0
+		hs.push_back(h + clampf(t.altura(pos.x + fwd.x * z, pos.z + fwd.z * z, pos.y) - h, -mk * absf(z) - 0.3, mk * absf(z) + 0.3))
 	var mejor := -INF
 	var pend := 0.0
 	for i in ejes.size():
@@ -1576,7 +1615,7 @@ func _apoyar(t: Terreno, fwd: Vector3, h: float) -> void:
 		apoyo = 0.0
 		_pend_ejes = 0.0
 		return
-	_pend_ejes = clampf(pend, -1.5, 1.5)
+	_pend_ejes = clampf(pend, -1.5, 1.5) if not arana else clampf(pend, -5.0, 5.0)
 	apoyo = clampf(mejor - h, -0.35, maxf(0.6, batalla * 0.12))
 
 
@@ -1967,6 +2006,18 @@ func recibir(efecto: String, extra := Vector3.ZERO) -> void:
 		"bolazo":
 			lanzar(Vector3(0, 5.2, 0) + extra, Vector3(randf_range(-2.6, 2.6), randf_range(-2, 2), randf_range(-2.6, 2.6)), "¡BOLAZO DE PIEDRA!")
 			danar(1.3, -extra)
+		"carrito":
+			lanzar(Vector3(0, 7.5, 0) + extra, Vector3(randf_range(-3, 3), randf_range(-3, 3), randf_range(-3, 3)), "¡TE HA PILLADO EL CARRITO DE GOLF!")
+			danar(1.0, -extra)
+		"abuelo":
+			lanzar(Vector3(0, 4.6, 0) + extra, Vector3(randf_range(-2.5, 2.5), randf_range(-3, 3), randf_range(-2.5, 2.5)), "¡EL ABUELO NO SE APARTA!")
+			danar(0.7, -extra)
+		"metralla":
+			vel.x += extra.x * 0.5
+			vel.z += extra.z * 0.5
+			golpe = maxf(golpe, 0.45)
+			lento_t = maxf(lento_t, 0.3)
+			danar(0.35, -extra)
 		"col":
 			vel.x = vel.x * 0.7 + extra.x
 			vel.z = vel.z * 0.7 + extra.z

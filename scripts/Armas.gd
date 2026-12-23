@@ -9,6 +9,7 @@ signal golpe(coche_id: int, efecto: String, extra: Vector3)
 const M := preload("res://scripts/Malla.gd")
 const Piezas := preload("res://scripts/Piezas.gd")
 const Locas := preload("res://scripts/Locas.gd")
+const PORTAS := [1.75, 0.65, -0.45, -1.55]          # los cañones del barco pirata
 var _log := OS.get_environment("PYC_USA") != ""   # TODO-TESTEO
 var carrera
 var autoridad := true
@@ -143,6 +144,14 @@ func _intentar_loca(c: CocheSim, fwd: Vector3) -> Dictionary:
 			c.golpe_dir = Vector3.ZERO
 			for k in 6:
 				c._son(58.0 + 9.0 * (k % 3), 0.22, k * 0.035)
+		"andanada":
+			# cuatro cañones por banda, casi a la vez
+			espera = 1.7
+			d = {"tipo": "banda", "pos": c.pos, "vel": Vector3(c.vel.x, 0, c.vel.z), "yaw": c.yaw}
+			c.golpe = maxf(c.golpe, 0.6)
+			c.golpe_dir = Vector3.ZERO
+			for k in 6:
+				c._son(64.0 + 11.0 * (k % 3), 0.2, k * 0.03)
 		"pilum":
 			# una lanza detrás de otra, cada una desde un soldado; si hay alguien delante, va hacia él
 			espera = 0.2
@@ -418,6 +427,16 @@ func crear(d: Dictionary) -> void:
 			crear({"tipo": "bolaza", "pos": (d["pos"] as Vector3) + giro * Vector3(sin(a) * Locas.Bombarda.RX, Locas.Bombarda.Y_CAN, cos(a) * Locas.Bombarda.RZ) + f * 1.2,
 				"vel": (d["vel"] as Vector3) * 0.9 + f * randf_range(23.0, 29.0) + Vector3(0, randf_range(2.6, 4.4), 0), "dueno": d["dueno"], "prenda": k})
 		return
+	if d["tipo"] == "banda":
+		if not autoridad:
+			return
+		var giro := Basis(Vector3.UP, float(d["yaw"]))
+		for l in [1.0, -1.0]:
+			for k in 4:
+				var f: Vector3 = giro * Vector3(l, 0, randf_range(-0.08, 0.08)).normalized()
+				crear({"tipo": "bala", "pos": (d["pos"] as Vector3) + giro * Vector3(l * 2.7, 1.55, float(PORTAS[k])), "vel": (d["vel"] as Vector3) * 0.95 + f * randf_range(40.0, 48.0) + Vector3(0, randf_range(1.8, 3.2), 0),
+					"dueno": d["dueno"], "prenda": k})
+		return
 	if d["tipo"] == "gallinas":
 		# tres gallinas, cada una a por uno distinto de los de delante
 		if not autoridad:
@@ -440,7 +459,7 @@ func crear(d: Dictionary) -> void:
 		_oid += 1
 		oid = _oid * 8 + (1 if autoridad else 0)
 		d["oid"] = oid
-	if d["tipo"] in ["para", "escobazo", "cohete_rem", "trigo", "rebobina"]:
+	if d["tipo"] in ["para", "escobazo", "cohete_rem", "trigo", "rebobina", "golf"]:
 		# no es un objeto: es algo que hace un coche (abrir o soltar el paracaídas, encender el cohete, viajar en el tiempo…)
 		var cp := _coche(int(d["dueno"]))
 		if cp != null:
@@ -461,6 +480,9 @@ func crear(d: Dictionary) -> void:
 				"trigo":
 					if cp.remoto:
 						cp.trigo_t = 7.0
+				"golf":
+					if cp.remoto and cp.golf != null:
+						cp.golf.desde_red(d, carrera.terreno)
 				"rebobina":
 					if cp.remoto:
 						cp.rebobina_t = 1.5
@@ -477,7 +499,7 @@ func crear(d: Dictionary) -> void:
 		"obj": int(d.get("obj", -1)), "prenda": int(d.get("prenda", 0)), "objs": d.get("objs", []), "n": 0, "fase": 0}
 	if d["tipo"] in ["encoge", "rayo"]:
 		_al_instante(d)
-	if d["tipo"] in ["proyectil", "obus"] or (d["tipo"] == "bolaza" and int(d.get("prenda", 0)) % (2 if not Datos.graficos_bajos else 4) == 0):
+	if d["tipo"] in ["proyectil", "obus"] or (d["tipo"] in ["bolaza", "bala"] and int(d.get("prenda", 0)) % (2 if not Datos.graficos_bajos else 4) == 0):
 		_fogonazo(d["pos"], (d["vel"] as Vector3).normalized())
 	if d["tipo"] == "ding" and autoridad:
 		for c: CocheSim in carrera.coches:
@@ -939,6 +961,22 @@ func _paso_loca(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 					return
 				if p.y < t.altura(p.x, p.z, p.y) or ti > 3.0:
 					_quitar(oid)
+					return
+			elif ti > 3.4:
+				quita_visual(oid)
+				return
+		"bala":
+			v.y -= 9.8 * dt
+			p += v * dt
+			nodo.rotate(Vector3(1, 0.2, 0).normalized(), dt * 9.0)
+			if autoridad:
+				var g := _coche_cerca(p, 2.4, due)
+				if g != null:
+					_aplicar(g, "bolazo", Vector3(v.x, 0, v.z).normalized() * 11.0, due)
+					_explotar(oid, p, 3.5, "metralla", due)
+					return
+				if p.y < t.altura(p.x, p.z, p.y) or ti > 3.0:
+					_explotar(oid, p, 5.0, "metralla", due)
 					return
 			elif ti > 3.4:
 				quita_visual(oid)

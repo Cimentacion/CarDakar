@@ -18,6 +18,7 @@ const Fichas := preload("res://scripts/Fichas.gd")
 const Piezas := preload("res://scripts/Piezas.gd")
 const Avispon := preload("res://scripts/Avispon.gd")
 const Bichos := preload("res://scripts/Bichos.gd")
+const Patas := preload("res://scripts/Patas.gd")
 const Locas := preload("res://scripts/Locas.gd")
 
 static var _shader: Shader
@@ -706,7 +707,7 @@ static func _motor_visto(s: RefCounted, zc: float, y: float, cfg: Dictionary) ->
 
 ## Cuánto sube la carrocería por nivel de suspensión (los que no tienen, no suben)
 const SIN_SUSP := ["cosechadora", "camion_minero", "tanque_ligero", "tanque_medio", "tanque_pesado", "moto_engranaje", "avispon", "transformer",
-	"cernicalo", "trasatlantico", "tanque_tortuga", "tanque_tetera", "record_plata", "cazacarros", "obus", "torreon", "carro_caballos", "testudo", "bombarda"]
+	"cernicalo", "trasatlantico", "tanque_tortuga", "tanque_tetera", "record_plata", "cazacarros", "obus", "torreon", "carro_caballos", "testudo", "bombarda", "barco_pirata", "golfista"]
 ## Tamaño de la rueda según el neumático
 const TAM_RUEDA := {"balonas": 1.18, "macizas": 0.9, "avion": 1.1, "carretilla": 0.55, "carruaje": 1.7, "oruga": 1.05, "oruga_gigante": 1.6, "tren": 1.1, "tractor": 1.5}
 const DE_CAMION := ["camion", "cisterna", "autobus", "camion_minero"]
@@ -829,6 +830,8 @@ static func _cuerpo(s: RefCounted, cfg: Dictionary, detalle: bool) -> Dictionary
 	var sube := maxf(0.0, r - r0) * (1.0 if tipo in ["buggy", "moto_engranaje", "avispon", "tren_bruja", "record_plata"] else 2.0)
 	if info.has("sube_arco"):
 		sube = info["sube_arco"]
+	if visual == "arana":
+		sube = 0.85
 	if monster:
 		sube = maxf(sube, (r - r0) * 1.3 + 0.35)
 	var alza := 0.0 if SIN_SUSP.has(tipo) else 0.03 * float(niv.get("suspension", 0))
@@ -838,7 +841,7 @@ static func _cuerpo(s: RefCounted, cfg: Dictionary, detalle: bool) -> Dictionary
 		Fichas.adhesivos(ad, tipo, int(cfg.get("_dorsal", hash(str(cfg.get("c1", "")) + tipo) % 97)), cfg.get("quitado", []))
 		if not ad.vacia():
 			s.suma(ad, Transform3D(Basis(), Vector3(0, sube + alza, 0)))
-	var con_patas := sube > 0.05
+	var con_patas := sube > 0.05 and visual != "arana"
 	sube += alza
 	var ruedas: Array = []
 	for p in info["ruedas"]:
@@ -860,7 +863,13 @@ static func _cuerpo(s: RefCounted, cfg: Dictionary, detalle: bool) -> Dictionary
 	if info.get("orugas_propias", false) or info.get("camina", false):
 		info["ruedas_visibles"] = false
 		rt = "propias"
-	if rt == "oruga" or rt == "oruga_g" or rt == "oruga_t" or rt == "ninguna" or rt == "falda":
+	if rt == "arana":
+		info["ruedas_visibles"] = false
+		info["y_patas"] = r + sube * 0.92
+		info["patas"] = Patas.arana(info)
+		if not cfg.has("_susp_viva") and not cfg.get("_patas_vivas", false):
+			Patas.estatica(s, info["patas"])
+	elif rt == "oruga" or rt == "oruga_g" or rt == "oruga_t" or rt == "ninguna" or rt == "falda":
 		info["ruedas_visibles"] = false
 		var zs: Array = []
 		for p in ruedas:
@@ -1662,8 +1671,9 @@ static func construir(cfg: Dictionary, col_jugador := Color(-1, 0, 0)) -> Node3D
 	var s := M.new()
 	var carro := str(cfg.get("carroceria", ""))
 	var vivo := Bichos.CON_PARTES.has(carro)
+	cfg = cfg.duplicate()
+	cfg["_patas_vivas"] = true
 	if vivo:
-		cfg = cfg.duplicate()
 		cfg["_vivo"] = true
 	var info := _cuerpo(s, cfg, true)
 	var mi := MeshInstance3D.new()
@@ -1690,6 +1700,14 @@ static func construir(cfg: Dictionary, col_jugador := Color(-1, 0, 0)) -> Node3D
 			raiz.add_child(mp)
 			piezas[str(q["id"])] = mp
 		raiz.set_meta("piezas", piezas)
+	if info.has("patas"):
+		var pt := Patas.new()
+		var mat_a := _pintura_de(carro, c1, cfg)
+		mat_a.set_shader_parameter("suciedad", 0.0)
+		pt.montar(info["patas"], mat_a)
+		pt.name = "Patas"
+		raiz.add_child(pt)
+		raiz.set_meta("patas", pt)
 	var r: float = info["radio"]
 	var ruedas: Array = []
 	for p in (info["ruedas"] if info.get("ruedas_visibles", true) else []):

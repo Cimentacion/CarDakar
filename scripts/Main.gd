@@ -1630,6 +1630,45 @@ func _camara_torre(v: Dictionary, c: CocheSim, atras: float, alto: float, dt: fl
 	return Transform3D(Basis(n.cross(z), n, z), pos)
 
 
+## El golfista: detrás de él mientras apunta; en cuanto le pega, la cámara se queda y sigue la bola con el zoom
+func _camara_golf(v: Dictionary, c: CocheSim, cam: Camera3D, dt: float) -> bool:
+	var g = c.golf
+	if g.fase == "carro":
+		v["gk"] = 0.0
+		return false
+	var f := Vector3(sin(c.yaw), 0, cos(c.yaw))
+	var l := Vector3(f.z, 0, -f.x)
+	var sitio := c.pos - f * 8.8 - l * 2.3 + Vector3(0, 4.0, 0)
+	sitio.y = maxf(sitio.y, carrera.terreno.altura(sitio.x, sitio.z, sitio.y) + 1.6)
+	var mira := c.pos + f * 14.0 + l * 0.4 + Vector3(0, 0.7, 0)
+	var ang := 66.0
+	if g.fase == "vuelo":
+		var u := smoothstep(0.0, 0.5, float(g.t))
+		mira = mira.lerp(g.bola, u)
+		ang = lerpf(66.0, clampf(70.0 - (g.bola as Vector3).distance_to(sitio) * 0.11, 26.0, 66.0), u)
+	if v["nueva"] or float(v.get("gk", 0.0)) == 0.0:
+		if v["nueva"]:
+			v["cam_pos"] = sitio
+			v["nueva"] = false
+		v["gd"] = -cam.global_basis.z if v.has("gk") else (mira - sitio).normalized()
+		v["gk"] = 0.001
+	v["gk"] = minf(1.0, float(v["gk"]) + dt * 2.0)
+	v["cam_pos"] = (v["cam_pos"] as Vector3).lerp(sitio, 1.0 - exp(-lerpf(3.0, 9.0, float(v["gk"])) * dt))
+	v["rap"] = lerpf(float(v.get("rap", 0.0)), 0.0, 1.0 - exp(-4.0 * dt))
+	cam.global_position = v["cam_pos"]
+	var d := (mira - cam.global_position).normalized()
+	v["gd"] = (v["gd"] as Vector3).lerp(d, 1.0 - exp(-lerpf(4.0, 11.0, float(v["gk"])) * dt)).normalized()
+	if absf((v["gd"] as Vector3).y) < 0.995:
+		cam.global_basis = Basis.looking_at(v["gd"], Vector3.UP)
+	cam.fov = lerpf(cam.fov, ang, 1.0 - exp(-6.0 * dt))
+	carrera.terreno.y_ref = c.pos.y
+	var w := carrera.clima.viento
+	for part in v["parts"]:
+		part.visible = carrera.clima.interior < 0.5
+		part.global_position = cam.global_position + Vector3(w.x, 0, w.y).normalized() * -10.0 + Vector3(0, 2, 0)
+	return true
+
+
 func _camaras(dt: float) -> void:
 	if carrera == null:
 		return
@@ -1675,6 +1714,10 @@ func _camaras(dt: float) -> void:
 		if not _test_cam.is_empty():   # TODO-TESTEO: PYC_CAMARA="ángulo:distancia:altura"
 			deseada = p - f.rotated(Vector3.UP, deg_to_rad(float(_test_cam[0]))) * float(_test_cam[1]) + Vector3(0, float(_test_cam[2]), 0)
 			v["cam_pos"] = deseada
+		carrera.camaras[c.jugador] = cam.global_position
+		if c.golf != null and c.golf.fase != "libre" and _test_cam.is_empty():
+			if _camara_golf(v, c, cam, dt):
+				continue
 		if v["nueva"]:
 			v["cam_pos"] = deseada
 			v["nueva"] = false

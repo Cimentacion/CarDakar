@@ -635,7 +635,7 @@ func _detalles(v: float, gas: float, c: CocheSim, dt: float) -> void:
 				bebe = smoothstep(4.6, 5.1, u) * (1.0 - smoothstep(6.3, 6.8, u))
 			# el cuerpo se balancea con las curvas y respira; la risa le mueve los hombros
 			var risa := absf(sin(_t * 9.0)) * 0.008 * (1.0 - bebe)
-			var cu := Transform3D(Basis(Vector3(0, 0, 1), _giro * 0.4) * Basis(Vector3.RIGHT, -az * 0.4 - 0.06), B.SENOR + Vector3(0, 0.012 * sin(_t * 1.9), 0))
+			var cu := Transform3D(Basis(Vector3(0, 0, 1), _giro * 0.4) * Basis(Vector3.RIGHT, -az * 0.4 - 0.06), B.SENOR + Vector3(0, float(info.get("sube", 0.0)) + 0.012 * sin(_t * 1.9), 0))
 			(p["tronco"] as Node3D).transform = cu
 			var cab := cu * Transform3D(Basis(), Vector3(0, 1.22 + risa, 0)) * Transform3D(Basis(Vector3.UP, 0.22 * sin(_t * 0.6) * (1.0 - bebe) - (c.giro * 0.35 if c != null else 0.0)) * Basis(Vector3.RIGHT, -0.2 * bebe + 0.03 * sin(_t * 1.3)) * Basis(Vector3(0, 0, 1), -_giro * 0.5), Vector3.ZERO) * Transform3D(Basis(), Vector3(0, -1.22, 0))
 			(p["cabeza"] as Node3D).transform = cab
@@ -684,3 +684,5 @@ func _detalles(v: float, gas: float, c: CocheSim, dt: float) -> void:
 				feliz = 0.9
 			_pon("rabo", Basis(Vector3(0, 0, 1), sin(_t * (7.0 + 8.0 * feliz)) * feliz))
 			_pon("lengua", Basis(Vector3(0, 0, 1), 0.25 * sin(_t * 4.0)) * Basis(Vector3.RIGHT, 0.25 * aire + 0.12 * sin(_t * 13.0) * aire) )
+		_:
+			B.Dos.mueve(self, tipo, v, gas, c, dt)

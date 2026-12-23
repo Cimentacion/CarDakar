@@ -1116,6 +1116,22 @@ static func pieza(s: RefCounted, id: String) -> bool:
 				M.b(s, V(-0.2, -0.42, z), Vector3(1.0, 0.18, 0.18), Color(1, 0.97, 0.92), 0, 0, 0, false, M.MADERA)
 			for q in [[0.30, -0.36, 0.52], [0.66, -0.36, 0.40], [0.48, -0.10, 0.46]]:
 				M.bola(s, V(q[0], q[1], q[2]), Vector3(0.17, 0.17, 0.17), Color(0.62, 0.60, 0.57), 12, M.PLASTICO)
+		"andanada":
+			# cañón de barco en su cureña, con el fogonazo
+			var bro2 := Color(0.80, 0.54, 0.24)
+			var d2 := Vector3(0.80, 0.22, 0.52).normalized()
+			var o2 := V(-0.5, 0.1, -0.3)
+			for q in [[0.0, 0.45, 0.22, 0.2], [0.45, 0.95, 0.185, 0.14], [0.95, 1.05, 0.15, 0.21], [1.05, 1.1, 0.21, 0.19]]:
+				M.t(s, o2 + d2 * float(q[0]), o2 + d2 * float(q[1]), q[2], q[3], bro2, 18, M.CROMO_C)
+			M.bola(s, o2 - d2 * 0.1, Vector3(0.12, 0.12, 0.12), bro2, 10, M.CROMO_C)
+			for q in [0.42, 0.72]:
+				M.t(s, o2 + d2 * float(q), o2 + d2 * (float(q) + 0.06), 0.23, 0.23, bro2.lightened(0.15), 18, M.CROMO_C)
+			M.bola(s, o2 + d2 * 1.28, Vector3(0.24, 0.24, 0.24), Color(1.0, 0.72, 0.2, 0.75), 9, M.LISA)
+			M.bola(s, o2 + d2 * 1.45 + V(0.04, 0.1), Vector3(0.16, 0.16, 0.16), Color(1.0, 0.93, 0.6, 0.75), 9, M.LISA)
+			for z in [-0.42, 0.0]:
+				M.b(s, V(-0.25, -0.22, z - 0.1), Vector3(0.95, 0.28, 0.13), Color(0.85, 0.6, 0.42), 0, 0, 0, false, M.MADERA)
+			for q in [[-0.55, -0.5], [0.1, -0.5], [-0.55, 0.05], [0.1, 0.05]]:
+				M.t(s, V(q[0], -0.42, q[1] - 0.06), V(q[0], -0.42, q[1] + 0.06), 0.15, 0.15, Color(0.5, 0.32, 0.2), 12, M.MADERA, M.MADERA)
 		"pilum":
 			for q in [[-0.16, 0.1, 0.0], [0.0, 0.0, 0.1], [0.16, -0.1, 0.2]]:
 				var o := V(q[0], q[1], q[2])

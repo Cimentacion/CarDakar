@@ -46,5 +46,5 @@ const MAPA := {
 	"secuencial": 312, "silenciador": 313, "sofa": 314, "splitter": 315, "suspension": 316, "tabla_planchar": 317, "tartas": 318, "te": 319,
 	"techo": 320, "tendedero": 321, "toma_techo": 322, "tostadora": 323, "trago": 324, "trampolin": 325, "traseros": 326, "turbo": 327,
 	"turbo_camion": 328, "turbo_g": 329, "turbo_gigante": 330, "turbo_moto": 331, "vacas": 332, "vater": 333, "vela": 334, "ventilador": 335,
-	"volante_carreras": 336, "volante_ligero": 337, "yunque": 338,
+	"volante_carreras": 336, "volante_ligero": 337, "yunque": 338, "andanada": 339, "c:barco_pirata": 340, "c:golfista": 341, "c:hamburguesa": 342, "r:arana": 343,
 }

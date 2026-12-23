@@ -10,9 +10,10 @@ const ACERO := Color(0.6, 0.61, 0.64)
 const AZUL_LUZ := Color(0.35, 0.8, 1.0, 0.75)
 const AMBAR := Color(1.0, 0.66, 0.15, 0.75)
 const TIPOS := ["transformer", "cernicalo", "trasatlantico", "tren_bruja", "tanque_tortuga", "tanque_tetera", "cazatormentas", "record_plata",
-	"cronomovil", "salchicha", "cazacarros", "obus", "torreon", "jacuzzi", "carro_caballos", "testudo", "bombarda"]
+	"cronomovil", "salchicha", "cazacarros", "obus", "torreon", "jacuzzi", "carro_caballos", "testudo", "bombarda", "hamburguesa", "barco_pirata", "golfista"]
 const CON_PARTES := ["transformer", "cernicalo", "trasatlantico", "tren_bruja", "tanque_tortuga", "tanque_tetera", "cazatormentas",
-	"cronomovil", "salchicha", "cazacarros", "obus", "torreon", "jacuzzi", "carro_caballos", "testudo", "bombarda"]
+	"cronomovil", "salchicha", "cazacarros", "obus", "torreon", "jacuzzi", "carro_caballos", "testudo", "bombarda", "hamburguesa", "barco_pirata", "golfista"]
+const Dos := preload("res://scripts/Bichos2.gd")
 const Carruaje := preload("res://scripts/Carruaje.gd")
 const Legion := preload("res://scripts/Legion.gd")
 const Bombarda := preload("res://scripts/Bombarda.gd")
@@ -130,6 +131,8 @@ static func cuerpo(s: RefCounted, tipo: String, info: Dictionary, vivo: bool) ->
 			Carruaje.cuerpo(s, info)
 		"testudo":
 			Legion.cuerpo(s, info)
+		_:
+			Dos.cuerpo(s, tipo, info)
 	if not vivo:
 		for p: Dictionary in partes(tipo, s.simple):
 			if p.has("s"):
@@ -208,6 +211,8 @@ static func partes(tipo: String, simple := false) -> Array:
 				pon.call("oreja_" + ("i" if l > 0.0 else "d"), Transform3D(Basis(Vector3(0, 0, 1), 0.14 * l), Vector3(0.6 * l, 2.36, 2.3)), _oreja.bind(l))
 			pon.call("rabo", Transform3D(Basis(), Vector3(0, 1.62, -3.32)), _rabo)
 			pon.call("lengua", Transform3D(Basis(), Vector3(0.12, 1.22, 3.72)), _lengua)
+		_:
+			Dos.partes(tipo, pon, r)
 	return r
 
 

@@ -341,7 +341,8 @@ func _cuadro(esq: Vector2) -> void:
 	var vtxt := "%03d" % int(round(kmh))
 	var col_v := ROJO if kmh >= top - 0.5 else AMBAR
 	var w_marcha := 48.0 * e
-	_lcd(vtxt, Vector2(esq.x - w_marcha - 6.0 * e - _ancho(_mono, vtxt, 78), y_vel), 78, col_v)
+	var tv := 78 if vtxt.length() < 4 else 58
+	_lcd(vtxt, Vector2(esq.x - w_marcha - 6.0 * e - _ancho(_mono, vtxt, tv), y_vel), tv, col_v)
 	_lcd("KM/H", Vector2(esq.x - w_marcha, y_vel - 40.0 * e), 12, AMBAR)
 	_lcd("%d/%d" % [coche.marcha, int(coche.st["marchas"])], Vector2(esq.x - w_marcha, y_vel - 6.0 * e), 22, AMBAR)
 	# grados del motor, pequeño encima de las marchas (ámbar normal, naranja caliente, rojo parpadeando)

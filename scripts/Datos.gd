@@ -119,6 +119,15 @@ const CARROCERIAS := [
 	{"id": "testudo", "nombre": "Formación tortuga romana", "precio": 24000, "peso": 2100, "cda": 1.25, "estab": 3.2, "arena": 0.45, "viento": 0.4, "raro": true,
 		"orugas_propias": true, "sin_eje": true, "caparazon": true, "legion": true, "arma": "pilum", "agarre_x": 1.35, "top_x": 0.82, "hp_x": 1.3, "umbral_k": 1.7,
 		"desc": "Veinte legionarios andando a la vez bajo sus escudos, con el portaestandarte encima. No gastan ruedas y los disparos y las bombas les rebotan. Botón ARMA (mantenido): lluvia de lanzas que pinchan ruedas."},
+	{"id": "hamburguesa", "nombre": "La Hamburguesa Real", "precio": 21000, "peso": 1900, "cda": 1.0, "estab": 2.2, "arena": 0.75, "viento": 0.6, "raro": true,
+		"agarre_x": 1.2, "hp_x": 1.35, "consumo_x": 0.85, "umbral_k": 1.3,
+		"desc": "Doble de carne, doble de queso y cuatro ruedas. Arriba, una corona de oro con gemas y cuatro diablillos gordos que no paran de bailar y dar saltos a su alrededor. +35 % de fuerza y se agarra como la mayonesa."},
+	{"id": "barco_pirata", "nombre": "Barco pirata", "precio": 36000, "peso": 7200, "cda": 1.5, "estab": 5.0, "arena": 0.35, "viento": 0.2, "raro": true,
+		"orugas_propias": true, "sin_eje": true, "barco": true, "arma": "andanada", "dep_l": 420.0, "hp_x": 2.1, "top_x": 0.85, "consumo_x": 0.55, "umbral_k": 9.0,
+		"desc": "Un galeón de madera sin ruedas, con su capitán, su loro y la calavera en la vela. No vuelca jamás. Botón ARMA: los cuatro cañones de cada banda disparan a la vez a izquierda y derecha."},
+	{"id": "golfista", "nombre": "El golfista", "precio": 27000, "peso": 620, "cda": 0.7, "estab": 2.0, "arena": 0.5, "viento": 0.5, "raro": true,
+		"sin_eje": true, "orugas_propias": true, "golf": true, "agarre_x": 1.2, "consumo_x": 0.4, "umbral_k": 1.4,
+		"desc": "No es un coche: es un señor con visera jugando al golf. Mantén el GAS, suéltalo y le pega a la bola; cuanto más motor lleves, más lejos llega. Al caer, saca su carrito y va a por ella a toda pastilla."},
 	{"id": "salchicha", "nombre": "El Salchicha", "precio": 6500, "peso": 1500, "cda": 0.7, "estab": 1.3, "arena": 0.85, "viento": 0.9, "raro": true,
 		"olfato": true, "agarre_x": 1.15, "consumo_x": 0.75,
 		"desc": "Una limusina con forma de perro salchicha. Las orejas vuelan con el viento y mueve el rabo cuando adelanta. Huele a los de delante: a rebufo corre un 25 % más."},
@@ -792,6 +801,9 @@ const RUEDAS := [
 		"peso": 40, "precio": 1500, "desc": "Ruedas de acero con dientes como un engranaje: muerden en arena y piedra y casi no se gastan. Pensadas para el chasis de moto alta."},
 	{"id": "tren", "nombre": "Ruedas de tren", "duro": 1.35, "arena": 0.35, "desgaste": 0.08, "vel": 600.0, "visual": "tren", "top_x": 1.15,
 		"peso": 60, "precio": 1800, "raro": true, "desc": "Acero macizo con pestaña: +15 % de punta y no se gastan. En la arena blanda se hunden."},
+	{"id": "arana", "nombre": "Patas de araña", "duro": 2.4, "arena": 2.9, "desgaste": 0.0, "vel": 900.0, "visual": "arana", "arana": true,
+		"trepa": true, "barro": 0.05, "consumo_x": 0.5, "peso": 90, "precio": 48000, "raro": true,
+		"desc": "Fuera ruedas: ocho patas peludas. Suben por cualquier sitio, paredes de roca incluidas, sin perder velocidad ni volcar, y el coche gasta la mitad. Ni se pinchan ni se gastan."},
 	{"id": "colchon", "nombre": "Falda de aerodeslizador", "duro": 0.6, "arena": 1.7, "desgaste": 0.0, "vel": 300.0, "visual": "falda",
 		"flota": true, "consumo_x": 1.3, "peso": 0, "precio": 2400, "raro": true,
 		"desc": "Aerodeslizador de tierra: va sobre un colchón de aire. Ni se atasca ni le afecta el agua, pero derrapa como un jabón y gasta un 30 % más."},
@@ -858,6 +870,7 @@ const ARMAS := [
 	{"id": "te", "nombre": "Té hirviendo", "icono": "torreta", "municion": 70, "peso": 0, "precio": 0, "propia": true, "desc": "El de la tetera."},
 	{"id": "coles", "nombre": "Cañón de coles", "icono": "torreta", "municion": 20, "peso": 0, "precio": 0, "propia": true, "desc": "El de la tortuga."},
 	{"id": "bombardas", "nombre": "Doce bombardas", "icono": "torreta", "municion": 9, "peso": 0, "precio": 0, "propia": true, "desc": "Las de la Bombarda."},
+	{"id": "andanada", "nombre": "Andanada", "icono": "torreta", "municion": 14, "peso": 0, "precio": 0, "propia": true, "desc": "Los ocho cañones del barco pirata."},
 	{"id": "pilum", "nombre": "Lanzas de la legión", "icono": "torreta", "municion": 45, "peso": 0, "precio": 0, "propia": true, "desc": "Las de los romanos."},
 ]
 
@@ -872,6 +885,7 @@ const COLOR_SECCION := {
 const GARRAFAS := [{"litros": 5.0, "precio": 15}, {"litros": 10.0, "precio": 25}, {"litros": 20.0, "precio": 45}]
 const PROB_ARMA := 0.06
 ## Lo recién añadido: en cada chatarrería sale siempre al menos una de estas cosas
+const ESTRENOS := ["hamburguesa", "barco_pirata", "golfista", "arana"]          # lo último de lo último: siempre sale una más de estas
 const NOVEDADES := ["bombarda", "carro_caballos", "testudo", "cernicalo", "trasatlantico", "tren_bruja", "cazacarros", "obus", "torreon", "tanque_tortuga", "tanque_tetera", "cazatormentas", "record_plata", "cronomovil", "salchicha", "jacuzzi",
 	"cafetera_nuclear", "volcan_bolsillo", "corazon_dragon", "sol_enlatado", "remolque_cohete", "remolque_50000", "remolque_trigo", "enganche_doble", "vacas", "gallinas", "tartas", "guante", "yunque", "encoge", "agujero", "disco", "rayo"]
 
@@ -1420,10 +1434,11 @@ func stats(cfg: Dictionary) -> Dictionary:
 		"despierta": float(lx["despierta"]) > 0.0, "aspira": float(lx["aspira"]) > 0.0,
 		"eyectable": float(lx["eyectable"]) > 0.0, "ataud": str(cfg["carroceria"]) == "funebre",
 		"vuela": float(car.get("vuela", 0.0)), "barco": bool(car.get("barco", false)), "camina": bool(car.get("camina", false)), "caparazon": bool(car.get("caparazon", false)),
-		"escoba": bool(car.get("escoba", false)), "tormenta": float(car.get("tormenta", 0.0)), "olfato": bool(car.get("olfato", false)), "jacuzzi": bool(car.get("jacuzzi", false)),
+		"escoba": bool(car.get("escoba", false)), "golf": bool(car.get("golf", false)), "tormenta": float(car.get("tormenta", 0.0)), "olfato": bool(car.get("olfato", false)), "jacuzzi": bool(car.get("jacuzzi", false)),
 		"giro_k": float(car.get("giro_x", 1.0)), "arma_serie": str(car.get("arma", "")), "toberas": str(r.get("visual", "")) == "ninguna",
-		"pincha": bool(r.get("pincha", false)), "sin_ruedas": str(r.get("visual", "")) == "ninguna" or bool(car.get("orugas_propias", false)) or bool(car.get("camina", false)) or animal,
-		"pend_k": 0.35 if bool(r.get("trepa", false)) else float(car.get("pend_k", 1.0)), "rampa": float(lx["rampa"]) > 0.0 or bool(car.get("patada", false)),
+		"pincha": bool(r.get("pincha", false)), "sin_ruedas": str(r.get("visual", "")) in ["ninguna", "arana"] or bool(car.get("orugas_propias", false)) or bool(car.get("camina", false)) or animal,
+		"arana": bool(r.get("arana", false)),
+		"pend_k": 0.08 if bool(r.get("arana", false)) else 0.35 if bool(r.get("trepa", false)) else float(car.get("pend_k", 1.0)), "rampa": float(lx["rampa"]) > 0.0 or bool(car.get("patada", false)),
 		"humo": (0.5 + 1.0 / (1.0 + hp / 40.0)) * float(pot["humo_k"]) * (0.3 if animal or bool(car.get("legion", false)) else 1.0),
 		"pasos": "caballos" if animal else ("legion" if bool(car.get("legion", false)) else ""),
 		"tono": float(motor(cfg["motor"])["tono"]),
@@ -1932,6 +1947,17 @@ func generar_chatarra() -> void:
 					var q1 = pool[1]
 					pool[1] = pool[i]
 					pool[i] = q1
+				break
+	# y otra de los estrenos
+	if not pool.slice(0, 4).any(func(q): return ESTRENOS.has(str(q["ref"]))):
+		for i in range(4, pool.size()):
+			if ESTRENOS.has(str(pool[i]["ref"])) and not antes.has(str(pool[i]["ref"])):
+				for j in [3, 2, 1]:
+					var qj: Dictionary = pool[j]
+					if not NOVEDADES.has(str(qj["ref"])) and not (str(qj["tipo"]) == "nivel" and str(nivel_def(qj["ref"]).get("sec", "")) == "ARMAS"):
+						pool[j] = pool[i]
+						pool[i] = qj
+						break
 				break
 	chatarra.clear()
 	# 4 para todos y hasta MAX_SURTIDO más, numeradas: la extra k solo la ve quien tenga el nivel k o más
