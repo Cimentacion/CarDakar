@@ -22,7 +22,7 @@ var ruedas := PackedFloat32Array()      # lo que sube o baja cada rueda respecto
 func paso(c: CocheSim, dt: float, rec: float) -> Transform3D:
 	dt = minf(dt, 0.05)
 	var yo := c.pos.y
-	if not _listo or absf(yo - _y_mundo) > 3.0 or c.volcado_t > 0.0:
+	if not _listo or (absf(yo - _y_mundo) > 3.0 and c.via < 0) or c.volcado_t > 0.0:
 		_listo = true
 		_y_mundo = yo
 		_vf = c.vf
@@ -42,7 +42,7 @@ func paso(c: CocheSim, dt: float, rec: float) -> Transform3D:
 	var amort := 2.0 * w * (0.26 + 0.05 * minf(susp, 5.0))
 	# --- arriba y abajo: la masa se queda atrás cuando el suelo sube o baja
 	# (la velocidad vertical de la física va suavizada; restando posiciones temblaba con los fotogramas)
-	var v_suelo := clampf(c.vel.y, -30.0, 30.0)
+	var v_suelo := clampf(c.vel.y, -30.0, 30.0) if c.via < 0 else 0.0
 	_y_mundo = yo
 	if c.en_suelo:
 		vy -= v_suelo - _v_ant if absf(v_suelo - _v_ant) < 22.0 else 0.0

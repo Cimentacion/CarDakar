@@ -613,6 +613,30 @@ func _nueva_carrera(semilla: int, tipo: int, jugadores: Array, demo: bool, rival
 
 
 func _elegir_clima(n: int) -> int:
+	if OS.get_environment("PYC_CLIMA") != "":   # TODO-TESTEO
+		return int(OS.get_environment("PYC_CLIMA"))
+	# una de cada tres carreras es en el circuito de neón (y desde el taller se puede cambiar)
+	if n % 3 == 2:
+		return Clima.Tipo.NEON
+	return _clima_desierto(n)
+
+
+## Botón del taller: desierto o circuito para la carrera que viene
+func _cambiar_pista(neon: bool) -> void:
+	if estado != Estado.GARAJE or _preparando or carrera == null:
+		return
+	if modo == "cliente":
+		_avisar_garajes("La pista la elige quien ha creado la partida")
+		return
+	var tipo := Clima.Tipo.NEON if neon else _clima_desierto(1)
+	Datos.guardar()
+	if modo == "host":
+		_host_empezar(tipo)
+	else:
+		_preparar_local(tipo)
+
+
+func _clima_desierto(n: int) -> int:
 	if n == 0:
 		return Clima.Tipo.DESPEJADO
 	var r := randf()
@@ -734,7 +758,7 @@ func _preparar_local(tipo_forzado: int) -> void:
 	estado = Estado.CARGANDO
 	menu.visible = false
 	resultados.visible = false
-	cargando.text = "Generando desierto…"
+	cargando.text = "Generando desierto…" if tipo_forzado != Clima.Tipo.NEON else "Encendiendo el neón…"
 	cargando.visible = true
 	tactil.modo = "oculto"
 	await get_tree().process_frame
@@ -786,7 +810,7 @@ func _on_terminada() -> void:
 
 func _cobrar(r: Dictionary, i: int, puesto: int) -> Dictionary:
 	var c: CocheSim = carrera.jugadores_coches[i]
-	var cb := Datos.cobro(r, puesto, carrera.n_coches, c.progreso, float(c.st.get("premio_k", 1.0)))
+	var cb := Datos.cobro(r, puesto, carrera.n_coches, c.progreso * (0.35 if carrera.terreno.neon else 1.0), float(c.st.get("premio_k", 1.0)))
 	r["dinero"] = int(r["dinero"]) + int(cb["total"])
 	return cb
 
@@ -989,18 +1013,19 @@ func _on_red_mensaje(de: int, d: Dictionary) -> void:
 		"disparo":
 			if modo == "host" and carrera:
 				var dd: Dictionary = d["d"]
-				carrera.armas.crear(dd)
+				carrera.en_llano(carrera.armas.crear.bind(dd))
 		"arma_fx":
 			if modo == "cliente" and carrera:
 				if d["op"] == "crear":
-					carrera.armas.crear(d["d"])
+					carrera.en_llano(carrera.armas.crear.bind(d["d"]))
 				elif d["op"] == "quita":
 					carrera.armas.quita_visual(int(d["oid"]))
 				else:
-					carrera.armas.boom_visual(int(d["oid"]), d["p"], bool(d["g"]))
+					carrera.en_llano(carrera.armas.boom_visual.bind(int(d["oid"]), d["p"], bool(d["g"])))
 		"golpe":
 			if carrera:
-				carrera.jugadores_coches[mi_indice].recibir(d["e"], d["x"])
+				var yo_c: CocheSim = carrera.jugadores_coches[mi_indice]
+				carrera.en_llano(yo_c.recibir.bind(d["e"], d["x"]))
 		"pide_chatarra":
 			if modo == "host":
 				var o := _oferta(str(d["id"]))
@@ -1046,7 +1071,7 @@ func _on_red_mensaje(de: int, d: Dictionary) -> void:
 
 
 ## Anfitrión: prepara la siguiente carrera y la manda a todos
-func _host_empezar() -> void:
+func _host_empezar(tipo_forzado := -1) -> void:
 	if modo != "host":
 		return
 	info_red[1] = {"listo": false, "cfg": Datos.ranuras[0]["coche"]}
@@ -1054,7 +1079,7 @@ func _host_empezar() -> void:
 	for id in orden:
 		var inf: Dictionary = info_red.get(id, {})
 		coches.append({"cfg": inf.get("cfg", Datos.coche_nuevo())})
-	var d := {"t": "preparar", "semilla": (int(OS.get_environment("PYC_SEMILLA")) if OS.get_environment("PYC_SEMILLA") != "" else randi()), "tipo": _elegir_clima(Datos.carrera_num), "orden": orden,
+	var d := {"t": "preparar", "semilla": (int(OS.get_environment("PYC_SEMILLA")) if OS.get_environment("PYC_SEMILLA") != "" else randi()), "tipo": tipo_forzado if tipo_forzado >= 0 else _elegir_clima(Datos.carrera_num), "orden": orden,
 		"coches": coches, "rivales": Datos.rivales, "num": Datos.carrera_num + 1, "mercado": Datos.mercado,
 		"chatarra": Datos.chatarra, "n": Datos.n_coches()}
 	Red.enviar(d)
@@ -1353,6 +1378,7 @@ func _crear_vistas(indices: Array, n: int) -> void:
 				carrera.actualizar_jugador(j, Datos.ranuras[garaje.ranura_idx]["coche"]))
 			garaje.pide_chatarra.connect(func(oid): _pedir_chatarra(garaje, oid))
 			garaje.dona.connect(func(a, cant): _donar(garaje, a, cant))
+			garaje.pide_pista.connect(func(n2): _cambiar_pista.call_deferred(n2))
 			for k in carrera.jugadores_coches.size():
 				if k != idx:
 					garaje.destinos.append(k)
@@ -1670,6 +1696,60 @@ func _camara_golf(v: Dictionary, c: CocheSim, cam: Camera3D, dt: float) -> bool:
 	return true
 
 
+## Circuito de neón: la cámara va por la pista detrás del coche, tumbada con ella; a tope se agacha y se abre mucho
+func _camara_neon(v: Dictionary, c: CocheSim, cam: Camera3D, dt: float) -> void:
+	cam.cull_mask = 0x3FF | (1 << (10 + vistas.find(v))) | Carrera.CAPAS_HUMANOS
+	cam.far = 4200.0 if not Datos.graficos_bajos else 2600.0
+	var q: Vector3 = c.ll[0]
+	var yaw: float = c.ll[3]
+	var vz: float = maxf(0.0, (c.ll[1] as Vector3).z)
+	if v["nueva"]:
+		v["nueva"] = false
+		v["nx"] = q.x
+		v["ny"] = q.y
+		v["nyaw"] = 0.0
+	var rap: float = lerpf(float(v.get("rap", 0.0)), smoothstep(35.0, 175.0, vz), 1.0 - exp(-2.5 * dt))
+	v["rap"] = rap
+	v["emp"] = lerpf(float(v.get("emp", 0.0)), 1.0 if c.ll_pad > 0.0 or c.nitro_t > 0.0 else 0.0, 1.0 - exp(-5.0 * dt))
+	var dx := q.x - float(v["nx"])
+	if absf(dx) > 60.0:          # ha dado la vuelta al tubo
+		v["nx"] = float(v["nx"]) + (q.x - float(v["nx"]) - wrapf(dx, -72.2, 72.2))
+	v["nx"] = lerpf(float(v["nx"]), q.x, 1.0 - exp(-7.0 * dt))
+	v["ny"] = lerpf(float(v["ny"]), q.y, 1.0 - exp(-9.0 * dt))
+	v["nyaw"] = lerpf(float(v["nyaw"]), yaw, 1.0 - exp(-4.0 * dt))
+	var extra := c.sitio_camara()
+	var atras := 8.4 + extra - 1.5 * rap + 1.1 * float(v["emp"])
+	var alto := 3.4 + extra * 0.34 - 0.8 * rap + c.elev * 0.7 + c.cam_alta
+	var N := Carrera.Neon
+	var x: float = float(v["nx"])
+	var a := N.marco(q.z - atras, x + sin(float(v["nyaw"])) * atras * 0.25)
+	var b := N.marco(q.z + 9.0, lerpf(x, q.x, 0.5))
+	var aqui := N.marco(q.z, x)
+	var pos := a.origin + a.basis.y * (alto + float(v["ny"]))
+	var mira := b.origin + b.basis.y * (1.3 + float(v["ny"]) * 0.9 + c.elev * 0.6 + maxf(0.0, c.mira_alto() - 1.6) * 0.8)
+	var arr := aqui.basis.y
+	if not _test_cam.is_empty():   # TODO-TESTEO
+		var an := deg_to_rad(float(_test_cam[0]))
+		var m := N.marco(q.z, q.x)
+		pos = m.origin + m.basis * Vector3(-sin(an) * float(_test_cam[1]), float(_test_cam[2]) + q.y, -cos(an) * float(_test_cam[1]))
+		mira = m.origin + m.basis.y * (q.y + 1.0)
+		arr = m.basis.y
+	cam.fov = 74.0 + 24.0 * rap + 9.0 * float(v["emp"])
+	carrera.camaras[c.jugador] = pos
+	if carrera.ambiente != null:
+		carrera.ambiente.velocidad(vistas.find(v), vz * 0.62, float(v["emp"]), dt)
+	var temblor := Vector3.ZERO
+	if c.golpe > 0.0:
+		temblor = Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * c.golpe * 0.5
+	elif rap > 0.6:
+		temblor = Vector3(randf() - 0.5, randf() - 0.5, 0.0) * (rap - 0.6) * 0.06
+	cam.global_position = pos + temblor
+	v["cam_pos"] = pos
+	if pos.distance_to(mira) > 0.5:
+		cam.look_at(mira, arr)
+		cam.rotate_object_local(Vector3(0, 0, 1), clampf(-c.giro * 0.035 * rap, -0.05, 0.05))
+
+
 func _camaras(dt: float) -> void:
 	if carrera == null:
 		return
@@ -1694,6 +1774,9 @@ func _camaras(dt: float) -> void:
 		var cam: Camera3D = v["cam"]
 		var c: CocheSim = v["coche"]
 		if c == null:
+			continue
+		if carrera.terreno.neon:
+			_camara_neon(v, c, cam, dt)
 			continue
 		var p := c.pos
 		# en el taller la cámara de la carrera ya espera en la salida: así se carga ese terreno

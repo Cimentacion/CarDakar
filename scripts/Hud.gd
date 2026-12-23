@@ -30,6 +30,7 @@ var gas_fondo: ColorRect
 var gas_barra: ColorRect
 var _escala := 1.0
 var panel: PanelEstado
+var neon: Control              # el del circuito de neón (sustituye al cuadro de rally)
 var _sv_panel: SubViewport
 var _tr_panel: TextureRect
 var _panel_t := 0.0
@@ -255,12 +256,18 @@ func mostrar_carrera(v: bool) -> void:
 		add_child(_sv_panel)
 		panel = PanelEstado.new()
 		_sv_panel.add_child(panel)
+		if carrera != null and carrera.terreno != null and carrera.terreno.neon:
+			neon = preload("res://scripts/NeonHud.gd").new()
+			_sv_panel.add_child(neon)
 		_tr_panel = TextureRect.new()
 		_tr_panel.texture = _sv_panel.get_texture()
 		_tr_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_tr_panel.stretch_mode = TextureRect.STRETCH_SCALE
 		add_child(_tr_panel)
-	panel.visible = v
+	panel.visible = v and neon == null
+	if neon != null:
+		flecha.visible = v          # la flecha manda en todo el HUD; en el circuito va fuera de la pantalla
+		neon.visible = v
 	_tr_panel.visible = v
 
 
@@ -303,7 +310,7 @@ func _process(_dt: float) -> void:
 	var d := Vector3(t2.x, 0, t2.y)
 	var ang := atan2(cf.cross(d).y, cf.dot(d))
 	flecha.rotation = -ang
-	flecha.position = Vector2(s.x * 0.5, 44.0 * esc)
+	flecha.position = Vector2(s.x * 0.5, 44.0 * esc) if neon == null else Vector2(-900, -900)
 	flecha.scale = Vector2.ONE * esc * 1.2
 	var w := carrera.clima.viento
 	var w3 := Vector3(w.x, 0, w.y).normalized()
@@ -415,7 +422,14 @@ func _process(_dt: float) -> void:
 		_panel_t -= get_process_delta_time()
 		if _panel_t <= 0.0:
 			_panel_t = 1.0 / 15.0
-			panel.queue_redraw()
+			if neon != null:
+				neon.coche = coche
+				neon.carrera = carrera
+				neon.con_tactil = con_tactil
+				neon.size = s
+				neon.queue_redraw()
+			else:
+				panel.queue_redraw()
 			_sv_panel.render_target_update_mode = SubViewport.UPDATE_ONCE
 		rect_ruedas = panel.rect_ruedas
 

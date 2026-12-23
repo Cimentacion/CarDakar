@@ -3,15 +3,16 @@ extends Node3D
 ## Tiempo de la carrera: cielo, niebla, viento con rachas, remolinos de arena y rayos.
 ## También aplica sus efectos a los coches (los levanta por los aires).
 
-enum Tipo {DESPEJADO, VENDAVAL, ARENA, TORMENTA, NOCHE}
-const NOMBRES := ["Despejado", "Vendaval", "Tormenta de arena", "Tormenta eléctrica", "Noche"]
+enum Tipo {DESPEJADO, VENDAVAL, ARENA, TORMENTA, NOCHE, NEON}
+const NOMBRES := ["Despejado", "Vendaval", "Tormenta de arena", "Tormenta eléctrica", "Noche", "Circuito de neón"]
 # hora del día (con cielo despejado o vendaval): cambia el sol, el cielo y el largo de las sombras
 const HORAS := ["mañana", "mediodía", "tarde", "atardecer"]
 const CONSEJOS := ["Sol y calor. Ideal para correr.",
 	"Rachas fuertes: el viento te empuja de lado.",
 	"Visibilidad mínima y remolinos que te sacan volando. El lastre y el antivuelco ayudan.",
 	"Lluvia y rayos. La arena mojada se hunde menos, pero agarra peor.",
-	"De noche no se ve nada sin faros. Compra luces en CARROCERÍA: las largas ven más lejos."]
+	"De noche no se ve nada sin faros. Compra luces en CARROCERÍA: las largas ven más lejos.",
+	"Pista flotante sobre Ciudad Voltio. Pisa las flechas naranjas y pasa por la banda verde y rosa para recargar."]
 
 var tipo := Tipo.DESPEJADO
 var hora := -1
@@ -245,6 +246,26 @@ func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 			fuerza_faros = 0.42
 			entorno.ambient_light_energy = 0.3
 			entorno.tonemap_exposure = 0.95
+		Tipo.NEON:
+			_cielo(Color(0.05, 0.03, 0.16), Color(0.7, 0.25, 0.5), Color(0.86, 0.84, 1.0), 0.95, Color(0.36, 0.13, 0.37), 0.00042,
+				Color(0.2, 0.08, 0.35), Color(0.8, 0.35, 0.5), 0.0)
+			entorno.fog_sky_affect = 0.0
+			if not Datos.compatible:
+				sky.sky_material = Terreno.Neon.cielo()
+				cielo = sky.sky_material
+			sol.rotation = Vector3(deg_to_rad(-48.0), 2.2, 0)
+			sol.shadow_enabled = false
+			entorno.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+			entorno.ambient_light_color = Color(0.62, 0.5, 0.95)
+			entorno.ambient_light_energy = 0.75
+			entorno.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+			entorno.tonemap_exposure = 1.0
+			entorno.adjustment_enabled = false
+			_amb_base = [entorno.ambient_light_source, entorno.ambient_light_color, entorno.ambient_light_energy]
+			fuerza_base = 0.0
+			amplitud_racha = 0.0
+			fuerza_sombra = 0.75
+			color_sombra = Color(0.02, 0.01, 0.06)
 	match tipo:
 		Tipo.DESPEJADO, Tipo.VENDAVAL:
 			_tono_sombra(0.02 if hora != 3 else 0.05, Color(0.05, 0.1, 0.19))

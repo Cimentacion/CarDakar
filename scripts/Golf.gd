@@ -67,6 +67,8 @@ func reinicia() -> void:
 
 ## Metros que puede avanzar antes de llegar a una zona sin golf (0 = ya está dentro)
 func _sitio(c: CocheSim, te: Terreno, hasta: float) -> float:
+	if te.neon:
+		return 0.0
 	var tr := te.tramos
 	for q in [-25.0, 0.0, 30.0]:
 		if _tapado(tr, c.avance + float(q)):

@@ -27,6 +27,13 @@ func _largo_torre() -> float:
 	return TorreP.LARGO + TorreP.ANTES
 
 
+## Recta larguísima (el circuito de neón se corre en llano y se dobla al dibujarlo)
+func recta(largo: float) -> void:
+	for i in int(largo / PASO):
+		puntos.append(Vector2(0, i * PASO))
+		dirs.append(Vector2(0, 1))
+
+
 func construir(semilla: int, angulo0: float) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = semilla + 777
@@ -167,6 +174,8 @@ func largo() -> float:
 ## Devuelve Vector3(avance, lateral, índice). lateral > 0 = a la izquierda de la marcha (eje +X local).
 ## pista: índice aproximado conocido (busca solo cerca) o -1 para buscar en la rejilla.
 func proyectar(x: float, z: float, pista := -1) -> Vector3:
+	if _rejilla.is_empty():          # la recta del circuito
+		return Vector3(z, x, indice(z))
 	var q := Vector2(x, z)
 	var mejor := -1
 	var dmin := INF

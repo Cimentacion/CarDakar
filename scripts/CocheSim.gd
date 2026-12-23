@@ -864,7 +864,10 @@ func perder(id: String) -> void:
 		cfg = cfg.duplicate(true)
 		_cfg_copia = true
 	Roturas.quitar(cfg, id)
+	var en_neon := bool(st.get("neon", false))
 	st = Datos.stats(cfg)
+	if en_neon:
+		para_neon()
 	if cacharro == id:
 		cacharro = ""
 		cach_usos = 0
@@ -1843,7 +1846,7 @@ func _equilibrio_aire(dt: float) -> void:
 
 
 func _aterrizar(t: Terreno, impacto: float) -> void:
-	if blindado_t > 0.0:
+	if blindado_t > 0.0 or t.neon:
 		impacto = minf(impacto, 3.0)
 	var n := t.normal(pos.x, pos.z, pos.y)
 	en_suelo = true
@@ -1928,7 +1931,7 @@ func _chocar_pared(t: Terreno, x: float, z: float) -> void:
 
 
 func volcar() -> void:
-	if via >= 0 or cae or blindado_t > 0.0:
+	if via >= 0 or cae or blindado_t > 0.0 or bool(st.get("neon", false)):
 		return
 	if volcado_t > 0.0:
 		return
@@ -2026,6 +2029,51 @@ func boing() -> void:
 
 ## Efectos de las armas y de los cacharros
 const REBOTAN := ["clavos", "perfora", "escopeta", "arpon", "tostada", "mina", "bomba", "col", "vaca", "piano", "gallina"]
+
+## En el circuito manda la pista: imanes en vez de arena, y hasta el más lento pasa de 400 km/h (pero el que corre, corre más)
+func para_neon() -> void:
+	if bool(st.get("neon", false)):
+		return
+	st["neon"] = true
+	var t0 := clampf(float(st["top_caja"]), 14.0, 170.0)
+	var tope := 92.0 + 0.55 * t0
+	var kg := float(st["masa_kg"])
+	var p := 250.0 + 0.5 * clampf(float(st["hp"]) * 634.0 / maxf(300.0, kg), 0.0, 1600.0)      # W/kg
+	st["hp"] = p * kg / 634.0
+	st["top_caja"] = tope
+	st["top"] = tope
+	st["top_kmh"] = tope * 3.6
+	st["cda"] = 0.5 * p * kg / (0.6 * tope * tope * tope)
+	st["grip_duro"] = clampf(float(st["grip_duro"]) * 1.5, 1.9, 3.0)
+	st["grip_arena"] = st["grip_duro"]
+	st["umbral_vuelco"] = 900.0
+	st["baile"] = 0.0
+	st["viento_k"] = 0.0
+	st["salto"] = 0.0
+	st["arena"] = 0.0
+	st["giro_k"] = clampf(float(st.get("giro_k", 1.0)), 0.9, 1.3)
+	st["giro_resp"] = maxf(4.5, float(st["giro_resp"]))
+	# con el depósito lleno se aguanta un minuto a fondo; el resto, en las bandas de recarga
+	st["consumo"] = minf(float(st["consumo"]) * 0.45, float(st["deposito"]) / 62.0 / sqrt(maxf(0.3, (kg + Datos.peso_combustible(float(st["deposito"]), float(st.get("kg_litro", 0.75)))) / 1000.0)))
+	st["calor_k"] = float(st.get("calor_k", 1.0)) * 0.6
+	if golf != null:
+		golf.fase = "libre"
+		golf.en_carro = true
+
+
+## Circuito de neón: su sitio en llano mientras se dibuja doblado [pos, vel, base, yaw, normal] y el doblado, por si no se mueve
+var ll: Array = [Vector3.ZERO, Vector3.ZERO, Basis(), 0.0, Vector3.UP]
+var ll_m: Array = [Vector3.INF, Vector3.ZERO, Basis(), 0.0, Vector3.UP]
+var ll_ok := false
+var ll_vuelta := 0
+var ll_pad := 0.0               # empujón de una flecha
+var ll_toca := 0.0              # rozando la barrera
+var ll_recarga := 0.0
+var ll_z := 0.0
+var ll_t0 := 0.0
+var ll_mejor := 0.0
+var ia_x := 0.0
+
 
 func recibir(efecto: String, extra := Vector3.ZERO) -> void:
 	if rebobina_t > 0.0 or fantasma_t > 0.0:
@@ -2254,7 +2302,7 @@ func recibir(efecto: String, extra := Vector3.ZERO) -> void:
 
 
 func transformacion() -> Transform3D:
-	var o := pos - Vector3(0, hundido - (apoyo if en_suelo and volcado_t <= 0.0 else 0.0) - elev, 0)
+	var o := pos - (normal_suelo if via >= 0 else Vector3.UP) * (hundido - (apoyo if en_suelo and volcado_t <= 0.0 else 0.0) - elev)
 	if volcado_t > 0.0:
 		o += Vector3(0, 1.45 * talla.y, 0)
 	return Transform3D(base if talla == Vector3.ONE else base * Basis.from_scale(talla), o)
@@ -2263,6 +2311,18 @@ func transformacion() -> Transform3D:
 # ------------------------------------------------------------------ red
 
 func empaquetar(a: PackedFloat32Array) -> void:
+	if ll_ok and via >= 0:          # en el circuito de neón va todo en llano
+		var gu := [pos, vel, base]
+		pos = ll[0]
+		vel = ll[1]
+		base = ll[2]
+		via = -1
+		empaquetar(a)
+		via = 99
+		pos = gu[0]
+		vel = gu[1]
+		base = gu[2]
+		return
 	var q := base.get_rotation_quaternion()
 	var flags := (1 if volcado_t > 0.0 else 0) | (2 if motor_on else 0) | (4 if en_suelo else 0) | (8 if repostando else 0) \
 		| (16 if pinchado else 0) | (32 if cambiando_t > 0.0 else 0) | (64 if roto_en_carrera else 0) | (128 if fuga > 0.0 else 0)
@@ -2295,7 +2355,11 @@ func desempaquetar(a: PackedFloat32Array, i: int) -> void:
 	giro = a[i + 12]
 	hundido = a[i + 13]
 	combustible = a[i + 14]
-	if not net_ok or pos.distance_to(net_pos) > 25.0:
+	if ll_ok:
+		if not net_ok or (ll[0] as Vector3).distance_to(net_pos) > 40.0:
+			ll[0] = net_pos
+			ll[2] = Basis(net_rot)
+	elif not net_ok or pos.distance_to(net_pos) > 25.0:
 		pos = net_pos
 		base = Basis(net_rot)
 	net_ok = true

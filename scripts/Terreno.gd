@@ -10,6 +10,8 @@ const Ambiente := preload("res://scripts/Ambiente.gd")
 const Valle := preload("res://scripts/Valle.gd")
 const Ciudad := preload("res://scripts/Ciudad.gd")
 const Gruta := preload("res://scripts/Gruta.gd")
+const Neon := preload("res://scripts/Neon.gd")
+var neon := false             # la carrera es el circuito de neón: aquí no hay desierto (ver Neon.gd)
 const TAM_TROZO := 64.0
 const RADIO := 470.0
 const RADIO_LOD := 230.0
@@ -59,9 +61,15 @@ func configurar(sem: int, angulo: float) -> void:
 	rng.seed = sem
 	dir = Vector3(sin(angulo), 0, cos(angulo))
 	lado = Vector3(cos(angulo), 0, -sin(angulo))
+	torre = {}
+	if neon:
+		dir = Vector3(0, 0, 1)
+		lado = Vector3(1, 0, 0)
+		ruta.recta(34000.0)
+		Neon.plano()
+		return
 	ruta.construir(sem, angulo)
 	tramos.construir(ruta, sem, mapa.get("zonas", []))
-	torre = {}
 	for trt: Dictionary in tramos.lista:
 		if int(trt["tipo"]) == Tramos.TORRE:
 			torre = trt
@@ -136,6 +144,8 @@ const Torre := preload("res://scripts/Torre.gd")
 var plano := false          # mientras un coche va por la pared (Vias.gd), para él el suelo es llano
 
 func altura(x: float, z: float, y := NAN) -> float:
+	if neon:
+		return Neon.alto(z) if plano else -330.0
 	if plano:
 		return 0.0
 	if not torre.is_empty():
@@ -181,6 +191,8 @@ func base_llana(x: float, z: float) -> float:
 
 ## Vector4(altura, blandura 0..1, agarre del suelo, rugosidad)
 func muestra(x: float, z: float, y := NAN) -> Vector4:
+	if neon:
+		return Vector4(altura(x, z), 0.0, 1.25, 0.0)
 	if plano:
 		return Vector4(0.0, 0.02, 1.2, 0.09)
 	var zw := zonas(x, z)
@@ -242,6 +254,8 @@ func a_carrera(x: float, z: float, pista := -1) -> Vector2:
 
 
 func punto(avance: float, lateral: float) -> Vector3:
+	if neon:
+		return Vector3(lateral, 0.0, avance)
 	var q := ruta.punto(avance, lateral)
 	return Vector3(q.x, altura(q.x, q.y, y_de(avance)), q.y)
 
@@ -254,6 +268,10 @@ func y_de(avance: float) -> float:
 # ------------------------------------------------------------------ construcción
 
 func construir() -> void:
+	if neon:
+		material = StandardMaterial3D.new()
+		Neon.montar(self, calidad_baja)
+		return
 	var sh := Shader.new()
 	sh.code = """
 shader_type spatial;
@@ -540,6 +558,8 @@ func _obras_ciudad(focos: Array, todo := false) -> void:
 
 ## Mantiene generados los trozos alrededor de los focos (cámaras). presupuesto = trozos nuevos por llamada
 func actualizar(focos: Array, presupuesto := 3) -> void:
+	if neon:
+		return
 	if fondo and not focos.is_empty():
 		var f0: Vector3 = focos[0]
 		fondo.position = Vector3(f0.x, 0.0, f0.z)

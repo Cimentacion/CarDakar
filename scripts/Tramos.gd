@@ -439,6 +439,11 @@ func evaluar(x: float, z: float) -> void:
 		return
 	b_x = x
 	b_z = z
+	if lista.is_empty():
+		b_ti = -1
+		b_tipo = NINGUNO
+		b_peso = 0.0
+		return
 	var p := rc(x, z)
 	b_a = p.x
 	b_l = p.y
@@ -457,6 +462,8 @@ func evaluar(x: float, z: float) -> void:
 
 
 func tramo_en(av: float) -> Dictionary:
+	if lista.is_empty():
+		return {}
 	var ti := tramo_i[clampi(int(av / Ruta.PASO), 0, tramo_i.size() - 1)]
 	return {} if ti < 0 else lista[ti]
 

@@ -413,7 +413,7 @@ func quita_visual(oid: int) -> void:
 	if objetos.has(oid):
 		_suelta_estela(objetos[oid])
 		if objetos[oid]["tipo"] in ["gallina", "tarta", "col"]:
-			Locas.reventar(self, objetos[oid]["tipo"], objetos[oid]["pos"])
+			Locas.reventar(self, objetos[oid]["tipo"], carrera.M(objetos[oid]["pos"]))
 		objetos[oid]["nodo"].queue_free()
 		objetos.erase(oid)
 
@@ -542,7 +542,7 @@ func boom_visual(oid: int, p: Vector3, grande: bool) -> void:
 		objetos.erase(oid)
 	var fx := Efectos.explosion(grande)
 	add_child(fx)
-	fx.global_position = p
+	fx.global_position = carrera.M(p)
 	fx.emitting = true
 	var luz := OmniLight3D.new()
 	luz.light_color = Color(1, 0.6, 0.25)
@@ -554,8 +554,26 @@ func boom_visual(oid: int, p: Vector3, grande: bool) -> void:
 
 
 func _physics_process(dt: float) -> void:
-	if carrera == null:
-		return
+	if carrera != null and not carrera.terreno.neon:          # en el circuito de neón lo llama la carrera, en llano
+		paso(dt)
+
+
+## En el circuito los objetos se mueven en llano y se dibujan doblados sobre la pista
+func a_plano() -> void:
+	for o: Dictionary in objetos.values():
+		if o.has("ll") and is_instance_valid(o["nodo"]):
+			(o["nodo"] as Node3D).transform = o["ll"]
+
+
+func a_mundo() -> void:
+	for o: Dictionary in objetos.values():
+		if is_instance_valid(o["nodo"]) and not (o["nodo"] as Node).is_queued_for_deletion():
+			var n: Node3D = o["nodo"]
+			o["ll"] = n.transform
+			n.transform = carrera.Neon.dobla(n.transform)
+
+
+func paso(dt: float) -> void:
 	var t: Terreno = carrera.terreno
 	for oid in objetos.keys():
 		var o: Dictionary = objetos[oid]
@@ -731,7 +749,8 @@ func _fogonazo(p: Vector3, dir: Vector3) -> void:
 	f.amount = 26
 	f.lifetime = 0.6
 	add_child(f)
-	f.global_position = p
+	f.global_position = carrera.M(p)
+	dir = carrera.M_dir(p, dir)
 	if absf(dir.y) < 0.99:
 		f.global_basis = Basis.looking_at(dir, Vector3.UP)
 	f.restart()
@@ -762,7 +781,7 @@ func _paso_loca(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 				p.y = suelo
 				if v.y < -2.0:
 					o["n"] = int(o["n"]) + 1
-					Locas.reventar(self, "vaca", p - Vector3(0, 0.8, 0))
+					Locas.reventar(self, "vaca", carrera.M(p - Vector3(0, 0.8, 0)))
 				v = Vector3(v.x * 0.9, absf(v.y) * 0.72 + 2.5, v.z * 0.9)
 			nodo.basis = Basis(Vector3.UP, atan2(v.x, v.z)) * Basis(Vector3.RIGHT, ti * 5.0)
 			if autoridad:
@@ -862,8 +881,8 @@ func _paso_loca(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 					o["t"] = 0.0
 					sombra.visible = false
 					nodo.rotation = Vector3(0, nodo.rotation.y, 0)
-					Locas.reventar(self, "vaca", p)
-					Locas.reventar(self, "vaca", p + Vector3(0, 0.6, 0))
+					Locas.reventar(self, "vaca", carrera.M(p))
+					Locas.reventar(self, "vaca", carrera.M(p + Vector3(0, 0.6, 0)))
 					for g: CocheSim in carrera.coches:
 						if g.id != due and g.pos.distance_squared_to(p) < 14.0 and not bool(g.st.get("barco", false)):
 							g.aplasta_t = 5.0

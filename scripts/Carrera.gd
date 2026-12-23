@@ -19,6 +19,7 @@ const Malla3 := preload("res://scripts/Malla.gd")
 const Andante := preload("res://scripts/Andante.gd")
 const GolfVista := preload("res://scripts/GolfVista.gd")
 const RemolqueVivo := preload("res://scripts/RemolqueVivo.gd")
+const Neon := preload("res://scripts/Neon.gd")
 const Poderes := preload("res://scripts/Poderes.gd")
 const DURACION := 60.0
 const N_COCHES := 100
@@ -66,6 +67,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	terreno = Terreno.new()
 	terreno.radio = 320.0 if Datos.graficos_bajos else Terreno.RADIO
 	terreno.calidad_baja = Datos.graficos_bajos
+	terreno.neon = tipo_clima == Clima.Tipo.NEON
 	add_child(terreno)
 	terreno.configurar(semilla, angulo)
 	terreno.construir()
@@ -173,12 +175,19 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 		var col := hueco % COLUMNAS
 		var av := -5.0 - fila * HUECO_FILA
 		var la := (col - (COLUMNAS - 1) * 0.5) * HUECO_LADO + (HUECO_LADO * 0.5 if fila % 2 == 1 else 0.0)
+		if terreno.neon:          # seis por fila, dentro de la pista
+			fila = hueco / 6
+			av = -6.0 - fila * 11.0
+			la = (hueco % 6 - 2.5) * 4.9 + (1.2 if fila % 2 == 1 else -1.2)
 		if not c.es_jugador:
 			av += rng_p.randf_range(-1.2, 1.2)
 			la += rng_p.randf_range(-0.8, 0.8)
 			# cada uno tira por su lado del desierto en vez de meterse todos en el centro
 			c.ia_carril = clampf(la * 1.05 + rng_p.randf_range(-14.0, 14.0), -58.0, 58.0)
 			c.sale_t = 0.12 * fila + rng_p.randf_range(0.0, 0.35)
+			if terreno.neon:
+				c.sale_t = 0.05 * fila + rng_p.randf_range(0.0, 0.3)
+				c.ia_carril = rng_p.randf_range(-0.8, 0.8)
 		c.pos = terreno.punto(av, la)
 		c.yaw = terreno.ruta.rumbo(0.0)
 		c.ia_yaw = c.yaw
@@ -187,6 +196,15 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 		c.lateral = la
 		c.ruta_idx = 0
 		c.normal_suelo = terreno.normal(c.pos.x, c.pos.z, c.pos.y)
+		if terreno.neon:
+			av += float(OS.get_environment("PYC_NEON_S"))   # TODO-TESTEO: salir más adelante
+			c.pos = Vector3(la, 0.0, av)
+			c.avance = av
+			c.avance_salida = av
+			c.ll_z = av
+			c.ll_vuelta = int(floorf(av / Neon.L))
+			c.normal_suelo = Vector3.UP
+			c.para_neon()
 		c._orientar()
 		coches.append(c)
 
@@ -208,7 +226,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 					c.normal_suelo = terreno.normal(c.pos.x, c.pos.z, c.pos.y)
 					c._orientar()
 				break
-	_duracion = DURACION + Torre.tiempo_extra(terreno.torre)
+	_duracion = 90.0 if terreno.neon else DURACION + Torre.tiempo_extra(terreno.torre)
 	if OS.get_environment("PYC_DURACION") != "":   # TODO-TESTEO: carreras más cortas
 		_duracion = float(OS.get_environment("PYC_DURACION"))
 	_crear_multimesh()
@@ -233,9 +251,10 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 			for _k in 6:
 				nombres.append(nom)
 	# (sin carteles ni público: Publico.gd queda en el proyecto por si se quiere volver a poner)
-	banderas = Banderas.new()
-	add_child(banderas)
-	banderas.construir(terreno, coches, clima)
+	if not terreno.neon:
+		banderas = Banderas.new()
+		add_child(banderas)
+		banderas.construir(terreno, coches, clima)
 	if not Datos.compatible:
 		ambiente = Ambiente.new()
 		add_child(ambiente)
@@ -243,6 +262,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 		for c: CocheSim in jugadores_coches:
 			if not c.remoto:
 				n_cam += 1
+		ambiente.solo_rayas = terreno.neon
 		ambiente.preparar(terreno, clima, maxi(1, n_cam), Datos.graficos_bajos or OS.has_feature("mobile") or OS.get_environment("PYC_MOVIL") != "")
 	for i in 14:
 		var h := Efectos.humo(28)
@@ -263,6 +283,283 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 					(q as GPUParticles3D).emitting = true
 	if demo:
 		estado = "corriendo"
+	if terreno.neon:
+		_luces_neon()
+		for c: CocheSim in coches:
+			c.ll_ok = true
+			c.ll = [c.pos, c.vel, c.base, c.yaw, c.normal_suelo]
+			if c.es_jugador:
+				_pon_estela(c)
+		_a_mundo()
+
+
+# ------------------------------------------------------------------ circuito de neón
+
+## Antes de cada paso de física: todos a su sitio en llano
+func _a_plano() -> void:
+	terreno.plano = true
+	for c: CocheSim in coches:
+		var l: Array = c.ll
+		c.pos = l[0]
+		c.vel = l[1]
+		c.base = l[2]
+		c.yaw = l[3]
+		c.normal_suelo = l[4]
+		c.via = -1
+	armas.a_plano()
+
+
+## Y al acabar, doblados sobre la pista: desde aquí hasta el paso siguiente todo se dibuja en el mundo de verdad
+func _a_mundo() -> void:
+	for c: CocheSim in coches:
+		var l: Array = c.ll
+		var movido: bool = c.ll_m[0] == Vector3.INF or l[0] != c.pos or l[2] != c.base or c.vel != l[1]
+		l[0] = c.pos
+		l[1] = c.vel
+		l[2] = c.base
+		l[3] = c.yaw
+		l[4] = c.normal_suelo
+		c.via_p = Vector3(c.pos.x, c.pos.y - Neon.alto(c.pos.z), 0)
+		c.via_s = 0.0
+		var w: Array = c.ll_m
+		if movido:
+			var m := Neon.marco(c.pos.z, c.pos.x)
+			w[0] = m.origin + m.basis.y * c.pos.y
+			w[1] = m.basis * c.vel
+			w[2] = m.basis * c.base
+			var z: Vector3 = (w[2] as Basis).z
+			if absf(z.y) < 0.9:
+				w[3] = atan2(z.x, z.z)
+			w[4] = m.basis * c.normal_suelo
+		c.pos = w[0]
+		c.vel = w[1]
+		c.base = w[2]
+		c.yaw = w[3]
+		c.normal_suelo = w[4]
+		c.via = 99
+	armas.a_mundo()
+	terreno.plano = false
+
+
+## Lo que llega por la red (o de un temporizador) entre paso y paso
+func en_llano(f: Callable) -> void:
+	if terreno == null or not terreno.neon or terreno.plano:
+		f.call()
+		return
+	_a_plano()
+	f.call()
+	_a_mundo()
+
+
+## Un punto de la física, donde se ve
+func M(p: Vector3) -> Vector3:
+	return Neon.mundo(p) if terreno.neon and terreno.plano else p
+
+
+func M_dir(p: Vector3, d: Vector3) -> Vector3:
+	return Neon.marco(p.z, p.x).basis * d if terreno.neon and terreno.plano else d
+
+
+## Lo que hace la pista con cada coche: peralte, barreras, flechas, recarga y cuestas
+func _pista_neon(c: CocheSim, dt: float) -> void:
+	c.volcado_t = 0.0
+	var s := c.pos.z
+	var i := int(fposmod(s, Neon.L)) % Neon.P.size()
+	var v := c.vel.z
+	var k := Neon.K[i]
+	var w := Neon.W[i]
+	# las curvas echan hacia fuera; las cuestas empujan o tiran
+	c.vel.x -= clampf(Neon.cur[i] * v * v * 0.075, -16.0, 16.0) * dt
+	c.vel.z -= 9.8 * Neon.T[i].y * 0.7 * dt
+	if not c.en_suelo:
+		c.vel.y -= 24.0 * dt
+		c.giro_aire = Vector3.ZERO
+		c.base = c.base.orthonormalized().slerp(Basis(Vector3.UP, c.yaw), minf(1.0, 5.0 * dt))
+	# siempre mirando hacia delante
+	c.yaw = wrapf(c.yaw, -PI, PI)
+	if absf(c.yaw) > 0.62 and c.rebobina_t <= 0.0:
+		var y := move_toward(c.yaw, signf(c.yaw) * 0.6, 4.0 * dt)
+		var gi := Basis(Vector3.UP, y - c.yaw)
+		c.yaw = y
+		c.base = gi * c.base
+		c.vel = gi * c.vel
+	# la pista arrastra un poco: sin gasolina o recién golpeado nadie se queda tirado
+	c.fuga = 0.0
+	if c.pinchado:          # aquí se flota: las ruedas se van hinchando solas
+		for r in 4:
+			c.ruedas_dano[r] = maxf(0.0, float(c.ruedas_dano[r]) - 0.3 * dt)
+		c.pinchado = c.planas() > 0
+	if estado == "corriendo" and c.freno < 0.3 and c.vel.z < 42.0 and c.hielo_t <= 0.0 and c.parado_t <= 0.0 and c.rebobina_t <= 0.0 and tiempo > 1.0:
+		c.vel.z = move_toward(c.vel.z, 42.0, 16.0 * dt)
+	c.ll_toca = maxf(0.0, c.ll_toca - dt)
+	c.ll_pad = maxf(0.0, c.ll_pad - dt)
+	c.ll_recarga = maxf(0.0, c.ll_recarga - dt)
+	if k * w > 2.95:
+		# dentro del tubo se da la vuelta entera
+		var pi_r := PI / k
+		if absf(c.pos.x) > pi_r:
+			c.pos.x -= signf(c.pos.x) * 2.0 * pi_r
+	else:
+		var lim := w - c.radio_c * 0.92 - 0.1
+		if absf(c.pos.x) > lim:
+			var sg := signf(c.pos.x)
+			c.pos.x = sg * (lim if absf(c.pos.x) - lim < 3.0 else absf(c.pos.x) - minf(absf(c.pos.x) - lim, 60.0 * dt))
+			if c.vel.x * sg > 0.0:
+				var fuerte := absf(c.vel.x)
+				c.vel.x *= -0.32
+				c.vel.z *= 1.0 - minf(0.05, fuerte * 0.004)
+				c.yaw *= 0.4
+				c.yaw_rate *= 0.3
+				if c.ll_toca <= 0.0 and fuerte > 1.5:
+					c.ll_toca = 0.16
+					if c.es_jugador:
+						c.golpe = maxf(c.golpe, clampf(fuerte * 0.04, 0.12, 0.6))
+						c._son(1400.0 + randf() * 600.0, 0.03, 0.0)
+					if _cerca_camara(c.pos, 90.0):
+						_echar_chispas(c.pos + Vector3(sg * c.radio_c, 0.7, 0.0))
+	# flechas de impulso
+	var z1 := fposmod(c.pos.z, Neon.L)
+	var av := c.pos.z - c.ll_z
+	c.ll_z = c.pos.z
+	if c.en_suelo and av > 0.0 and av < 60.0:
+		for q: PackedFloat32Array in _pads.get(int(z1 / 60.0), []):
+			if z1 >= q[0] - q[3] * 0.5 and z1 - av <= q[0] + q[3] * 0.5 and absf(wrapf(c.pos.x - q[1], -72.0, 72.0)) < q[2] + c.radio_c * 0.6 and c.ll_pad < 0.9:
+				c.ll_pad = 1.3
+				if _test_traza and c.es_jugador:   # TODO-TESTEO
+					printerr("FLECHA t=%.1f s=%.0f v=%.0f" % [tiempo, z1, c.vel.z])
+				c.vel.z = maxf(c.vel.z, minf(c.vel.z + 34.0, float(c.st["top_caja"]) * 1.5))
+				if c.es_jugador:
+					c.golpe = maxf(c.golpe, 0.16)
+					for t in 4:
+						c._son(520.0 + 260.0 * t, 0.05, t * 0.035)
+		# banda de recarga: gasolina, ruedas y motor
+		for q: PackedFloat32Array in Neon.recargas:
+			if z1 > q[0] and z1 < q[0] + q[3] and absf(c.pos.x - q[1]) < q[2] + 0.5:
+				c.ll_recarga = 0.2
+				c.combustible = minf(maxf(c.combustible, float(c.st["deposito"])), c.combustible + float(c.st["deposito"]) * 0.45 * dt)
+				c.temp = maxf(0.3, c.temp - 0.5 * dt)
+				c.desgaste = maxf(0.0, c.desgaste - 0.3 * dt)
+				for r in 4:
+					c.ruedas_dano[r] = maxf(0.0, float(c.ruedas_dano[r]) - 0.5 * dt)
+				c.pinchado = c.planas() > 0
+				if c.combustible > 0.5 and not c.motor_on:
+					c.motor_on = true
+				if c.es_jugador and c.aviso_t <= 0.1:
+					c.avisar("RECARGANDO", 0.5)
+	# vueltas
+	var vu := int(floorf(c.pos.z / Neon.L))
+	if vu > c.ll_vuelta:
+		c.ll_vuelta = vu
+		if c.es_jugador and vu > 0:
+			var tv := tiempo - c.ll_t0
+			c.ll_t0 = tiempo
+			c.ll_mejor = tv if c.ll_mejor <= 0.0 else minf(c.ll_mejor, tv)
+			c.avisar("VUELTA %d   %d:%05.2f" % [vu + 1, int(tv) / 60, fmod(tv, 60.0)], 2.2)
+
+
+var _pads := {}
+var _halos: MultiMesh
+var _halos_mi: MultiMeshInstance3D
+
+## Un resplandor de neón bajo cada coche (flotan sobre la pista) y las flechas repartidas por tramos
+func _luces_neon() -> void:
+	for q: PackedFloat32Array in Neon.pads:
+		for d in [-0.5, 0.5]:
+			var b := int(fposmod(q[0] + q[3] * float(d), Neon.L) / 60.0)
+			if not _pads.has(b):
+				_pads[b] = []
+			if not _pads[b].has(q):
+				_pads[b].append(q)
+			if not _pads.has(b + 1):
+				_pads[b + 1] = []
+			if not _pads[b + 1].has(q):
+				_pads[b + 1].append(q)
+	_halos = MultiMesh.new()
+	_halos.transform_format = MultiMesh.TRANSFORM_3D
+	_halos.use_colors = true
+	var pl := PlaneMesh.new()
+	pl.size = Vector2(2, 2)
+	_halos.mesh = pl
+	_halos.instance_count = coches.size()
+	_halos_mi = MultiMeshInstance3D.new()
+	_halos_mi.multimesh = _halos
+	_halos_mi.material_override = Neon.halo()
+	_halos_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_halos_mi.custom_aabb = AABB(Vector3(-20000, -2000, -20000), Vector3(40000, 5000, 40000))
+	add_child(_halos_mi)
+
+
+func _pinta_halos() -> void:
+	var n := 0
+	for c: CocheSim in coches:
+		var d := INF
+		for f: Vector3 in _focos_cam:
+			d = minf(d, c.pos.distance_squared_to(f))
+		if d > 90000.0:
+			continue
+		var h := maxf(0.0, c.via_p.y)
+		var o := c.pos - c.normal_suelo * (h - 0.07) + c.vel * (0.0 if c.es_jugador else c.dt_acum)
+		var e := clampf(1.0 - h / 14.0, 0.15, 1.0)
+		var b := c.base.orthonormalized()
+		_halos.set_instance_transform(n, Transform3D(Basis(b.x * (c.radio_c * 1.55), b.y, b.z * (c.semi + c.radio_c * 1.55)), o))
+		var co: Color = c.color if c.es_jugador else Color.from_hsv(fmod(c.id * 0.137, 1.0), 0.75, 1.0)
+		if c.ll_pad > 0.0:
+			co = co.lerp(Color(1.0, 0.65, 0.2), minf(1.0, c.ll_pad))
+		elif c.ll_recarga > 0.0:
+			co = Color(0.3, 1.0, 0.6)
+		_halos.set_instance_color(n, co * (0.75 * e + (0.9 if c.ll_pad > 0.0 else 0.0)))
+		n += 1
+	_halos.visible_instance_count = n
+
+
+## Los rivales en la pista: buscan flechas, cada uno por su carril, y se apartan de quien llevan delante
+func _ia_neon(c: CocheSim, dt: float) -> void:
+	c.ia_t -= dt
+	var v := maxf(10.0, c.vel.z)
+	if c.ia_t <= 0.0:
+		c.ia_t = rng.randf_range(0.25, 0.4)
+		var i := int(fposmod(c.pos.z + v * 0.5, Neon.L)) % Neon.P.size()
+		var w := minf(Neon.W[i], 40.0) - c.radio_c - 0.6
+		c.ia_x = clampf(c.ia_carril, -1.0, 1.0) * w
+		if rng.randf() < 0.05:
+			c.ia_carril = rng.randf_range(-0.85, 0.85)
+		# ¿hay una flecha a tiro?
+		var z1 := fposmod(c.pos.z, Neon.L)
+		var mejor := 13.0 + 6.0 * sin(c.id * 1.7)
+		for b in 3:
+			for q: PackedFloat32Array in _pads.get(int(z1 / 60.0) + 1 + b, []):
+				if q[0] > z1 + v * 0.25 and absf(q[1] - c.pos.x) < mejor and absf(q[1]) < 40.0:
+					mejor = absf(q[1] - c.pos.x)
+					c.ia_x = q[1]
+		# adelantar: si lleva a alguien delante y más lento, se va al lado con más sitio
+		var lado := 0.0
+		for o: CocheSim in _delante(c, clampf(v * 0.45, 12.0, 60.0)):
+			lado += signf(c.pos.x - o.pos.x + 0.01 * (c.id % 7 - 3)) * 3.4
+		c.ia_x = clampf(c.ia_x + clampf(lado, -7.0, 7.0), -w, w)
+	var dq := atan2(c.ia_x - c.pos.x, 14.0 + v * 0.42) - c.yaw
+	c.giro = clampf(-dq * 3.5, -1.0, 1.0)
+	c.gas = 1.0
+	c.freno = 0.0
+	if not c.motor_on and c.combustible > 0.1:
+		c.pide_motor = true
+	c.repostar = not c.motor_on and not c.garrafas.is_empty()
+
+
+## Los que lleva delante a menos de d metros y en su camino
+func _delante(c: CocheSim, d: float) -> Array:
+	var r: Array = []
+	var cx := int(floor(c.pos.x / CELDA))
+	var cz := int(floor(c.pos.z / CELDA))
+	for k in range(1, int(d / CELDA) + 1):
+		for x in [-1, 0, 1]:
+			var l = _rejilla.get(Vector2i(cx + int(x), cz + k))
+			if l != null:
+				for o: CocheSim in l:
+					if o != c and o.vel.z < c.vel.z + 2.0 and absf(o.pos.x - c.pos.x) < o.radio_c + c.radio_c + 0.8 and not r.has(o):
+						r.append(o)
+		if r.size() > 1:
+			break
+	return r
 
 
 var _dicho_torre := false
@@ -310,7 +607,7 @@ var ambiente: Ambiente = null
 
 
 func _pon_estela(c: CocheSim) -> void:
-	if not bool(c.st.get("estela", false)):
+	if not bool(c.st.get("estela", false)) and not terreno.neon or terreno.neon and not c.es_jugador:
 		if _estela_luz != null:
 			_estela_luz.quita(c)
 		return
@@ -471,11 +768,11 @@ func _mafiosos(dt: float) -> void:
 var _balas: Array = []          # [de, a, t]
 func _bala_visual(c: CocheSim, k: int, o: CocheSim) -> void:
 	var s: Vector3 = ModeloCoche.Bichos.Dos.Mafia.SITIOS[k]
-	var de := c.transformacion() * (s + Vector3(signf(s.x) * 1.15, 0.2, 0.0))
-	var a := o.pos + Vector3(randf_range(-0.8, 0.8), 0.8 + randf_range(-0.4, 0.5) + o.elev, randf_range(-1.2, 1.2))
+	var de := M(c.transformacion() * (s + Vector3(signf(s.x) * 1.15, 0.2, 0.0)))
+	var a := M(o.pos + Vector3(randf_range(-0.8, 0.8), 0.8 + randf_range(-0.4, 0.5) + o.elev, randf_range(-1.2, 1.2)))
 	_balas.append([de, a, 0.0])
 	if randf() < 0.35:
-		_echar_chispas(a)
+		_echar_chispas(a if not terreno.neon else o.pos + Vector3(0, 0.9, 0))
 
 
 func _pinta_balas(dt: float) -> void:
@@ -578,7 +875,7 @@ func _avisos_de(c: CocheSim) -> Array:
 		var km := c.misil_ev
 		c.misil_ev = -1
 		var vm: Dictionary = visuales[c.jugador] if c.es_jugador and c.jugador < visuales.size() and visuales[c.jugador] != null else {}
-		var bm: Transform3D = vm["misiles"].boca(km) if vm.has("misiles") else Transform3D(Basis(Vector3.UP, c.yaw), c.pos + Vector3(0, 3, 0))
+		var bm: Transform3D = vm["misiles"].boca(km) if vm.has("misiles") and not terreno.neon else Transform3D(Basis(Vector3.UP, c.yaw), c.pos + Vector3(0, 3, 0))
 		var obs := _para_misiles(c)
 		l.append({"tipo": "misil", "pos": bm.origin, "vel": c.vel * 0.7 + bm.basis.z * 34.0 + Vector3(0, 9.0, 0), "dueno": c.id, "prenda": km, "obj": int(obs[km % obs.size()]) if not obs.is_empty() else -1})
 	if c.rebobina_ev:
@@ -588,6 +885,7 @@ func _avisos_de(c: CocheSim) -> Array:
 
 
 func _cerca_camara(p: Vector3, d: float) -> bool:
+	p = M(p)
 	for f: Vector3 in _focos_cam:
 		if p.distance_squared_to(f) < d * d:
 			return true
@@ -1148,6 +1446,8 @@ func actualizar_jugador(i: int, cfg: Dictionary) -> void:
 	c.garrafas = (cfg["garrafas"] as Array).duplicate()
 	if c.remoto:
 		c.combustible = comb
+	if terreno.neon:
+		c.para_neon()
 	_crear_visual(c)
 
 
@@ -1189,6 +1489,16 @@ func _pt(k: String, t0: int) -> int:
 
 
 func _physics_process(dt: float) -> void:
+	if terreno == null or not terreno.neon:
+		_fisica(dt)
+		return
+	_a_plano()
+	_fisica(dt)
+	armas.paso(dt)
+	_a_mundo()
+
+
+func _fisica(dt: float) -> void:
 	var _q := Time.get_ticks_usec()
 	if OS.get_environment("PYC_LITROS") != "" and tiempo > 3.0 and tiempo < 3.1 and not jugadores_coches.is_empty():   # TODO-TESTEO
 		(jugadores_coches[0] as CocheSim).combustible = float(OS.get_environment("PYC_LITROS"))
@@ -1360,6 +1670,8 @@ func _physics_process(dt: float) -> void:
 			if cada == 1 or (_tick + c.id) % cada == 0:
 				var antes := c.pos
 				c.paso(c.dt_acum, terreno, v, clima.mult_agarre)
+				if terreno.neon:
+					_pista_neon(c, c.dt_acum)
 				c.dt_acum = 0.0
 				movido = true
 				if estado == "cuenta":
@@ -1415,7 +1727,8 @@ func _physics_process(dt: float) -> void:
 	_mafiosos(dt)
 	_q = _pt("paso+ruta", _q)
 	_choques()
-	_choques_remolques()
+	if not terreno.neon:
+		_choques_remolques()
 	_mover_trigo(dt)
 	_rail_valle()
 	_muros_ciudad()
@@ -1449,7 +1762,7 @@ func _physics_process(dt: float) -> void:
 				if ca.base.y.y < 0.4:
 					printerr("TUMBADO t=%.1f #%d %s y.y=%.2f volc=%.1f suelo=%s alto=%.1f v=%.1f av=%.0f l=%.0f" % [tiempo, ca.id, ca.cfg["carroceria"], ca.base.y.y, ca.volcado_t, ca.en_suelo, ca.pos.y - terreno.altura(ca.pos.x, ca.pos.z, ca.pos.y), ca.vel.length(), ca.avance, ca.lateral])
 		printerr("ALTOS t=%.1f n=%d max=%.1f %s" % [tiempo, na, mx, qn])
-	if _estela_luz != null:
+	if _estela_luz != null and not terreno.neon:
 		for cr: Array in _estela_luz.cruces(_rejilla, CELDA):
 			var tocado: CocheSim = cr[0]
 			if tocado.calambre_t <= 0.0:
@@ -1810,6 +2123,9 @@ func _choques() -> void:
 						continue
 					var d := sqrt(d2)
 					var n := Vector3(dx / d, 0, dz / d) if d > 0.001 else Vector3(1, 0, 0)
+					if terreno.neon:
+						_choque_neon(c, o, n, min_d - d)
+						continue
 					var kc := 0.0 if c.remoto else (1.0 if o.remoto else 0.5)
 					var ko := 0.0 if o.remoto else (1.0 if c.remoto else 0.5)
 					var meter := maxf(0.0, min_d - d - 0.02) * 0.8
@@ -1899,6 +2215,36 @@ func _choques() -> void:
 
 
 ## Quitamiedos del valle: no se atraviesan ni a empujones, ni saltando, ni a 500 km/h
+## En el circuito se empujan y siguen: nada de vuelcos ni de frenazos en seco
+func _choque_neon(c: CocheSim, o: CocheSim, n: Vector3, mete: float) -> void:
+	var mc := c.masa_kg()
+	var mo := o.masa_kg()
+	var kc := 0.0 if c.remoto else (1.0 if o.remoto else clampf(mo / (mc + mo), 0.12, 0.88))
+	var ko := 0.0 if o.remoto else (1.0 if c.remoto else 1.0 - clampf(mo / (mc + mo), 0.12, 0.88))
+	var lado := 1.0 if absf(n.x) > 0.25 else 0.0
+	c.pos -= n * mete * kc * 0.7
+	o.pos += n * mete * ko * 0.7
+	if lado == 0.0:          # de frente contra la trasera: se abre hacia el lado que tenga más cerca
+		var sg := signf(o.pos.x - c.pos.x + 0.01 * (c.id - o.id))
+		c.vel.x -= sg * 2.2 * kc
+		o.vel.x += sg * 2.2 * ko
+	var rel := (o.vel - c.vel).dot(n)
+	if rel >= 0.0:
+		return
+	var im := -rel * (1.25 if lado > 0.0 else 1.05)
+	c.vel -= n * im * kc
+	o.vel += n * im * ko
+	var fuerte := -rel
+	if fuerte > 5.0:
+		for q: CocheSim in [c, o]:
+			if not q.remoto:
+				q.golpe = maxf(q.golpe, clampf(fuerte / 30.0, 0.12, 0.7))
+				q.danar(clampf((fuerte - 8.0) / 22.0, 0.0, 0.8), n if q == o else -n, 0.2)
+		if _t_chispa <= 0.0 and _cerca_camara(c.pos, 60.0):
+			_t_chispa = 0.08
+			_echar_chispas(c.pos + n * c.radio_c + Vector3(0, 0.7, 0))
+
+
 func _rail_valle() -> void:
 	_t_chispa -= get_physics_process_delta_time()
 	var tm := terreno.tramos
@@ -2368,6 +2714,9 @@ func _apartarse(c: CocheSim) -> float:
 
 
 func _ia_decidir(c: CocheSim, dt: float) -> void:
+	if terreno.neon:
+		_ia_neon(c, dt)
+		return
 	if c.via >= 0 or c.cae:
 		var dq := atan2(clampf(c.ia_carril * 0.2, -6.0, 6.0) - c.via_p.x, 26.0) - c.via_yaw if c.via >= 0 else 0.0
 		c.giro = clampf(-dq * 2.5, -1.0, 1.0)
@@ -2834,7 +3183,10 @@ func _process(dt: float) -> void:
 
 
 func _process_real(dt: float) -> void:
-	_luz_cueva(dt)
+	if terreno.neon:
+		_pinta_halos()
+	else:
+		_luz_cueva(dt)
 	if _estela_luz != null:
 		_estela_luz.paso(dt, _focos_cam)
 	if not _paracas.is_empty():
@@ -2909,6 +3261,13 @@ func _process_real(dt: float) -> void:
 				else:
 					c.rem.soltar_postura()
 			var lejos := d_cam >= dl and not silueta
+			if terreno.neon and d_cam < pow(c.semi + c.radio_c + 2.6, 2.0):
+				mm.set_instance_transform(i, cero)          # pegado a la cámara: taparía todo
+				if con_ruedas:
+					for _r in info["ruedas"].size():
+						mmr.set_instance_transform(k_rueda, cero)
+						k_rueda += 1
+				continue
 			if lejos and not grupos_lejos.has(g["carro"]):
 				lejos = false
 			if lejos:
@@ -3378,7 +3737,7 @@ func _poner_sombra(c: CocheSim, tr: Transform3D, info: Dictionary) -> void:
 
 ## Volando por el cañón o cayendo desde el puente: no hay suelo cerca donde dar sombra
 func _en_el_aire(c: CocheSim) -> bool:
-	return c.via >= 0 and c.via_s > CocheSim.Vias.BOCA and str(Torre.vias[c.via]["nom"]) == "cañón" or c.cae and c.pos.y > terreno.altura(c.pos.x, c.pos.z, c.pos.y) + 60.0
+	return c.via >= 0 and c.via < 99 and c.via_s > CocheSim.Vias.BOCA and str(Torre.vias[c.via]["nom"]) == "cañón" or c.cae and c.pos.y > terreno.altura(c.pos.x, c.pos.z, c.pos.y) + 60.0
 
 
 func _sombra_remolque(c: CocheSim) -> void:
@@ -3731,6 +4090,7 @@ func _mover_fuegos(dt: float) -> void:
 
 
 func _echar_chispas(p: Vector3) -> void:
+	p = M(p)
 	if _chispas.size() < 3:
 		var h := Efectos.chispas()
 		add_child(h)

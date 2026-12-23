@@ -62,7 +62,7 @@ func usar(c: CocheSim, d: Dictionary) -> void:
 			if manda:
 				get_tree().create_timer(0.45).timeout.connect(func():
 					if is_instance_valid(carrera):
-						_temblor(c))
+						carrera.en_llano(_temblor.bind(c)))
 		"frio":
 			_onda(c.pos + Vector3(0, 0.6, 0), 42.0, 0.7, Color(0.55, 0.85, 1.0, 0.85))
 			if manda:
@@ -110,7 +110,7 @@ func _temblor(c: CocheSim) -> void:
 
 func _destello(p: Vector3) -> void:
 	_onda(p, 7.0, 0.45, Color(0.9, 0.5, 1.0, 0.9))
-	Armas.Locas.reventar(self, "te", p)
+	Armas.Locas.reventar(self, "te", carrera.M(p))
 
 
 static func _aro() -> ArrayMesh:
@@ -138,7 +138,7 @@ static func _aro() -> ArrayMesh:
 	return _mallas["aro"]
 
 
-func _onda(p: Vector3, radio: float, dura: float, col: Color) -> void:
+func _onda(p: Vector3, radio: float, dura: float, col: Color, en: CocheSim = null) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = _aro()
 	var m := StandardMaterial3D.new()
@@ -150,7 +150,7 @@ func _onda(p: Vector3, radio: float, dura: float, col: Color) -> void:
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
-	mi.global_position = p
+	mi.global_transform = Transform3D(carrera.Neon.marco(p.z, p.x).basis if carrera.terreno.neon and carrera.terreno.plano else (Basis() if en == null else en.base.orthonormalized()), carrera.M(p))
 	mi.scale = Vector3.ONE * 0.1
 	_ondas.append([mi, 0.0, dura, radio, col.a])
 
@@ -262,12 +262,15 @@ func _process(dt: float) -> void:
 		var a := lerpf(-0.9, -1.5, smoothstep(0.0, 0.22, t)) if t < 0.25 else lerpf(-1.5, 1.45, pow(clampf((t - 0.25) / 0.2, 0.0, 1.0), 2.0))
 		var e := smoothstep(0.0, 0.15, t) * (1.0 - smoothstep(1.0, 1.3, t))
 		var tr := c.transformacion()
-		(q[0] as Node3D).global_transform = Transform3D(Basis(Vector3.UP, c.yaw) * Basis(Vector3.RIGHT, a) * Basis.from_scale(Vector3.ONE * maxf(0.02, e)), tr.origin + Vector3(0, minf(c.alto_total, 3.0) * 0.6 + 0.6, 0))
+		(q[0] as Node3D).global_transform = Transform3D((Basis(Vector3.UP, c.yaw) if not carrera.terreno.neon else c.base.orthonormalized()) * Basis(Vector3.RIGHT, a) * Basis.from_scale(Vector3.ONE * maxf(0.02, e)), tr.origin + Vector3(0, minf(c.alto_total, 3.0) * 0.6 + 0.6, 0))
 		if antes < 0.45 and t >= 0.45:
 			var p := c.pos + c.adelante() * 5.5
-			p.y = carrera.terreno.altura(p.x, p.z, p.y) + 0.3
-			_onda(p, 58.0, 0.9, Color(1.0, 0.75, 0.35, 0.95))
-			_onda(p, 34.0, 0.6, Color(1.0, 0.95, 0.8, 0.9))
+			if carrera.terreno.neon:
+				p = c.pos + c.base.z * 5.5
+			else:
+				p.y = carrera.terreno.altura(p.x, p.z, p.y) + 0.3
+			_onda(p, 58.0, 0.9, Color(1.0, 0.75, 0.35, 0.95), c if carrera.terreno.neon else null)
+			_onda(p, 34.0, 0.6, Color(1.0, 0.95, 0.8, 0.9), c if carrera.terreno.neon else null)
 			for k in 6:
 				Armas.Locas.reventar(self, "vaca", p + Vector3(cos(k) * 2.5, 0.3, sin(k) * 2.5))
 			for h: CocheSim in carrera.jugadores_coches:
@@ -339,6 +342,7 @@ var _est_mi: MeshInstance3D
 func humo(id: int, p: Vector3, ancho := 0.9, dura := 2.6, col := Color(0.96, 0.95, 0.94)) -> void:
 	if not _estelas.has(id):
 		_estelas[id] = {"p": PackedVector3Array(), "t": PackedFloat32Array(), "vivo": true, "ancho": ancho, "dura": dura, "col": col}
+	p = carrera.M(p)
 	var e: Dictionary = _estelas[id]
 	var pp: PackedVector3Array = e["p"]
 	if not pp.is_empty() and pp[pp.size() - 1].distance_squared_to(p) < 2.2:

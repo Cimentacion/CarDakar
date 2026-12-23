@@ -9,6 +9,7 @@ const VIDA_H := 11.0           # segundos que aguanta una huella
 var terreno: Terreno
 var clima: Clima
 var _baja := false
+var solo_rayas := false        # en el circuito de neón ni hierba ni huellas ni pájaros
 var _lado := 20                # celdas de hierba por lado
 var _prados: Array = []        # uno por cámara: {mm, mm2, cx, cz}
 var _mat_h: ShaderMaterial
@@ -31,6 +32,8 @@ func preparar(t: Terreno, c: Clima, n_cam: int, baja: bool) -> void:
 	clima = c
 	_baja = baja
 	_rng.seed = t.semilla + 77
+	if solo_rayas:
+		return
 	_lado = 12 if baja else (20 if n_cam <= 2 else 13)
 	_mat_h = _shader(SH_HIERBA)
 	_mat_p = _shader(SH_HIERBA)
@@ -300,6 +303,8 @@ func _crear_huellas() -> void:
 
 ## Deja las marcas de las ruedas de atrás. ruedas = posiciones en el coche, ancho = de la goma
 func huella(c: CocheSim, tr: Transform3D, ruedas: Array, ancho: float, tramo := 1.3) -> void:
+	if solo_rayas:
+		return
 	if ruedas.is_empty() or not c.en_suelo or c.volcado_t > 0.0:
 		_rastro.erase(c.id)
 		return
@@ -556,6 +561,8 @@ func velocidad(i: int, v: float, extra: float, dt: float) -> void:
 # ------------------------------------------------------------------ cada cuadro
 
 func paso(dt: float, focos: Array, jugadores: Array, coches: Array) -> void:
+	if solo_rayas:
+		return
 	_t += dt
 	_mat_hu.set_shader_parameter("ahora", _t)
 	for i in mini(focos.size(), _prados.size()):
