@@ -212,30 +212,31 @@ func _ready() -> void:
 	mm.visible_instance_count = 0
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
-	mi.custom_aabb = AABB(Vector3(-20000, -200, -20000), Vector3(40000, 600, 40000))
+	mi.custom_aabb = AABB(Vector3(-20000, -300, -20000), Vector3(40000, 1200, 40000))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
 
 ## Un golpe de grano en el suelo. Si ya hay debajo, se amontona
-func echa(x: float, z: float, r: float, dueno: int) -> void:
+func echa(x: float, z: float, r: float, dueno: int, y := NAN) -> void:
+	var ys := terreno.altura(x, z, y)
 	var k := Vector2i(int(floor(x / CELDA)), int(floor(z / CELDA)))
 	var hay := 0
 	for ox in range(-1, 2):
 		for oz in range(-1, 2):
 			for o: Array in _celdas.get(k + Vector2i(ox, oz), []):
-				if absf(o[0] - x) < 1.8 and absf(o[1] - z) < 1.8:
+				if absf(o[0] - x) < 1.8 and absf(o[1] - z) < 1.8 and absf(o[4] - ys) < 9.0:
 					hay += 1
 	var alto := minf(0.36 + hay * 0.062, 3.2) * randf_range(0.82, 1.2)
 	r *= 1.0 + minf(hay, 26) * 0.02
 	if not _celdas.has(k):
 		_celdas[k] = []
-	(_celdas[k] as Array).append([x, z, r, dueno])
+	(_celdas[k] as Array).append([x, z, r, dueno, ys])
 	var i := n % MAXIMO
 	n += 1
 	mm.visible_instance_count = mini(n, MAXIMO)
 	var b := Basis(Vector3.UP, randf() * TAU) * Basis.from_scale(Vector3(r, alto / CHATO, r * randf_range(0.85, 1.15)))
-	var tr := Transform3D(b, Vector3(x, terreno.altura(x, z) + 0.02, z))
+	var tr := Transform3D(b, Vector3(x, ys + 0.02, z))
 	mm.set_instance_transform(i, tr.scaled_local(Vector3(0.25, 0.05, 0.25)))
 	_crecen.append([i, tr, 0.0])
 
@@ -252,7 +253,7 @@ func pisa(p: Vector3, id: int) -> float:
 			if l == null:
 				continue
 			for o: Array in l:
-				if o[3] != id:
+				if o[3] != id and absf(o[4] - p.y) < 9.0:          # en la torre hay pisos: solo cuenta el tuyo
 					var d := Vector2(p.x - o[0], p.z - o[1]).length() / float(o[2])
 					if d < 1.0:
 						m = maxf(m, 1.0 - d * 0.6)
@@ -269,13 +270,13 @@ func vuelca(c: CocheSim, boca: Vector3, atras: Vector3, dt: float, cerca: bool) 
 	var ch: Array = _chorros[c.id]
 	var le: MeshInstance3D = ch[2]
 	le.visible = cerca
-	var alto := boca.y - terreno.altura(boca.x + atras.x * 2.0, boca.z + atras.z * 2.0)
+	var alto := boca.y - terreno.altura(boca.x + atras.x * 2.0, boca.z + atras.z * 2.0, boca.y)
 	le.global_transform = Transform3D(Basis(Vector3(atras.z, 0, -atras.x), Vector3.UP, atras).scaled_local(Vector3(1.0, maxf(0.6, alto), 1.0)), boca)
 	(le.material_override as StandardMaterial3D).uv1_offset.y -= dt * 2.6
 	(ch[0] as GPUParticles3D).emitting = cerca
 	(ch[1] as GPUParticles3D).emitting = cerca
 	(ch[0] as GPUParticles3D).global_transform = Transform3D(Basis.looking_at(-atras, Vector3.UP) if absf(atras.y) < 0.95 else Basis(), boca)
-	(ch[1] as GPUParticles3D).global_position = boca + atras * 2.5 - Vector3(0, boca.y - terreno.altura(boca.x, boca.z) - 0.6, 0)
+	(ch[1] as GPUParticles3D).global_position = boca + atras * 2.5 - Vector3(0, boca.y - terreno.altura(boca.x, boca.z, boca.y) - 0.6, 0)
 	var de: Vector3 = _antes[c.id]
 	var anda := Vector2(boca.x - de.x, boca.z - de.z).length()
 	c.trigo_resto += anda / 0.62 + dt * 18.0
@@ -284,7 +285,7 @@ func vuelca(c: CocheSim, boca: Vector3, atras: Vector3, dt: float, cerca: bool) 
 	c.trigo_resto -= pasos
 	for i in mini(pasos, 16):
 		var q := de.lerp(boca, randf()) + atras * randf_range(1.2, 4.0) + lado * (randf_range(-1.0, 1.0) * randf_range(0.8, 5.2))
-		echa(q.x, q.z, randf_range(2.1, 3.7), c.id)
+		echa(q.x, q.z, randf_range(2.1, 3.7), c.id, boca.y)
 	_antes[c.id] = boca
 
 

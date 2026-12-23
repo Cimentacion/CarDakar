@@ -1,44 +1,58 @@
 extends RefCounted
-## La torre: un cilindro colosal en ruinas. Viaducto sobre el abismo, brecha de entrada, sala de columnas con la bóveda medio hundida,
-## pozo redondo con el pilar de la escalera, segunda sala ya sin techo y viaducto de salida. Sillares y azulejo blancos con piedra roja. Modelado, luz de dentro y plano hechos de antemano (pruebas/torre/*.py → modelos/torre_*.res).
-## Coordenadas propias: z = metros desde el arranque del viaducto, x = lateral (+ izquierda). La ruta va recta en todo el bioma.
+## La torre: un cilindro de 700 m en ruinas que se sube entero. La ruta entra recta por un viaducto, da dos vueltas completas por una
+## rampa pegada al muro por dentro, sale por la cima rota y baja al desierto por un acueducto larguísimo.
+## Modelado, luz de dentro y plano hechos de antemano (pruebas/torre/*.py → modelos/torre_*.res).
+## Hay varios pisos en el mismo (x, z): todo el que pregunta la altura dice a qué altura está él, y se le da el piso más cercano.
+## zt = metros de recorrido desde el arranque del viaducto. En planta: X = lateral de la recta (+ izquierda), Z = avance de la recta.
 
 const ANTES := 100.0            # metros de llano antes del viaducto
-const LARGO := 1080.0
-const RX := 80                  # la rejilla del plano: x −80…80, z −40…940, cada metro
-const RZ0 := -40
-const NZ := 981
-const NX := 161
+const LARGO := 3530.0
+const RZ0 := -40                # la tabla del recorrido, metro a metro
+const NZ := 3481
+const LAZO := 1630.0            # las dos vueltas
+const VUELTAS := 2
+const RT := LAZO / (TAU * VUELTAS)      # radio de la calzada
+const Z_GIRO := 339.0           # aquí empieza la espiral…
+const Z_CIMA := Z_GIRO + LAZO   # …y aquí acaba, arriba del todo
+const CX := RT                  # eje de la torre
+const CZ := Z_GIRO - 2.5
+const RE := 170.0               # radio por fuera y por dentro
+const RI := 156.0
+const R_VACIO := 108.5          # de aquí para dentro, el vacío
 const Z0 := -4.0                # el tablero va de aquí…
-const Z1 := 872.0               # …hasta aquí
+const Z1 := 3334.0              # …hasta aquí
 const Z_CARA := 230.0           # fachada
-const Z_BOCA := 660.0           # puerta de atrás
-const Z_CENTRO := 445.0         # eje del cilindro
-const FONDO := -76.0
+const Z_BOCA := Z_CIMA + 112.0  # sale de la torre por arriba
+const FONDO := -110.0
 const PARTES := ["ext", "in"]
 
 static var _mats := {}
 static var _pedidas := {}
-static var _sd := PackedByteArray()
 static var _suelo := PackedFloat32Array()
 static var _ancho := PackedFloat32Array()
-static var _carriles: Array = []
+static var _luz := PackedColorArray()
+static var _grupos := {}
 
 
 static func _plano() -> void:
 	var r: Resource = load("res://modelos/torre_plano.res")
 	_suelo = r.get_meta("suelo")
-	_carriles = r.get_meta("carriles")
 	_ancho = r.get_meta("ancho")
-	_sd = r.get_meta("sd")
+	_luz = r.get_meta("luz")
 
 
 static func preparar(tr: Dictionary, ruta: Ruta) -> void:
-	if _sd.is_empty():
+	if _suelo.is_empty():
 		_plano()
 	tr["M"] = float(tr["a0"]) + ANTES
 	tr["o"] = ruta.punto(tr["M"], 0.0)
 	tr["rumbo"] = ruta.rumbo(tr["M"])
+	tr["g"] = PackedFloat32Array([(tr["o"] as Vector2).x, (tr["o"] as Vector2).y, cos(tr["rumbo"]), sin(tr["rumbo"])])
+
+
+## Segundos de más que da la carrera para poder llegar arriba
+static func tiempo_extra(tr: Dictionary) -> float:
+	return 0.0 if tr.is_empty() else (45.0 if float(tr["a0"]) < 600.0 else 60.0)
 
 
 # ------------------------------------------------------------------ forma del suelo
@@ -49,114 +63,144 @@ static func _de(a: PackedFloat32Array, z: float) -> float:
 	return lerpf(a[i], a[i + 1], f - i)
 
 
-static func suelo(z: float) -> float:
-	return _de(_suelo, z)
+## Altura de la pista en ese metro del recorrido
+static func suelo(zt: float) -> float:
+	return _de(_suelo, zt)
 
 
-## El terreno: llano en las dos orillas y, en medio, el abismo del que sale la torre. Por encima va el tablero (puente)
-static func altura(z: float, x: float, h: float) -> float:
-	# el abismo se ensancha alrededor de la torre, que es redonda y tiene 430 m de lado a lado
-	var al := absf(x) - 122.0 * (1.0 - smoothstep(165.0, 345.0, absf(z - Z_CENTRO)))
-	if z <= Z0:
-		return lerpf(h, suelo(z), smoothstep(-ANTES, -30.0, z) * (1.0 - smoothstep(170.0, 235.0, al)))
-	if z >= Z1:
-		return lerpf(suelo(z), h, maxf(smoothstep(Z1 + 30.0, LARGO - ANTES, z), smoothstep(170.0, 235.0, al)))
-	var orilla := minf(z - Z0, Z1 - z)
-	var b := smoothstep(0.0, 14.0, orilla) * (1.0 - smoothstep(172.0, 205.0, al))
-	return lerpf(lerpf(0.3, h, smoothstep(170.0, 235.0, al)), FONDO, b)
+## Medio ancho de la pista (donde están los muretes)
+static func ancho(zt: float) -> float:
+	return _de(_ancho, zt)
 
 
-## Tablero de los viaductos, suelos de la torre y puente del pozo (para la física), o -INF si (x, z) no está encima
-static func tablero(x: float, z: float) -> float:
-	if z < Z0 - 8.0 or z > Z1 + 8.0:
+## Del mundo a la planta de la torre
+static func planta(tr: Dictionary, x: float, z: float) -> Vector2:
+	var g: PackedFloat32Array = tr["g"]
+	var dx := x - g[0]
+	var dz := z - g[1]
+	return Vector2(dx * g[2] - dz * g[3], dx * g[3] + dz * g[2])
+
+
+static var _zt := 0.0           # lo deja piso(): metro del recorrido del piso encontrado
+
+## Altura del piso más cercano a "y", o -INF si en (x, z) no hay pista
+static func piso(tr: Dictionary, x: float, z: float, y: float) -> float:
+	var g: PackedFloat32Array = tr["g"]
+	var dx := x - g[0]
+	var dz := z - g[1]
+	var X := dx * g[2] - dz * g[3]
+	var Z := dx * g[3] + dz * g[2]
+	if Z < Z0 - 8.0 or Z > Z1 - LAZO + 4.0 or X < -30.0 or X > CX + RI:
 		return -INF
-	var w := _de(_ancho, z) + 3.0
-	if z > 400.0 and z < 504.0:
-		w = maxf(w, sqrt(maxf(0.0, 1680.0 - (z - 452.0) * (z - 452.0))))
-	elif z > 236.0 and z < 654.0:
-		w += 8.0
-	return suelo(z) if absf(x) <= w else -INF
+	var mejor := -INF
+	var dm := INF
+	# las dos rectas: la de entrar, abajo, y la de salir, arriba
+	if absf(X) < 46.0:
+		if Z <= Z_GIRO and absf(X) <= _de(_ancho, Z) + 3.0:
+			mejor = _de(_suelo, Z)
+			dm = absf(y - mejor)
+			_zt = Z
+		if Z >= Z_GIRO and absf(X) <= _de(_ancho, Z + LAZO) + 3.0:
+			var h := _de(_suelo, Z + LAZO)
+			if absf(y - h) < dm:
+				mejor = h
+				dm = absf(y - h)
+				_zt = Z + LAZO
+	# la rampa: cada vuelta, un piso
+	var cx := X - CX
+	var cz := Z - CZ
+	var d2 := cx * cx + cz * cz
+	if d2 < RI * RI:
+		if d2 > R_VACIO * R_VACIO:
+			var s := fposmod(atan2(-cx, -cz) - 1.59007, TAU) * RT
+			for k in VUELTAS:
+				var zt := Z_GIRO + s + k * LAZO / VUELTAS
+				var h := _de(_suelo, zt)
+				if absf(y - h) < dm:
+					mejor = h
+					dm = absf(y - h)
+					_zt = zt
+		elif mejor == -INF:
+			_zt = Z_GIRO
+			return 6.8          # el patio del fondo
+	return mejor
 
 
-static func techo(z: float) -> float:
-	if z < Z_CARA or z > Z_BOCA:
+## El terreno: llano en las dos orillas y, en medio, el abismo del que sale la torre. Devuelve (altura, cuánto es roca)
+static func terreno(tr: Dictionary, x: float, z: float, h: float) -> Vector2:
+	var p := planta(tr, x, z)
+	var X := absf(p.x)
+	var Z := p.y
+	# para el tobogán y para la salida del desierto, llano
+	var fin := Z1 - LAZO
+	h = lerpf(h, 0.0, smoothstep(fin - 330.0, fin - 60.0, Z) * (1.0 - smoothstep(fin + 60.0, fin + 150.0, Z)) * (1.0 - smoothstep(60.0, 130.0, X)))
+	h = lerpf(h, 0.3, smoothstep(-ANTES, -30.0, Z) * (1.0 - smoothstep(170.0, 235.0, X)) * (1.0 - smoothstep(200.0, 300.0, Z)))
+	var dt := Vector2(p.x - CX, Z - CZ).length()
+	var redondo := 1.0 - smoothstep(236.0, 278.0, dt)
+	var paso := (1.0 - smoothstep(136.0, 172.0, X)) * smoothstep(-4.0, 10.0, Z) * (1.0 - smoothstep(300.0, 380.0, Z))
+	var b := maxf(redondo, paso)
+	return Vector2(lerpf(h, FONDO, b), smoothstep(0.02, 0.2, b) * 0.9)
+
+
+## Hasta dónde se puede saltar
+static func techo(zt: float) -> float:
+	if zt < Z_CARA or zt > Z_BOCA:
 		return 999.0
-	if z < 248.0 or z > 642.0 or (z > 356.0 and z < 372.0) or (z > 532.0 and z < 548.0):
-		return 42.0
-	return 52.0 if z < 360.0 else (60.0 if z < 534.0 else 90.0)
+	if zt < 262.0:
+		return 32.0
+	return 34.0 if zt < Z_CIMA - 260.0 else 120.0
 
 
-static func bajo_techo(z: float, x: float) -> bool:
-	return z > Z_CARA + 3.0 and z < Z_BOCA - 3.0 and absf(x) < 90.0
+static func bajo_techo(zt: float, _x: float) -> bool:
+	return zt > Z_CARA + 3.0 and zt < Z_BOCA - 12.0
 
 
-## Color de la luz que da en los coches en cada parte de la torre
-static func luz(z: float) -> Color:
-	var cs := [[Z_CARA, Color(0.98, 0.97, 0.96)], [252.0, Color(0.74, 0.75, 0.82)], [284.0, Color(0.74, 0.74, 0.77)], [302.0, Color(1.04, 1.0, 0.93)], [328.0, Color(1.04, 1.0, 0.93)], [346.0, Color(0.76, 0.74, 0.74)],
-		[400.0, Color(0.84, 0.82, 0.80)], [424.0, Color(1.08, 1.03, 0.94)], [500.0, Color(1.16, 1.10, 1.0)], [544.0, Color(0.98, 0.95, 0.89)], [592.0, Color(1.17, 1.11, 1.0)], [Z_BOCA, Color(1.06, 1.03, 0.97)]]
-	for i in range(1, cs.size()):
-		if z < float(cs[i][0]):
-			return (cs[i - 1][1] as Color).lerp(cs[i][1], clampf(inverse_lerp(float(cs[i - 1][0]), float(cs[i][0]), z), 0.0, 1.0))
-	return cs[-1][1]
+## Color de la luz que da en los coches en cada metro (sale de la luz horneada en el suelo)
+static func luz(zt: float) -> Color:
+	var f := clampf((zt - Z_CARA) / 10.0, 0.0, _luz.size() - 1.001)
+	return _luz[int(f)].lerp(_luz[int(f) + 1], f - int(f))
 
 
 ## Que la cámara no se meta en las paredes
 static func corrige_camara(tr: Dictionary, p: Vector3) -> Vector3:
-	var q := (Vector2(p.x, p.z) - (tr["o"] as Vector2)).rotated(float(tr["rumbo"]))
-	if q.y < -2.0 or q.y > Z1 + 4.0:
+	var q := planta(tr, p.x, p.z)
+	var c := Vector2(q.x - CX, q.y - CZ)
+	var d := c.length()
+	if d > RE + 4.0 or p.y < 0.0:
 		return p
-	var s := pared(q.x, q.y)
-	var falta := s.x + 0.9
-	if falta <= 0.0 or falta > 9.0:
+	var mueve := Vector2.ZERO
+	if absf(q.x) < 26.0 and (q.y < Z_GIRO - 12.0 and p.y < suelo(Z_GIRO) + 60.0 or q.y > Z_GIRO and p.y > suelo(Z_CIMA) - 25.0):
+		mueve.x = clampf(q.x, -13.0, 13.0) - q.x
+	elif d > 60.0:
+		mueve = c / d * (clampf(d, 111.5, 151.0) - d)
+	if mueve == Vector2.ZERO:
 		return p
-	var n := Vector2(-s.y, -s.z)
-	if n.length_squared() < 0.0001:
-		return p
-	n = n.normalized().rotated(-float(tr["rumbo"])) * falta
-	return Vector3(p.x + n.x, p.y, p.z + n.y)
+	mueve = mueve.rotated(-float(tr["rumbo"]))
+	return Vector3(p.x + mueve.x, p.y, p.z + mueve.y)
 
 
-## Desde bien dentro no se dibuja la piel de fuera, y desde lejos no se dibujan las salas
+## Desde dentro no se dibuja la piel de fuera; desde lejos no se dibuja la rampa, ni la mitad de la torre que da la espalda
 static func ver(tr: Dictionary, zmin: float, zmax: float) -> void:
 	if not tr.has("raiz"):
 		return
 	for g: Node3D in (tr["raiz"] as Node3D).get_children():
-		if String(g.name) == "in" or String(g.name) == "in_haz":
+		var n := String(g.name)
+		if n in ["in", "det", "in_haz"]:
 			g.visible = zmin < Z_BOCA + 60.0 and zmax > Z_CARA - 330.0
-		elif String(g.name) == "piel":
-			g.visible = zmin < Z_CARA + 22.0 or zmax > Z_BOCA - 22.0
-			if g.visible:          # la mitad que da la espalda a todas las cámaras no se manda a dibujar
+		elif n == "piel":
+			g.visible = zmin < Z_CARA + 22.0 or zmax > Z_CIMA - 330.0
+			if g.visible:
 				for mi: MeshInstance3D in g.get_children():
 					var zc: float = mi.get_meta("zc")
-					var v := (zc < Z_CENTRO + 75.0 or zmax > Z_CENTRO) and (zc > Z_CENTRO - 75.0 or zmin < Z_CENTRO)
+					var v := (zc < CZ + 70.0 or zmax > Z_CARA + 22.0) and (zc > CZ - 70.0 or zmin < Z_BOCA)
 					if mi.visible != v:
 						mi.visible = v
 
 
-# ------------------------------------------------------------------ paredes y caminos
+# ------------------------------------------------------------------ caminos
 
-## Vector3(distancia con signo a la pared (+ = dentro de ella), gradiente x, gradiente z)
-static func pared(x: float, z: float) -> Vector3:
-	if absf(x) > RX - 1.0:
-		return Vector3(z + 5.0, 0.0, 1.0) if z > -12.0 and z < 14.0 else Vector3(-9.0, 0.0, 0.0)
-	var fx := x + RX
-	var fz := z - RZ0
-	if fz < 0.0 or fz >= NZ - 1.0:
-		return Vector3(-9.0, 0.0, 0.0)
-	var i := int(fx)
-	var j := int(fz)
-	fx -= i
-	fz -= j
-	var k := j * NX + i
-	var a := float(_sd[k])
-	var b := float(_sd[k + 1])
-	var c := float(_sd[k + NX])
-	var d := float(_sd[k + NX + 1])
-	return Vector3((lerpf(lerpf(a, b, fx), lerpf(c, d, fx), fz) - 128.0) * 0.1, lerpf(b - a, d - c, fz) * 0.1, lerpf(c - a, d - b, fx) * 0.1)
-
-
-static func carril(cual: int, z: float) -> float:
-	return _de(_carriles[clampi(cual, 0, 2)], z)
+static func carril(cual: int, zt: float) -> float:
+	return (1 - clampi(cual, 0, 2)) * minf(ancho(zt) * 0.5, 9.0)
 
 
 ## 0 izquierda, 1 centro, 2 derecha
@@ -292,7 +336,7 @@ static func _coloca(raiz: Node3D, m: ArrayMesh, grupo: String) -> void:
 	pinta(m)
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
-	mi.visibility_range_end = {"ext": 1000.0 if movil else 1500.0, "piel": 1250.0 if movil else 1700.0, "casco": 900.0 if movil else 1500.0, "in": 460.0, "in_haz": 240.0, "bruma": 1600.0}.get(grupo, 400.0)
+	mi.visibility_range_end = {"ext": 1100.0 if movil else 1700.0, "piel": 1350.0 if movil else 1900.0, "casco": 1000.0 if movil else 1500.0, "in": 340.0, "det": 215.0, "in_haz": 240.0, "bruma": 1700.0}.get(grupo, 400.0)
 	if not grupo in ["ext", "piel"] or movil:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var g := raiz.get_node_or_null(grupo)

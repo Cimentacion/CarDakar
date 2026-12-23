@@ -281,7 +281,7 @@ func _andar(c: CocheSim, t: Terreno, dt: float) -> void:
 		var l := 1.0 if i == 0 else -1.0
 		var casa := c.pos + yaw.x * l * B.CADERA.x * e
 		if not _listo:
-			_pie[i] = Vector3(casa.x, t.altura(casa.x, casa.z), casa.z)
+			_pie[i] = Vector3(casa.x, t.altura(casa.x, casa.z, casa.y), casa.z)
 			_planta[i] = true
 			_paso_u[i] = 1.0
 		_polvo_t[i] = maxf(0.0, _polvo_t[i] - dt)
@@ -302,12 +302,12 @@ func _andar(c: CocheSim, t: Terreno, dt: float) -> void:
 			if fi < apoyo:
 				if not _planta[i]:
 					_planta[i] = true
-					_pie[i].y = t.altura(_pie[i].x, _pie[i].z)
+					_pie[i].y = t.altura(_pie[i].x, _pie[i].z, _pie[i].y)
 					_pisar(c, i)
 				# el suelo manda: ese pie ya no se mueve (salvo que se quede imposible de lejos)
 				var lejos := Vector2(_pie[i].x - casa.x, _pie[i].z - casa.z).length()
 				if lejos > 3.6 * e:
-					_pie[i] = Vector3(casa.x, t.altura(casa.x, casa.z), casa.z)
+					_pie[i] = Vector3(casa.x, t.altura(casa.x, casa.z, casa.y), casa.z)
 				_alza[i] = 0.0
 				# despega primero el talón
 				_punta[i] = lerpf(_punta[i], 0.75 * smoothstep(apoyo * 0.72, apoyo, fi), minf(1.0, dt * 20.0))
@@ -318,7 +318,7 @@ func _andar(c: CocheSim, t: Terreno, dt: float) -> void:
 				var u := (fi - apoyo) / (1.0 - apoyo)
 				var falta := (1.0 - fi) * 2.0 * zan / maxf(va, 0.7)
 				var fin := casa + f * signf(v) * zan * apoyo + Vector3(c.vel.x, 0, c.vel.z) * falta
-				fin.y = t.altura(fin.x, fin.z)
+				fin.y = t.altura(fin.x, fin.z, fin.y)
 				var q := u * u * (3.0 - 2.0 * u)
 				_pie[i] = (_de[i] as Vector3).lerp(fin, q)
 				_alza[i] = sin(u * PI) * (0.55 + 0.05 * va) * e
@@ -328,7 +328,7 @@ func _andar(c: CocheSim, t: Terreno, dt: float) -> void:
 			var d := Vector2(_pie[i].x - casa.x, _pie[i].z - casa.z).length()
 			if _paso_u[i] >= 1.0:
 				_planta[i] = true
-				_pie[i].y = t.altura(_pie[i].x, _pie[i].z)
+				_pie[i].y = t.altura(_pie[i].x, _pie[i].z, _pie[i].y)
 				_alza[i] = 0.0
 				if d > 0.45 * e and _paso_u[1 - i] >= 1.0:
 					_paso_u[i] = 0.0
@@ -336,7 +336,7 @@ func _andar(c: CocheSim, t: Terreno, dt: float) -> void:
 			else:
 				_paso_u[i] = minf(1.0, _paso_u[i] + dt / 0.38)
 				var u: float = _paso_u[i]
-				_pie[i] = (_de[i] as Vector3).lerp(Vector3(casa.x, t.altura(casa.x, casa.z), casa.z), u * u * (3.0 - 2.0 * u))
+				_pie[i] = (_de[i] as Vector3).lerp(Vector3(casa.x, t.altura(casa.x, casa.z, casa.y), casa.z), u * u * (3.0 - 2.0 * u))
 				_alza[i] = sin(u * PI) * 0.6 * e
 				if u >= 1.0:
 					_pisar(c, i)
@@ -365,7 +365,7 @@ func _andar(c: CocheSim, t: Terreno, dt: float) -> void:
 		var pie_b := Basis(Vector3.RIGHT, _punta[i])
 		if _planta[i]:
 			var q: Vector3 = _pie[i]
-			var nor := inv.basis * t.normal(q.x, q.z)
+			var nor := inv.basis * t.normal(q.x, q.z, q.y)
 			pie_b = Basis(Quaternion(Vector3.UP, nor.normalized().slerp(Vector3.UP, 0.15))) * pie_b
 		_pata(["i", "d"][i], tor * Vector3(B.CADERA.x * l, B.CADERA.y, 0), tob[i], pie_b)
 	# los brazos van al revés que las piernas; corriendo, doblados
@@ -509,7 +509,7 @@ func _vagones(c: CocheSim, t: Terreno, dt: float) -> void:
 		var atras := -Vector3(sin(c.yaw), 0, cos(c.yaw))
 		for k in 26:
 			var q := ang + atras * k * total / 25.0
-			q.y = t.altura(q.x, q.z)
+			q.y = t.altura(q.x, q.z, q.y)
 			_rastro.push_back(q)
 	# marcha atrás: el rastro se recoge
 	var sig := _rastro[1] if _rastro.size() > 1 else _rastro[0]
@@ -549,7 +549,7 @@ func _en_rastro(ang: Vector3, d: float, t: Terreno) -> Vector3:
 		var l := a.distance_to(q)
 		if l >= d and l > 0.0001:
 			var r := a.lerp(q, d / l)
-			r.y = t.altura(r.x, r.z)
+			r.y = t.altura(r.x, r.z, r.y)
 			return r
 		d -= l
 		a = q
@@ -559,7 +559,7 @@ func _en_rastro(ang: Vector3, d: float, t: Terreno) -> Vector3:
 	dir.y = 0.0
 	dir = dir.normalized() if dir.length_squared() > 0.001 else Vector3(0, 0, -1)
 	var f := a + dir * d
-	f.y = t.altura(f.x, f.z)
+	f.y = t.altura(f.x, f.z, f.y)
 	return f
 
 

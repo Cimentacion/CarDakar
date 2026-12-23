@@ -14,7 +14,7 @@ const ENTEROS := [CIUDAD, CUEVA, TORRE]          # biomas modelados de una pieza
 const NOMBRES := ["", "DUNAS GIGANTES", "ACANTILADO", "MONTAÑAS", "DESFILADERO", "RÍO VERDE", "GRUTA DE CRISTAL", "CRÁTER", "ZONA DE SALTOS", "PANTANO",
 	"CORNISA DEL PRECIPICIO", "FÁBRICAS ABANDONADAS", "AERÓDROMO ABANDONADO", "GASOLINERA", "PASO A NIVEL", "CANTERAS SUBTERRÁNEAS", "PARQUE EÓLICO",
 	"TORMENTA DE ARENA", "VALLE VERDE", "CIUDAD AMURALLADA", "LA TORRE", "DESIERTO DE LOS MONOLITOS"]
-const LARGOS := [0.0, 680.0, 430.0, 760.0, 660.0, 640.0, 1010.0, 0.0, 580.0, 620.0, 720.0, 1250.0, 760.0, 380.0, 420.0, 1980.0, 720.0, 600.0, 1500.0, 1384.0, 1080.0, 1040.0]
+const LARGOS := [0.0, 680.0, 430.0, 760.0, 660.0, 640.0, 1010.0, 0.0, 580.0, 620.0, 720.0, 1250.0, 760.0, 380.0, 420.0, 1980.0, 720.0, 600.0, 1500.0, 1384.0, 3530.0, 1040.0]
 const FUNDIDO := [0.0, 120.0, 90.0, 170.0, 150.0, 130.0, 45.0, 160.0, 90.0, 120.0, 130.0, 90.0, 100.0, 70.0, 80.0, 100.0, 120.0, 90.0, 150.0, 45.0, 45.0, 110.0]
 const VIA_V := 8.6             # medio ancho del asfalto en el valle
 const RAIL_V := 9.9            # donde van los quitamiedos
@@ -587,9 +587,10 @@ func altura(x: float, z: float, h: float) -> float:
 			return base + re.x + re.y
 		TORRE:
 			var zt := a - float(tr["M"])
-			b_roca = 0.9 if zt > Torre.Z0 + 2.0 and zt < Torre.Z1 - 2.0 and absf(l) < 330.0 else 0.0
+			var ht := Torre.terreno(tr, x, z, h)
+			b_roca = ht.y
 			b_blanda = 0.02 if zt > -20.0 else 0.12
-			return Torre.altura(zt, l, h)
+			return lerpf(h, ht.x, w)
 		CRATER:
 			# cráter de 1000 m: fondo hundido, pared interior larga (por donde va la ruta) y borde que sobresale
 			var c: Vector2 = tr["c"]
@@ -945,12 +946,6 @@ func cerca_de_puente(x: float, z: float) -> bool:
 							rp = rp.expand(ruta.punto(ap, la))
 						ap += 10.0
 					_cajas_puente.append(rp.grow(4.0))
-			if int(tr["tipo"]) == TORRE:
-				var rt := Rect2(ruta.punto(float(tr["M"]) - 12.0, 0.0), Vector2.ZERO)
-				for at in [-12.0, 440.0, 880.0]:
-					for la in [-46.0, 46.0]:
-						rt = rt.expand(ruta.punto(float(tr["M"]) + at, la))
-				_cajas_puente.append(rt)
 			if int(tr["tipo"]) == ACANTILADO:
 				var hw: float = tr["ancho"] * 0.5 + 8.0
 				var a_c: float = float(tr["ac"]) + float(tr["lp"]) * float(tr["sesgo"])
@@ -968,8 +963,6 @@ func cerca_de_puente(x: float, z: float) -> bool:
 ## Altura del puente de piedra (para la física), o -INF si (x, z) no está encima
 func puente(x: float, z: float) -> float:
 	evaluar(x, z)
-	if b_tipo == TORRE:
-		return Torre.tablero(b_l, b_a - float(b_tr["M"]))
 	if b_tipo == OASIS and b_peso >= 0.5:
 		return cubierta_cantera(b_tr, b_a, b_l)
 	if b_tipo != ACANTILADO or b_peso < 0.5:

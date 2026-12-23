@@ -282,7 +282,7 @@ func _process(dt: float) -> void:
 		var b: Basis = (per["base"] as Transform3D).basis
 		b = b.rotated(Vector3.RIGHT, giro.x * dt).rotated(Vector3.UP, giro.y * dt).rotated(Vector3.FORWARD, giro.z * dt)
 		var p: Vector3 = per["pos"]
-		var suelo := terreno.altura(p.x, p.z)
+		var suelo := terreno.altura(p.x, p.z, p.y)
 		if p.y <= suelo and float(per["t"]) > 0.15:
 			# cae tumbado y deja un charco
 			p.y = suelo + 0.12
@@ -344,6 +344,6 @@ func _charco(p: Vector3) -> void:
 	else:
 		m = _charcos[_charco_i % _charcos.size()]
 	_charco_i += 1
-	var n := terreno.normal(p.x, p.z)
+	var n := terreno.normal(p.x, p.z, p.y)
 	var x := n.cross(Vector3.FORWARD).normalized()
-	m.global_transform = Transform3D(Basis(x, n, x.cross(n)).scaled(Vector3(randf_range(1.6, 2.6), 1.0, randf_range(1.6, 2.6))), Vector3(p.x, terreno.altura(p.x, p.z) + 0.04, p.z))
+	m.global_transform = Transform3D(Basis(x, n, x.cross(n)).scaled(Vector3(randf_range(1.6, 2.6), 1.0, randf_range(1.6, 2.6))), Vector3(p.x, terreno.altura(p.x, p.z, p.y) + 0.04, p.z))

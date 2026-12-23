@@ -60,6 +60,10 @@ func configurar(sem: int, angulo: float) -> void:
 	lado = Vector3(cos(angulo), 0, -sin(angulo))
 	ruta.construir(sem, angulo)
 	tramos.construir(ruta, sem, mapa.get("zonas", []))
+	torre = {}
+	for trt: Dictionary in tramos.lista:
+		if int(trt["tipo"]) == Tramos.TORRE:
+			torre = trt
 	var ae := rng.randf() * TAU
 	eje_dunas = Vector2(cos(ae), sin(ae))
 	var cfg := [[n_zona, 0.0011], [n_zona2, 0.0015], [n_warp, 0.004], [n_campo, 0.0035], [n_fase, 0.006],
@@ -122,7 +126,17 @@ func _altura_con(x: float, z: float, zw: Vector4) -> float:
 	return tramos.altura(x, z, h)
 
 
-func altura(x: float, z: float) -> float:
+var torre: Dictionary = {}          # el tramo de la torre, si hay: es lo único con pisos unos encima de otros
+var y_ref := 0.0                    # a qué altura va el jugador: para lo que pregunta sin decir su piso
+const Torre := preload("res://scripts/Torre.gd")
+
+
+## y = altura de quien pregunta: en la torre hay varios pisos en el mismo sitio
+func altura(x: float, z: float, y := NAN) -> float:
+	if not torre.is_empty():
+		var ht := Torre.piso(torre, x, z, y_ref if is_nan(y) else y)
+		if ht > -INF:
+			return ht
 	# rápido: la altura ya calculada de la malla del trozo (los mismos triángulos que se ven)
 	var k := Vector2i(int(floor(x / TAM_TROZO)), int(floor(z / TAM_TROZO)))
 	var a = _alturas.get(k)
@@ -161,14 +175,14 @@ func base_llana(x: float, z: float) -> float:
 
 
 ## Vector4(altura, blandura 0..1, agarre del suelo, rugosidad)
-func muestra(x: float, z: float) -> Vector4:
+func muestra(x: float, z: float, y := NAN) -> Vector4:
 	var zw := zonas(x, z)
 	# la altura sale de la malla (igual que altura()); del tramo solo hace falta saber lo blando que es
 	if tramos.b_peso > 0.0:
 		tramos.altura(x, z, 0.0)
 	else:
 		tramos.b_blanda = -1.0
-	var h := altura(x, z)
+	var h := altura(x, z, y)
 	var bl := clampf(n_blanda.get_noise_2d(x, z) * 1.5 + 0.35, 0.0, 1.0)
 	var s := zw.x * bl * 0.85 + zw.y * 0.03 + zw.z * 0.95 + zw.w * 0.08
 	s *= 1.0 - mojado * 0.55
@@ -208,9 +222,9 @@ func blandura(x: float, z: float) -> float:
 	return muestra(x, z).y
 
 
-func normal(x: float, z: float) -> Vector3:
-	var hx := altura(x - 1.0, z) - altura(x + 1.0, z)
-	var hz := altura(x, z - 1.0) - altura(x, z + 1.0)
+func normal(x: float, z: float, y := NAN) -> Vector3:
+	var hx := altura(x - 1.0, z, y) - altura(x + 1.0, z, y)
+	var hz := altura(x, z - 1.0, y) - altura(x, z + 1.0, y)
 	return Vector3(hx, 2.0, hz).normalized()
 
 
@@ -222,7 +236,12 @@ func a_carrera(x: float, z: float, pista := -1) -> Vector2:
 
 func punto(avance: float, lateral: float) -> Vector3:
 	var q := ruta.punto(avance, lateral)
-	return Vector3(q.x, altura(q.x, q.y), q.y)
+	return Vector3(q.x, altura(q.x, q.y, y_de(avance)), q.y)
+
+
+## A qué altura va la pista en ese metro (solo cuenta en la torre)
+func y_de(avance: float) -> float:
+	return Torre.suelo(avance - float(torre["M"])) if not torre.is_empty() and avance > float(torre["a0"]) and avance < float(torre["a1"]) else 0.0
 
 
 # ------------------------------------------------------------------ construcción

@@ -1633,14 +1633,17 @@ func _camaras(dt: float) -> void:
 		var cp2: Vector3 = v["cam_pos"]
 		# va con el coche: antes, a 270 km/h, se quedaba 20 m atrás y el coche se veía enano
 		cp2 += Vector3(c.vel.x, 0, c.vel.z) * dt * lerpf(0.5, 0.94, smoothstep(6.0, 40.0, vk))
+		if c.giro_via != 0.0:          # en la espiral de la torre la cámara gira con la pista
+			cp2 = p + (cp2 - p).rotated(Vector3.UP, c.giro_via * dt)
 		cp2 = cp2.lerp(deseada, 1.0 - exp(-4.0 * dt))
+		carrera.terreno.y_ref = p.y
 		var tr_c := carrera.terreno.tramos.tramo_en(c.avance)
 		if not tr_c.is_empty() and int(tr_c["tipo"]) in Tramos.ENTEROS and _test_cam.is_empty():
 			var G = Tramos.modulo(int(tr_c["tipo"]))
 			cp2 = G.corrige_camara(tr_c, cp2)
 			# y que no salga por el techo
-			cp2.y = minf(cp2.y, carrera.terreno.altura(cp2.x, cp2.z) + float(G.techo(c.avance - float(tr_c["M"]))) - 0.8)
-		var suelo := carrera.terreno.altura(cp2.x, cp2.z) + 1.4
+			cp2.y = minf(cp2.y, carrera.terreno.altura(cp2.x, cp2.z, cp2.y) + float(G.techo(c.avance - float(tr_c["M"]))) - 0.8)
+		var suelo := carrera.terreno.altura(cp2.x, cp2.z, cp2.y) + 1.4
 		cp2.y = maxf(cp2.y, suelo)
 		v["cam_pos"] = cp2
 		var temblor := Vector3.ZERO

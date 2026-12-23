@@ -54,10 +54,10 @@ def irradiancia(p, n, alb, emi, luces, ocl_p, rebotes=2, k=40, rng=np.random.def
 
 
 def exporta(ruta, grupos):
-    """grupos: {nombre: (p, n, u, c, mat_idx, mats)} con c lineal 0..1. Trocea por celdas y escribe cabecera JSON + binario"""
+    """grupos: {nombre: (p, n, u, c, mat_idx, mats)} con c lineal 0..1. Trocea por celdas (metros en x y z, o la clave de cada triángulo ya hecha) y escribe cabecera JSON + binario"""
     cab, buf, pos = [], [], 0
     for g, (p, n, u, c, m, mats, celda) in grupos.items():
-        cen = p.mean(1); kx = np.clip(np.round(cen[:, 0] / celda[0]), -3, 3).astype(int); kz = np.floor(cen[:, 2] / celda[1]).astype(int); nom = np.array([('liso' if q in LISOS else q) for q in mats]); mm = nom[m]
+        cen = p.mean(1); kx, kz = (celda[:, 0], celda[:, 1]) if isinstance(celda, np.ndarray) else (np.clip(np.round(cen[:, 0] / celda[0]), -3, 3).astype(int), np.floor(cen[:, 2] / celda[1]).astype(int)); nom = np.array([('liso' if q in LISOS else q) for q in mats]); mm = nom[m]
         for key in sorted(set(zip(kx.tolist(), kz.tolist()))):
             sel = (kx == key[0]) & (kz == key[1]); sup = []
             for mt in sorted(set(mm[sel].tolist())):

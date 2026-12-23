@@ -188,7 +188,7 @@ func _intentar_loca(c: CocheSim, fwd: Vector3) -> Dictionary:
 			var t := 2.3
 			var ori := c.pos + fwd * (morro + 1.0) + Vector3(0, 3.6, 0)
 			var fin := (o.pos + o.vel * t * 0.95) if o != null else c.pos + fwd * (90.0 + v0 * t)
-			fin.y = carrera.terreno.altura(fin.x, fin.z)
+			fin.y = carrera.terreno.altura(fin.x, fin.z, fin.y)
 			var vel := (fin - ori) / t
 			vel.y = (fin.y - ori.y) / t + 9.8 * t * 0.5
 			d = {"tipo": "obus", "pos": ori, "vel": vel}
@@ -271,7 +271,7 @@ func _paso_cacharro(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 				v = v.lerp(d / dist * (c.vel.length() + 34.0) + Vector3(0, 2.5, 0) * minf(1.0, dist / 20.0), minf(1.0, dt * 4.5))
 			p += v * dt
 			nodo.rotate(Vector3(1, 0.4, 0).normalized(), dt * 11.0)
-			var suelo := t.altura(p.x, p.z)
+			var suelo := t.altura(p.x, p.z, p.y)
 			var g := _coche_cerca(p, 2.3, o["dueno"])
 			if g != null:
 				if autoridad:
@@ -292,7 +292,7 @@ func _paso_cacharro(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 				vh = vh.lerp(d2.normalized() * vmax, minf(1.0, dt * 3.5))
 			v = Vector3(vh.x, 0, vh.y)
 			p += v * dt
-			p.y = t.altura(p.x, p.z) + 0.1
+			p.y = t.altura(p.x, p.z, p.y) + 0.1
 			nodo.rotation.y = atan2(v.x, v.z) + sin(o["t"] * 14.0) * 0.25
 			var g := _coche_cerca(p, 2.1, o["dueno"])
 			if g != null and o["t"] > 0.25:
@@ -304,7 +304,7 @@ func _paso_cacharro(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 				_quitar(oid)
 				return
 		"charco":
-			p.y = t.altura(p.x, p.z) + 0.05
+			p.y = t.altura(p.x, p.z, p.y) + 0.05
 			if autoridad and o["t"] > 0.7:
 				for c: CocheSim in carrera.coches:
 					if c.id != o["dueno"] and c.resbala_t <= 0.0 and c.pos.distance_squared_to(p) < 12.0:
@@ -315,7 +315,7 @@ func _paso_cacharro(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 				return
 		"ropa":
 			# cae planeando como una hoja y se queda en el suelo un rato
-			var suelo := t.altura(p.x, p.z) + 0.12
+			var suelo := t.altura(p.x, p.z, p.y) + 0.12
 			if p.y > suelo + 0.02:
 				v.x *= 1.0 - 0.9 * dt
 				v.z *= 1.0 - 0.9 * dt
@@ -335,7 +335,7 @@ func _paso_cacharro(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 				_quitar(oid)
 				return
 		"piano":
-			var suelo := t.altura(p.x, p.z)
+			var suelo := t.altura(p.x, p.z, p.y)
 			v.y -= 14.0 * dt
 			p += v * dt
 			if p.y <= suelo:
@@ -532,7 +532,7 @@ func _physics_process(dt: float) -> void:
 					o["nodo"].queue_free()
 					objetos.erase(oid)
 			"mina":
-				o["pos"].y = t.altura(o["pos"].x, o["pos"].z) + 0.08
+				o["pos"].y = t.altura(o["pos"].x, o["pos"].z, o["pos"].y) + 0.08
 				o["nodo"].global_position = o["pos"]
 				var luz: Node3D = o["nodo"].get_child(0)
 				luz.visible = fmod(o["t"], 0.8) < 0.15
@@ -541,7 +541,7 @@ func _physics_process(dt: float) -> void:
 					if c2 != null:
 						_explotar(oid, o["pos"], 3.0, "mina")
 			"aceite":
-				o["pos"].y = t.altura(o["pos"].x, o["pos"].z) + 0.04
+				o["pos"].y = t.altura(o["pos"].x, o["pos"].z, o["pos"].y) + 0.04
 				o["nodo"].global_position = o["pos"]
 				if o["t"] > 0.8 and autoridad:
 					var c3 := _coche_cerca(o["pos"], 3.0, -1)
@@ -551,7 +551,7 @@ func _physics_process(dt: float) -> void:
 					o["nodo"].queue_free()
 					objetos.erase(oid)
 			"pinchos":
-				o["pos"].y = t.altura(o["pos"].x, o["pos"].z) + 0.05
+				o["pos"].y = t.altura(o["pos"].x, o["pos"].z, o["pos"].y) + 0.05
 				o["nodo"].global_position = o["pos"]
 				if o["t"] > 0.6 and autoridad:
 					var c4 := _coche_cerca(o["pos"], 2.6, -1)
@@ -564,7 +564,7 @@ func _physics_process(dt: float) -> void:
 					o["nodo"].queue_free()
 					objetos.erase(oid)
 			"humo", "nube":
-				o["pos"].y = t.altura(o["pos"].x, o["pos"].z) + 1.5
+				o["pos"].y = t.altura(o["pos"].x, o["pos"].z, o["pos"].y) + 1.5
 				o["nodo"].global_position = o["pos"]
 				if o["t"] > 0.4 and autoridad and int(o["t"] * 4.0) != int((o["t"] - dt) * 4.0):
 					for c5: CocheSim in carrera.coches:
@@ -579,7 +579,7 @@ func _physics_process(dt: float) -> void:
 				o["pos"] += o["vel"] * dt
 				o["nodo"].global_position = o["pos"]
 				o["nodo"].look_at(o["pos"] + o["vel"], Vector3.UP)
-				var suelo := t.altura(o["pos"].x, o["pos"].z)
+				var suelo := t.altura(o["pos"].x, o["pos"].z, o["pos"].y)
 				if o["pos"].y < suelo + 1.0:
 					o["pos"].y = suelo + 1.0
 				if autoridad and (_coche_cerca(o["pos"], 2.6, o["dueno"]) != null or o["t"] > 3.0):
@@ -589,7 +589,7 @@ func _physics_process(dt: float) -> void:
 				var tocado := false
 				for k in 3:
 					o["pos"] += o["vel"] * dt / 3.0
-					var suelo := t.altura(o["pos"].x, o["pos"].z)
+					var suelo := t.altura(o["pos"].x, o["pos"].z, o["pos"].y)
 					if o["pos"].y < suelo + 1.1:
 						o["pos"].y = lerpf(o["pos"].y, suelo + 1.1, 0.5) if o["pos"].y > suelo - 1.5 else o["pos"].y
 					tocado = tocado or o["pos"].y < suelo - 1.5 or _coche_cerca(o["pos"], 2.5, o["dueno"]) != null
@@ -604,7 +604,7 @@ func _physics_process(dt: float) -> void:
 				o["pos"] += o["vel"] * dt
 				o["nodo"].global_position = o["pos"]
 				o["nodo"].look_at(o["pos"] + o["vel"], Vector3.UP if absf((o["vel"] as Vector3).normalized().y) < 0.98 else Vector3.RIGHT)
-				if o["pos"].y <= t.altura(o["pos"].x, o["pos"].z) + 0.3:
+				if o["pos"].y <= t.altura(o["pos"].x, o["pos"].z, o["pos"].y) + 0.3:
 					if autoridad:
 						_explotar(oid, o["pos"], 14.0, "bomba", int(o["dueno"]))
 				elif o["t"] > 8.0:
@@ -613,7 +613,7 @@ func _physics_process(dt: float) -> void:
 				o["vel"].y -= 9.8 * dt
 				o["pos"] += o["vel"] * dt
 				o["nodo"].global_position = o["pos"]
-				if o["pos"].y <= t.altura(o["pos"].x, o["pos"].z) + 0.2 and autoridad:
+				if o["pos"].y <= t.altura(o["pos"].x, o["pos"].z, o["pos"].y) + 0.2 and autoridad:
 					_explotar(oid, o["pos"], 8.0, "bomba")
 				elif o["t"] > 8.0:
 					o["nodo"].queue_free()
@@ -708,7 +708,7 @@ func _paso_loca(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 		"vaca":
 			v.y -= 15.0 * dt
 			p += v * dt
-			var suelo := t.altura(p.x, p.z) + 1.0
+			var suelo := t.altura(p.x, p.z, p.y) + 1.0
 			if p.y < suelo:
 				p.y = suelo
 				if v.y < -2.0:
@@ -737,7 +737,7 @@ func _paso_loca(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 				vh = vh.lerp(d2.normalized() * maxf(20.0, Vector2(c.vel.x, c.vel.z).length() + 10.0), minf(1.0, dt * 3.0))
 			v = Vector3(vh.x, 0, vh.y)
 			p += v * dt
-			p.y = t.altura(p.x, p.z) + absf(sin(ti * 13.0 + oid)) * 0.55
+			p.y = t.altura(p.x, p.z, p.y) + absf(sin(ti * 13.0 + oid)) * 0.55
 			nodo.basis = Basis(Vector3.UP, atan2(v.x, v.z) + sin(ti * 11.0) * 0.3) * Basis(Vector3(0, 0, 1), sin(ti * 26.0) * 0.25)
 			if autoridad:
 				var g := _coche_cerca(p, 2.3, due)
@@ -766,7 +766,7 @@ func _paso_loca(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 					_aplicar(g, "tarta", Vector3.ZERO, due)
 					_quitar(oid)
 					return
-				if p.y < t.altura(p.x, p.z) or ti > 4.0:
+				if p.y < t.altura(p.x, p.z, p.y) or ti > 4.0:
 					_quitar(oid)
 					return
 			elif ti > 5.0:
@@ -795,7 +795,7 @@ func _paso_loca(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 		"yunque":
 			var c := _coche(int(o["obj"]))
 			var sombra: MeshInstance3D = nodo.get_child(1)
-			var suelo := t.altura(p.x, p.z)
+			var suelo := t.altura(p.x, p.z, p.y)
 			if int(o["fase"]) == 0:
 				v.y -= 34.0 * dt
 				p.y += v.y * dt
@@ -864,10 +864,10 @@ func _paso_loca(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 				v.y -= 12.0 * dt
 				p += v * dt
 				nodo.rotate(Vector3(1, 0.3, 0).normalized(), dt * 7.0)
-				if p.y < t.altura(p.x, p.z) + 1.0 or ti > 1.6:
+				if p.y < t.altura(p.x, p.z, p.y) + 1.0 or ti > 1.6:
 					o["fase"] = 1
 					o["t"] = 0.0
-					p.y = t.altura(p.x, p.z) + 2.6
+					p.y = t.altura(p.x, p.z, p.y) + 2.6
 					v = Vector3.ZERO
 					nodo.basis = Basis()
 					(nodo.get_child(0) as Node3D).visible = false
@@ -894,7 +894,7 @@ func _paso_loca(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 					boom_visual(-1, p, false)
 					return
 		"disco":
-			var alt := t.altura(p.x, p.z)
+			var alt := t.altura(p.x, p.z, p.y)
 			if int(o["fase"]) == 0:
 				v.y -= 9.0 * dt
 				p += v * dt
@@ -922,7 +922,7 @@ func _paso_loca(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 			p += v * dt
 			nodo.basis = Basis.looking_at(-v.normalized(), Vector3.UP) * Basis.from_scale(Vector3.ONE * (1.0 + ti * 1.6))
 			var g := _coche_cerca(p, 2.6, due)
-			if g != null or p.y < t.altura(p.x, p.z) or ti > 1.5:
+			if g != null or p.y < t.altura(p.x, p.z, p.y) or ti > 1.5:
 				if autoridad and g != null:
 					_aplicar(g, "te", Vector3.ZERO, due)
 				quita_visual(oid)
@@ -937,7 +937,7 @@ func _paso_loca(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 					_aplicar(g, "clavos", Vector3.ZERO, due)
 					_quitar(oid)
 					return
-				if p.y < t.altura(p.x, p.z) or ti > 3.0:
+				if p.y < t.altura(p.x, p.z, p.y) or ti > 3.0:
 					_quitar(oid)
 					return
 			elif ti > 3.4:
@@ -947,7 +947,7 @@ func _paso_loca(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 			# vuela, bota y sigue rodando hasta que se para
 			v.y -= 14.0 * dt
 			p += v * dt
-			var sb := t.altura(p.x, p.z) + 0.72
+			var sb := t.altura(p.x, p.z, p.y) + 0.72
 			if p.y < sb:
 				p.y = sb
 				if v.y < -2.5:
@@ -987,7 +987,7 @@ func _paso_loca(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 					_aplicar(g, "col", Vector3(v.x, 0, v.z).normalized() * 9.0, due)
 					_quitar(oid)
 					return
-				if p.y < t.altura(p.x, p.z) or ti > 2.5:
+				if p.y < t.altura(p.x, p.z, p.y) or ti > 2.5:
 					_quitar(oid)
 					return
 			elif ti > 3.0:

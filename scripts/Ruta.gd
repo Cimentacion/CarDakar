@@ -18,7 +18,9 @@ const LARGO_CIUDAD := 1384.0
 var gruta: Dictionary = {}            # otra recta larga para la montaña de la gruta de cristal: {a0}
 const LARGO_GRUTA := 1010.0
 var torre: Dictionary = {}            # y otra para la torre: {a0}
-const LARGO_TORRE := 1080.0
+const LARGO_TORRE := 3530.0           # entra recta, da dos vueltas enteras subiendo y sale recta (medidas en Torre.gd)
+const TORRE_RECTA := 100.0 + 339.0    # de su a0 a donde empieza a girar
+const TORRE_LAZO := 1630.0
 const RADIO_CRATER := 400.0           # la ruta va por la pared interior de un cráter de 1000 m
 
 
@@ -51,6 +53,12 @@ func construir(semilla: int, angulo0: float) -> void:
 			var cual: String = (enteros.pop_front() as Array)[0]
 			var lar: float = {"ciudad": LARGO_CIUDAD, "gruta": LARGO_GRUTA, "torre": LARGO_TORRE}[cual]
 			set(cual, {"a0": total + 24.0})
+			if cual == "torre":
+				plan.append([24.0 + TORRE_RECTA + 6.0, 0.0])
+				plan.append([TORRE_LAZO, TAU * 2.0, "torre"])
+				plan.append([lar - TORRE_RECTA - TORRE_LAZO + 60.0, 0.0])
+				total += lar + 90.0
+				continue
 			plan.append([lar + 60.0, 0.0])
 			total += lar + 60.0
 			continue
@@ -87,11 +95,13 @@ func construir(semilla: int, angulo0: float) -> void:
 	for tramo in plan:
 		var largo: float = tramo[0]
 		var giro: float = tramo[1]
-		if tramo.size() > 2:
+		if tramo.size() > 2 and tramo[2] is String:
+			torre["a0"] = avance - TORRE_RECTA          # exacto: la espiral tiene que caer clavada en su sitio
+		elif tramo.size() > 2:
 			i_crater = puntos.size()
 			n_crater = maxi(1, int(largo / PASO))
 			crater = {"a0": avance, "a1": avance + largo, "rr": RADIO_CRATER}
-		if giro != 0.0:
+		if giro != 0.0 and not (tramo.size() > 2 and tramo[2] is String):
 			# en este juego girar a la derecha es reducir el rumbo
 			curvas.append({"avance": avance, "signo": -signf(giro), "grados": rad_to_deg(absf(giro)), "largo": largo})
 		var pasos := maxi(1, int(largo / PASO))

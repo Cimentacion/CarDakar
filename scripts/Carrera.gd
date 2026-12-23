@@ -178,7 +178,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 		c.avance_salida = av
 		c.lateral = la
 		c.ruta_idx = 0
-		c.normal_suelo = terreno.normal(c.pos.x, c.pos.z)
+		c.normal_suelo = terreno.normal(c.pos.x, c.pos.z, c.pos.y)
 		c._orientar()
 		coches.append(c)
 
@@ -197,9 +197,12 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 					c.ia_yaw = c.yaw
 					c.avance = av
 					c.ruta_idx = terreno.ruta.indice(av)
-					c.normal_suelo = terreno.normal(c.pos.x, c.pos.z)
+					c.normal_suelo = terreno.normal(c.pos.x, c.pos.z, c.pos.y)
 					c._orientar()
 				break
+	_duracion = DURACION + Torre.tiempo_extra(terreno.torre)
+	if OS.get_environment("PYC_DURACION") != "":   # TODO-TESTEO: carreras más cortas
+		_duracion = float(OS.get_environment("PYC_DURACION"))
 	_crear_multimesh()
 	_somb_real = clima.sol.shadow_enabled and not OS.has_feature("mobile") and OS.get_environment("PYC_MOVIL") == ""      # TODO-TESTEO
 	_crear_sombras()
@@ -965,7 +968,7 @@ func empezar() -> void:
 
 
 func restante() -> float:
-	return maxf(0.0, DURACION - tiempo)
+	return maxf(0.0, _duracion - tiempo)
 
 
 func actualizar_terreno(focos: Array) -> void:
@@ -977,7 +980,7 @@ func actualizar_terreno(focos: Array) -> void:
 			_pz["terreno_frame"] = int(_pz.get("terreno_frame", 0)) + Time.get_ticks_usec() - _qa
 
 
-var _duracion := float(OS.get_environment("PYC_DURACION")) if OS.get_environment("PYC_DURACION") != "" else DURACION   # TODO-TESTEO: carreras más cortas
+var _duracion := DURACION          # con la torre delante se da más tiempo
 var _pz := {}
 func _pt(k: String, t0: int) -> int:
 	if not _perf:
@@ -993,7 +996,7 @@ func _physics_process(dt: float) -> void:
 		(jugadores_coches[0] as CocheSim).combustible = float(OS.get_environment("PYC_LITROS"))
 	if _test_usa.size() > 0 and estado == "corriendo" and not jugadores_coches.is_empty() and int(tiempo * 2.0) != int((tiempo - dt) * 2.0):   # TODO-TESTEO
 		var ct: CocheSim = jugadores_coches[0]
-		printerr("CACH t=%.1f v=%.1f y=%.1f suelo=%s presion=%.2f bate=%.2f temp=%.2f cach_t=%.1f surf=%.1f alarma=%s comb=%.2f tapado=%s kg=%d hp=%d aviso=%s" % [tiempo, ct.vf, ct.pos.y - terreno.altura(ct.pos.x, ct.pos.z), ct.en_suelo,
+		printerr("CACH t=%.1f v=%.1f y=%.1f suelo=%s presion=%.2f bate=%.2f temp=%.2f cach_t=%.1f surf=%.1f alarma=%s comb=%.2f tapado=%s kg=%d hp=%d aviso=%s" % [tiempo, ct.vf, ct.pos.y - terreno.altura(ct.pos.x, ct.pos.z, ct.pos.y), ct.en_suelo,
 			ct.presion, ct.bate, ct.temp, ct.cach_t, ct.surf_t, ct.alarma, ct.combustible, ct.tapado if ct.tapado_t > 0.0 else "-", int(ct.masa_kg()), int(ct.potencia_w() / 745.7 / 0.85), ct.aviso])
 	var corriendo := estado == "corriendo"
 	if estado == "cuenta":
@@ -1034,7 +1037,7 @@ func _physics_process(dt: float) -> void:
 				c.usar_para()
 				printerr("SUELTA t=%.1f v=%.1f para=%.1f" % [tiempo, c.vf, c.para_t])
 			if c.para_t >= 0.0 and _test_para > 0.0 and int(tiempo * 4.0) != int((tiempo - dt) * 4.0):
-				printerr("  para %.2f v=%.1f y=%.1f" % [c.para_t, Vector2(c.vel.x, c.vel.z).length(), c.pos.y - terreno.altura(c.pos.x, c.pos.z)])
+				printerr("  para %.2f v=%.1f y=%.1f" % [c.para_t, Vector2(c.vel.x, c.vel.z).length(), c.pos.y - terreno.altura(c.pos.x, c.pos.z, c.pos.y)])
 			if _test_usa.size() > 0:
 				c.usa_cacharro = false
 				for tr in OS.get_environment("PYC_RECIBE").split(",", false):      # "efecto:segundo:extra"
@@ -1195,7 +1198,7 @@ func _physics_process(dt: float) -> void:
 		var mx := 0.0
 		var qn := ""
 		for ca: CocheSim in ia:
-			var al2 := ca.pos.y - terreno.altura(ca.pos.x, ca.pos.z)
+			var al2 := ca.pos.y - terreno.altura(ca.pos.x, ca.pos.z, ca.pos.y)
 			if al2 > 3.0:
 				na += 1
 			if al2 > mx:
@@ -1218,7 +1221,7 @@ func _physics_process(dt: float) -> void:
 			printerr("VALLE t=%.1f dentro=%d v=%.1f fuera=%d colados=%d" % [tiempo, nd, sv / maxf(1.0, nd), nf, fuera_v])
 			for ca: CocheSim in ia:
 				if ca.base.y.y < 0.4:
-					printerr("TUMBADO t=%.1f #%d %s y.y=%.2f volc=%.1f suelo=%s alto=%.1f v=%.1f av=%.0f l=%.0f" % [tiempo, ca.id, ca.cfg["carroceria"], ca.base.y.y, ca.volcado_t, ca.en_suelo, ca.pos.y - terreno.altura(ca.pos.x, ca.pos.z), ca.vel.length(), ca.avance, ca.lateral])
+					printerr("TUMBADO t=%.1f #%d %s y.y=%.2f volc=%.1f suelo=%s alto=%.1f v=%.1f av=%.0f l=%.0f" % [tiempo, ca.id, ca.cfg["carroceria"], ca.base.y.y, ca.volcado_t, ca.en_suelo, ca.pos.y - terreno.altura(ca.pos.x, ca.pos.z, ca.pos.y), ca.vel.length(), ca.avance, ca.lateral])
 		printerr("ALTOS t=%.1f n=%d max=%.1f %s" % [tiempo, na, mx, qn])
 	if _estela_luz != null:
 		for cr: Array in _estela_luz.cruces(_rejilla, CELDA):
@@ -1295,9 +1298,15 @@ func _physics_process(dt: float) -> void:
 					var en_g := terreno.ruta.ciudad.is_empty() and not terreno.ruta.gruta.is_empty()
 					var mm := float(terreno.ruta.gruta["a0"]) + 90.0 if en_g else float(terreno.ruta.ciudad["a0"]) + 112.0
 					printerr("  QUIETO x=%.1f z=%.1f giro=%.0f volc=%.1f gas=%.1f motor=%s sem=%.1f sd=%.1f atasc=%s" % [cq.lateral, cq.avance - mm, rad_to_deg(wrapf(cq.yaw - terreno.ruta.rumbo(mm), -PI, PI)), cq.volcado_t, cq.gas, cq.motor_on, cq.semi, (Gruta.pared(cq.lateral, cq.avance - mm) if en_g else Ciudad.pared(cq.lateral, cq.avance - mm)).x, cq.atascado()])
+			var por := {}
+			for cq: CocheSim in coches:
+				if absf(cq.vf) < 2.0:
+					var pq := "volcado" if cq.volcado_t > 0.0 else ("sin_gas" if cq.combustible <= 0.0 else ("motor_off" if not cq.motor_on else ("sin_ruedas" if cq.planas() > 1 else "otro")))
+					por[pq] = int(por.get(pq, 0)) + 1
+			printerr("PARADOS ", por)
 			avs.sort()
 			printerr("PELOTON t=%.0f min=%d q25=%d med=%d q75=%d max=%d parados=%s" % [tiempo, avs[0], avs[avs.size() / 4], avs[avs.size() / 2], avs[avs.size() * 3 / 4], avs[-1], parados])
-		printerr("TRAZA t=%.1f v=%.1f alto=%.2f elev=%.2f y.y=%.2f volc=%.1f vueltas=%d comb=%.1f/%.0f av=%.0f puesto=%d reb=%.1f coh=%s zona=%d %s" % [tiempo, tz.vf, tz.pos.y - terreno.altura(tz.pos.x, tz.pos.z), tz.elev, tz.base.y.y, tz.volcado_t, tz.vueltas_dadas, tz.combustible, tz.st["deposito"], tz.avance, tz.puesto, tz.rebobina_t, tz.cohete_on, tz._suelo_tipo, tz.aviso])
+		printerr("TRAZA t=%.1f v=%.1f alto=%.2f elev=%.2f y.y=%.2f volc=%.1f vueltas=%d comb=%.1f/%.0f av=%.0f puesto=%d reb=%.1f coh=%s zona=%d %s" % [tiempo, tz.vf, tz.pos.y - terreno.altura(tz.pos.x, tz.pos.z, tz.pos.y), tz.elev, tz.base.y.y, tz.volcado_t, tz.vueltas_dadas, tz.combustible, tz.st["deposito"], tz.avance, tz.puesto, tz.rebobina_t, tz.cohete_on, tz._suelo_tipo, tz.aviso])
 	_orden_t -= dt
 	if _orden_t <= 0.0:
 		_orden_t = 0.25
@@ -1328,6 +1337,23 @@ func _medir_apreton() -> void:   # TODO-TESTEO: cómo de juntos van
 ## Proyecta el coche sobre la ruta y le empuja de vuelta si se aleja demasiado
 func _ruta(c: CocheSim) -> void:
 	var r := terreno.ruta.proyectar(c.pos.x, c.pos.z, c.ruta_idx)
+	c.curva_via = 0.0
+	c.giro_via = 0.0
+	c.cuesta_k = 1.0
+	c.gasto_k = DURACION / _duracion if not terreno.torre.is_empty() else 1.0
+	var tt := terreno.torre
+	if not tt.is_empty() and r.x > float(tt["a0"]) and r.x < float(tt["a1"]):
+		var zt := r.x - float(tt["M"])
+		if zt > 200.0 and absf(c.pos.y - Torre.suelo(zt)) > 125.0 and Torre.piso(tt, c.pos.x, c.pos.z, c.pos.y) > -INF:
+			# se ha perdido el hilo (tele-transporte, rebobinado): el piso lo dice la altura
+			r = terreno.ruta.proyectar(c.pos.x, c.pos.z, terreno.ruta.indice(Torre._zt + float(tt["M"])))
+			zt = r.x - float(tt["M"])
+		if zt > Torre.Z_GIRO and zt < Torre.Z_CIMA:
+			c.curva_via = 1.0 / Torre.RT
+			c.dir_via = terreno.ruta.dirs[int(r.z)]
+		if zt > Torre.Z_GIRO:
+			c.cuesta_k = 0.22 if zt < Torre.Z_BOCA else 0.6
+			c.gasto_k *= 0.75
 	c.avance = r.x
 	c.lateral = r.y
 	c.ruta_idx = int(r.z)
@@ -1602,12 +1628,64 @@ const Gruta := preload("res://scripts/Gruta.gd")
 const Torre := preload("res://scripts/Torre.gd")
 
 
+## Muretes de los viaductos y de la rampa de la torre: un pasillo que sigue a la ruta
+func _muros_torre(tr: Dictionary) -> void:
+	for c: CocheSim in coches:
+		var zt := c.avance - float(tr["M"])
+		if c.remoto or zt < -3.0 or zt > Torre.Z1 - 8.0 or c.rebobina_t > 0.0:
+			continue
+		var y := Torre.suelo(zt)
+		if zt > Torre.Z_CARA and zt < Torre.Z_BOCA:
+			var tope := y + maxf(0.3, Torre.techo(zt) - c.alto_total - c.elev)
+			if c.pos.y > tope:
+				c.pos.y = tope
+				c.vel.y = minf(c.vel.y, 0.0)
+		var w := Torre.ancho(zt)
+		if absf(c.lateral) > w + 9.0 or c.pos.y < y - 9.0:
+			# se ha colado fuera (no debería): vuelve a la pista
+			var p := terreno.ruta.punto(c.avance, clampf(c.lateral, -w * 0.5, w * 0.5))
+			c.pos = Vector3(p.x, y + 0.5, p.y)
+			c.vel = Vector3.ZERO
+			continue
+		var dirv := terreno.ruta.direccion(c.avance)
+		var sale := absf(c.lateral) + c.radio_c * 0.9 + 0.1 + c.semi * absf(c.base.z.x * dirv.y - c.base.z.z * dirv.x) - w
+		if sale <= 0.0:
+			continue
+		var n := Vector2(-dirv.y, dirv.x) * signf(c.lateral)
+		c.pos.x += n.x * sale
+		c.pos.z += n.y * sale
+		c.lateral -= signf(c.lateral) * sale
+		var vn := c.vel.x * n.x + c.vel.z * n.y
+		if vn >= 0.0:
+			continue
+		var fuerte := -vn
+		var rebote := 1.12 if c.es_jugador else 1.05
+		c.vel.x -= n.x * vn * rebote
+		c.vel.z -= n.y * vn * rebote
+		var roza := 1.0 - minf(0.1, fuerte * 0.006)
+		c.vel.x *= roza
+		c.vel.z *= roza
+		var a_favor := dirv if c.vel.x * dirv.x + c.vel.z * dirv.y >= -2.0 else -dirv
+		if c.vf > 3.0 and fuerte > 1.0 or absf(c.vf) < 3.0 and c.gas > 0.1:
+			c.yaw = lerp_angle(c.yaw, atan2(a_favor.x, a_favor.y), clampf(fuerte * 0.02, 0.03, 0.25))
+		if fuerte > 8.0:
+			c.danar((fuerte - 8.0) * 0.06, Vector3(-n.x, 0, -n.y), 0.3)
+			c.golpe = maxf(c.golpe, clampf(fuerte / 20.0, 0.25, 1.0))
+			c.golpe_dir = Vector3(-n.x, 0, -n.y)
+		if fuerte > 2.5 and _t_chispa <= 0.0 and _cerca_camara(c.pos, 45.0):
+			_t_chispa = 0.09
+			_echar_chispas(c.pos + Vector3(-n.x * c.radio_c, 0.7, -n.y * c.radio_c))
+
+
 ## Casas, murallas, pilares, bordes del submundo y paredes de la gruta: no se atraviesan ni saltando ni a 500 km/h
 func _muros_ciudad() -> void:
 	for tr: Dictionary in terreno.tramos.lista:
 		if not int(tr["tipo"]) in Tramos.ENTEROS:
 			continue
 		var G = Tramos.modulo(int(tr["tipo"]))
+		if G == Torre:
+			_muros_torre(tr)
+			continue
 		var a0 := float(tr["a0"])
 		var a1 := float(tr["a1"])
 		var o: Vector2 = tr["o"]
@@ -1617,9 +1695,9 @@ func _muros_ciudad() -> void:
 			if c.remoto or c.avance < a0 or c.avance > a1 or c.rebobina_t > 0.0:
 				continue
 			var zt := c.avance - float(tr["M"])
-			if zt > (Ciudad.Z_CAT if G == Ciudad else (Torre.Z_CARA if G == Torre else 0.0)) and zt < float(G.Z_BOCA):
+			if zt > (Ciudad.Z_CAT if G == Ciudad else 0.0) and zt < float(G.Z_BOCA):
 				# techo: ni los robots con cohete lo atraviesan
-				var tope := terreno.altura(c.pos.x, c.pos.z) + maxf(0.3, float(G.techo(zt)) - c.alto_total - c.elev)
+				var tope := terreno.altura(c.pos.x, c.pos.z, c.pos.y) + maxf(0.3, float(G.techo(zt)) - c.alto_total - c.elev)
 				if c.pos.y > tope:
 					c.pos.y = tope
 					c.vel.y = minf(c.vel.y, 0.0)
@@ -1896,7 +1974,7 @@ func _ia_decidir(c: CocheSim, dt: float) -> void:
 		var mejor := base
 		var coste_min := INF
 		var mirar2 := 7.0 + absf(c.vf) * 1.2
-		var h0 := terreno.altura(c.pos.x, c.pos.z)
+		var h0 := terreno.altura(c.pos.x, c.pos.z, c.pos.y)
 		var debil := clampf(60.0 / maxf(1.0, float(c.st["hp"]) / float(c.st["masa_kg"]) * 1000.0), 0.05, 3.0)
 		var desvios := [-0.5, -0.25, 0.0, 0.25, 0.5]
 		if terreno.tramos.carril_preciso:
@@ -1905,7 +1983,7 @@ func _ia_decidir(c: CocheSim, dt: float) -> void:
 			var a: float = base + off
 			var px := c.pos.x + sin(a) * mirar2
 			var pz := c.pos.z + cos(a) * mirar2
-			var sube := maxf(0.0, terreno.altura(px, pz) - h0) / mirar2
+			var sube := maxf(0.0, terreno.altura(px, pz, c.pos.y) - h0) / mirar2
 			var coste := sube * 18.0 * debil + terreno.blandura(px, pz) * 2.2 * float(c.st["arena"]) + absf(off) * 0.9
 			if coste < coste_min:
 				coste_min = coste
@@ -2096,7 +2174,7 @@ func _ataudes() -> void:
 		at.rotation.y = c.yaw
 		var tw := create_tween()
 		tw.set_parallel(true)
-		tw.tween_property(at, "global_position", Vector3(detras.x, terreno.altura(detras.x, detras.z) + 0.25, detras.z), 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(at, "global_position", Vector3(detras.x, terreno.altura(detras.x, detras.z, detras.y) + 0.25, detras.z), 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tw.tween_property(at, "rotation", Vector3(0.0, c.yaw + 1.2, 0.25), 0.7)
 
 
@@ -2269,7 +2347,7 @@ func _luz_cueva(dt: float) -> void:
 						clima.color_ciudad = Color(1.0, 0.84, 0.68).lerp(Color(1.0, 0.62, 0.44), smoothstep(600.0, 740.0, zc))
 			if int(tq2["tipo"]) == Tramos.TORRE:
 				var zt := c.avance - float(tq2["M"])
-				if zt > -700.0 and zt < 240.0 or zt > 600.0 and zt < 900.0:
+				if zt > -900.0 and zt < 240.0 or zt > Torre.Z_CIMA - 200.0 and zt < Torre.LARGO:
 					desp = 0.85          # la torre se ve desde lejísimos
 				if not repartidos and Torre.bajo_techo(zt, c.lateral):
 					dentro = 1.0
@@ -2733,7 +2811,7 @@ func _bidones_volando(dt: float) -> void:
 		var wl := w.length()
 		if wl > 0.05:
 			n3.global_basis = (Basis(w / wl, wl * dt) * n3.global_basis)
-		var suelo := terreno.altura(n3.global_position.x, n3.global_position.z) + float(s.get("apoyo", 0.15))
+		var suelo := terreno.altura(n3.global_position.x, n3.global_position.z, n3.global_position.y) + float(s.get("apoyo", 0.15))
 		if n3.global_position.y < suelo:
 			n3.global_position.y = suelo
 			if s.get("rueda", false):
@@ -2819,7 +2897,7 @@ func _grupo_silueta(malla_s: Mesh, n: int) -> MultiMeshInstance3D:
 func _alto_sombra(c: CocheSim, tr: Transform3D, n: Vector3) -> float:
 	if c.volcado_t > 0.0:
 		return tr.origin.dot(n) - c.pos.dot(n)
-	return 0.0 if c.en_suelo else maxf(0.0, tr.origin.y - terreno.altura(tr.origin.x, tr.origin.z))
+	return 0.0 if c.en_suelo else maxf(0.0, tr.origin.y - terreno.altura(tr.origin.x, tr.origin.z, tr.origin.y))
 
 
 ## Sombra con la forma exacta: la misma malla del coche (y sus ruedas) aplastada en la dirección del sol
@@ -2885,7 +2963,7 @@ func _pon_sombra_remolque(m: Remolque) -> void:
 		_crecer(mm, _n_som + 8)
 	var n: Vector3 = m.base.y
 	mm.set_instance_transform(_n_som, Transform3D(m.base, m.centro()) * Transform3D(Basis().scaled(Vector3(float(t["ancho"]), float(t["alto"]), float(t["largo"]))), Vector3.ZERO))
-	mm.set_instance_custom_data(_n_som, Color(n.x, n.y, n.z, maxf(0.0, m.pos.y - terreno.altura(m.pos.x, m.pos.z))))
+	mm.set_instance_custom_data(_n_som, Color(n.x, n.y, n.z, maxf(0.0, m.pos.y - terreno.altura(m.pos.x, m.pos.z, m.pos.y))))
 	_n_som += 1
 
 
@@ -2895,7 +2973,7 @@ func _poner_luz(c: CocheSim, tr: Transform3D, info: Dictionary, largo: float) ->
 		return
 	var n := c.normal_suelo if c.en_suelo else Vector3.UP
 	_luces.multimesh.set_instance_transform(_n_luz, tr * Transform3D(Basis().scaled(Vector3(lerpf(1.0, largo, 0.4), 1.0, largo)), Vector3(0, 0, float(info["largo"]) * 0.5)))
-	_luces.multimesh.set_instance_custom_data(_n_luz, Color(n.x, n.y, n.z, 0.0 if c.en_suelo else tr.origin.y - terreno.altura(tr.origin.x, tr.origin.z)))
+	_luces.multimesh.set_instance_custom_data(_n_luz, Color(n.x, n.y, n.z, 0.0 if c.en_suelo else tr.origin.y - terreno.altura(tr.origin.x, tr.origin.z, tr.origin.y)))
 	_n_luz += 1
 
 
@@ -3024,7 +3102,7 @@ func _saltar_trozos(p: Vector3, vel: Vector3, n: int, col: Color) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.custom_aabb = AABB(Vector3(-9000, -500, -9000), Vector3(18000, 1000, 18000))
 		add_child(mi)
-	var suelo := terreno.altura(p.x, p.z) + 0.03
+	var suelo := terreno.altura(p.x, p.z, p.y) + 0.03
 	for i in n:
 		if _trozos_v.size() >= N_TROZOS:
 			_trozos_v.pop_front()

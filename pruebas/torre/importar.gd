@@ -30,11 +30,13 @@ func _init() -> void:
 	if FileAccess.file_exists("/tmp/tr/plano.bin"):
 		var f2 := FileAccess.open("/tmp/tr/plano.bin", FileAccess.READ)
 		var r := Resource.new()
-		var nz := 981
-		r.set_meta("sd", f2.get_buffer(nz * 161))
+		var nz := 3481
 		r.set_meta("suelo", f2.get_buffer(nz * 4).to_float32_array())
-		r.set_meta("carriles", [f2.get_buffer(nz * 4).to_float32_array(), f2.get_buffer(nz * 4).to_float32_array(), f2.get_buffer(nz * 4).to_float32_array()])
 		r.set_meta("ancho", f2.get_buffer(nz * 4).to_float32_array())
+		var cl := PackedColorArray([Color(1, 1, 1), Color(1, 1, 1)])
+		if FileAccess.file_exists("/tmp/tr/luz.bin"):          # luz horneada en el suelo cada 10 m
+			cl = FileAccess.get_file_as_bytes("/tmp/tr/luz.bin").to_color_array()
+		r.set_meta("luz", cl)
 		ResourceSaver.save(r, "res://modelos/torre_plano.res", ResourceSaver.FLAG_COMPRESS)
 		print("plano ok")
 	quit()

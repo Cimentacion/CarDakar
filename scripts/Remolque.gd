@@ -109,7 +109,7 @@ func paso(c: CocheSim, ct: Transform3D, zt: float, terreno: Terreno, dt: float, 
 		vy = 0.0
 		f = Vector3(sin(yaw), 0, cos(yaw))
 		pos = bola - f * d
-		pos.y = terreno.altura(pos.x, pos.z)
+		pos.y = terreno.altura(pos.x, pos.z, pos.y)
 	# velocidad de la bola de lado respecto al remolque: es lo que lo hace girar
 	var vb := c.vel + Vector3.UP.cross(ct.basis.z * zt) * c.yaw_rate if vb0 == Vector3.INF else vb0
 	var lado := Vector3(f.z, 0, -f.x)
@@ -128,7 +128,7 @@ func paso(c: CocheSim, ct: Transform3D, zt: float, terreno: Terreno, dt: float, 
 	var nx := bola.x - f.x * d
 	var nz := bola.z - f.z * d
 	# su propio bote: cae con la gravedad y el suelo lo levanta
-	var suelo := terreno.altura(nx, nz)
+	var suelo := terreno.altura(nx, nz, pos.y)
 	vy -= 9.8 * dt
 	var y := pos.y + vy * dt
 	if y < suelo:
@@ -140,7 +140,7 @@ func paso(c: CocheSim, ct: Transform3D, zt: float, terreno: Terreno, dt: float, 
 	# postura: del eje a la bola, y de lado lo que mande el suelo más el vaivén de la curva
 	var eje := (bola - Vector3(0, 0.45, 0) - pos).normalized()
 	var x := Vector3.UP.cross(eje).normalized()
-	var ladeo := atan((terreno.altura(nx + x.x * 0.8, nz + x.z * 0.8) - terreno.altura(nx - x.x * 0.8, nz - x.z * 0.8)) / 1.6)
+	var ladeo := atan((terreno.altura(nx + x.x * 0.8, nz + x.z * 0.8, y) - terreno.altura(nx - x.x * 0.8, nz - x.z * 0.8, y)) / 1.6)
 	_balanceo = lerpf(_balanceo, clampf(ladeo, -0.5, 0.5) + clampf(w * v * 0.012, -0.22, 0.22), minf(1.0, dt * 9.0))
 	base = Basis(x, eje.cross(x), eje) * Basis(Vector3(0, 0, 1), _balanceo)
 	# lo que tira de la zaga del coche

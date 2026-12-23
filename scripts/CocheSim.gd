@@ -922,7 +922,7 @@ func _vida_animal(dt: float) -> void:
 	if motor_on:
 		var k := sqrt(clampf(masa_kg() / 1500.0, 0.6, 9.0))
 		if gas > 0.12:
-			combustible -= (0.1 + float(st["consumo"]) * gas) * k * dt
+			combustible -= (0.1 + float(st["consumo"]) * gas) * k * dt * gasto_k
 		else:
 			combustible = minf(cap, combustible + 2.4 * dt)
 	else:
@@ -973,7 +973,7 @@ func _combustible(dt: float) -> void:
 			fuga = 0.0
 	if motor_on:
 		if str(st.get("energia", "")) != "vapor":
-			combustible -= (0.012 + float(st["consumo"]) * gas) * sqrt(masa_kg() / 1000.0) * dt
+			combustible -= (0.012 + float(st["consumo"]) * gas) * sqrt(masa_kg() / 1000.0) * dt * gasto_k
 		if luces_on:
 			combustible -= float(st.get("luz_gasto", 0.0)) * dt
 		if combustible <= 0.0:
@@ -1109,10 +1109,30 @@ func paso(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> void:
 	if volcado_t > 0.0:
 		_paso_volcado(dt, t)
 		return
+	if curva_via != 0.0:
+		_seguir_via(dt)
 	if en_suelo:
 		_paso_suelo(dt, t, viento, mult_agarre)
 	else:
 		_paso_aire(dt, t, viento)
+
+
+# lo pone la carrera: en la rampa de la torre la pista gira sin parar y sube mucho
+var curva_via := 0.0            # 1 / radio (+ = a la izquierda)
+var dir_via := Vector2.ZERO
+var giro_via := 0.0             # rad/s que está girando la pista bajo el coche
+var cuesta_k := 1.0             # cuánto pesan las cuestas
+var gasto_k := 1.0              # las carreras con torre duran más: se gasta menos para poder llegar arriba
+
+## Rampa en espiral: el coche gira con la pista, como si fuera peraltada. Conducir es como ir en recta
+func _seguir_via(dt: float) -> void:
+	giro_via = (vel.x * dir_via.x + vel.z * dir_via.y) * curva_via / maxf(0.5, 1.0 - lateral * curva_via)
+	var w := giro_via * dt
+	vel = vel.rotated(Vector3.UP, w)
+	yaw += w
+	ia_yaw += w
+	base = Basis(Vector3.UP, w) * base
+	normal_suelo = normal_suelo.rotated(Vector3.UP, w)
 
 
 ## Encogido, aplastado… (también corre en los coches de los demás, que solo se dibujan)
@@ -1163,8 +1183,8 @@ func volar(t: Terreno, dt: float) -> void:
 	if alto <= 0.0:
 		return
 	dt = minf(dt, 0.05)
-	var h := t.altura(pos.x, pos.z)
-	var h1 := maxf(t.altura(pos.x + vel.x * 0.35, pos.z + vel.z * 0.35), t.altura(pos.x + vel.x * 0.8, pos.z + vel.z * 0.8))
+	var h := t.altura(pos.x, pos.z, pos.y)
+	var h1 := maxf(t.altura(pos.x + vel.x * 0.35, pos.z + vel.z * 0.35, pos.y), t.altura(pos.x + vel.x * 0.8, pos.z + vel.z * 0.8, pos.y))
 	var quiere := maxf(h, lerpf(h, h1, 0.85)) + alto
 	if volcado_t > 0.0:
 		quiere = h
@@ -1185,9 +1205,9 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	# el tipo de suelo cambia poco en un metro y medio: se reutiliza (la altura sí se mira siempre)
 	var m4: Vector4
 	if pos.distance_squared_to(_suelo_pos) < 2.25:
-		m4 = Vector4(t.altura(pos.x, pos.z), _suelo.y, _suelo.z, _suelo.w)
+		m4 = Vector4(t.altura(pos.x, pos.z, pos.y), _suelo.y, _suelo.z, _suelo.w)
 	else:
-		m4 = t.muestra(pos.x, pos.z)
+		m4 = t.muestra(pos.x, pos.z, pos.y)
 		_suelo = m4
 		_suelo_pos = pos
 		_suelo_tipo = t.tramos.b_tipo
@@ -1209,8 +1229,8 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	asfalto = _suelo_tipo == Tramos.VALLE and _suelo_peso > 0.5 and m4.w < 0.2
 	_ruedas(dt, m4.w)
 	# bordes (puente, grieta, pared): no cuentan como pendiente bajo las ruedas
-	var h_del := h + clampf(t.altura(pos.x + fwd.x, pos.z + fwd.z) - h, -1.5, 1.5)
-	var h_lat := h + clampf(t.altura(pos.x + lat.x, pos.z + lat.z) - h, -1.2, 1.2)
+	var h_del := h + clampf(t.altura(pos.x + fwd.x, pos.z + fwd.z, pos.y) - h, -1.5, 1.5)
+	var h_lat := h + clampf(t.altura(pos.x + lat.x, pos.z + lat.z, pos.y) - h, -1.2, 1.2)
 	var ritmo := 8.0
 	if es_jugador:
 		var antes_p := atan(_pend_ejes)
@@ -1272,7 +1292,7 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	# pendiente
 	var pend := h_del - h
 	# orugas trepadoras: los tacos se clavan y la cuesta casi no frena
-	acc -= G * pend / sqrt(1.0 + pend * pend) * (float(st.get("pend_k", 1.0)) if pend > 0.0 else 1.0)
+	acc -= G * pend / sqrt(1.0 + pend * pend) * (float(st.get("pend_k", 1.0)) if pend > 0.0 else 1.0) * cuesta_k
 	# empujón del váter o de los extintores
 	if cach_t > 0.0:
 		acc += cach_fuerza
@@ -1435,7 +1455,7 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	# vertical: sigue el suelo salvo que el suelo "caiga" más rápido que la gravedad (saltos)
 	var nx := pos.x + vel.x * dt
 	var nz := pos.z + vel.z * dt
-	var h2 := t.altura(nx, nz)
+	var h2 := t.altura(nx, nz, pos.y)
 	# pared (desfiladero, grieta, montaña): no se trepa, se rebota
 	var paso := Vector2(vel.x, vel.z).length() * dt
 	var tope_pared := maxf(1.6, paso * 4.0) if bool(st.get("trepa", false)) else (maxf(0.9, paso * 2.2) if float(st.get("pend_k", 1.0)) < 0.9 else maxf(0.45, paso * 1.3))
@@ -1508,7 +1528,7 @@ func _caida_morro() -> float:
 func _apoyar(t: Terreno, fwd: Vector3, h: float) -> void:
 	var hs := PackedFloat32Array()
 	for z in ejes:
-		hs.push_back(h + clampf(t.altura(pos.x + fwd.x * z, pos.z + fwd.z * z) - h, -1.3 * absf(z) - 0.3, 1.3 * absf(z) + 0.3))
+		hs.push_back(h + clampf(t.altura(pos.x + fwd.x * z, pos.z + fwd.z * z, pos.y) - h, -1.3 * absf(z) - 0.3, 1.3 * absf(z) + 0.3))
 	var mejor := -INF
 	var pend := 0.0
 	for i in ejes.size():
@@ -1587,7 +1607,7 @@ func _paso_aire(dt: float, t: Terreno, viento: Vector2) -> void:
 		if bool(st.get("camina", false)):
 			# mochila: sostiene mientras das gas, y se gira como un avión
 			if gas > 0.1:
-				vel.y = minf(vel.y + (G + 7.0) * dt, clampf((14.0 - (pos.y - t.altura(pos.x, pos.z))) * 0.9, -3.0, 7.0))
+				vel.y = minf(vel.y + (G + 7.0) * dt, clampf((14.0 - (pos.y - t.altura(pos.x, pos.z, pos.y))) * 0.9, -3.0, 7.0))
 			suave = true          # aterriza de pie
 			var vg := Vector2(vel.x, vel.z).rotated(giro * 1.1 * dt)
 			vel.x = vg.x
@@ -1607,7 +1627,7 @@ func _paso_aire(dt: float, t: Terreno, viento: Vector2) -> void:
 		vel.x -= vel.x / v * arrastre * dt
 		vel.z -= vel.z / v * arrastre * dt
 	pos += vel * dt
-	if pos.y < t.altura(pos.x, pos.z) - 1.2:
+	if pos.y < t.altura(pos.x, pos.z, pos.y) - 1.2:
 		# se mete de lado en una pared (no ha llegado al otro lado de la grieta)
 		pos.x -= vel.x * dt
 		pos.z -= vel.z * dt
@@ -1636,7 +1656,7 @@ func _paso_aire(dt: float, t: Terreno, viento: Vector2) -> void:
 	if Vector2(f.x, f.z).length() > 0.1:
 		yaw = atan2(f.x, f.z)
 	rpm = lerpf(rpm, (1.0 if gas > 0.1 else 0.3) if motor_on else 0.0, dt * 4.0)
-	var h := t.altura(pos.x, pos.z)
+	var h := t.altura(pos.x, pos.z, pos.y)
 	if pos.y <= h:
 		pos.y = h
 		_aterrizar(t, -vel.y)
@@ -1660,7 +1680,7 @@ func _equilibrio_aire(dt: float) -> void:
 
 
 func _aterrizar(t: Terreno, impacto: float) -> void:
-	var n := t.normal(pos.x, pos.z)
+	var n := t.normal(pos.x, pos.z, pos.y)
 	en_suelo = true
 	giro_aire = Vector3.ZERO
 	vuelo_t = float(st.get("vuelo", 0.0))
@@ -1711,8 +1731,8 @@ func _aterrizar(t: Terreno, impacto: float) -> void:
 
 
 func _chocar_pared(t: Terreno, x: float, z: float) -> void:
-	var gx := t.altura(x + 1.0, z) - t.altura(x - 1.0, z)
-	var gz := t.altura(x, z + 1.0) - t.altura(x, z - 1.0)
+	var gx := t.altura(x + 1.0, z, pos.y) - t.altura(x - 1.0, z, pos.y)
+	var gz := t.altura(x, z + 1.0, pos.y) - t.altura(x, z - 1.0, pos.y)
 	var n := Vector2(-gx, -gz)
 	if t.tramos.normal_barrera != Vector2.ZERO:
 		n = t.tramos.normal_barrera
@@ -1778,15 +1798,15 @@ func _paso_volcado(dt: float, t: Terreno) -> void:
 	volcado_t -= dt
 	vel.x = move_toward(vel.x, 0.0, 6.0 * dt)
 	vel.z = move_toward(vel.z, 0.0, 6.0 * dt)
-	if t.altura(pos.x + vel.x * dt, pos.z + vel.z * dt) > pos.y + 1.0:
+	if t.altura(pos.x + vel.x * dt, pos.z + vel.z * dt, pos.y) > pos.y + 1.0:
 		vel.x = 0.0
 		vel.z = 0.0
 	pos.x += vel.x * dt
 	pos.z += vel.z * dt
-	pos.y = t.altura(pos.x, pos.z)
+	pos.y = t.altura(pos.x, pos.z, pos.y)
 	vf = 0.0
 	rpm = lerpf(rpm, 0.1, dt * 3.0)
-	var up := t.normal(pos.x, pos.z)
+	var up := t.normal(pos.x, pos.z, pos.y)
 	var f := adelante()
 	var x := up.cross(f).normalized()
 	base = Basis(x, up, x.cross(up).normalized()) * Basis(Vector3(0, 0, 1), PI)

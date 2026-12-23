@@ -322,7 +322,7 @@ func huella(c: CocheSim, tr: Transform3D, ruedas: Array, ancho: float, tramo := 
 		if p.z > zt + 0.05:
 			continue
 		var w := tr * Vector3(p.x, 0, p.z)
-		w.y = terreno.altura(w.x, w.z) + 0.025
+		w.y = terreno.altura(w.x, w.z, c.pos.y) + 0.025
 		if not e.has(i):
 			e[i] = w
 			continue
@@ -416,7 +416,7 @@ func _mover_rodadoras(dt: float, focos: Array, coches: Array) -> void:
 			if d.length_squared() < 6.5 and c.vel.length_squared() > 9.0:
 				v = c.vel * 0.8 + Vector3(_rng.randf_range(-3, 3), 4.0, _rng.randf_range(-3, 3))
 		p += v * dt
-		var h := terreno.altura(p.x, p.z) + r * 0.85
+		var h := terreno.altura(p.x, p.z, p.y) + r * 0.85
 		if p.y < h:
 			p.y = h
 			v.y = absf(v.y) * 0.45 + _rng.randf_range(0.3, 1.8)
