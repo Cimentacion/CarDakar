@@ -154,7 +154,7 @@ def s_ante(p):
     d = u(d, elip(p, (0, -.305, .004), (.036, .047, .042)), .012); d = np.minimum(d, caps(p, (0, -.2, 0), (0, -.27, 0), .035, .034))
     for k in range(4): d = u(d, caps(p, (-.032, -.285 - .016*k, .032), (.024, -.285 - .016*k, .042), .0135, .0125), .005)
     return d
-MONO, MONO2 = (.12, .46, .34), (.98, .92, .72)
+MONO, MONO2 = (.24, .68, .50), (.98, .92, .72)
 def pinta_s(v, que):
     x, y, z = v.T; ax = np.abs(x); g = np.zeros(len(v)); c = np.tile(V(*MONO), (len(v), 1))
     if que == 'cuerpo':

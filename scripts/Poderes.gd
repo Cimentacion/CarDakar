@@ -11,6 +11,7 @@ const DURA_HIELO := 3.5
 var carrera
 var _sabanas := {}            # id de coche → nodo
 var _hielos := {}
+var _aureolas := {}
 var _ondas: Array = []        # [nodo, t, duración, radio]
 var _mazos: Array = []        # [nodo, coche, t]
 static var _mallas := {}
@@ -282,6 +283,7 @@ func _process(dt: float) -> void:
 	for c: CocheSim in carrera.coches:
 		_viste(c, c.fantasma_t > 0.0, _sabanas, "sabana")
 		_viste(c, c.hielo_t > 0.0, _hielos, "hielo")
+		_viste(c, c.rezo_t > 0.0, _aureolas, "aureola")
 	_pisotones()
 	_pinta_estelas(dt)
 
@@ -296,6 +298,18 @@ func _viste(c: CocheSim, lleva: bool, lista: Dictionary, que: String) -> void:
 			lista.erase(c.id)
 			if que == "sabana" and c.es_jugador:
 				(carrera.visuales[c.jugador]["nodo"] as Node3D).visible = true
+		return
+	if que == "aureola":
+		if not lista.has(c.id):
+			var au := MeshInstance3D.new()
+			au.mesh = _malla("aureola", load("res://scripts/Papa.gd").aureola)
+			au.material_override = Armas.Locas._brillo()
+			au.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(au)
+			lista[c.id] = au
+		var ta := c.transformacion()
+		var ra := clampf(c.radio_c * 0.95, 0.6, 2.2) * (1.0 + 0.06 * sin(c.t_vivo * 9.0)) * smoothstep(0.0, 0.2, c.rezo_t)
+		(lista[c.id] as Node3D).global_transform = ta * Transform3D(Basis(Vector3.RIGHT, 0.12) * Basis(Vector3.UP, c.t_vivo * 2.0) * Basis.from_scale(Vector3(ra, ra * 1.2, ra)), Vector3(0, clampf(c.alto_total, 1.4, 7.0) + 0.55 + 0.1 * sin(c.t_vivo * 4.0), 0))
 		return
 	if not lista.has(c.id):
 		var mi := MeshInstance3D.new()

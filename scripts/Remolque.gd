@@ -14,9 +14,15 @@ const TIPOS := {
 	"remolque_10000": {"d": 8.8, "largo": 10.2, "ancho": 2.3, "alto": 3.0, "centro": 3.37, "kg": 3400.0},
 	"remolque_50000": {"d": 11.9, "largo": 13.4, "ancho": 2.8, "alto": 3.8, "centro": 4.45, "kg": 7600.0},
 	"remolque_trigo": {"d": 9.4, "largo": 11.0, "ancho": 2.8, "alto": 3.9, "centro": 2.7, "kg": 5200.0},
-	"remolque_cohete": {"d": 5.6, "largo": 7.8, "ancho": 1.9, "alto": 2.4, "centro": 1.4, "kg": 900.0}}
+	"remolque_cohete": {"d": 5.6, "largo": 7.8, "ancho": 1.9, "alto": 2.4, "centro": 1.4, "kg": 900.0},
+	"vagon_1830": {"d": 5.2, "largo": 5.7, "ancho": 1.9, "alto": 2.9, "centro": 1.5, "kg": 1700.0},
+	"vagon_1880": {"d": 8.9, "largo": 9.8, "ancho": 2.5, "alto": 3.5, "centro": 2.95, "kg": 4200.0},
+	"vagon_1930": {"d": 9.6, "largo": 10.9, "ancho": 2.55, "alto": 3.4, "centro": 3.25, "kg": 5600.0},
+	"vagon_1960": {"d": 10.0, "largo": 11.4, "ancho": 2.65, "alto": 3.9, "centro": 3.4, "kg": 5200.0},
+	"vagon_bala": {"d": 10.2, "largo": 12.8, "ancho": 2.75, "alto": 3.1, "centro": 2.75, "kg": 4800.0}}
 # de la bola del coche al origen de cada malla
-const Z_MALLA := {"remolque_gasolinera": 12.0, "remolque_misiles": 5.12, "pack_carbon": 2.1, "remolque_gasolina": 2.3, "remolque_10000": 8.92, "remolque_50000": 12.0, "remolque_trigo": 9.5, "remolque_cohete": 5.7}
+const Z_MALLA := {"remolque_gasolinera": 12.0, "remolque_misiles": 5.12, "pack_carbon": 2.1, "remolque_gasolina": 2.3, "remolque_10000": 8.92, "remolque_50000": 12.0, "remolque_trigo": 9.5, "remolque_cohete": 5.7,
+	"vagon_1830": 5.3, "vagon_1880": 8.98, "vagon_1930": 9.7, "vagon_1960": 10.1, "vagon_bala": 10.3}
 const TOBERA := Vector3(0, 1.5, -2.75)      # boca del cohete, en la malla del remolque
 
 static var _mallas := {}
@@ -29,8 +35,9 @@ var w := 0.0                  # rad/s
 var base := Basis()
 var vy := 0.0
 var _balanceo := 0.0
+var _tiron := 0.0
 var _listo := false
-var detras: RefCounted        # el segundo remolque, si lleva el enganche doble
+var detras: RefCounted        # el que va enganchado a este
 
 
 ## Los remolques que lleva puestos, del más cercano al coche al último
@@ -45,7 +52,7 @@ static func zaga(k: String) -> float:
 
 ## Este y los que lleve detrás
 func todos() -> Array:
-	return [self] if detras == null else [self, detras]
+	return [self] if detras == null else [self] + detras.todos()
 
 
 func soltar_postura() -> void:
@@ -105,12 +112,10 @@ func paso(c: CocheSim, ct: Transform3D, zt: float, terreno: Terreno, dt: float, 
 	dt = minf(dt, 0.05)
 	var d: float = t["d"]
 	var bola := ct * Vector3(0, 0.45, zt - 0.1)
-	if c.via >= 0 or c.cae:          # por la pared o cayendo: va tieso detrás del coche
-		var bt := ct.basis.orthonormalized()
-		pos = bola - bt.z * d - bt.y * 0.45
-		base = bt
-		vy = c.vel.y
-		yaw = yaw_c
+	if vb0 == Vector3.INF:
+		_apunta_rastro(ct, zt)
+	if c.via >= 0 or c.cae:          # por la torre, por el circuito o cayendo: toda la fila pasa por donde ha pasado el coche
+		_por_rastro(c)
 		return 0.0
 	var f := Vector3(sin(yaw), 0, cos(yaw))
 	if not _listo or pos.distance_squared_to(bola) > (d + 6.0) * (d + 6.0) or dt <= 0.0:
@@ -118,6 +123,7 @@ func paso(c: CocheSim, ct: Transform3D, zt: float, terreno: Terreno, dt: float, 
 		yaw = yaw_c
 		w = 0.0
 		vy = 0.0
+		_tiron = 0.0
 		f = Vector3(sin(yaw), 0, cos(yaw))
 		pos = bola - f * d
 		pos.y = terreno.altura(pos.x, pos.z, pos.y)
@@ -156,7 +162,10 @@ func paso(c: CocheSim, ct: Transform3D, zt: float, terreno: Terreno, dt: float, 
 	base = Basis(x, eje.cross(x), eje) * Basis(Vector3(0, 0, 1), _balanceo)
 	# lo que tira de la zaga del coche
 	var peso := (float(t["kg"]) + (float(c.combustible) * 0.75 if id != "pack_carbon" else 0.0)) / maxf(300.0, float(c.st.get("masa_kg", 900.0)))
-	var tira := clampf(acel * d * 0.5 * clampf(peso, 0.1, 1.6) * absf(zt) * 0.16, -2.2, 2.2)
+	# (con uno largo y pesado el tirón a tirones hacía dar bandazos al coche: va suavizado, y despacio casi no tira)
+	var fuerza := clampf(acel * minf(d, 5.5) * 0.5 * clampf(peso, 0.1, 1.6) * absf(zt) * 0.13, -1.3, 1.3) * smoothstep(3.0, 13.0, v)
+	_tiron = lerpf(_tiron, fuerza, minf(1.0, dt * 7.0))
+	var tira := _tiron
 	if detras != null:
 		# el segundo sigue a la bola que lleva este en la zaga
 		var zz := zaga(id)
@@ -165,6 +174,57 @@ func paso(c: CocheSim, ct: Transform3D, zt: float, terreno: Terreno, dt: float, 
 		w = clampf(w + t2 * dt * 0.35, -2.5, 2.5)
 		tira += t2 * 0.3
 	return tira
+
+
+var _ras := PackedVector3Array()          # por dónde ha pasado la bola del coche (a ras de suelo) y hacia dónde era arriba
+var _arr := PackedVector3Array()
+
+
+func _apunta_rastro(ct: Transform3D, zt: float) -> void:
+	var p := ct * Vector3(0, 0, zt - 0.1)
+	var y := ct.basis.y.normalized()
+	if _ras.is_empty() or _ras[-1].distance_squared_to(p) > 400.0:
+		var z := ct.basis.z.normalized()
+		_ras.clear()
+		_arr.clear()
+		for k in 100:
+			_ras.push_back(p - z * float(99 - k))
+			_arr.push_back(y)
+		return
+	if _ras[-1].distance_squared_to(p) > 0.36:
+		_ras.push_back(p)
+		_arr.push_back(y)
+		if _ras.size() > 400:
+			_ras = _ras.slice(200)
+			_arr = _arr.slice(200)
+	else:
+		_ras[-1] = p if _ras.size() > 1 and _ras[-2].distance_squared_to(p) > 0.04 else _ras[-1]
+
+
+## Coloca este y los de detrás a lo largo del rastro, cada uno a su distancia
+func _por_rastro(c: CocheSim) -> void:
+	var i := _ras.size() - 1
+	var hecho := 0.0          # metros andados hacia atrás hasta el punto i
+	var s := 0.0
+	for m in todos():
+		var pu: Array = []
+		for q: float in [s, s + float(m.t["d"])]:
+			while i > 0 and hecho + _ras[i].distance_to(_ras[i - 1]) < q:
+				hecho += _ras[i].distance_to(_ras[i - 1])
+				i -= 1
+			var j := maxi(0, i - 1)
+			var tr := _ras[i].distance_to(_ras[j])
+			var u := clampf((q - hecho) / tr, 0.0, 1.0) if tr > 0.001 else 0.0
+			pu.append([_ras[i].lerp(_ras[j], u), _arr[i].lerp(_arr[j], u).normalized()])
+		var eje: Vector3 = (pu[0][0] - pu[1][0]).normalized()
+		var x: Vector3 = (pu[1][1] as Vector3).cross(eje).normalized()
+		m.pos = pu[1][0]
+		m.base = Basis(x, eje.cross(x), eje)
+		m.vy = c.vel.y
+		m.yaw = atan2(eje.x, eje.z)
+		m.w = 0.0
+		m._listo = true
+		s += float(m.t["d"]) - zaga(m.id) + 0.1
 
 
 func transformacion() -> Transform3D:

@@ -56,6 +56,7 @@ var _id_foco := ""
 var _mm := 0.0                   # 0 mira al coche · 1 mira al motor
 var _foco: SpotLight3D
 var _contras: Array = []
+var _corre := 0.0              # lo que se desplaza el coche para enseñar un remolque
 var _destello := 0.0
 
 
@@ -637,7 +638,20 @@ func _process(dt: float) -> void:
 	var radio := Vector2(maxf(absf(caja.position.x), absf(caja.end.x)), maxf(absf(caja.position.z), absf(caja.end.z))).length()
 	# con remolque se encuadra el coche, y el remolque asoma; entero solo cuando se está mirando el remolque
 	var info: Dictionary = coche.get_meta("info")
-	if not _id_foco.begins_with("remolque"):
+	var fila_r := Remolque.de(_cfg) if Datos.REMOLQUES.has(_id_foco) and not bool(Datos.carroceria(str(_cfg.get("carroceria", ""))).get("camina", false)) else []
+	var kr := fila_r.find(_id_foco)
+	var corre := 0.0
+	if kr >= 0 and not modo_motor:
+		# se corre todo el convoy hasta dejar ese remolque en medio de la plataforma
+		var zr := -float(info.get("largo", 4.0)) * 0.5
+		for antes in kr:
+			zr += Remolque.zaga(fila_r[antes]) - float(Remolque.Z_MALLA[fila_r[antes]])
+		var ficha: Dictionary = Remolque.TIPOS[_id_foco]
+		corre = -(zr - float(Remolque.Z_MALLA[_id_foco]) + float(ficha["centro"]))
+		radio = float(ficha["largo"]) * 0.5 + 0.9
+	_corre = lerpf(_corre, corre, 1.0 - exp(-6.0 * dt))
+	coche.position.z = _corre
+	if kr < 0:
 		radio = minf(radio, maxf(float(info.get("largo", 4.0)) * 0.5 + 1.6, 3.0))
 	var alto := caja.end.y
 	_agrandar(maxf(1.0, maxf(radio / 3.3, alto / 5.2)), dt)

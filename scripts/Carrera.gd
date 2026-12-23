@@ -390,7 +390,7 @@ func _pista_neon(c: CocheSim, dt: float) -> void:
 		for r in 4:
 			c.ruedas_dano[r] = maxf(0.0, float(c.ruedas_dano[r]) - 0.3 * dt)
 		c.pinchado = c.planas() > 0
-	if estado == "corriendo" and c.freno < 0.3 and c.vel.z < 42.0 and c.hielo_t <= 0.0 and c.parado_t <= 0.0 and c.rebobina_t <= 0.0 and tiempo > 1.0:
+	if estado == "corriendo" and c.freno < 0.3 and c.vel.z < 42.0 and c.hielo_t <= 0.0 and c.rezo_t <= 0.0 and c.parado_t <= 0.0 and c.rebobina_t <= 0.0 and tiempo > 1.0:
 		c.vel.z = move_toward(c.vel.z, 42.0, 16.0 * dt)
 	c.ll_toca = maxf(0.0, c.ll_toca - dt)
 	c.ll_pad = maxf(0.0, c.ll_pad - dt)
@@ -714,6 +714,7 @@ func sale_misil(id: int, k: int) -> void:
 ## Los de las metralletas: cada banda tira a quien tenga al lado. El dibujo se lo calcula cada aparato; las balas, quien manda
 const ALCANCE_MAFIA := 30.0
 var _mafia_mira := 0.0
+var gentes: RefCounted = load("res://scripts/Gentes.gd").new()          # el papa que mira y los mapaches que roban
 var _mafia_im: MeshInstance3D
 func _mafiosos(dt: float) -> void:
 	var hay := false
@@ -1724,6 +1725,7 @@ func _fisica(dt: float) -> void:
 	_escobas(dt)
 	_golfistas(dt)
 	_mafiosos(dt)
+	gentes.paso(self, dt)
 	_q = _pt("paso+ruta", _q)
 	_choques()
 	if not terreno.neon:
@@ -1992,6 +1994,8 @@ func _ruta(c: CocheSim) -> void:
 	c.lateral = r.y
 	c.ruta_idx = int(r.z)
 	c.progreso = c.avance - c.avance_salida
+	if c.es_jugador:
+		c.cobra_pasaje(1.0, 1.0 / Engine.physics_ticks_per_second)
 	if c.es_jugador and _log_tramo and Engine.get_physics_frames() % 15 == 0:   # TODO-TESTEO
 		printerr("JUG av=%.0f v=%.1f temp=%.2f atasco=%.2f hund=%.2f gas=%.1f motor=%s comb=%.1f s=%.2f %s" % [c.avance, c.vf, c.temp, c.atasco, c.hundido, c.gas, c.motor_on, c.combustible, c.en_arena, "VOLCADO" if c.volcado_t > 0.0 else ""])
 	if c.es_jugador:
@@ -2564,6 +2568,8 @@ func _choca_remolque(c: CocheSim, m: Remolque) -> void:
 						var lado := Vector3(u.z, 0, -u.x).dot(n)
 						m.w = clampf(m.w + lado * -rel * brazo * 0.05 * minf(1.5, float(o.st["masa"]) / maxf(0.5, float(m.t["kg"]) / 900.0)), -2.5, 2.5)
 						if not c.remoto:
+							if rel < -2.5:
+								c.multa(-rel / 7.0)
 							c.vel += n * rel * 0.12 * clampf(o.masa_kg() / c.masa_kg() * 1.5, 0.02, 1.0)
 							c.golpe = maxf(c.golpe, clampf(-rel / 25.0, 0.0, 0.7))
 

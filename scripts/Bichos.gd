@@ -10,9 +10,9 @@ const ACERO := Color(0.6, 0.61, 0.64)
 const AZUL_LUZ := Color(0.35, 0.8, 1.0, 0.75)
 const AMBAR := Color(1.0, 0.66, 0.15, 0.75)
 const TIPOS := ["transformer", "cernicalo", "trasatlantico", "tren_bruja", "tanque_tortuga", "tanque_tetera", "cazatormentas", "record_plata",
-	"cronomovil", "salchicha", "cazacarros", "obus", "torreon", "jacuzzi", "carro_caballos", "testudo", "bombarda", "hamburguesa", "barco_pirata", "golfista", "mafiosos"]
+	"cronomovil", "salchicha", "cazacarros", "obus", "torreon", "jacuzzi", "carro_caballos", "testudo", "bombarda", "hamburguesa", "barco_pirata", "golfista", "mafiosos", "papamovil", "cuatrolatas"]
 const CON_PARTES := ["transformer", "cernicalo", "trasatlantico", "tren_bruja", "tanque_tortuga", "tanque_tetera", "cazatormentas",
-	"cronomovil", "salchicha", "cazacarros", "obus", "torreon", "jacuzzi", "carro_caballos", "testudo", "bombarda", "hamburguesa", "barco_pirata", "golfista", "mafiosos"]
+	"cronomovil", "salchicha", "cazacarros", "obus", "torreon", "jacuzzi", "carro_caballos", "testudo", "bombarda", "hamburguesa", "barco_pirata", "golfista", "mafiosos", "papamovil", "cuatrolatas"]
 const Dos := preload("res://scripts/Bichos2.gd")
 const Carruaje := preload("res://scripts/Carruaje.gd")
 const Legion := preload("res://scripts/Legion.gd")

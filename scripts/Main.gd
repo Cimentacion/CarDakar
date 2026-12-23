@@ -810,7 +810,7 @@ func _on_terminada() -> void:
 
 func _cobrar(r: Dictionary, i: int, puesto: int) -> Dictionary:
 	var c: CocheSim = carrera.jugadores_coches[i]
-	var cb := Datos.cobro(r, puesto, carrera.n_coches, c.progreso * (0.35 if carrera.terreno.neon else 1.0), float(c.st.get("premio_k", 1.0)))
+	var cb := Datos.cobro(r, puesto, carrera.n_coches, c.progreso * (0.35 if carrera.terreno.neon else 1.0), float(c.st.get("premio_k", 1.0)), int(c.billetes))
 	r["dinero"] = int(r["dinero"]) + int(cb["total"])
 	return cb
 
@@ -852,7 +852,7 @@ func _mostrar_resultados(txt: String, puestos: Array, mercado: Array, cobros: Di
 		var c3: CocheSim = carrera.jugadores_coches[ij]
 		tarjetas.append({"nombre": ("JUGADOR %d" % (ij + 1)) if modo == "local" else "TÚ", "puesto": int(puestos[ij]), "de": carrera.n_coches,
 			"desglose": [["Premio por puesto", cb["base"]], ["Patrocinadores", cb["patrocinio"]], ["Prima de salida", cb["prima"]],
-				["Por kilómetros", cb["kilometraje"]], ["Apuestas (top 10)", cb["apuestas"]]],
+				["Por kilómetros", cb["kilometraje"]], ["Apuestas (top 10)", cb["apuestas"]]] + ([["Viajeros de los vagones", cb["billetes"]]] if int(cb.get("billetes", 0)) > 0 else []),
 			"total": cb["total"], "saldo": int(Datos.ranuras[ranura]["dinero"]), "volcadas": c3.vueltas_dadas,
 			"color": Datos.COLORES[ij % Datos.COLORES.size()]})
 	ui_r.filas = filas

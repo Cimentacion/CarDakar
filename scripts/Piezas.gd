@@ -17,7 +17,7 @@ const MADERA := Color(0.9, 0.85, 0.8)
 const VISIBLES := ["pala_excavadora", "placa_dinamo", "cabrestante", "alas_propulsor", "canon_propulsor", "gancho", "alas_avion", "kit_avioneta", "pack_electrico",
 	"monster", "chimenea", "turbo_gigante", "cohete_feria", "helice", "butano", "pala", "alas", "sofa", "nitro_lejia", "cuernos",
 	"vela", "altavoces", "jacuzzi", "reaccion", "pinchos", "trampolin", "cabra", "lavadora", "muelle_gigante", "defensa", "faros_rally", "blindado",
-	"pack_carbon", "pack_vapor", "remolque_gasolinera", "remolque_misiles", "remolque_gasolina", "remolque_10000", "remolque_50000", "remolque_trigo", "enganche_doble", "remolcador", "bola_demolicion", "ventilador", "ancla", "globo", "antena", "gatito",
+	"pack_carbon", "pack_vapor", "remolque_gasolinera", "remolque_misiles", "remolque_gasolina", "remolque_10000", "remolque_50000", "remolque_trigo", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_bala", "enganche_doble", "enganche_seis", "remolcador", "bola_demolicion", "ventilador", "ancla", "globo", "antena", "gatito",
 	"organo", "rodillo", "dinosaurio", "confeti", "rueda_gigante", "nevera", "escoba", "radar_rally",
 	"tostadora", "olla", "microondas", "roomba", "vater", "tendedero", "piano", "extintor", "batidora", "colchon_casa", "tabla_planchar", "despertador", "aspiradora",
 	"paracaidas", "paracaidas_techo", "estela_luz", "remolque_cohete"]
@@ -254,21 +254,24 @@ static func _pieza(s: RefCounted, id: String, cfg: Dictionary, info: Dictionary)
 				M.t(s, Vector3(lado * 0.4, y, z0 - 0.45), Vector3(lado * 0.62, y, z0 - 0.45), 0.08, 0.08, HIERRO, 10)
 			info["boca_canon"] = Vector3(0, y, z0 - 2.7)
 			(info["escapes"] as Array).append(Vector3(0, y, z0 - 2.7))
-		"pack_carbon", "remolque_gasolina", "remolque_10000", "remolque_50000", "remolque_trigo", "remolque_cohete", "remolque_gasolinera", "remolque_misiles":
+		"pack_carbon", "remolque_gasolina", "remolque_10000", "remolque_50000", "remolque_trigo", "remolque_cohete", "remolque_gasolinera", "remolque_misiles", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_bala":
 			var fila: Array = Datos.remolques(cfg)
 			if cfg.get("_sin_remolque", false):
 				_remolque(s, id, info, base, "coche")
-			elif fila.find(id) == 1:
-				# el segundo se engancha a la zaga del primero
-				_remolque(s, id, info, base, "coche")
+			elif fila.find(id) >= 1:
+				# cada uno se engancha a la zaga del de delante
 				var Rem: GDScript = load("res://scripts/Remolque.gd")
 				var n0: int = s.v.size()
 				_remolque(s, id, info, base, "remolque")
-				var atras: float = Rem.zaga(fila[0]) - float(Rem.Z_MALLA[fila[0]])
+				var atras := 0.0
+				for q in fila.find(id):
+					atras += Rem.zaga(fila[q]) - float(Rem.Z_MALLA[fila[q]])
 				for k in range(n0, s.v.size()):
 					s.v[k].z += atras
 			else:
 				_remolque(s, id, info, base, "todo")
+		"enganche_seis":
+			_enganche_convoy(s, -L * 0.5)
 		"enganche_doble":
 			# quinta rueda con plancha, dos bolas, cadenas y luces
 			var ze := -L * 0.5
@@ -565,6 +568,30 @@ static func _alas(s: RefCounted, id: String, info: Dictionary, base: float) -> v
 		M.b(s, Vector3(0, te + 0.4, z - 0.38), Vector3(0.075, 0.86, 0.14), ROJO)
 
 
+## Enganche de ferrocarril: travesaño con topes, garra de fundición, cadenas y compresor
+static func _enganche_convoy(s: RefCounted, ze: float) -> void:
+	M.b(s, Vector3(0, 0.56, ze - 0.03), Vector3(1.5, 0.34, 0.14), Color(0.72, 0.1, 0.08))
+	for k in 5:
+		M.co(s, Vector3(-0.6 + k * 0.3, 0.70, ze - 0.103), Vector3(0.05, 0, 0), Vector3(0.05, 0.035, 0), Vector3(0, 0, 0.003), Color(1, 0.95, 0.85))
+	for x in [-0.56, 0.56]:
+		M.t(s, Vector3(x, 0.52, ze - 0.1), Vector3(x, 0.52, ze - 0.28), 0.06, 0.055, HIERRO, 8, M.METAL)
+		for k in 4:
+			M.t(s, Vector3(x, 0.52, ze - 0.12 - k * 0.04), Vector3(x, 0.52, ze - 0.135 - k * 0.04), 0.085, 0.085, Color(0.85, 0.7, 0.15), 10, M.METAL)
+		M.t(s, Vector3(x, 0.52, ze - 0.28), Vector3(x, 0.52, ze - 0.34), 0.16, 0.14, ACERO, 16, M.METAL, M.METAL)
+		M.t(s, Vector3(x * 0.55, 0.42, ze - 0.1), Vector3(x * 0.4, 0.28, ze - 0.26), 0.026, 0.026, ACERO, 6, M.METAL)
+		M.t(s, Vector3(x * 0.4, 0.28, ze - 0.26), Vector3(x * 0.2, 0.36, ze - 0.42), 0.026, 0.026, ACERO, 6, M.METAL)
+	# la garra
+	M.b(s, Vector3(0, 0.5, ze - 0.2), Vector3(0.24, 0.26, 0.3), HIERRO)
+	M.b(s, Vector3(0.09, 0.5, ze - 0.42), Vector3(0.1, 0.24, 0.2), HIERRO)
+	M.t(s, Vector3(-0.07, 0.36, ze - 0.42), Vector3(-0.07, 0.64, ze - 0.42), 0.075, 0.075, ACERO, 12, M.METAL, M.METAL)
+	M.t(s, Vector3(0, 0.64, ze - 0.2), Vector3(0, 0.78, ze - 0.2), 0.035, 0.035, ACERO, 8, M.METAL)
+	# mangueras de freno, roja y amarilla
+	for q in [[-0.24, Color(0.85, 0.1, 0.08)], [0.24, Color(1.0, 0.8, 0.1)]]:
+		var x: float = q[0]
+		M.t(s, Vector3(x, 0.62, ze - 0.1), Vector3(x, 0.6, ze - 0.24), 0.028, 0.028, q[1], 6, M.PLASTICO)
+		M.t(s, Vector3(x, 0.6, ze - 0.24), Vector3(x * 0.8, 0.36, ze - 0.36), 0.028, 0.028, q[1], 6, M.PLASTICO)
+
+
 ## parte: "todo" (taller), "coche" (solo lo que va montado en el coche) o "remolque" (lo que va detrás, articulado)
 static func _remolque(s: RefCounted, id: String, info: Dictionary, base: float, parte := "todo") -> void:
 	if parte != "remolque" and id == "pack_carbon":
@@ -648,6 +675,9 @@ static func _remolque(s: RefCounted, id: String, info: Dictionary, base: float, 
 		return
 	if id == "remolque_misiles":
 		load("res://scripts/Remolques2.gd").misiles(s, zt, base, bool(info.get("vivo", false)))
+		return
+	if id.begins_with("vagon_"):
+		load("res://scripts/Vagones.gd").malla(s, id, zt, base, bool(info.get("vivo", false)))
 		return
 	if id == "remolque_trigo":
 		load("res://scripts/Trigo.gd").volquete(s, zt, base)

@@ -961,7 +961,7 @@ static func pelado(cfg: Dictionary) -> Dictionary:
 	var c := cfg.duplicate()
 	var niv := {}
 	for k: String in cfg.get("niv", {}):
-		niv[k] = int(cfg["niv"][k]) if Datos.REMOLQUES.has(k) and not k.begins_with("pack_") or k in ["enganche_doble", "monster"] else 0
+		niv[k] = int(cfg["niv"][k]) if Datos.REMOLQUES.has(k) and not k.begins_with("pack_") or k in ["enganche_doble", "enganche_seis", "monster"] else 0
 	c["niv"] = niv
 	c["garrafas"] = []
 	c["repuestos"] = 0

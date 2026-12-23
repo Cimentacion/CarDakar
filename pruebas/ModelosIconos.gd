@@ -1180,6 +1180,21 @@ static func pieza(s: RefCounted, id: String) -> bool:
 				M.b(s, o + d * 0.2, Vector3(0.13, 0.13, 0.13), Color(0.4, 0.24, 0.12))
 				M.t(s, o + d * 0.2, o + d * 0.62, 0.025, 0.02, ALU, 8, M.METAL)
 				M.t(s, o + d * 0.6, o + d * 0.86, 0.065, 0.0, Color(0.86, 0.88, 0.92), 8, M.METAL)
+		"enganche_seis":
+			# seis remolquitos en fila, cada uno de un color, y el gancho delante
+			var cols := [Color(0.88, 0.16, 0.12), Color(1.0, 0.72, 0.12), Color(0.2, 0.62, 0.3), Color(0.2, 0.48, 0.9), Color(0.94, 0.94, 0.96), Color(0.62, 0.28, 0.8)]
+			for k in 6:
+				var u := k / 5.0
+				var o := V(0.62 - k * 0.27, -0.34 + 0.72 * u * u, -0.1 + 0.1 * u)
+				M.redonda(s, o + V(0, 0.1, 0), Vector3(0.21, 0.24, 0.36), 0.04, cols[k])
+				M.b(s, o + V(0, -0.04, 0), Vector3(0.23, 0.05, 0.3), OSC)
+				for x in [-0.06, 0.06]:
+					M.t(s, o + V(x, -0.09, 0.12), o + V(x, -0.09, 0.2), 0.055, 0.055, OSC, 12, M.PLASTICO, M.METAL)
+				if k < 5:
+					var o2 := V(0.62 - (k + 1) * 0.27, -0.34 + 0.72 * (k + 1) * (k + 1) / 25.0, -0.1 + 0.1 * (k + 1) / 5.0)
+					M.t(s, o + V(-0.09, -0.03, 0), o2 + V(0.09, -0.03, 0), 0.025, 0.025, ALU, 7, M.METAL)
+			M.t(s, V(0.72, -0.37, -0.1), V(0.9, -0.37, -0.1), 0.035, 0.03, ALU, 8, M.METAL)
+			M.bola(s, V(0.93, -0.36, -0.1), V(0.07, 0.07, 0.07), Color(0.9, 0.91, 0.94), 12, M.METAL)
 		"enganche_doble":
 			# plancha amarilla con franjas, plato y dos bolas en fila
 			M.b(s, V(-0.5, 0, 0), Vector3(0.16, 0.62, 1.1), AMAR)

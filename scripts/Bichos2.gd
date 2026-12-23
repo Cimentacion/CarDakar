@@ -6,8 +6,10 @@ const M := preload("res://scripts/Malla.gd")
 const NEGRO := Color(0.06, 0.06, 0.07)
 const ORO := Color(1.0, 0.76, 0.24)
 const MA := M.MADERA
-const TIPOS := ["hamburguesa", "barco_pirata", "golfista", "mafiosos"]
+const TIPOS := ["hamburguesa", "barco_pirata", "golfista", "mafiosos", "papamovil", "cuatrolatas"]
 const Mafia := preload("res://scripts/Mafia.gd")
+const Papa := preload("res://scripts/Papa.gd")
+const Viejo := preload("res://scripts/Viejo.gd")
 const Golfista := preload("res://scripts/Golfista.gd")
 
 
@@ -785,6 +787,10 @@ static func cuerpo(s: RefCounted, tipo: String, info: Dictionary) -> void:
 			Golfista.cuerpo(s, info)
 		"mafiosos":
 			Mafia.cuerpo(s, info)
+		"papamovil":
+			Papa.cuerpo(s, info)
+		"cuatrolatas":
+			Viejo.cuerpo(s, info)
 
 
 static func partes(tipo: String, pon: Callable, r: Array) -> void:
@@ -807,6 +813,10 @@ static func partes(tipo: String, pon: Callable, r: Array) -> void:
 			Golfista.partes(pon, r)
 		"mafiosos":
 			Mafia.partes(pon, r)
+		"papamovil":
+			Papa.partes(pon, r)
+		"cuatrolatas":
+			Viejo.partes(pon, r)
 
 
 static func _sitio_diablo(k: int, t: float) -> Transform3D:
@@ -866,3 +876,7 @@ static func mueve(d: RefCounted, tipo: String, v: float, gas: float, c: CocheSim
 			Golfista.mueve(d, v, c, dt)
 		"mafiosos":
 			Mafia.mueve(d, c, dt)
+		"papamovil":
+			Papa.mueve(d, c, dt)
+		"cuatrolatas":
+			Viejo.mueve(d, c, dt)

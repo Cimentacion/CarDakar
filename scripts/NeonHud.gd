@@ -2,6 +2,7 @@ extends Control
 ## Lo que se ve encima en el circuito de neón: vuelta y tiempos, puesto, velocidad en grande, barra de gasolina y el plano de la pista
 ## con los coches. Se pinta en la misma capa que el cuadro del coche (15 veces por segundo).
 
+const Billete := preload("res://scripts/Billete.gd")
 const Neon := preload("res://scripts/Neon.gd")
 var coche: CocheSim
 var carrera
@@ -48,6 +49,7 @@ func _draw() -> void:
 		_txt("MEJOR %d:%05.2f" % [int(coche.ll_mejor) / 60, fmod(coche.ll_mejor, 60.0)], r.position + Vector2(84, 82) * e, 17, ORO)
 	else:
 		_txt("CIRCUITO DE NEÓN", r.position + Vector2(84, 82) * e, 14, ROSA)
+	Billete.pinta(self, _f, Vector2(m + 276 * e, m), e, coche)
 	# puesto y reloj
 	var w := 236.0 * e
 	r = Rect2(s.x - m - w - 10 * e, m, w, 96 * e)

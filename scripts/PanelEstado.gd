@@ -7,6 +7,7 @@ extends Control
 ##   con sus 4 ruedas, la gasolina en grande con la fuga y las garrafas, la velocidad y debajo la temperatura
 ## · el botón de CAMBIAR RUEDA solo aparece con el gato comprado y el motor apagado
 
+const Billete := preload("res://scripts/Billete.gd")
 const AMBAR := Color(1.0, 0.69, 0.18)
 const AMBAR_OFF := Color(1.0, 0.69, 0.18, 0.13)
 const NARANJA := Color(1.0, 0.48, 0.18)
@@ -173,6 +174,7 @@ func _roadbook(o: Vector2) -> void:
 		_tinta(nota, Vector2(rl.position.x + w * 0.6, y + 24.0 * e), 15, col)
 		_tinta(extra, Vector2(rl.position.x + w * 0.6, y + 44.0 * e), 13, col)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	Billete.pinta(self, ThemeDB.fallback_font, o + Vector2(w + 14.0 * e, 2.0 * e), e, coche)
 
 
 ## Tripmaster: metros, rumbo, puesto y tiempo (anclado por su esquina de arriba a la derecha)

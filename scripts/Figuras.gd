@@ -79,7 +79,7 @@ static func mete(s: RefCounted, id: String, t: Transform3D, k: Rect2) -> void:
 	# la casilla de cartón es la única mate del todo, pero tira a marrón: se compensa
 	var tinte := Vector3(1.37, 1.82, 2.75) if k == load("res://scripts/Malla.gd").CARTON else Vector3.ONE
 	for q: Color in a[Mesh.ARRAY_COLOR]:
-		s.c.push_back(Color(minf(1.0, q.r * tinte.x), minf(1.0, q.g * tinte.y), minf(1.0, q.b * tinte.z), q.a))
+		s.c.push_back(Color(minf(1.0, q.r * tinte.x), minf(1.0, q.g * tinte.y), minf(1.0, q.b * tinte.z), 1.0))          # alfa 1 = color fijo (con 0 cogía la pintura del coche)
 	for q: int in a[Mesh.ARRAY_INDEX]:
 		s.ix.push_back(i0 + q)
 

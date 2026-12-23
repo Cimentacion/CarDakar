@@ -131,6 +131,12 @@ const CARROCERIAS := [
 	{"id": "mafiosos", "nombre": "El coche de la Familia", "precio": 31000, "peso": 1900, "cda": 0.62, "estab": 1.5, "arena": 0.85, "viento": 0.8, "raro": true,
 		"mafia": true, "agarre_x": 1.15, "hp_x": 1.2, "umbral_k": 1.2,
 		"desc": "Una berlina negra de los años 40 con cuatro tipos de traje asomados a las ventanillas, cada uno con su metralleta. Disparan solos al que se ponga al lado, y cada bala le quita un 1 % del depósito. Hacia delante y hacia atrás no llegan."},
+	{"id": "papamovil", "nombre": "El Papamóvil", "precio": 38000, "peso": 2700, "cda": 0.95, "estab": 2.2, "arena": 0.8, "viento": 0.7, "raro": true,
+		"papa": true, "agarre_x": 1.2, "hp_x": 1.25, "umbral_k": 1.5,
+		"desc": "Blanco, con la urna de cristal y el papa dentro saludando sin parar. Al que tiene cerca lo mira, lo bendice y lo deja clavado en el sitio 3 segundos; luego busca al siguiente. Funciona solo: tú conduce."},
+	{"id": "cuatrolatas", "nombre": "La Tartana de los Mapaches", "precio": 9500, "peso": 640, "cda": 0.8, "estab": 0.6, "arena": 0.95, "viento": 1.1, "raro": true,
+		"mapaches": true, "consumo_x": 0.7, "humo_x": 1.8,
+		"desc": "Hecho polvo: abollado, a parches y con la bici de segunda mano atada detrás. Dentro va una banda de mapaches con antifaz: al coche que pase cerca le birlan 25 litros de gasolina para ti o una rueda, que te guardas de repuesto."},
 	{"id": "salchicha", "nombre": "El Salchicha", "precio": 6500, "peso": 1500, "cda": 0.7, "estab": 1.3, "arena": 0.85, "viento": 0.9, "raro": true,
 		"olfato": true, "agarre_x": 1.15, "consumo_x": 0.75,
 		"desc": "Una limusina con forma de perro salchicha. Las orejas vuelan con el viento y mueve el rabo cuando adelanta. Huele a los de delante: a rebufo corre un 25 % más."},
@@ -575,6 +581,19 @@ const NIVELES := [
 		"desc": "Un volquete de cosecha hasta arriba. Botón CACHARRO: levanta la caja y suelta los 25000 kilos por la pista. Al que pasa por encima se le atascan las ruedas en el grano y se le destrozan. Cargado cuesta moverlo; vacío, sales disparado."},
 	{"id": "enganche_doble", "sec": "GASOLINA", "nombre": "Enganche doble de tren de carretera", "icono": "tecnico", "max": 1, "base": 32000, "peso": 140, "ia": 0.0, "raro": true,
 		"fx": {"giro": -0.2}, "desc": "Una quinta rueda con doble bola, de los camiones que cruzan Australia: puedes llevar DOS remolques a la vez, uno detrás de otro. Si uno es el cohete, va siempre el último de la cola."},
+	{"id": "enganche_seis", "sec": "GASOLINA", "nombre": "Enganche de convoy para 6 remolques", "icono": "tecnico", "max": 1, "base": 60000, "peso": 320, "ia": 0.0, "raro": true, "excluye": ["enganche_doble"],
+		"fx": {"giro": -0.2}, "desc": "Enganche de ferrocarril reforzado: puedes llevar hasta SEIS remolques en fila, uno detrás de otro, del tipo que quieras. Cisternas, gasolinera, misiles, vagones… El cohete va siempre el último. Hace falta mucho motor."},
+	# ---- VAGONES: ganan dinero por llevar gente
+	{"id": "vagon_1830", "sec": "GASOLINA", "nombre": "Vagón diligencia de 1830", "icono": "deposito", "max": 1, "base": 6000, "peso": 1700, "ia": 0.0, "raro": true,
+		"fx": {"cda_x": 1.12, "giro": -0.4, "top_x": 0.97}, "desc": "Tres cajas de diligencia sobre raíles, con sus señores de chistera, los baúles en el techo y el guarda detrás."},
+	{"id": "vagon_1880", "sec": "GASOLINA", "nombre": "Vagón del Oeste de 1880", "icono": "deposito", "max": 1, "base": 13000, "peso": 4200, "ia": 0.0, "raro": true,
+		"fx": {"cda_x": 1.2, "giro": -0.8, "top_x": 0.94}, "desc": "Todo de madera, con balconcillos, faroles, estufa y claraboya."},
+	{"id": "vagon_1930", "sec": "GASOLINA", "nombre": "Vagón de gran lujo de 1930", "icono": "deposito", "max": 1, "base": 22000, "peso": 5600, "ia": 0.0, "raro": true,
+		"fx": {"cda_x": 1.18, "giro": -0.8, "top_x": 0.94}, "desc": "Azul noche y crema, con mesas de mantel, cortinas de terciopelo y una lamparita en cada ventanilla. Poca gente, pero paga muy bien."},
+	{"id": "vagon_1960", "sec": "GASOLINA", "nombre": "Vagón mirador de acero de 1960", "icono": "deposito", "max": 1, "base": 32000, "peso": 5200, "ia": 0.0, "raro": true,
+		"fx": {"cda_x": 1.16, "giro": -0.8, "top_x": 0.95}, "desc": "Acero acanalado y una cúpula de cristal en el techo para ver el desierto desde arriba."},
+	{"id": "vagon_bala", "sec": "GASOLINA", "nombre": "Vagón de alta velocidad", "icono": "deposito", "max": 1, "base": 45000, "peso": 4800, "ia": 0.0, "raro": true,
+		"fx": {"cda_x": 1.04, "giro": -0.7, "top_x": 0.99}, "desc": "El coche de cola de un tren moderno, con su morro afilado y la franja del color de tu coche. Casi no frena el aire y es el que más gente lleva."},
 	{"id": "remolcador", "sec": "CARROCERÍA", "nombre": "Parachoques remolcador", "icono": "bajos", "max": 1, "base": 650, "peso": 70, "ia": 0.05, "raro": true,
 		"fx": {"rampa": 1.0}, "desc": "Una cuña delante: si alcanzas a uno corriendo, lo levantas y sale despedido hacia atrás o a un lado."},
 	# ---- RAREZAS DEL CHATARRERO
@@ -752,8 +771,18 @@ func locuras_fx(cfg: Dictionary) -> Dictionary:
 	var niv: Dictionary = cfg.get("niv", {})
 	if not _idx.has("con_fx"):
 		_idx["con_fx"] = NIVELES.filter(func(x): return x.has("fx"))
+	var fila_r := remolques(cfg) if niv.size() > 0 else []
 	for n in _idx["con_fx"]:
 		if int(niv.get(n["id"], 0)) > 0:
+			var kr := fila_r.find(n["id"])
+			if kr > 0:
+				# el primer remolque estorba entero; los de detrás van a su rebufo y se notan menos
+				var ex := 1.0 / (1.0 + 0.6 * kr)
+				var fr := {}
+				for q in (n["fx"] as Dictionary).keys():
+					fr[q] = float(n["fx"][q]) * ex if q in FX_SUMA and q != "dep_l" else (float(n["fx"][q]) if q in FX_SUMA else pow(float(n["fx"][q]), ex))
+				listas.append(fr)
+				continue
 			listas.append(n["fx"])
 	for s in cfg.get("slots", []):
 		if s != "":
@@ -913,9 +942,9 @@ const COLOR_SECCION := {
 const GARRAFAS := [{"litros": 5.0, "precio": 15}, {"litros": 10.0, "precio": 25}, {"litros": 20.0, "precio": 45}]
 const PROB_ARMA := 0.06
 ## Lo recién añadido: en cada chatarrería sale siempre al menos una de estas cosas
-const ESTRENOS := ["hamburguesa", "barco_pirata", "golfista", "arana", "mafiosos", "remolque_gasolinera", "remolque_misiles", "levadura", "sabana", "cambiazo", "martillo", "meteorito", "frio"]          # lo último de lo último: siempre sale una más de estas
+const ESTRENOS := ["papamovil", "cuatrolatas", "hamburguesa", "barco_pirata", "golfista", "arana", "mafiosos", "remolque_gasolinera", "remolque_misiles", "enganche_seis", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_bala"]          # lo último de lo último: siempre sale una más de estas
 const NOVEDADES := ["bombarda", "carro_caballos", "testudo", "cernicalo", "trasatlantico", "tren_bruja", "cazacarros", "obus", "torreon", "tanque_tortuga", "tanque_tetera", "cazatormentas", "record_plata", "cronomovil", "salchicha", "jacuzzi",
-	"cafetera_nuclear", "volcan_bolsillo", "corazon_dragon", "sol_enlatado", "remolque_cohete", "remolque_50000", "remolque_trigo", "enganche_doble", "vacas", "gallinas", "tartas", "guante", "yunque", "encoge", "agujero", "disco", "rayo"]
+	"cafetera_nuclear", "volcan_bolsillo", "corazon_dragon", "sol_enlatado", "remolque_cohete", "remolque_50000", "remolque_trigo", "enganche_doble", "levadura", "sabana", "cambiazo", "martillo", "meteorito", "frio", "vacas", "gallinas", "tartas", "guante", "yunque", "encoge", "agujero", "disco", "rayo"]
 
 ## MAPAS: cada carrera cae en uno según su semilla (así en online todos ven el mismo).
 ## Colores de la arena/roca, bruma del horizonte y qué zonas salen (1 MEGADUNAS, 2 ACANTILADO, 3 MONTAÑAS, 4 DESFILADERO, 5 RÍO).
@@ -1079,17 +1108,42 @@ const TECHO := ["chimenea", "cohete_feria", "butano", "sofa", "nitro_lejia", "ve
 
 
 ## Remolques en el orden en que van enganchados: el cohete, siempre el último
-const REMOLQUES := ["remolque_gasolinera", "remolque_50000", "remolque_10000", "remolque_gasolina", "pack_carbon", "remolque_trigo", "remolque_misiles", "remolque_cohete"]
+const REMOLQUES := ["remolque_gasolinera", "remolque_50000", "remolque_10000", "remolque_gasolina", "pack_carbon", "remolque_misiles", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_bala", "remolque_trigo", "remolque_cohete"]
+# del que menos se echa en falta al que más: al montar uno de más se suelta el primero de esta lista
+const REMOLQUES_SOBRAN := ["pack_carbon", "remolque_gasolina", "vagon_1830", "remolque_10000", "remolque_trigo", "vagon_1880", "remolque_misiles", "vagon_1930", "vagon_1960", "vagon_bala", "remolque_50000", "remolque_cohete", "remolque_gasolinera"]
+# viajeros y euros por kilómetro que deja cada vagón
+const PASAJE := {"vagon_1830": [12, 120], "vagon_1880": [32, 240], "vagon_1930": [20, 400], "vagon_1960": [54, 600], "vagon_bala": [84, 850]}
 
 
-## Los que lleva puestos este coche, del más cercano al último (dos como mucho, y solo con el enganche doble)
+## Lo que deja un vagón (vacío si no lo es)
+func texto_pasaje(id: String) -> String:
+	return "" if not PASAJE.has(id) else "%d VIAJEROS · %d € POR KILÓMETRO. Cada golpe que te den te quita dinero.\n" % PASAJE[id]
+
+
+## Cuántos remolques puede llevar a la vez
+func caben_remolques(cfg: Dictionary) -> int:
+	var niv: Dictionary = cfg.get("niv", {})
+	return 6 if int(niv.get("enganche_seis", 0)) > 0 else (2 if int(niv.get("enganche_doble", 0)) > 0 else 1)
+
+
+## [viajeros, euros por km] de todos los vagones que lleva
+func pasaje(cfg: Dictionary) -> Array:
+	var r := [0, 0]
+	for k in remolques(cfg):
+		if PASAJE.has(k):
+			r[0] += int(PASAJE[k][0])
+			r[1] += int(PASAJE[k][1])
+	return r
+
+
+## Los que lleva puestos este coche, del más cercano al último (uno, dos con el enganche doble o seis con el de convoy)
 func remolques(cfg: Dictionary) -> Array:
 	var niv: Dictionary = cfg.get("niv", {})
 	var r: Array = []
 	for k in REMOLQUES:
 		if int(niv.get(k, 0)) > 0:
 			r.append(k)
-	var caben := 2 if int(niv.get("enganche_doble", 0)) > 0 else 1
+	var caben := caben_remolques(cfg)
 	if r.size() > caben:
 		r = r.slice(0, caben)
 	return r
@@ -1115,10 +1169,11 @@ func excluidos(id: String, cfg := {}) -> Array:
 	if REMOLQUES.has(id):
 		var niv: Dictionary = cfg.get("niv", {})
 		var otros: Array = REMOLQUES.filter(func(k): return k != id and (cfg.is_empty() or int(niv.get(k, 0)) > 0) and not r.has(k))
-		if int(niv.get("enganche_doble", 0)) > 0:
-			# sobra uno si ya van dos: se suelta el más pequeño
-			var lleva: Array = ["remolque_gasolina", "pack_carbon", "remolque_10000", "remolque_trigo", "remolque_misiles", "remolque_50000", "remolque_cohete", "remolque_gasolinera"].filter(func(k): return otros.has(k))
-			otros = lleva.slice(0, maxi(0, lleva.size() - 1))
+		var caben := caben_remolques(cfg)
+		if caben > 1:
+			# si no cabe otro más se suelta el que menos falta hace
+			var lleva: Array = REMOLQUES_SOBRAN.filter(func(k): return otros.has(k))
+			otros = lleva.slice(0, maxi(0, lleva.size() - caben + 1))
 		r.append_array(otros)
 	# un solo cacharro montado a la vez (comparten botón)
 	if d.has("cacharro"):
@@ -1254,7 +1309,7 @@ func describir_oferta(o: Dictionary) -> String:
 						efectos.append("%s x%.2f" % [nombres[k], vv])
 			if n.has("cacharro"):
 				efectos.append("SE USA EN CARRERA con el botón CACHARRO (tecla V · cruceta del mando) · solo cabe uno")
-			return "VA EN: %s (se guarda y la montas tú) · %+d kg\n%s%s" % [str(n.get("sec", "")), int(n.get("peso", 0)),
+			return "VA EN: %s (se guarda y la montas tú) · %+d kg\n%s%s" % [str(n.get("sec", "")), int(n.get("peso", 0)), texto_pasaje(ref) +
 				(" · ".join(efectos) + "\n") if not efectos.is_empty() else "", str(n.get("desc", ""))]
 		"arma":
 			var a := arma(ref)
@@ -1462,12 +1517,12 @@ func stats(cfg: Dictionary) -> Dictionary:
 		"despierta": float(lx["despierta"]) > 0.0, "aspira": float(lx["aspira"]) > 0.0,
 		"eyectable": float(lx["eyectable"]) > 0.0, "ataud": str(cfg["carroceria"]) == "funebre",
 		"vuela": float(car.get("vuela", 0.0)), "barco": bool(car.get("barco", false)), "camina": bool(car.get("camina", false)), "caparazon": bool(car.get("caparazon", false)),
-		"escoba": bool(car.get("escoba", false)), "golf": bool(car.get("golf", false)), "mafia": bool(car.get("mafia", false)), "tormenta": float(car.get("tormenta", 0.0)), "olfato": bool(car.get("olfato", false)), "jacuzzi": bool(car.get("jacuzzi", false)),
+		"escoba": bool(car.get("escoba", false)), "golf": bool(car.get("golf", false)), "mafia": bool(car.get("mafia", false)), "papa": bool(car.get("papa", false)), "mapaches": bool(car.get("mapaches", false)), "tormenta": float(car.get("tormenta", 0.0)), "olfato": bool(car.get("olfato", false)), "jacuzzi": bool(car.get("jacuzzi", false)),
 		"giro_k": float(car.get("giro_x", 1.0)), "arma_serie": str(car.get("arma", "")), "toberas": str(r.get("visual", "")) == "ninguna",
 		"pincha": bool(r.get("pincha", false)), "sin_ruedas": str(r.get("visual", "")) in ["ninguna", "arana"] or bool(car.get("orugas_propias", false)) or bool(car.get("camina", false)) or animal,
 		"arana": bool(r.get("arana", false)),
 		"pend_k": 0.08 if bool(r.get("arana", false)) else 0.35 if bool(r.get("trepa", false)) else float(car.get("pend_k", 1.0)), "rampa": float(lx["rampa"]) > 0.0 or bool(car.get("patada", false)),
-		"humo": (0.5 + 1.0 / (1.0 + hp / 40.0)) * float(pot["humo_k"]) * (0.3 if animal or bool(car.get("legion", false)) else 1.0),
+		"humo": (0.5 + 1.0 / (1.0 + hp / 40.0)) * float(car.get("humo_x", 1.0)) * float(pot["humo_k"]) * (0.3 if animal or bool(car.get("legion", false)) else 1.0),
 		"pasos": "caballos" if animal else ("legion" if bool(car.get("legion", false)) else ""),
 		"tono": float(motor(cfg["motor"])["tono"]),
 		"desgaste_k": float(r["desgaste"]) * float(lx["desgaste_x"]) * (0.0 if (bool(car.get("orugas_propias", false)) or bool(car.get("camina", false))) else 1.0), "vel_rueda": float(r["vel"]) / 3.6, "peso_rueda": float(r["peso"]),
@@ -1746,14 +1801,14 @@ func texto_eco(e: Dictionary, nivel: int) -> String:
 
 
 ## Lo que cobra un jugador al acabar: premio por puesto y los extras del negocio
-func cobro(ranura: Dictionary, puesto: int, total: int, metros: float, premio_k: float) -> Dictionary:
+func cobro(ranura: Dictionary, puesto: int, total: int, metros: float, premio_k: float, billetes := 0) -> Dictionary:
 	var base := int(premio_de(puesto, total) * premio_k)
 	var d := {"base": base,
 		"patrocinio": int(base * 0.3 * eco_nivel(ranura, "patrocinio")),
 		"prima": 150 * eco_nivel(ranura, "prima"),
 		"kilometraje": int(metros / 1000.0 * 90.0 * eco_nivel(ranura, "kilometraje")),
-		"apuestas": 400 * eco_nivel(ranura, "apuestas") if puesto <= 10 else 0}
-	d["total"] = int(d["base"]) + int(d["patrocinio"]) + int(d["prima"]) + int(d["kilometraje"]) + int(d["apuestas"])
+		"apuestas": 400 * eco_nivel(ranura, "apuestas") if puesto <= 10 else 0, "billetes": billetes}
+	d["total"] = billetes + int(d["base"]) + int(d["patrocinio"]) + int(d["prima"]) + int(d["kilometraje"]) + int(d["apuestas"])
 	return d
 
 

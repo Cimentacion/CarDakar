@@ -100,6 +100,15 @@ var hielo_t := 0.0              # dentro de un cubito
 var mafia := [null, null]        # a quién disparan los de cada ventanilla (izquierda, derecha)
 var mafia_t := [9.0, 9.0, 9.0, 9.0]
 var mafia_n := [0, 0]
+var mira_o = null              # papamóvil: a quién mira, cuánto lleva y cuánto falta para el siguiente
+var mira_t := 0.0
+var mira_cd := 1.5
+var rezo_t := 0.0              # clavado por la mirada del papa
+var robo_o = null              # mapaches: a quién roban, cuál de ellos, qué y hace cuánto
+var robo_l := 0
+var robo_que := 0
+var robo_t := 99.0
+var robo_cd := 2.0
 var golf = null                 # Golf.gd si es el golfista
 var arana := false                # patas de araña: sube por donde sea y no se despega
 var sin_gomas := false            # orugas propias, robots, barco: ni se gastan ni se pinchan
@@ -289,6 +298,13 @@ func configurar(c: Dictionary) -> void:
 	hielo_t = 0.0
 	mafia = [null, null]
 	mafia_t = [9.0, 9.0, 9.0, 9.0]
+	mira_o = null
+	mira_t = 0.0
+	mira_cd = 1.5
+	rezo_t = 0.0
+	robo_o = null
+	robo_t = 99.0
+	robo_cd = 2.0
 	talla = Vector3.ONE
 	calambre_t = 0.0
 	cacharro = str(st.get("cacharro", ""))
@@ -301,6 +317,10 @@ func configurar(c: Dictionary) -> void:
 		_cach_luego = cacharro
 		cacharro = "remolque_trigo"
 		trigo_k = 1.0
+	pasaje = Datos.pasaje(cfg)
+	billetes = 0.0
+	_pas_max = 0.0
+	multa_t = 0.0
 	trago_t = 0.0
 	cach_usos = _usos_de(cacharro)
 	cach_cd = 0.0
@@ -323,12 +343,39 @@ func sitio_camara() -> float:
 	var e := maxf(0.0, semi + radio_c - 2.4) * 0.9 + maxf(0.0, alto_total - 2.6) * 0.75
 	if rem != null:
 		for m in rem.todos():
-			e += {"remolque_10000": 8.5, "remolque_50000": 11.5, "remolque_trigo": 9.5, "remolque_cohete": 6.0, "remolque_gasolinera": 12.0, "remolque_misiles": 5.0}.get(m.id, 2.6)
+			e += {"remolque_10000": 8.5, "remolque_50000": 11.5, "remolque_trigo": 9.5, "remolque_cohete": 6.0, "remolque_gasolinera": 12.0, "remolque_misiles": 5.0, "vagon_1830": 5.0, "vagon_1880": 8.5, "vagon_1930": 9.0, "vagon_1960": 9.5, "vagon_bala": 9.5}.get(m.id, 2.6)
 	if cola_larga > 0.0:
 		e += cola_larga * 0.75
 	if talla.x > 1.05:
 		e += (talla.x - 1.0) * 5.5
-	return minf(e, 14.0 if rem == null or rem.detras == null else 19.0)
+	var nr := 0 if rem == null else rem.todos().size() as int
+	return minf(e, 14.0 if nr < 2 else 19.0 + (nr - 2) * 2.4)
+
+
+# ---- viajeros de los vagones: lo que llevan ganado y lo que pierden con cada golpe
+var pasaje := [0, 0]          # [viajeros, euros por km]
+var billetes := 0.0
+var _pas_max := 0.0
+var multa_t := 0.0            # lo que queda de enseñar el último descuento
+var multa_v := 0
+
+
+func cobra_pasaje(k: float, dt: float) -> void:
+	multa_t = maxf(0.0, multa_t - dt)
+	if int(pasaje[1]) > 0 and progreso > _pas_max:
+		billetes += (progreso - _pas_max) * k * float(pasaje[1]) / 1000.0
+		_pas_max = progreso
+
+
+## Un golpe: los viajeros reclaman (como mucho, lo que llevas ganado)
+func multa(fuerza: float) -> void:
+	if int(pasaje[1]) == 0 or remoto or multa_t > 0.9 or billetes < 1.0:
+		return
+	var v := minf(billetes, float(pasaje[1]) * 0.09 * clampf(fuerza, 0.35, 2.0))
+	billetes -= v
+	multa_v = int(round(v))
+	multa_t = 1.6
+	suena("pierde", 0.5, 1.5)
 
 
 var torre_yaw := 0.0          # hacia dónde apunta la torre (respecto al casco)
@@ -788,6 +835,8 @@ func grados() -> float:
 func danar(fuerza: float, dir := Vector3.ZERO, deposito_k := 1.0) -> void:
 	if fuerza <= 0.0 or remoto or blindado_t > 0.0:
 		return
+	if fuerza > 0.12:
+		multa(fuerza)
 	var i := randi() % 4
 	if dir != Vector3.ZERO:
 		var delante := dir.dot(adelante()) > 0.0
@@ -803,6 +852,23 @@ func danar(fuerza: float, dir := Vector3.ZERO, deposito_k := 1.0) -> void:
 		fuga_t = maxf(fuga_t, randf_range(5.0, 9.0))
 	if es_jugador:
 		_desmontar(fuerza, dir, i)
+
+
+## Le quitan una rueda entera (la que esté mejor); a los que van sin ruedas, 25 litros
+func _pierde_rueda() -> void:
+	if bool(st.get("sin_ruedas", false)) or ruedas_fuera.count(true) >= 2:
+		combustible = maxf(0.0, combustible - 25.0)
+		avisar("¡TE HAN ROBADO 25 LITROS!", 1.4)
+		return
+	var i := 0
+	for k in 4:
+		if not ruedas_fuera[k] and (ruedas_fuera[i] or float(ruedas_dano[k]) < float(ruedas_dano[i])):
+			i = k
+	ruedas_dano[i] = 1.0
+	if es_jugador:
+		ruedas_fuera[i] = true
+		cola_rotas.append("rueda%d" % i)
+	avisar("¡TE HAN ROBADO UNA RUEDA!", 1.4)
 
 
 func _usos_de(id: String) -> int:
@@ -1183,6 +1249,15 @@ func paso(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> void:
 			vel.z *= exp(-2.2 * dt)
 		if es_jugador and aviso_t <= 0.15:
 			avisar("MOTOR TOCADO · %d s" % int(ceilf(parado_t)), 0.4)
+	if rezo_t > 0.0:
+		# clavado: ni gas ni volante, y las ruedas bloqueadas
+		gas = 0.0
+		giro = 0.0
+		freno = 0.0 if absf(vf) < 1.0 else 1.0
+		nitro_t = 0.0
+		if en_suelo:
+			vel.x *= exp(-3.0 * dt)
+			vel.z *= exp(-3.0 * dt)
 	if hielo_t > 0.0:
 		# en el cubito no manda nadie: resbala con lo que llevara
 		gas = 0.0
@@ -1275,6 +1350,7 @@ func _tallas(dt: float) -> void:
 	crece_t = maxf(0.0, crece_t - dt)
 	fantasma_t = maxf(0.0, fantasma_t - dt)
 	hielo_t = maxf(0.0, hielo_t - dt)
+	rezo_t = maxf(0.0, rezo_t - dt)
 	if encoge_t <= 0.0 and aplasta_t <= 0.0 and crece_t <= 0.0 and talla == Vector3.ONE:
 		return
 	var q := Vector3.ONE
@@ -2033,7 +2109,7 @@ func suena(id: String, vol := 1.0, tono := 1.0) -> void:
 ## Qué suena al usar cada cacharro y al recibir cada cosa
 const SON_CACH := {"tostadora": "muelle", "microondas": "campana", "roomba": "robo", "vater": "salpica", "tendedero": "paraca", "piano": "yunque", "levadura": "gigante", "sabana": "fantasma", "cambiazo": "cambiazo",
 	"meteorito": "aviso_misil", "frio": "hielo", "extintor": "vapor", "vacas": "vaca", "gallinas": "gallina", "tartas": "splat", "guante": "muelle", "yunque": "clic", "encoge": "encoge", "agujero": "agujero", "disco": "campana", "rayo": "rayo", "martillo": "clic"}
-const SON_RECIBE := {"misil": "choque", "temblor": "aterriza", "hielo": "hielo", "balas": "chispa", "bolazo": "golpe3", "te": "salpica", "escupe": "agujero", "carrito": "golpe2", "abuelo": "golf", "metralla": "golpe2", "vaca": "vaca", "gallina": "gallina",
+const SON_RECIBE := {"bendito": "coro", "robo_gas": "robo", "robo_rueda": "robo", "botin_gas": "cobro", "botin_rueda": "herramienta", "misil": "choque", "temblor": "aterriza", "hielo": "hielo", "balas": "chispa", "bolazo": "golpe3", "te": "salpica", "escupe": "agujero", "carrito": "golpe2", "abuelo": "golf", "metralla": "golpe2", "vaca": "vaca", "gallina": "gallina",
 	"tarta": "splat", "col": "splat", "piano": "yunque", "yunque": "yunque", "guante": "golpe3", "encoge": "encoge", "calambre": "rayo", "charco": "salpica", "tostada": "splat", "clavos": "reventon", "perfora": "reventon", "escopeta": "reventon", "pinchos": "reventon",
 	"arpon": "gancho", "aceite": "derrapa", "bomba": "explosion3", "mina": "explosion3", "disco": "campana", "apagon": "encoge", "humo": "vapor", "escobazo": "golpe1"}
 
@@ -2193,6 +2269,20 @@ func recibir(efecto: String, extra := Vector3.ZERO) -> void:
 				avisar("¡TE ESTÁN AGUJEREANDO EL DEPÓSITO!", 0.7)
 			for k in 2:
 				_son(randf_range(1800.0, 3200.0), 0.015, k * 0.05)
+		"bendito":
+			rezo_t = 3.0
+			avisar("¡BENDECIDO!", 1.6)
+		"robo_gas":
+			combustible = maxf(0.0, combustible - 25.0)
+			avisar("¡TE HAN ROBADO 25 LITROS!", 1.4)
+		"robo_rueda":
+			_pierde_rueda()
+		"botin_gas":
+			combustible = minf(float(st["deposito"]), combustible + 25.0)
+			avisar("+25 LITROS", 1.0)
+		"botin_rueda":
+			repuestos += 1
+			avisar("+1 RUEDA DE REPUESTO", 1.0)
 		"temblor":
 			lanzar(extra, Vector3(randf_range(-2.0, 2.0), randf_range(-1.5, 1.5), randf_range(-2.0, 2.0)), "¡TERREMOTO!")
 			danar(0.5)

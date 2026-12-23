@@ -5,6 +5,7 @@ extends Node3D
 const M := preload("res://scripts/Malla.gd")
 const R := preload("res://scripts/Remolques2.gd")
 const Fig := preload("res://scripts/Figuras.gd")
+const Vag := preload("res://scripts/Vagones.gd")
 const RECARGA := 9.0
 
 var id := ""
@@ -22,12 +23,18 @@ var _radar: MeshInstance3D
 var _inc := 0.12
 var _tiro := 99.0
 var _lad := 0.0
+var _ejes: MultiMesh          # vagones: los ejes que ruedan y los viajeros, por figura
+var _giro_e := 0.0
+var _gente := {}              # figura → [MultiMesh, asientos]
+var _bote := 0.0
+var _v_ant := 0.0
+var _incl_g := 0.0
 
 static var _mallas := {}
 
 
 static func tiene(k: String) -> bool:
-	return k in ["remolque_gasolinera", "remolque_misiles"]
+	return k in ["remolque_gasolinera", "remolque_misiles"] or Vag.es(k)
 
 
 static func _malla(k: String, hacer: Callable) -> ArrayMesh:
@@ -48,6 +55,9 @@ func _pon(m: Mesh, mat: Material) -> MeshInstance3D:
 func montar(k: String, z_malla: float, mat: Material) -> void:
 	id = k
 	zt = z_malla
+	if Vag.es(id):
+		_monta_vagon(mat)
+		return
 	if id == "remolque_gasolinera":
 		_cuerpo = _pon(Fig.malla("gas_cuerpo"), Fig.material())
 		add_child(_cuerpo)
@@ -103,10 +113,74 @@ func _process(dt: float) -> void:
 		return
 	dt = minf(dt, 0.05)
 	_t += dt
-	if id == "remolque_gasolinera":
+	if _ejes != null:
+		_viaja(dt)
+	elif id == "remolque_gasolinera":
 		_echa(dt)
 	else:
 		_apunta(dt)
+
+
+func _monta_vagon(mat: Material) -> void:
+	var ejes: Array = Vag.EJES[id]
+	var rad := Vag.de_radios(id)
+	_ejes = MultiMesh.new()
+	_ejes.transform_format = MultiMesh.TRANSFORM_3D
+	_ejes.use_colors = true
+	_ejes.mesh = _malla("eje_r" if rad else "eje_d", Vag.eje_radios if rad else Vag.eje_disco)
+	_ejes.instance_count = ejes.size()
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = _ejes
+	mi.material_override = mat
+	mi.custom_aabb = AABB(Vector3(-2, 0, zt - 14.0), Vector3(4, 2, 14))
+	add_child(mi)
+	var por := {}
+	for a: Array in Vag.asientos(id):
+		var f := int(a[2])
+		if not por.has(f):
+			por[f] = []
+		por[f].append(a)
+	for f: int in por.keys():
+		var mm := Fig.tropa(self, Fig.malla("pas_%d" % f), por[f].size(), AABB(Vector3(-2, 0, zt - 14.0), Vector3(4, 5, 14)))
+		for k in por[f].size():
+			mm.set_instance_color(k, por[f][k][3])
+		_gente[f] = [mm, por[f]]
+	for k in ejes.size():
+		_ejes.set_instance_color(k, Color.WHITE)
+	_viaja(0.0)
+
+
+## Las ruedas giran y la gente va de charla: se mecen en las curvas, se van hacia delante al frenar y botan si les dan
+func _viaja(dt: float) -> void:
+	var v := coche.vf if coche != null else 0.0
+	_giro_e = fposmod(_giro_e + v * dt, TAU * 100.0)
+	var ejes: Array = Vag.EJES[id]
+	for k in ejes.size():
+		var r: float = ejes[k][1]
+		var an := _giro_e / r + k * 0.7
+		_ejes.set_instance_transform(k, Transform3D(Basis(Vector3.RIGHT, an).scaled(Vector3(1.0 / 2.1, r, r)), Vector3(0, r, zt + float(ejes[k][0]))))
+	var lat := coche.lat_acel if coche != null else 0.0
+	_lad = lerpf(_lad, clampf(-lat * 0.035, -0.4, 0.4), minf(1.0, dt * 5.0))
+	if dt > 0.0:
+		_incl_g = lerpf(_incl_g, clampf(-(v - _v_ant) / dt * 0.02, -0.25, 0.45), minf(1.0, dt * 4.0))
+	_v_ant = v
+	_bote = maxf(0.0, _bote - dt * 1.4)
+	if coche != null and coche.multa_t > 1.3:
+		_bote = 1.0
+	var n := 0
+	for f: int in _gente.keys():
+		var mm: MultiMesh = _gente[f][0]
+		var l: Array = _gente[f][1]
+		for k in l.size():
+			n += 1
+			var a: Array = l[k]
+			var t := Vag.postura(a, zt)
+			var mira := 0.3 * sin(_t * (0.5 + 0.07 * (n % 5)) + n * 1.9) + 0.35 * smoothstep(0.6, 0.9, sin(_t * 0.31 + n * 2.7))
+			var salto := absf(sin(_t * 13.0 + n * 2.1)) * 0.16 * _bote + 0.012 * absf(sin(_t * 8.0 + n)) * clampf(absf(v) / 20.0, 0.0, 1.0)
+			t.origin.y += salto
+			# el vaivén va en ejes del vagón y el giro de la cabeza, en los suyos
+			t.basis = Basis(Vector3(0, 0, 1), _lad + 0.03 * sin(_t * 1.3 + n) + 0.3 * _bote * sin(_t * 17.0 + n * 3.0)) * Basis(Vector3.RIGHT, _incl_g) * t.basis * Basis(Vector3.UP, mira)
+			mm.set_instance_transform(k, t)
 
 
 func _apunta(dt: float) -> void:

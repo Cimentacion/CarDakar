@@ -446,6 +446,14 @@ func _montar_items() -> void:
 	sel = clampi(sel, 0, _items.size() - 1)
 
 
+## Cuántos remolques caben y, si es un vagón, lo que deja
+func _texto_remolque(id: String, cfg: Dictionary) -> String:
+	if not Datos.REMOLQUES.has(id):
+		return ""
+	var caben := Datos.caben_remolques(cfg)
+	return ("\nSolo cabe un remolque. En la chatarrería hay enganches para llevar dos o hasta seis." if caben == 1 else "\nRemolques: %d de %d." % [Datos.remolques(cfg).size(), caben])
+
+
 func _item_nivel(n: Dictionary, cfg: Dictionary, dinero: int) -> Dictionary:
 	var id: String = n["id"]
 	var niv: int = cfg["niv"][id]
@@ -478,8 +486,8 @@ func _item_nivel(n: Dictionary, cfg: Dictionary, dinero: int) -> Dictionary:
 							cfg["niv"][x] = 0
 							quitadas.append(str(Datos.nivel_def(x)["nombre"]))
 					_hecho("¡Montada!" if quitadas.is_empty() else "¡Montada! Quitado (se guarda): " + ", ".join(quitadas)),
-			{"puede": niv > 0 or tuya or dinero >= c, "desc": str(n["desc"]) + ("\nVa en el TECHO: solo cabe una cosa arriba." if Datos.TECHO.has(id) else "")
-				+ ("\nSolo cabe un remolque. Con el ENGANCHE DOBLE de la chatarrería, dos." if Datos.REMOLQUES.has(id) and int(cfg["niv"].get("enganche_doble", 0)) == 0 else ""),
+			{"puede": niv > 0 or tuya or dinero >= c, "desc": Datos.texto_pasaje(id) + str(n["desc"]) + ("\nVa en el TECHO: solo cabe una cosa arriba." if Datos.TECHO.has(id) else "")
+				+ _texto_remolque(id, cfg),
 				"previa": _previa(func(p):
 					p["niv"][id] = 0 if niv > 0 else 1
 					if niv == 0:
