@@ -546,6 +546,8 @@ func actualizar(focos: Array, presupuesto := 3) -> void:
 		if fondo_alto:
 			fondo_alto.position = fondo.position
 			fondo_alto.visible = f0.y > 70.0
+			for p: String in ["nubes", "sombra_azul", "sombra_ao", "borde_k", "mojado"]:          # el suelo del horizonte es una copia: que siga al bueno
+				(fondo.material_override as ShaderMaterial).set_shader_parameter(p, (material as ShaderMaterial).get_shader_parameter(p))
 		if not _valles.is_empty():
 			_obras_valle(focos)
 		if not _ciudades.is_empty():
@@ -1227,7 +1229,9 @@ func _construir_fondo() -> void:
 			verts.append(Vector3(dirv.x * r, h, dirv.y * r))
 			var c_fo: Color = mapa["fondo"]
 			var tono := c_fo.lerp(c_fo.lightened(0.15), n.get_noise_2d(a * 9.0, f * 3.0) * 0.5 + 0.5)
-			cols.append(Color(tono.r, tono.g, tono.b, 0.0))
+			if not torre.is_empty():          # se ve desde muy arriba: que no cambie de color donde acaba el terreno de verdad
+				tono = (mapa["ham"] as Color).lerp(tono, 0.05 + 0.25 * f)
+			cols.append(Color(tono.r, tono.g, tono.b, 0.0 if torre.is_empty() else 1.0))
 	var idx := PackedInt32Array()
 	for j in anillos - 1:
 		for i in segs:
@@ -1251,7 +1255,7 @@ func _construir_fondo() -> void:
 		return
 	var st2 := SurfaceTool.new()
 	st2.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var c_f: Color = mapa["fondo"]
+	var c_f := (mapa["ham"] as Color).lerp(mapa["fondo"], 0.3)
 	for q in [[radio - 95.0, 560.0, -7.0, -2.0], [1690.0, 6000.0, -4.0, -40.0]]:
 		for i in 80:
 			var v: Array = []
@@ -1259,7 +1263,7 @@ func _construir_fondo() -> void:
 				var a2 := TAU * int(w[1]) / 80.0
 				v.append(Vector3(cos(a2) * float(q[int(w[0])]), float(q[2 + int(w[0])]), sin(a2) * float(q[int(w[0])])))
 			for k2 in [0, 1, 2, 2, 1, 3]:
-				st2.set_color(Color(c_f.r, c_f.g, c_f.b, 0.0))
+				st2.set_color(Color(c_f.r, c_f.g, c_f.b, 1.0))
 				st2.set_normal(Vector3.UP)
 				st2.add_vertex(v[k2])
 	fondo_alto = MeshInstance3D.new()

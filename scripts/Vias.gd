@@ -135,6 +135,21 @@ static func altura_montacargas(q: float) -> float:
 	return (float(Torre.PISOS[2]) - float(Torre.PISOS[1])) * u * u * (3.0 - 2.0 * u)
 
 
+## Coloca las cuatro plataformas: la que espera abajo, las que suben y la que ya llegó
+static func plataformas(tr: Dictionary) -> void:
+	if not tr.has("raiz"):
+		return
+	var g := (tr["raiz"] as Node3D).get_node_or_null("s2_pad")
+	if g == null or not (g as Node3D).visible:
+		return
+	var n := floorf(reloj / PERIODO) + 1.0
+	for i in g.get_child_count():
+		var q := reloj - (n - i) * PERIODO
+		var mi := g.get_child(i) as MeshInstance3D
+		mi.visible = q < SUBIDA + PERIODO
+		mi.position.y = altura_montacargas(q)
+
+
 static func _montacargas(c: CocheSim, dt: float, v: Dictionary, w: float) -> void:
 	var q := reloj - c.via_t
 	var L: float = v["L"]

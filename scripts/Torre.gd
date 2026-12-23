@@ -349,7 +349,7 @@ static func material(nom: String) -> Material:
 		if nom.begins_with("i_") or t in ["luz", "cielo", "nube"]:
 			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED          # por dentro la luz ya va pintada
 		var arch: String = {"azulejo": "t_azulejo", "losa": "t_losa", "ladrillo": "t_ladrillo", "lad_g": "t_ladrillo", "sillar": "t_sillar", "sil_g": "t_sillar", "escombro": "t_escombro", "roja": "t_roja", "roja_g": "t_roja", "cenefa": "t_cenefa",
-			"mosaico": "t_mosaico", "haz": "haz", "nube": "t_nube"}.get(t, "")
+			"mosaico": "t_mosaico", "madera": "t_madera", "bronce": "t_bronce", "hierro": "t_bronce", "haz": "haz", "nube": "t_nube"}.get(t, "")
 		if arch != "":
 			m.albedo_texture = _textura("res://texturas/%s.png" % arch)
 			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if OS.has_feature("mobile") else BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -401,7 +401,7 @@ static func pedir() -> void:
 	for p: String in PARTES:
 		ResourceLoader.load_threaded_request("res://modelos/torre_%s.res" % p)
 	if _mats.is_empty() and _pedidas.is_empty():
-		for t: String in ["t_azulejo", "t_losa", "t_ladrillo", "t_roja", "t_cenefa", "t_mosaico", "t_nube", "t_sillar", "t_escombro"]:
+		for t: String in ["t_azulejo", "t_losa", "t_ladrillo", "t_roja", "t_cenefa", "t_mosaico", "t_nube", "t_sillar", "t_escombro", "t_bronce", "t_madera"]:
 			var arch := "res://texturas/%s.png" % t
 			if ResourceLoader.load_threaded_request(arch) == OK:
 				_pedidas[arch] = true
@@ -439,6 +439,15 @@ static func _coloca(raiz: Node3D, m: ArrayMesh, grupo: String) -> void:
 	mi.visibility_range_end = 230.0 if det else ({"ext": 1100.0 if movil else 1700.0, "piel": 1350.0 if movil else 1900.0, "casco": 1000.0 if movil else 1500.0, "bruma": 1700.0}.get(grupo, 480.0))
 	if not grupo in ["ext", "piel"] or movil:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if grupo == "pad":          # las plataformas del montacargas: las mueve Vias
+		var gp := Node3D.new()
+		gp.name = "s2_pad"
+		raiz.add_child(gp)
+		for i in 4:
+			var q := mi.duplicate() as MeshInstance3D if i > 0 else mi
+			q.set_meta("zc", CZ)
+			gp.add_child(q)
+		return
 	var g := raiz.get_node_or_null(grupo)
 	if g == null:
 		g = Node3D.new()

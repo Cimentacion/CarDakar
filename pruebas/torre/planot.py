@@ -62,7 +62,7 @@ def _alturas():
         k = (_zz >= p['z0']) & (_zz < p['z0'] + p['L'])
         if p['t'] == 'via': v = vias[p['i']]; y[k] = np.interp(_zz[k] - p['z0'], np.arange(len(v['P'])), v['P'][:, 1])
         else: y[k] = {'sala2': F2, 'sala3': F3, 'sala4': F4, 'sala5': F5, 'cima': F6, 'caída': 0.0}[p['nom']]
-    k = (_zz > Z_ARRIBA + 120) & (_zz < Z_SALTO); t = (_zz[k] - Z_ARRIBA - 120) / (Z_SALTO - Z_ARRIBA - 120); y[k] = F6 - 7.0 * np.sin(np.pi * np.clip(t * 1.15, 0, 1)) + 5.0 * np.clip((t - .84) / .16, 0, 1) ** 2          # el puente roto: cede en medio y acaba en trampolín
+    k = (_zz > Z_ARRIBA + 211) & (_zz < Z_SALTO); t = (_zz[k] - Z_ARRIBA - 211) / (Z_SALTO - Z_ARRIBA - 211); y[k] = F6 - 1.6 * np.sin(np.pi * np.clip(t * 1.3, 0, 1)) ** 2 + 8.0 * np.clip((t - .45) / .55, 0, 1) ** 2          # el puente roto: cede en medio y acaba en trampolín
     y[_zz > LARGO] = 0; return y
 def perfil(r):
     """Altura del cráter a r metros del centro"""

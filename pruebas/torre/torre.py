@@ -4,7 +4,7 @@ Sillares y azulejo blancos, piedra roja donde se ha caído la piel."""
 import math, sys, os, numpy as np
 A_ = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [A_, A_ + '/../ciudad', A_ + '/../gruta']
 import shapely, shapely.affinity, mapbox_earcut as earcut
-from shapely.geometry import Polygon, Point, box, MultiPolygon
+from shapely.geometry import LineString, Polygon, Point, box, MultiPolygon
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 from malla import *
@@ -308,6 +308,9 @@ def brumas():
     m = Malla()
     for k in range(30):          # nubes enganchadas en la torre
         t = k * math.tau / 10 + U(-.2, .2); r_ = U(200, 270); x, z = CX + math.cos(t) * r_, CZ + math.sin(t) * r_; y = U(230, 330) if k < 10 else (U(430, 560) if k < 20 else U(640, 800)); w, h = U(80, 150), U(22, 44); q = [V3(x + w, y - h, z), V3(x - w, y - h, z), V3(x - w, y + h, z), V3(x + w, y + h, z)]; m.quad(*q, 'nube', (1, 1, 1), uv=[(0, 1), (1, 1), (1, 0), (0, 0)])
+    g = np.random.default_rng(31)
+    for k in range(20):          # y las que se atraviesan cayendo desde el puente, tumbadas hacia el que cae
+        y = 760 - k * 27.0; z = pl.ZP_SALTO + (897 - y) * .52 + g.uniform(-30, 50); x = pl.X_CIMA + (g.uniform(30, 190) * g.choice((-1, 1)) if k % 4 else g.uniform(-25, 25)); w = g.uniform(45, 95); h = w * g.uniform(.36, .5); d = V3(0, .74, .67) * h; o = V3(x, y, z); e = V3(w, 0, 0); f = g.random() < .5; m.quad(o + e - d, o - e - d, o - e + d, o + e + d, 'nube', (1, 1, 1), uv=[(0, 1), (1, 1), (1, 0), (0, 0)] if f else [(1, 1), (0, 1), (0, 0), (1, 0)])
     return m
 
 
@@ -475,9 +478,12 @@ def vestibulo(m, d, k):
 # ------------------------------------------------------------ las salas
 _zz = np.arange(0, pl.Z_SALTO, 2.0); RUTA3 = np.concatenate([pl.planta(_zz)[:, :2], pl.suelo(_zz)[:, None]], 1)[:, [0, 2, 1]]          # (X, y, Z) del recorrido cada 2 m
 C3 = lambda u, y, w: V3(CX + u, y, CZ + w)          # u, w = metros desde el eje de la torre
-MAD = (.86, .66, .46); FE = (.31, .28, .27)
+MAD = (.90, .82, .72); FE = (.31, .28, .27)
 
 
+SU = {}          # suelo de cada sala, ya con sus agujeros
+def pisa(u, w, y, r=0.0):
+    po = SU.get(round(float(y))); return po is None or po.contains(Point(u, w).buffer(r, 4) if r else Point(u, w))
 def lejos_ruta(u, w, y, alto_=140):
     """Distancia en planta al recorrido que pasa entre y e y + alto"""
     k = (RUTA3[:, 1] > y - 3) & (RUTA3[:, 1] < y + alto_); return float(np.min(np.hypot(RUTA3[k, 0] - CX - u, RUTA3[k, 2] - CZ - w)))
@@ -486,13 +492,20 @@ def cara(m, f, n, mat, col=B, uv=None):
     ok = np.dot(np.cross(f[1] - f[0], f[2] - f[0]), n) > 0; m.quad(*(f if ok else f[::-1]), mat, col, uv=uv if uv is None or ok else uv[::-1])
 
 
-def losa_sala(m, y, po, grueso=7.0):
-    """Suelo de una sala (y techo de la de abajo), con los agujeros por donde se sube"""
+def losa_sala(m, y, po, gama=0, grueso=7.0):
+    """Suelo de una sala (y techo de la de abajo), con los agujeros por donde se sube. Lleva dibujo: roseta, anillos de azulejo y la calzada marcada"""
+    def tapa(po, yy, arriba, mt, e, col):
+        for g in partes(po):
+            if g.area < .3: continue
+            an = [np.array(orient(g, 1.0).exterior.coords)[:-1]] + [np.array(i.coords)[:-1] for i in orient(g, 1.0).interiors]; v = np.concatenate(an); q = v[earcut.triangulate_float64(v, np.cumsum([len(a) for a in an]).astype(np.uint32)).reshape(-1, 3)]; T = np.stack([CX + q[..., 0], np.full(q.shape[:2], yy), CZ + q[..., 1]], -1); inv = (np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])[:, 1] < 0) == arriba; T[inv] = T[inv][:, ::-1]; m.tris(T, mt, np.array(col), None, (T[..., [0, 2]] - (CX, CZ)) / 48.0 + .5 if mt == 'mosaico' else T[..., [0, 2]] / e)
+    SU[round(float(y))] = po.buffer(-3.0); shapely.prepare(SU[round(float(y))]); k = np.abs(RUTA3[:, 1] - y) < 1.2; tr = [LineString(RUTA3[a][:, [0, 2]] - (CX, CZ)) for a in np.split(np.nonzero(k)[0], np.nonzero(np.diff(np.nonzero(k)[0]) > 1)[0] + 1) if len(a) > 2]; via_ = unary_union([l.buffer(13.0, cap_style=2) for l in tr]) if tr else Polygon(); bor = unary_union([l.buffer(15.4, cap_style=2) for l in tr]).difference(via_) if tr else Polygon(); an = lambda a, b: Point(0, 0).buffer(b, 16).difference(Point(0, 0).buffer(a, 16)); resto = po.difference(unary_union([via_, bor])); w = np.array(B)
+    tapa(po.intersection(via_), y - .04, True, 'losa', 6.6, w * .96); tapa(po.intersection(bor), y - .04, True, ('azulejo', 'roja', 'azulejo', 'roja', 'roja')[gama], 4.8, w if gama in (0, 2) else RJ)
+    for a, b, mt, e, c in ((0, 24, 'mosaico', 24.0, w), (24, 28, 'roja', 6.0, RJ), (28, 64, 'ladrillo', 11.0, w * .86), (64, 71, 'azulejo', 7.0, w), (71, 74, 'roja', 6.0, RJ), (74, 110, 'losa', 11.0, w * .82), (110, 114, 'roja', 6.0, RJ), (114, 170, 'ladrillo', 11.0, w * .80)): tapa(resto.intersection(an(a, b) if a else Point(0, 0).buffer(b, 16)), y - .04, True, mt, e, c)
+    tapa(po, y - grueso, False, 'sillar', 17.0, w * .74)
     for g in partes(po):
-        g = orient(g, 1.0); an = [np.array(g.exterior.coords)[:-1]] + [np.array(i.coords)[:-1] for i in g.interiors]; v = np.concatenate(an); q = v[earcut.triangulate_float64(v, np.cumsum([len(a) for a in an]).astype(np.uint32)).reshape(-1, 3)]
-        for arriba, yy, mt, e in ((True, y - .04, 'losa', 6.6), (False, y - grueso, 'ladrillo', 9.0)): T = np.stack([CX + q[..., 0], np.full(q.shape[:2], yy), CZ + q[..., 1]], -1); inv = (np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])[:, 1] < 0) == arriba; T[inv] = T[inv][:, ::-1]; m.tris(T, mt, np.array(B) * (.93 if arriba else .9), None, T[..., [0, 2]] / e)
-        for an in [g.exterior] + list(g.interiors):
-            v = np.array(an.coords)
+        g = orient(g, 1.0)
+        for an_ in [g.exterior] + list(g.interiors):
+            v = np.array(an_.coords)
             for a, b in zip(v[:-1], v[1:]):
                 if min(np.hypot(*a), np.hypot(*b)) < RI - 1.5: cara(m, [C3(a[0], y, a[1]), C3(b[0], y, b[1]), C3(b[0], y - grueso, b[1]), C3(a[0], y - grueso, a[1])], V3(b[1] - a[1], 0, a[0] - b[0]), 'roja', RJ)
 
@@ -500,15 +513,22 @@ def losa_sala(m, y, po, grueso=7.0):
 DISCO = Point(0, 0).buffer(RI + .5, 24)
 def suelos(M):
     g = np.random.default_rng(61); di = lambda p, h=3.0, w=5.0: dientes(p, h, w, g); an = [A0 + s / pl.RT for s in np.linspace(600, 815, 26)]; corona = Polygon([(-105.5 * math.sin(a), -105.5 * math.cos(a)) for a in an] + [(-160 * math.sin(a), -160 * math.cos(a)) for a in an[::-1]]).buffer(0)          # por aquí asoma la rampa
-    losa_sala(M['s2'], F2, DISCO.difference(corona)); losa_sala(M['s3'], F3, DISCO.difference(box(-12.2, 46.5, 10.8, 73.5))); losa_sala(M['s4'], F4, DISCO.difference(unary_union([box(-13, -66, 34, -34), di(mancha(36, -48, 20, 17, g))])))
-    su, sw = pl.SAC[0] - CX, pl.SAC[1] - CZ; losa_sala(M['s5'], F5, DISCO.difference(Point(su, sw).buffer(46.5, 12).difference(box(-36, -90, 20, -13.2))))
-    u = pl.X_CIMA - CX; p = next(p for p in pl.vias[-1]['P'] if p[1] > F6 - 4); hu = [di(mancha(p[0] - CX, p[2] - CZ, 25, 23, g))] + [di(mancha(*q, g)) for q in ((62, 30, 52, 60), (-96, 40, 32, 48), (-92, -66, 24, 26), (56, -84, 36, 26))]; losa_sala(M['s6'], F6, DISCO.difference(unary_union(hu).difference(box(u - 17, p[2] - CZ + 22, u + 17, 200))))
+    losa_sala(M['s2'], F2, DISCO.difference(corona), 0); losa_sala(M['s3'], F3, DISCO.difference(box(-12.2, 46.5, 10.8, 73.5)), 1); losa_sala(M['s4'], F4, DISCO.difference(unary_union([box(-13, -66, 34, -34), box(-29.4, -63.0, -12, -37.0), di(mancha(36, -48, 20, 17, g))])), 2)
+    su, sw = pl.SAC[0] - CX, pl.SAC[1] - CZ; losa_sala(M['s5'], F5, DISCO.difference(Point(su, sw).buffer(46.5, 12).difference(box(-36, -90, 20, -13.2))), 3)
+    u = pl.X_CIMA - CX; p = next(p for p in pl.vias[-1]['P'] if p[1] > F6 - 4); hu = [di(mancha(p[0] - CX, p[2] - CZ, 25, 23, g))] + [di(mancha(*q, g)) for q in ((62, 30, 52, 60), (-96, 40, 32, 48), (-92, -66, 24, 26), (56, -84, 36, 26))]; losa_sala(M['s6'], F6, DISCO.difference(unary_union(hu).difference(box(u - 17, p[2] - CZ + 22, u + 17, 200))), 4)
     for n, y in enumerate((F3, F4, F5)):          # nervios de los techos
-        for k in range(12):
-            a = (k + .5) * math.tau / 12; q = np.linspace(0, 1, 9)
+        for k in range(16):
+            a = (k + .5) * math.tau / 16; q = np.linspace(1, 0, 13); fin = g.uniform(.0, .62)
             for a_, b_ in zip(q[:-1], q[1:]):
-                e = [C3(math.cos(a) * (26 + 124 * t), y - 8 - 20 * t ** 3, math.sin(a) * (26 + 124 * t)) for t in (a_, b_)]
-                if min(lejos_ruta(v[0] - CX, v[2] - CZ, y - 32, 36) for v in e) > 17: M['s%d' % (n + 2)].barra(*e, 3.0, 3.4, 'roja' if k % 2 else 'sillar', B)
+                e = [C3(math.cos(a) * (30 + 122 * t), y - 8 - 30 * t ** 3.2, math.sin(a) * (30 + 122 * t)) for t in (a_, b_)]
+                if b_ < fin or min(lejos_ruta(v[0] - CX, v[2] - CZ, y - 42, 46) for v in e) < 17: break
+                M['s%d' % (n + 2)].barra(*e, 3.4, 4.2, 'roja' if k % 2 else 'sillar', B)
+    for po, rb, pasa, cl, c, j, dt in REC:          # el sol entra por los huecos que dan a su lado
+        if pasa is None or j == 0 or po.bounds[1] < F2 or po.bounds[1] > F6 - 60: continue
+        n = sum(po.bounds[1] > f - 2 for f in pl.PISOS); b = po.bounds; p = en(RI, c, (b[1] + b[3]) / 2); d3 = unit(p - SOL); den = unit(V3(CX, 0, CZ) - p * V3(1, 0, 1))
+        if np.dot(d3, den) < .3: continue
+        t = min(110.0, (p[1] - pl.PISOS[n - 1]) / -d3[1]); u = V3(-den[2], 0, den[0]) * (b[2] - b[0]) * .42; v = V3(0, (b[3] - b[1]) * .4, 0); hz = M['s%d_haz' % n]
+        for q in (-.7, .2, 1.0): hz.quad(p - u + v * q, p + u + v * q, p + u * 1.15 + v * q + d3 * t, p - u * 1.15 + v * q + d3 * t, 'haz', np.array([[.25, .235, .20]] * 2 + [[.05, .05, .04]] * 2), uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
 
 
 def bosque(m, y, H, g, anillos, r=3.6, prob=.8, dist=21):
@@ -516,9 +536,10 @@ def bosque(m, y, H, g, anillos, r=3.6, prob=.8, dist=21):
     for R_, n, f in anillos:
         for k in range(n):
             a = (k + f) * math.tau / n; u, w = R_ * math.cos(a), R_ * math.sin(a)
-            if lejos_ruta(u, w, y, H - 20) < dist: continue
+            if lejos_ruta(u, w, y, H - 20) < dist or not pisa(u, w, y, r * 1.5): continue
             e = g.random() < prob; columna(m, CX + u, CZ + w, r, H - 7 if e else g.uniform(.12, .6) * H, y, not e, 12, q=g)
-            if g.random() < .5 and lejos_ruta(u, w, y, 40) > dist + 14: tumbada(m, C3(u + g.uniform(-9, 9), y + r * .75, w + g.uniform(-9, 9)), r * .8, g.uniform(6, 16), g.uniform(0, 6.3), g.uniform(-.05, .1))
+            m.torno([(r * 1.04, r * 2.2), (r * 1.04, r * 2.2 + 13.0)], (CX + u, y, CZ + w), 12, 'azulejo', np.array(B) * 1.3); [m.torno([(r * 1.0, q - .5), (r * 1.16, q - .3), (r * 1.16, q + .3), (r * 1.0, q + .5)], (CX + u, y, CZ + w), 12, 'roja', RJ, liso=False) for q in (r * 2.2, r * 2.2 + 13.0)] if e or H > 70 else None
+            if g.random() < .5 and lejos_ruta(u, w, y, 40) > dist + 14: tumbada(m, C3(u + g.uniform(-4, 4), y + r * .75, w + g.uniform(-4, 4)), r * .8, g.uniform(6, 16), g.uniform(0, 6.3), g.uniform(-.05, .1))
 
 
 def orilla(d, z0, z1, g, y, fuegos=34.0, lados=(-1, 1)):
@@ -531,7 +552,7 @@ def orilla(d, z0, z1, g, y, fuegos=34.0, lados=(-1, 1)):
 def cascotes(m, y, H, g, n=60, tam=(1.2, 6)):
     for _ in range(n):
         a, r, e = g.uniform(0, 6.28), 150 * math.sqrt(g.random()), g.uniform(*tam); u, w = r * math.cos(a), r * math.sin(a)
-        if lejos_ruta(u, w, y, H) > 19 + e: bloque(m, C3(u, y + e * .26, w), e * 1.4, e * .8, e, ('sillar', 'sillar', 'roja', 'ladrillo')[g.integers(4)], (g.uniform(0, 6.3), g.uniform(-.4, .4)))
+        if lejos_ruta(u, w, y, H) > 19 + e and pisa(u, w, y, e * .5): bloque(m, C3(u, y + e * .26, w), e * 1.4, e * .8, e, ('sillar', 'sillar', 'roja', 'ladrillo')[g.integers(4)], (g.uniform(0, 6.3), g.uniform(-.4, .4)))
 
 
 def viga(m, a, b, w=1.0, mat='madera', col=MAD): m.barra(np.array(a, float), np.array(b, float), w, w, mat, col)
@@ -541,7 +562,7 @@ def rueda_madera(m, c, R_, eje, g, w=2.2):
     for k in range(n):
         t0, t1 = k * math.tau / n, (k + 1) * math.tau / n; cc = np.array(MAD) * g.uniform(.8, 1.1); [m.barra(f(t0, R_, h), f(t1, R_, h), .7, 1.3, 'madera', cc) for h in (-w, w)]; m.barra(f(t0, R_ - .2, -w), f(t0, R_ - .2, w), .9, .35, 'madera', cc * .9)
         if k % 5 == 0 and k < 10: m.barra(f(t0, R_, 0), f(t0 + math.pi, R_, 0), .8, .8, 'madera', cc * .85)
-    m.barra(c - eje * (w + 5), c + eje * (w + 5), 1.6, 1.6, 'madera', (.6, .45, .32))
+    m.barra(c - eje * (w + 5), c + eje * (w + 5), 1.6, 1.6, 'madera', (.66, .57, .47))
 
 
 def sala2(m, d):
@@ -553,7 +574,20 @@ def sala2(m, d):
     for w, h1 in ((w0 - 9, 96), (w1 + 9, 62)):
         c = C3(-1, F2 + 15.5, w); rueda_madera(m, c, 14.0, (0, 0, 1), g); [viga(m, C3(-1 + q, F2, w + h), c + V3(0, 0, h), 1.1) for q in (-9, 9) for h in (-5.4, 5.4)]; [m.barra(C3(-1 + q, F2 + 15.5, w), C3(-1 + q, F3 + 2, w), .45, .45, 'hierro', FE) for q in (-13.6, 13.6)]
         x = CX - 14.6; z = CZ + w; m.caja(x - 3.2, x + 3.2, F2 + h1, F2 + h1 + 12, z - 3, z + 3, 'sillar', B); m.caja(x - 3.5, x + 3.5, F2 + h1 + 4, F2 + h1 + 6, z - 3.3, z + 3.3, 'hierro', FE)
-    [pebetero(d, C3(-18, F2, w), g, hacia=V3(0, 0, -math.copysign(1, w - 60))) for w in (43, 77)]; LUC.extend([(CX, F2 + 60, CZ + 60, 22, 21, 22, 130.0), (CX - 40, F2 + 80, CZ - 50, 20, 19, 20, 150.0), (CX + 50, F2 + 30, CZ - 10, 14, 13, 13, 120.0)])
+    [pebetero(d, C3(-18, F2, w), g, hacia=V3(0, 0, -math.copysign(1, w - 60))) for w in (43, 77)]; LUC.extend([(CX, F2 + 60, CZ + 60, 44, 38, 30, 130.0), (CX - 40, F2 + 80, CZ - 50, 40, 35, 29, 150.0), (CX + 50, F2 + 30, CZ - 10, 26, 22, 17, 120.0)])
+
+
+Y_PAD = F2 + 60.0
+def plataforma(m):
+    """La del montacargas (se mueve en el juego): tablones, vigas por debajo, bordas y un farol en cada esquina"""
+    g = np.random.default_rng(67); y = Y_PAD; us = np.linspace(-11.9, 10.5, 15)
+    for a, b in zip(us[:-1], us[1:]): c = np.array(MAD) * g.uniform(.78, 1.12); m.caja(CX + a + .06, CX + b - .06, y - .7, y + .05 + g.uniform(-.04, .02), CZ + 60 - 11.4, CZ + 60 + 11.4, 'madera', c)
+    for w in (-9, -3, 3, 9): m.caja(CX - 11.9, CX + 10.5, y - 2.3, y - .7, CZ + 60 + w - .8, CZ + 60 + w + .8, 'madera', (.62, .54, .45))
+    for u in (-10.6, -.7, 9.2): m.caja(CX + u - .35, CX + u + .35, y - 2.6, y + .09, CZ + 60 - 11.5, CZ + 60 + 11.5, 'hierro', FE)
+    for l in (-1, 1):
+        for h in (.8, 1.7): m.barra(C3(-11.6, y + h, 60 + l * 11.2), C3(10.2, y + h, 60 + l * 11.2), .35, .45, 'madera', MAD)
+        for u in np.linspace(-11.4, 10.0, 6): m.caja(CX + u - .25, CX + u + .25, y, y + 2.1, CZ + 60 + l * 11.2 - .25, CZ + 60 + l * 11.2 + .25, 'madera', (.72, .62, .52))
+        for u in (-11.4, 10.0): p = C3(u, y, 60 + l * 11.2); m.barra(p, p + V3(0, 7, 0), .5, .5, 'madera', (.66, .57, .47)); m.torno([(.2, 6.2), (.8, 6.5), (.9, 7.9), (.3, 8.4)], p, 6, 'luz', (1.0, .62, .25), liso=False); m.torno([(1.1, 8.3), (.1, 9.2)], p, 6, 'hierro', FE, liso=False); LUC.append((*(p + V3(-math.copysign(1.5, u), 7, -l * 1.5)), 7, 4.2, 1.7, 26.0))
 
 
 def cinta(m, d, v, W, g, rojo=5, alto_=2.4):
@@ -573,7 +607,7 @@ def sala3(m, d):
     for l in (-1, 1): po = Polygon([(l * a, b) for a, b in pts] + [(l * ud, F4 - 6), (l * ud, F3), (l * pts[0][0], F3)]).buffer(0); hu = unary_union([vano(l * -24.0, 7.0, F3 + q, F3 + q + 16, 8) for q in (6, 48, 90)]); m.panel(po.difference(hu), V3(CX, 0, CZ - 50 + l * W), V3(l, 0, 0), V3(0, 1, 0), 'sillar', B, fondo=8.0, mat_f='ladrillo', col_f=(.7, .66, .63))
     cara(m, [C3(ud, F3, -50 - W), C3(ud, F3, -50 + W), C3(ud, F4 - 6, -50 + W), C3(ud, F4 - 6, -50 - W)], V3(-1, 0, 0), 'sillar')
     for h in (44, 92): x = float(np.interp(F3 + h, P[:, 1], P[:, 0])) + 15; [columna(m, x, CZ - 50 + l * 19.5, 2.2, h - 4, F3, False, 9, q=g) for l in (-1, 1)]; nervio(m, lambda t: V3(x, F3 + h - 5 + 13 * math.sqrt(max(0, 1 - (2 * t - 1) ** 2)), CZ - 69.5 + 39 * t), 39, g, tapa=True)          # arcos que lo abrazan
-    [pebetero(d, C3(26, F3, -50 + l * 17), g, hacia=V3(0, 0, -l)) for l in (-1, 1)]; LUC.extend([(CX + 60, F3 + 60, CZ + 5, 22, 21, 22, 140.0), (CX + 34, F3 + 110, CZ - 50, 18, 17.5, 18, 120.0), (CX - 60, F3 + 70, CZ + 40, 18, 17, 18, 140.0)])
+    [pebetero(d, C3(26, F3, -50 + l * 17), g, hacia=V3(0, 0, -l)) for l in (-1, 1)]; LUC.extend([(CX + 60, F3 + 60, CZ + 5, 34, 40, 48, 140.0), (CX + 34, F3 + 110, CZ - 50, 30, 34, 40, 120.0), (CX - 60, F3 + 70, CZ + 40, 28, 33, 40, 140.0)])
 
 
 def campana(m, c, R_, g):
@@ -586,11 +620,11 @@ def sala4(m, d):
     g = np.random.default_rng(64); H = F5 - F4; v = pl.vias[2]; bosque(m, F4, H, g, ((112, 16, .2), (78, 9, .5)), 3.8, .8, 25); orilla(d, pl.vias[1]['z0'] + pl.vias[1]['L'] + 1, v['z0'] - 1, g, F4, 60); cascotes(m, F4, H, g, 50); W = 9.4; P, T, N, L = cinta(m, d, v, W, g, 5, 3.0); sx, sz = pl.SAC
     for a in range(0, len(P) - 4, 4):
         b = min(a + 4, len(P) - 1); cara(m, [P[a] + L[a] * W - N[a] * 1.8, P[b] + L[b] * W - N[b] * 1.8, P[b] - L[b] * W - N[b] * 1.8, P[a] - L[a] * W - N[a] * 1.8], -N[a], 'ladrillo', (.9, .86, .82))
-        if a % 20 == 0 and P[a][1] > F4 + 8: e = P[a] - N[a] * 2.4; h = unit((e - V3(sx, 0, sz)) * V3(1, 0, 1)); c = V3(sx, P[a][1], sz) + h * 11.5; m.barra(c - V3(0, 12, 0), e + h * 3, 1.6, 2.0, 'madera', MAD); m.barra(c - V3(0, 2.5, 0), e - h * 2, 1.5, 1.6, 'madera', MAD)
+        if a % 20 == 0 and P[a][1] > F4 + 26: e = P[a] - N[a] * 2.2; h = unit((e - V3(sx, 0, sz)) * V3(1, 0, 1)); c = V3(sx, P[a][1], sz) + h * 11.5; m.barra(c - V3(0, 31, 0), e - L[a] * W * .55, 1.6, 2.0, 'madera', MAD); m.barra(c - V3(0, 13, 0), e + L[a] * W * .8 - N[a] * .4, 1.5, 1.6, 'madera', MAD)
     columna(m, sx, sz, 12.5, H - 7, F4, False, 18, q=g); [m.torno([(12.4, y - 1), (13.8, y - .6), (13.8, y + .6), (12.4, y + 1)], (sx, F4, sz), 18, 'roja', RJ, liso=False) for y in (18, 38, 58, 78, 98)]
     for u, w, h, R_ in ((58, 44, 34, 15), (76, -46, 46, 12), (6, 92, 40, 13), (22, 8, 62, 9), (-10, -108, 44, 11)):
-        if lejos_ruta(u, w, F4, H) > R_ + 14: campana(m, C3(u, F4 + h, w), R_, g); m.barra(C3(u, F4 + h + R_ * 1.7, w), C3(u, F5 - 7, w), .9, .9, 'hierro', FE); m.barra(C3(u - R_ * 1.3, F4 + h + R_ * 1.9, w), C3(u + R_ * 1.3, F4 + h + R_ * 1.9, w), 2.6, 2.6, 'madera', (.7, .52, .36))
-    LUC.extend([(CX + 40, F4 + 60, CZ, 22, 21, 21, 150.0), (CX - 60, F4 + 95, CZ + 40, 18, 17, 17, 120.0), (CX - 95, F4 + 40, CZ - 50, 14, 13, 13, 90.0)]); [pebetero(d, C3(-36, F4, -50 + l * 14), g, hacia=V3(0, 0, -l)) for l in (-1, 1)]
+        if lejos_ruta(u, w, F4, H) > R_ + 14: campana(m, C3(u, F4 + h, w), R_, g); m.barra(C3(u, F4 + h + R_ * 1.7, w), C3(u, F5 - 7, w), .9, .9, 'hierro', FE); m.barra(C3(u - R_ * 1.3, F4 + h + R_ * 1.9, w), C3(u + R_ * 1.3, F4 + h + R_ * 1.9, w), 2.6, 2.6, 'madera', (.72, .62, .52))
+    LUC.extend([(CX + 40, F4 + 60, CZ, 50, 41, 26, 150.0), (CX - 60, F4 + 95, CZ + 40, 38, 31, 20, 120.0), (CX - 95, F4 + 40, CZ - 50, 26, 21, 14, 90.0)]); [pebetero(d, C3(-36, F4, -50 + l * 14), g, hacia=V3(0, 0, -l)) for l in (-1, 1)]
 
 
 def tubo(m, P, T, ra, n, mat, col, dentro_=False):
@@ -602,7 +636,8 @@ def tubo(m, P, T, ra, n, mat, col, dentro_=False):
 
 def sala5(m, d):
     """El polvorín: un cañón de bronce en el que se entra con el coche"""
-    g = np.random.default_rng(65); H = F6 - F5; v = pl.vias[3]; bosque(m, F5, H, g, ((114, 15, .1), (80, 9, .3)), 4.4, .5, 27); orilla(d, pl.vias[2]['z0'] + pl.vias[2]['L'] + 1, v['z0'] - 1, g, F5, 60, (-1,)); cascotes(m, F5, 40, g, 60); n = int(pl.R_TUBO * pl.A_TUBO + pl.L_TUBO); k = np.array(sorted(set(list(range(0, n, 5)) + [n]))); P, T, N = v['P'][k], v['T'][k], v['N'][k]; C = P + N * 3.4; s = k / n; RX = 9.4 - 1.5 * s + np.where(s > .95, 1.1, 0) + np.where(s < .06, 1.3, 0) + np.where(np.abs(s - .36) < .03, .7, 0) + np.where(np.abs(s - .68) < .03, .6, 0); tubo(m, C, T, RX, 22, 'bronce', (1.0, .80, .52)); tubo(m, C, T, np.full(len(k), 6.6), 22, 'bronce', (.42, .30, .20), True); ru = pl.X_CIMA - CX
+    g = np.random.default_rng(65); H = F6 - F5; v = pl.vias[3]; bosque(m, F5, H, g, ((114, 15, .1), (80, 9, .3)), 4.4, .5, 27); orilla(d, pl.vias[2]['z0'] + pl.vias[2]['L'] + 1, v['z0'] - 1, g, F5, 60, (-1,)); cascotes(m, F5, 40, g, 60); n = int(pl.R_TUBO * pl.A_TUBO + pl.L_TUBO); k = np.array(sorted(set(list(range(0, n, 5)) + [n]))); P, T, N = v['P'][k], v['T'][k], v['N'][k]; C = P + N * 3.4; s = k / n; RX = 9.4 - 1.5 * s + np.where(s > .95, 1.1, 0) + np.where(s < .06, 1.3, 0) + np.where(np.abs(s - .36) < .03, .7, 0) + np.where(np.abs(s - .68) < .03, .6, 0); tubo(m, C, T, RX, 22, 'bronce', (1.0, .80, .52)); tubo(m, C, T, np.full(len(k), 6.6), 22, 'bronce', (.80, .60, .42), True); ru = pl.X_CIMA - CX
+    for q in range(9, n - 4, 9): f = min(1.0, q / n); j = [q, q + 1]; tubo(m, v['P'][j] + v['N'][j] * 3.4, v['T'][j], [6.42, 6.42], 22, 'luz', (1.0, .50 + .34 * f, .16 + .40 * f), True); o = v['P'][q] + v['N'][q] * 3.4; LUC.append((*o, 5.0, 2.9 + f, 1.0 + f, 16.0))
     for i in (0, -1):          # el canto de la culata y el de la boca
         e = V3(1, 0, 0); b = unit(np.cross(T[i], e)); f = lambda q, r: C[i] + (e * math.cos(q) + b * math.sin(q)) * r; q = np.linspace(0, math.tau, 23); [cara(m, [f(q0, 6.6), f(q0, RX[i]), f(q1, RX[i]), f(q1, 6.6)], T[i] * (1 if i else -1), 'bronce', (.95, .74, .46)) for q0, q1 in zip(q[:-1], q[1:])]
     for l in (-1, 1): rueda_madera(m, C3(ru + l * 14.5, F5 + 13.5, -66), 13.0, (1, 0, 0), g, 1.6); viga(m, C3(ru + l * 11.0, F5 + 2, -30), C3(ru + l * 11.0, F5 + 16, -72), 2.6); viga(m, C3(ru + l * 11.0, F5 + 1.5, -26), C3(ru + l * 11.0, F5 + 1.5, -92), 2.4); viga(m, C3(ru + l * 11, F5 + 1, -88), C3(ru + l * 10, F5 + 42, -76), 2.0); pebetero(d, C3(ru + l * 13, F5, -24), g, hacia=V3(-l, 0, 0))
@@ -615,7 +650,7 @@ def sala5(m, d):
     for y, R0, a0, n_ in ((F5 + 72, 120, .4, 15), (F5 + 138, 112, 2.6, 13), (F5 + 205, 118, 4.4, 16)):          # restos de los pisos que atraviesa el disparo
         an = np.linspace(a0, a0 + n_ * .28, n_ + 1); rr = [R0 + g.uniform(-9, 12) for _ in an]; f = lambda r, t, h: C3(r * math.cos(t), h, r * math.sin(t)); e = V3(0, 5, 0)
         for a, b, p, q in zip(an[:-1], an[1:], rr[:-1], rr[1:]): F = [f(p, a, y), f(q, b, y), f(RI, b, y), f(RI, a, y)]; cara(m, F, V3(0, 1, 0), 'losa'); cara(m, [v_ - e for v_ in F], V3(0, -1, 0), 'ladrillo'); cara(m, [F[0], F[1], F[1] - e, F[0] - e], C3(0, y, 0) - F[0], 'roja')
-    LUC.extend([(CX + 30, F5 + 60, CZ + 20, 24, 23, 23, 170.0), (CX - 40, F5 + 150, CZ - 40, 22, 22, 23, 170.0), (CX + 40, F5 + 220, CZ + 20, 20, 20, 22, 170.0)])
+    LUC.extend([(CX + 30, F5 + 50, CZ + 20, 46, 33, 25, 170.0), (CX - 40, F5 + 150, CZ - 40, 36, 36, 38, 170.0), (CX + 40, F5 + 220, CZ + 20, 34, 37, 42, 170.0)])
 
 
 def alto(m, d):
@@ -626,8 +661,9 @@ def alto(m, d):
         for q0, q1 in ((-1, -.5), (-.5, 0), (0, .5), (.5, 1)): q = [C3(u + W * q0, y0, a), C3(u + W * q0, y1, b), C3(u + W * q1, y1, b), C3(u + W * q1, y0, a)]; d.quad(*q, 'losa', np.array(B) * U(.88, .95), uv=uvl(q, (a + b) / 2 + CZ))
     for w in np.arange(-20, 140, 32.0):
         for l in (-1, 1):
+            if not pisa(u + l * 19, w, F6, 2.0): continue
             columna(m, CX + u + l * 19, CZ + w, 1.7, 24 if g.random() < .5 else g.uniform(5, 16), F6, g.random() < .5, 9, q=g)
-            if g.random() < .8: q = C3(u + l * 23.5, F6, w + 14); m.barra(q, q + V3(0, 26, 0), .5, .5, 'madera', (.6, .45, .32)); X = np.array([[q + V3(l * a * (9.0 if h != .5 else 6.0), 25.5 - 7.5 * h + .9 * math.sin(a * 5 + w), 1.2 * math.sin(a * 6 + h * 2) * a) for a in np.linspace(0, 1, 6)] for h in (0, .5, 1)]); [m.rejilla(X[:, ::s], 'auto', None, (.72, .13, .10), 'tela', dentro=False) for s in (1, -1)]
+            if g.random() < .8: q = C3(u + l * 23.5, F6, w + 14); m.barra(q, q + V3(0, 26, 0), .5, .5, 'madera', (.66, .57, .47)); X = np.array([[q + V3(l * a * (9.0 if h != .5 else 6.0), 25.5 - 7.5 * h + .9 * math.sin(a * 5 + w), 1.2 * math.sin(a * 6 + h * 2) * a) for a in np.linspace(0, 1, 6)] for h in (0, .5, 1)]); [m.rejilla(X[:, ::s], 'auto', None, (.72, .13, .10), 'tela', dentro=False) for s in (1, -1)]
     LUC.append((CX, F6 + 120, CZ, 20, 20, 21, 260.0))
 
 
@@ -645,11 +681,13 @@ def casco(m):
         for y, j in filas(BAY0 + i * WB):
             if j == 0 or g.random() < .25: continue
             c = BAY0 + i * WB; y -= 4; a, b = sorted((g.uniform(-.5, -.1), g.uniform(.1, .5))) if g.random() < .4 else (-.5, .5); p = box(c + a * WB, y, c + b * WB, y + 2.4).difference(H).intersection(N); curvo(m, p, RI - 1.6, 'k_roja', RJ, False); canto(m, p, RI - 1.6, RI, 'k_roja', (.78, .74, .72), False)
+    for n, f in enumerate((F2, F3, F4, F5, F6)):          # zócalo de azulejo de cada sala, con sus faltas
+        fa = unary_union([dientes(mancha(g.uniform(S0, S1), f + g.uniform(0, 12), g.uniform(5, 18), g.uniform(4, 9), g), 2.4, 2.4, g) for _ in range(20)]); z = box(S0, f - .5, S1, f + 9.6).difference(unary_union([H, NI, fa])).intersection(N); curvo(m, z, RI - .5, 'k_azulejo', np.array(B) * 1.3, False); canto(m, z, RI - .5, RI, 'k_roja', RJ, False); z = box(S0, f + 9.6, S1, f + 11.6).difference(unary_union([H, NI, fa])).intersection(N); curvo(m, z, RI - 1.1, 'k_roja', RJ, False); canto(m, z, RI - 1.1, RI, 'k_roja', (.78, .74, .72), False)
 
 
 def dentro():
     """Cada sala, su malla: s1…s6 (y su _det, lo que solo se ve de cerca) y el casco, que se ve siempre"""
-    M = {k: Malla() for k in ('s1', 's1_det', 's2', 's2_det', 's3', 's3_det', 's4', 's4_det', 's5', 's5_det', 's6', 's6_det', 'casco', 's1_haz')}; LUC.clear(); vestibulo(M['s1'], M['s1_det'], M['s1']); rampa(M['s1'], M['s1_det'], M['s1'], M['s1_haz']); suelos(M); sala2(M['s2'], M['s2_det']); sala3(M['s3'], M['s3_det']); sala4(M['s4'], M['s4_det']); sala5(M['s5'], M['s5_det']); alto(M['s6'], M['s6_det']); casco(M['casco'])
+    M = {k: Malla() for k in ('s1', 's1_det', 's2', 's2_det', 'pad', 's3', 's3_det', 's4', 's4_det', 's5', 's5_det', 's6', 's6_det', 'casco', 's1_haz', 's2_haz', 's3_haz', 's4_haz', 's5_haz')}; LUC.clear(); vestibulo(M['s1'], M['s1_det'], M['s1']); rampa(M['s1'], M['s1_det'], M['s1'], M['s1_haz']); suelos(M); sala2(M['s2'], M['s2_det']); plataforma(M['pad']); sala3(M['s3'], M['s3_det']); sala4(M['s4'], M['s4_det']); sala5(M['s5'], M['s5_det']); alto(M['s6'], M['s6_det']); casco(M['casco'])
     D = np.linalg.norm(SOL - V3(CX, 420, CZ)); LUC.append((*SOL, *(np.array((5.4, 4.95, 4.3)) * (1 + D * D * .045)), 1e6)); return M
 
 

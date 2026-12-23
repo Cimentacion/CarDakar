@@ -1006,6 +1006,8 @@ func _physics_process(dt: float) -> void:
 	if corriendo and not demo:
 		tiempo += dt
 		CocheSim.Vias.reloj = tiempo
+		if not terreno.torre.is_empty():
+			CocheSim.Vias.plataformas(terreno.torre)
 		if tiempo >= _duracion and rol != "cliente":
 			_terminar()
 			return
@@ -1362,6 +1364,8 @@ func _en_torre(c: CocheSim) -> Vector3:
 	var tt := terreno.torre
 	var M := float(tt["M"])
 	var q := Torre.planta(tt, c.pos.x, c.pos.z)
+	if c.torre_fase == 0 and c.avance > M + Torre.Z_CARA + 60.0 and c.avance < M + Torre.Z_SALTO and Vector2(q.x - Torre.CX, q.y - Torre.CZ).length() < Torre.RI:
+		c.torre_fase = 1          # aparece ya dentro
 	if c.torre_fase == 0:
 		if c.avance < float(tt["a0"]) - 150.0 or c.avance > M + 2.0 * Torre.Z_CARA or q.y < -150.0 or absf(q.x) > 1200.0:
 			return Vector3(INF, 0, 0)
@@ -2492,7 +2496,7 @@ func _luz_cueva(dt: float) -> void:
 			if int(tq2["tipo"]) == Tramos.TORRE:
 				var zt := c.avance - float(tq2["M"])
 				if zt > -900.0 and zt < Torre.Z_CARA or zt > Torre.Z_ULTIMA + 160.0:
-					desp = 0.85          # la torre se ve desde lejísimos
+					desp = 0.85 if zt < Torre.Z_ULTIMA else 1.17          # la torre se ve desde lejísimos; y desde arriba, el desierto entero
 				if not repartidos and Torre.bajo_techo(zt, c.lateral):
 					dentro = 1.0
 					calido = 1.0
@@ -3085,8 +3089,10 @@ var _somb_real := false
 
 
 func _poner_sombra(c: CocheSim, tr: Transform3D, info: Dictionary) -> void:
-	var n := c.normal_suelo if c.en_suelo else Vector3.UP
-	var h := _alto_sombra(c, tr, n)
+	if _en_el_aire(c):
+		return
+	var n := c.normal_suelo if c.en_suelo or c.via >= 0 else Vector3.UP
+	var h := _alto_sombra(c, tr, n) if c.via < 0 else -c.via_p.y - 0.001          # negativo: por la pared, a plomo sobre la pista
 	var mm := _sombras.multimesh
 	if _n_som >= mm.instance_count:
 		_crecer(mm, _n_som + 8)
@@ -3095,19 +3101,26 @@ func _poner_sombra(c: CocheSim, tr: Transform3D, info: Dictionary) -> void:
 	_n_som += 1
 
 
+## Volando por el cañón o cayendo desde el puente: no hay suelo cerca donde dar sombra
+func _en_el_aire(c: CocheSim) -> bool:
+	return c.via >= 0 and c.via_s > CocheSim.Vias.BOCA and str(Torre.vias[c.via]["nom"]) == "cañón" or c.cae and c.pos.y > terreno.altura(c.pos.x, c.pos.z, c.pos.y) + 60.0
+
+
 func _sombra_remolque(c: CocheSim) -> void:
+	if _en_el_aire(c):
+		return
 	for m: Remolque in c.rem.todos():
-		_pon_sombra_remolque(m)
+		_pon_sombra_remolque(m, c.via >= 0)
 
 
-func _pon_sombra_remolque(m: Remolque) -> void:
+func _pon_sombra_remolque(m: Remolque, por_via := false) -> void:
 	var t: Dictionary = m.t
 	var mm := _sombras.multimesh
 	if _n_som >= mm.instance_count:
 		_crecer(mm, _n_som + 8)
 	var n: Vector3 = m.base.y
 	mm.set_instance_transform(_n_som, Transform3D(m.base, m.centro()) * Transform3D(Basis().scaled(Vector3(float(t["ancho"]), float(t["alto"]), float(t["largo"]))), Vector3.ZERO))
-	mm.set_instance_custom_data(_n_som, Color(n.x, n.y, n.z, maxf(0.0, m.pos.y - terreno.altura(m.pos.x, m.pos.z, m.pos.y))))
+	mm.set_instance_custom_data(_n_som, Color(n.x, n.y, n.z, -0.001 if por_via else maxf(0.0, m.pos.y - terreno.altura(m.pos.x, m.pos.z, m.pos.y))))
 	_n_som += 1
 
 

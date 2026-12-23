@@ -319,8 +319,8 @@ func _cielo(arriba: Color, horizonte: Color, luz: Color, energia: float, niebla:
 		cielo.set_shader_parameter("bruma", bruma)
 		cielo.set_shader_parameter("nubes", nubes)
 		cielo.set_shader_parameter("col_nubes", horizonte.lerp(Color.WHITE, 0.6) if nubes < 0.8 else horizonte.darkened(0.15))
-		cielo.set_shader_parameter("suelo", niebla.darkened(0.25))
-	_cielo_base = {"cenit": arriba, "medio": medio, "horizonte": horizonte, "bruma": bruma, "nubes": nubes, "luz": luz, "suelo": niebla.darkened(0.25)}
+		cielo.set_shader_parameter("suelo", niebla.darkened(0.10))
+	_cielo_base = {"cenit": arriba, "medio": medio, "horizonte": horizonte, "bruma": bruma, "nubes": nubes, "luz": luz, "suelo": niebla.darkened(0.10)}
 	sol.light_color = luz
 	sol.light_energy = energia
 	entorno.fog_light_color = niebla

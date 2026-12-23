@@ -21,15 +21,15 @@ varying float lejos;
 varying float alto;
 void vertex() {
 	vec3 n = normalize(INSTANCE_CUSTOM.xyz);
-	vec3 o = MODEL_MATRIX[3].xyz - n * INSTANCE_CUSTOM.w;
+	vec3 o = MODEL_MATRIX[3].xyz - n * abs(INSTANCE_CUSTOM.w);
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	// con el sol muy bajo la sombra se saldría de este trozo de suelo: se acorta
-	vec3 s = normalize(sol + n * max(0.0, 0.36 - dot(sol, n)));
+	vec3 s = INSTANCE_CUSTOM.w < 0.0 ? n : normalize(sol + n * max(0.0, 0.36 - dot(sol, n)));
 	p -= s * (max(0.0, dot(p - o, n)) / dot(s, n));
 	p += n * sube;
 	vec3 v = (VIEW_MATRIX * vec4(p, 1.0)).xyz;
 	lejos = -v.z;
-	alto = INSTANCE_CUSTOM.w;
+	alto = abs(INSTANCE_CUSTOM.w);
 	VERTEX = v * 0.993;      // un pelo hacia la cámara para que las ondas de la arena no la corten
 	NORMAL = vec3(0.0, 1.0, 0.0);
 }
