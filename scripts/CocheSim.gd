@@ -1122,6 +1122,7 @@ var curva_via := 0.0            # 1 / radio (+ = a la izquierda)
 var dir_via := Vector2.ZERO
 var giro_via := 0.0             # rad/s que está girando la pista bajo el coche
 var cuesta_k := 1.0             # cuánto pesan las cuestas
+var metros_torre := 0
 var gasto_k := 1.0              # las carreras con torre duran más: se gasta menos para poder llegar arriba
 
 ## Rampa en espiral: el coche gira con la pista, como si fuera peraltada. Conducir es como ir en recta

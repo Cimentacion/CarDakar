@@ -149,13 +149,13 @@ def tablero(m, z0, z1, paso=6.0, borde=1.3):
         for s in (-1, 1): f = lambda z, d, y: V3(s * (ancho(z) + d), suelo(z) + y, z); q = [f(a, 0, .08), f(b, 0, .08), f(b, borde, .3), f(a, borde, .3)]; m.quad(*(q if s < 0 else q)[::(1 if s > 0 else -1)], 'roja', RJ)
 
 
-def pretil(m, z0, z1, borde=1.3):
+def pretil(m, z0, z1, borde=1.3, sueltos=.70, largo=(2.2, 7)):
     for s in (-1, 1):
         z = z0
         while z < z1 - 3:
-            L = min(U(2.2, 7), z1 - z); f = R.random(); h = 1.5 if f < .42 else (U(.25, 1.35)); x = s * (ancho(z + L / 2) + borde * .55); y = suelo(z + L / 2)
+            L = min(U(*largo), z1 - z); f = R.random(); h = 1.5 if f < .42 else (U(.25, 1.35)); x = s * (ancho(z + L / 2) + borde * .55); y = suelo(z + L / 2)
             m.caja(*sorted((x - .35, x + .35)), y - .3, y + h, z, z + L, 'sillar', np.array(B) * U(.82, 1.03), 'a'); h > 1.4 and R.random() < .7 and m.caja(*sorted((x - .55, x + .55)), y + h, y + h + .35, z + .1, z + L - .1, 'roja', RJ)
-            if f > .70: [bloque(m, V3(x + s * U(-.6, .5), y + .3, z + U(0, L)), U(.5, 1.5), U(.4, 1.1), U(.6, 1.8), 'roja' if R.random() < .3 else 'ladrillo') for _ in range(3)]
+            if f > sueltos: [bloque(m, V3(x + s * U(-.6, .5), y + .3, z + U(0, L)), U(.5, 1.5), U(.4, 1.1), U(.6, 1.8), 'roja' if R.random() < .3 else 'ladrillo') for _ in range(3)]
             z += L
             if R.random() < .16: columna(m, x, z, .8, U(3, 9), y, True, 8)
 
@@ -275,9 +275,9 @@ def piel(m):
     pf = [(222, -118), (206, -76), (192, -40), (181, -14), (171.0, 4.0)]; an = 90; X = np.array([[V3(CX - (r + 6 * (ruido3(V3(math.cos(t) * 9, math.sin(t) * 9, y * .05), 1.0) - .5)) * math.sin(t), y + (5 * (ruido3(V3(math.cos(t) * 14, 3, math.sin(t) * 14), 1.0) - .6) if 0 < k < 4 else 0), CZ - (r + 6 * (ruido3(V3(math.cos(t) * 9, math.sin(t) * 9, y * .05), 1.0) - .5)) * math.cos(t)) for t in np.linspace(0, math.tau, an + 1)] for k, (r, y) in enumerate(pf)]); m.rejilla(X, 'auto', None, B, 'sil_g', dentro=False)
 
 
-def acueducto(m, z0, z1, tramo=52.0, borde=1.3):
+def acueducto(m, z0, z1, tramo=61.0, borde=1.3):
     """Bajada: del borde de la torre rota al desierto, sobre arcos colosales de varios pisos (z = recorrido)"""
-    tablero(m, z0, z1); pretil(m, z0 + 1, z1 - 2); W = 14 + borde; n = round((z1 - z0) / tramo); p = (z1 - z0) / n; zs = np.linspace(z0, z1, 3 * n + 1); g = np.random.default_rng(12); PI = 62.0
+    tablero(m, z0, z1); pretil(m, z0 + 1, z1 - 2, sueltos=.93, largo=(5, 13)); W = 14 + borde; n = round((z1 - z0) / tramo); p = (z1 - z0) / n; zs = np.linspace(z0, z1, 3 * n + 1); g = np.random.default_rng(12); PI = 62.0
     def suelo_t(z): Z = z - pl.LAZO; d = abs(Z - CZ); d = math.hypot(CX, d); return FON - 4 if d < 262 else (-4.0 if d > 284 else FON * (284 - d) / 22 - 4)
     for s in (-1, 1):
         o, ux, uy = V3(s * W, 0, 0), V3(0, 0, -s), V3(0, 1, 0); tr = lambda z: -s * z; po = Polygon([(tr(z), suelo_t(z)) for z in zs] + [(tr(z), float(suelo(z)) + .3) for z in zs[::-1]]).buffer(0); hu, dv = [], []
@@ -286,7 +286,7 @@ def acueducto(m, z0, z1, tramo=52.0, borde=1.3):
             while t > f + 26 and y - w - 14 > f + 20: hu.append((tr(c), w, t - PI + 3 if t - PI > f + 26 else f - 1, t - w - 4)); dv.append(hu[-1] + (0,)); t -= PI
         rotos = unary_union([dientes(Polygon([(-s * a * q, b) for q in (1,) for a, b in np.array(mancha(z, y, 9, 13, np.random.default_rng(int(z))).exterior.coords)]), 4, 6, np.random.default_rng(3)) for z, y in ((z0 + 235, 270), (z0 + 520, 150), (z0 + 760, 60))])
         po = po.difference(unary_union([vano(*h) for h in hu] + [rotos])); m.panel(po, o, ux, uy, 'sil_g', B, fondo=2 * W if s > 0 else 0, mat_f='sil_g', col_f=(.78, .74, .71))
-        for h in dv: dovelas(m, o, ux, uy, h[0], h[1], h[3], 1.9, .4, 11 if h[4] else 7)
+        for h in dv: h[4] and dovelas(m, o, ux, uy, h[0], h[1], h[3], 1.9, .4, 9)
         for k in range(n + 1):
             z = z0 + k * p; y1 = float(suelo(z)) - .4; y = suelo_t(z); m.caja(*sorted((s * W, s * (W + 2.2))), y, y1, z - 2.6, z + 2.6, 'sil_g', B, 'a'); t = PI * math.ceil((y + 8) / PI)
             while t < y1 - 8: m.caja(*sorted((s * W, s * (W + 2.9))), t - 1.4, t + 1.2, z - 3.3, z + 3.3, 'roja_g', RJ); t += PI
@@ -331,7 +331,7 @@ def suelo_losa(m, x0, x1, z0, z1, paso=3.0, dy=.08, mat='losa'):
         for c, d in zip(xs[:-1], xs[1:]): q = [V3(c, suelo(a) + dy, a), V3(c, suelo(b) + dy, b), V3(d, suelo(b) + dy, b), V3(d, suelo(a) + dy, a)]; m.quad(*q, mat, B, uv=uvl(q, (a + b) / 2))
 
 
-SR0 = A0 * pl.RT; NG = 80; PB = pl.LAZO / NG; HC = 26.0; LI, LO = 18.6, -24.4           # 80 crujías; la fila de columnas de dentro y la del muro
+SR0 = A0 * pl.RT; NG = 80; PB = pl.LAZO / NG; HC = 26.0; LI, LO = 19.3, -24.4           # 80 crujías; la fila de columnas de dentro y la del muro
 SUBE = lambda s: suelo(pl.Z_GIRO + np.asarray(s, float) - SR0)
 def GP(l, s, y=0.0): return en(pl.RT - np.asarray(l, float), SR0 + np.asarray(s, float), y, pl.RT)          # l = lateral (+ = hacia el vacío), s = metros de rampa, y sobre la calzada
 TRAMOS = ((0, 60, 'patio'), (60, 215, 'boveda'), (215, 425, 'ventanas'), (425, 660, 'abierta'), (660, 860, 'boveda'), (860, 1060, 'arcos'), (1060, 1280, 'abierta'), (1280, 1420, 'boveda'), (1420, 1800, 'cima'))
@@ -360,7 +360,7 @@ def nervio(m, f, L, g, t0=0.0, t1=1.0, ancho_=1.15, alto=2.7, tapa=False):
 
 def monton(l, s):
     """Cascote a los lados de la calzada: contra el muro, a montones; hacia el vacío, poca cosa"""
-    p = GP(l, s); n = ruido3(p, 1 / 15.0); n2 = ruido3(p + 40, 1 / 5.5); k = np.clip((np.abs(l) - 16.7) / 3.4, 0, 1); k = k * k * (3 - 2 * k); ab = np.array([.35 if tramo(x) == 'abierta' else (.6 if tramo(x) == 'cima' else 1.0) for x in np.ravel(s)]).reshape(np.shape(s)); return k * np.where(np.asarray(l) < 0, .25 + (9.0 * np.clip(n - .36, 0, 1) ** 1.2 * 1.9 + n2 * .8) * ab, .12 + 2.6 * np.clip(n - .42, 0, 1) + n2 * .35)
+    p = GP(l, s); n = ruido3(p, 1 / 15.0); n2 = ruido3(p + 40, 1 / 5.5); k = np.clip((np.abs(l) - 16.7) / 3.4, 0, 1); k = k * k * (3 - 2 * k); ab = np.array([.35 if tramo(x) == 'abierta' else (.6 if tramo(x) == 'cima' else (.25 if x < 75 else 1.0)) for x in np.ravel(s)]).reshape(np.shape(s)); return k * np.where(np.asarray(l) < 0, .25 + (9.0 * np.clip(n - .36, 0, 1) ** 1.2 * 1.9 + n2 * .8) * ab, .12 + 2.6 * np.clip(n - .42, 0, 1) + n2 * .35)
 
 
 def malla_xy(m, X, ok, mat, esc, arriba=True, col=B, N=None):
@@ -372,7 +372,7 @@ def malla_xy(m, X, ok, mat, esc, arriba=True, col=B, N=None):
 
 
 def pebetero(m, p, g, l=0.0, hacia=V3(0, 0, 0)):
-    m.torno([(.9, 0), (.35, .5), (.28, 2.6), (1.0, 3.2), (1.15, 3.9)], p, 8, 'roja', (.42, .38, .38), liso=False); [m.torno([(a, 3.6), (a * 1.15, 4.0 + h * .12), (a * .62, 4.0 + h * .5), (0, 4.0 + h)], (p[0] + dx, p[1], p[2] + dz), 6, 'luz', np.array([(1.0, .34, .08), (1.0, .60, .20), (1.0, .78, .40), (1.0, .88, .62)])) for a, h, dx, dz in ((.52, 3.4, 0, .1), (.40, 2.2, .45, -.2), (.42, 2.5, -.42, -.15), (.34, 1.6, .1, .55))]; q = p + hacia * 1.7; LUC.append((q[0], p[1] + 5.6, q[2], 13, 6.6, 2.3, 36.0))
+    m.torno([(.9, 0), (.35, .5), (.28, 2.6), (1.0, 3.2), (1.15, 3.9)], p, 8, 'roja', (.42, .38, .38), liso=False); [m.torno([(a, 3.6), (a * 1.15, 4.0 + h * .12), (a * .62, 4.0 + h * .5), (0, 4.0 + h)], (p[0] + dx, p[1], p[2] + dz), 6, 'luz', np.array([(1.0, .34, .08), (1.0, .60, .20), (1.0, .78, .40), (1.0, .88, .62)])) for a, h, dx, dz in ((.52, 3.4, 0, .1), (.40, 2.2, .45, -.2), (.42, 2.5, -.42, -.15), (.34, 1.6, .1, .55))]; q = p + hacia * 1.7; LUC.append((q[0], p[1] + 5.6, q[2], 7.0, 3.9, 1.7, 30.0))
 
 
 def rampa(m, d, k, hz):
@@ -380,7 +380,7 @@ def rampa(m, d, k, hz):
     g = np.random.default_rng(21); ALZA[0] = SUBE; entera = {}; probs = dict(patio=(1, 1), boveda=(.95, 1), ventanas=(1, 1), abierta=(.2, .12), arcos=(.9, .9), cima=(.12, .22)); L = pl.LAZO
     for i in range(NG + 1):
         s = i * PB; tp = tramo(s)
-        for lado, l, r in ((0, LI, 1.7), (1, LO, 1.8)):
+        for lado, l, r in ((0, LI, 1.45), (1, LO, 1.8)):
             e = g.random() < probs[tp][lado]; entera[(lado, i)] = e; p = GP(l, s)
             if lado and tp == 'abierta' and not e and g.random() < .55: continue
             columna(m, p[0], p[2], r, HC if e else g.choice((g.uniform(3, 9), g.uniform(8, 22))), float(p[1]), not e, 9, q=g)
@@ -423,8 +423,8 @@ def rampa(m, d, k, hz):
     for _ in range(330):
         s, l = g.uniform(5, L - 5), g.uniform(-25.5, -18.6) if g.random() < .86 else g.uniform(18, 20.8); e = g.choice((g.uniform(.6, 1.5), g.uniform(1.1, 3.4) if l < 0 else 1.2)); bloque(d, GP(l, s, float(monton(np.array(l), np.array(s))) + e * .2), e * 1.3, e * .8, e, ('sillar', 'sillar', 'roja', 'ladrillo')[g.integers(4)], (g.uniform(0, 6.3), g.uniform(-.35, .35)))
     for s in np.arange(100, L - 20, 118): p = GP(-21.0, s + g.uniform(-20, 20), .0); tumbada(d, p + V3(0, 1.7 + float(monton(np.array(-21.0), np.array(s))) * .6, 0), 1.7, g.uniform(5, 12), g.uniform(0, 6.3), g.uniform(-.1, .2))
-    for n, s in enumerate(np.arange(34, L - 30, 47)):
-        l = -18.7 if n % 2 else 18.2
+    for n, s in enumerate(np.arange(34, L - 30, 58)):
+        l = -18.7 if n % 2 else 19.0
         if tramo(s) == 'abierta' and n % 2: continue
         p = GP(l, s + 5); pebetero(d, p, g, hacia=unit(GP(0, s + 5) - p))
     # canto, vuelo por debajo y suelo de lejos

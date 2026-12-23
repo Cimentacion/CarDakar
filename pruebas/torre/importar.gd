@@ -30,7 +30,7 @@ func _init() -> void:
 	if FileAccess.file_exists("/tmp/tr/plano.bin"):
 		var f2 := FileAccess.open("/tmp/tr/plano.bin", FileAccess.READ)
 		var r := Resource.new()
-		var nz := 3481
+		var nz := 3881
 		r.set_meta("suelo", f2.get_buffer(nz * 4).to_float32_array())
 		r.set_meta("ancho", f2.get_buffer(nz * 4).to_float32_array())
 		var cl := PackedColorArray([Color(1, 1, 1), Color(1, 1, 1)])

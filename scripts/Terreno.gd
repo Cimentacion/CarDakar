@@ -34,6 +34,7 @@ var rng := RandomNumberGenerator.new()
 var semilla := 0
 var _mallas_extra: Array = []
 var fondo: MeshInstance3D           # dunas grandes del horizonte, siguen a la cámara
+var fondo_alto: MeshInstance3D      # desde lo alto de la torre se ve el hueco entre el terreno y el horizonte: esto lo tapa
 var _alturas := {}                 # Vector2i -> alturas de la malla del trozo (para la física)
 var trozos := {}                   # Vector2i -> {"nodo": Node3D, "lod": int}
 
@@ -536,6 +537,9 @@ func actualizar(focos: Array, presupuesto := 3) -> void:
 	if fondo and not focos.is_empty():
 		var f0: Vector3 = focos[0]
 		fondo.position = Vector3(f0.x, 0.0, f0.z)
+		if fondo_alto:
+			fondo_alto.position = fondo.position
+			fondo_alto.visible = f0.y > 70.0
 		if not _valles.is_empty():
 			_obras_valle(focos)
 		if not _ciudades.is_empty():
@@ -1237,6 +1241,27 @@ func _construir_fondo() -> void:
 	fondo.material_override = material
 	fondo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(fondo)
+	if torre.is_empty():
+		return
+	var st2 := SurfaceTool.new()
+	st2.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var c_f: Color = mapa["fondo"]
+	for q in [[radio - 95.0, 560.0, -7.0, -2.0], [1690.0, 5000.0, -4.0, -40.0]]:
+		for i in 80:
+			var v: Array = []
+			for w in [[0, i], [1, i], [0, i + 1], [1, i + 1]]:
+				var a2 := TAU * int(w[1]) / 80.0
+				v.append(Vector3(cos(a2) * float(q[int(w[0])]), float(q[2 + int(w[0])]), sin(a2) * float(q[int(w[0])])))
+			for k2 in [0, 1, 2, 2, 1, 3]:
+				st2.set_color(Color(c_f.r, c_f.g, c_f.b, 0.0))
+				st2.set_normal(Vector3.UP)
+				st2.add_vertex(v[k2])
+	fondo_alto = MeshInstance3D.new()
+	fondo_alto.mesh = st2.commit()
+	fondo_alto.material_override = material
+	fondo_alto.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fondo_alto.visible = false
+	add_child(fondo_alto)
 
 
 ## Banderas cada 100 m a los dos lados de la ruta

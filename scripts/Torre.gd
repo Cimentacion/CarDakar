@@ -6,9 +6,9 @@ extends RefCounted
 ## zt = metros de recorrido desde el arranque del viaducto. En planta: X = lateral de la recta (+ izquierda), Z = avance de la recta.
 
 const ANTES := 100.0            # metros de llano antes del viaducto
-const LARGO := 3530.0
+const LARGO := 3930.0
 const RZ0 := -40                # la tabla del recorrido, metro a metro
-const NZ := 3481
+const NZ := 3881
 const LAZO := 1630.0            # las dos vueltas
 const VUELTAS := 2
 const RT := LAZO / (TAU * VUELTAS)      # radio de la calzada
@@ -20,7 +20,7 @@ const RE := 170.0               # radio por fuera y por dentro
 const RI := 156.0
 const R_VACIO := 108.5          # de aquí para dentro, el vacío
 const Z0 := -4.0                # el tablero va de aquí…
-const Z1 := 3334.0              # …hasta aquí
+const Z1 := 3734.0              # …hasta aquí
 const Z_CARA := 230.0           # fachada
 const Z_BOCA := Z_CIMA + 112.0  # sale de la torre por arriba
 const FONDO := -110.0
@@ -113,7 +113,9 @@ static func piso(tr: Dictionary, x: float, z: float, y: float) -> float:
 	if d2 < RI * RI:
 		if d2 > R_VACIO * R_VACIO:
 			var s := fposmod(atan2(-cx, -cz) - 1.59007, TAU) * RT
-			for k in VUELTAS:
+			for k in range(-1, VUELTAS + 1):
+				if k < 0 and s < LAZO / VUELTAS - 12.0 or k == VUELTAS and s > 12.0:
+					continue          # (en las dos juntas con las rectas, un poco más allá de cada punta)
 				var zt := Z_GIRO + s + k * LAZO / VUELTAS
 				var h := _de(_suelo, zt)
 				if absf(y - h) < dm:
@@ -137,7 +139,7 @@ static func terreno(tr: Dictionary, x: float, z: float, h: float) -> Vector2:
 	h = lerpf(h, 0.3, smoothstep(-ANTES, -30.0, Z) * (1.0 - smoothstep(170.0, 235.0, X)) * (1.0 - smoothstep(200.0, 300.0, Z)))
 	var dt := Vector2(p.x - CX, Z - CZ).length()
 	var redondo := 1.0 - smoothstep(236.0, 278.0, dt)
-	var paso := (1.0 - smoothstep(136.0, 172.0, X)) * smoothstep(-4.0, 10.0, Z) * (1.0 - smoothstep(300.0, 380.0, Z))
+	var paso := (1.0 - smoothstep(136.0, 172.0, X)) * smoothstep(3.0, 17.0, Z) * (1.0 - smoothstep(300.0, 380.0, Z))
 	var b := maxf(redondo, paso)
 	return Vector2(lerpf(h, FONDO, b), smoothstep(0.02, 0.2, b) * 0.9)
 
@@ -172,7 +174,7 @@ static func corrige_camara(tr: Dictionary, p: Vector3) -> Vector3:
 	if absf(q.x) < 26.0 and (q.y < Z_GIRO - 12.0 and p.y < suelo(Z_GIRO) + 60.0 or q.y > Z_GIRO and p.y > suelo(Z_CIMA) - 25.0):
 		mueve.x = clampf(q.x, -13.0, 13.0) - q.x
 	elif d > 60.0:
-		mueve = c / d * (clampf(d, 111.5, 151.0) - d)
+		mueve = c / d * (clampf(d, 114.5, 146.0) - d)
 	if mueve == Vector2.ZERO:
 		return p
 	mueve = mueve.rotated(-float(tr["rumbo"]))

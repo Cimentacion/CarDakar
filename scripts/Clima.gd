@@ -92,7 +92,7 @@ void sky() {
 	vec3 d = EYEDIR;
 	float y = d.y;
 	if (y < 0.0) {
-		COLOR = mix(horizonte, suelo, clamp(-y * 4.0, 0.0, 1.0));
+		COLOR = mix(mix(horizonte, bruma, 0.55), suelo, clamp(-y * 2.4, 0.0, 1.0));          // (desde lo alto de la torre el horizonte queda por debajo)
 	} else {
 		vec3 c = mix(horizonte, medio, smoothstep(0.0, 0.22, y));
 		c = mix(c, cenit, smoothstep(0.18, 0.9, y));

@@ -1306,6 +1306,7 @@ func _physics_process(dt: float) -> void:
 			printerr("PARADOS ", por)
 			avs.sort()
 			printerr("PELOTON t=%.0f min=%d q25=%d med=%d q75=%d max=%d parados=%s" % [tiempo, avs[0], avs[avs.size() / 4], avs[avs.size() / 2], avs[avs.size() * 3 / 4], avs[-1], parados])
+		printerr("LAT yr=%.4f tromp=%.3f gv=%.4f dano=%s l=%.2f dyaw=%.4f vlat=%.2f" % [tz.yaw_rate, tz.trompo, tz.giro_via, tz.ruedas_dano, tz.lateral, wrapf(tz.yaw - terreno.ruta.rumbo(tz.avance), -PI, PI), tz.vel.dot(tz.izquierda())])
 		printerr("TRAZA t=%.1f v=%.1f alto=%.2f elev=%.2f y.y=%.2f volc=%.1f vueltas=%d comb=%.1f/%.0f av=%.0f puesto=%d reb=%.1f coh=%s zona=%d %s" % [tiempo, tz.vf, tz.pos.y - terreno.altura(tz.pos.x, tz.pos.z, tz.pos.y), tz.elev, tz.base.y.y, tz.volcado_t, tz.vueltas_dadas, tz.combustible, tz.st["deposito"], tz.avance, tz.puesto, tz.rebobina_t, tz.cohete_on, tz._suelo_tipo, tz.aviso])
 	_orden_t -= dt
 	if _orden_t <= 0.0:
@@ -1351,6 +1352,14 @@ func _ruta(c: CocheSim) -> void:
 		if zt > Torre.Z_GIRO and zt < Torre.Z_CIMA:
 			c.curva_via = 1.0 / Torre.RT
 			c.dir_via = terreno.ruta.dirs[int(r.z)]
+		if c.es_jugador and zt > Torre.Z_GIRO and zt < Torre.Z_BOCA:          # altímetro: un aviso cada 100 m de subida
+			var piso_m := int(c.pos.y / 100.0)
+			if piso_m > c.metros_torre:
+				c.metros_torre = piso_m
+				c.avisar("%d METROS" % (piso_m * 100), 1.1)
+			if zt > Torre.Z_CIMA - 40.0 and c.metros_torre < 50:
+				c.metros_torre = 50
+				c.avisar("¡LA CIMA!", 1.6)
 		if zt > Torre.Z_GIRO:
 			c.cuesta_k = 0.22 if zt < Torre.Z_BOCA else 0.6
 			c.gasto_k *= 0.75
