@@ -20,7 +20,7 @@ def color_t(P,N_,s,l,tr_):
     ro=ss(.84,.70,ny+(n-.5)*.16); ar=ss(70,30,tr_)*ss(9,5,y); bo=ss(960,1120,s)*(1-ss(3020,3140,s)); fl=ss(3040,3150,s)
     c=HIE*(1-q(m))+HIO*q(m); sb=SUE*(1-q(ss(.42,.60,n)))+SUM*q(ss(.42,.60,n)); c=c*(1-q(bo))+sb*q(bo); ve=np.ones(y.shape)*(1-.45*bo)
     c=c*(1-q(ar))+(ARE*(1-q(ss(1.4,.2,y)))+ARM*q(ss(1.4,.2,y)))*q(ar); ve=ve*(1-ar)
-    c=c*(1-q(fl)*.72)+C(74,84,62)*q(fl)*.72*(.75+.5*q(m)); rc=ROC*(1-q(n))+ROO*q(n); c=c*(1-q(ro))+rc*q(ro); ve=ve*(1-ro); return c,ro,ve
+    c=c*(1-q(fl)*.72)+C(74,84,62)*q(fl)*.72*(.75+.5*q(m)); fa=ss(3560,4080,s); c=c*(1-q(fa)*.8)+C(70,66,56)*(.6+.6*q(m))*q(fa)*.8; rc=ROC*(1-q(n))+ROO*q(n); c=c*(1-q(ro))+rc*q(ro); ve=ve*(1-ro); return c,ro,ve
 def franja():
     LL=np.r_[12.0,13.2,15,18,21.5,25.5,29.5,34,41,50,62,77,93,110]
     for sg in(1,-1):
@@ -185,7 +185,7 @@ def playa():
 # ================================================================= la presa
 def cara(y): return 15.2+np.maximum(0,-y-4)**1.32*.052          # paramento: a qué lateral está la pared a esa hondura
 def presa():
-    piso(3020,4340,2); a,b=P1-20,P2+20; pr=np.r_[-4,-9,-15,-22,-30,-39,-49,-60,-72,-85,-99,-114,-130.]
+    piso(3020,4085,2); a,b=P1-20,P2+20; pr=np.r_[-4,-9,-15,-22,-30,-39,-49,-60,-72,-85,-99,-114,-130.]
     # aceras y pretiles
     for sg in(1,-1):
         tira('fuera','hormigon',3105,4090,sg*12.0,.02,sg*13.6,.18,HOR,5,3,(0,1)); tira('fuera','hormigon',3105,4090,sg*13.6,.18,sg*13.6,1.35,HOR,5,3,(-sg,0)); tira('fuera','hormigon',3105,4090,sg*13.6,1.35,sg*14.7,1.35,HOR,5,3,(0,1)); tira('fuera','hormigon',3105,4090,sg*14.7,1.35,sg*14.7,-2.4,HOR,5,4,(sg,0))
@@ -220,10 +220,10 @@ def presa():
     # portales: la carretera pasa entre dos torres con un edificio encima
     for s,h,lg in((3300,44,16),(SC,58,34),(3920,44,16)):
         for sg in(1,-1):
-            y0=-30. if sg>0 else -8; caja(s,sg*20.4,y0,lg*.62,11.4,h-y0,HOR,grupo='fuera',sin='a',t=5); caja(s,sg*21,h,lg*.42,7,h*.22,HOR,grupo='fuera',sin='a',t=5); duro(s-lg*.31+1.4,sg*16.2,1.6);duro(s+lg*.31-1.4,sg*16.2,1.6)
+            y0=-30. if sg>0 else -8; caja(s,sg*20.4,y0,lg*.62,11.4,h-y0,HOR,'bruto','fuera',sin='a',t=5); caja(s,sg*21,h,lg*.42,7,h*.22,HOR,'bruto','fuera',sin='a',t=5); duro(s-lg*.31+1.4,sg*16.2,1.6);duro(s+lg*.31-1.4,sg*16.2,1.6)
             for k in range(3 if lg<20 else 5): 
                 for d_ in(-1,1): caja(s+d_*(lg*.31+.05),sg*20.4,16+k*7,.2,5,1.6,V(.05,.05,.05),'luz','fuera',E=LAMB*(1.9 if (k+int(s))%3 else .05),sin='raid'+('f' if d_>0 else 't'),t=9)
-        caja(s,0,17,lg,52,8.4,HOR,grupo='fuera',t=5); caja(s,0,25.4,lg*.8,60,5.2,HOS,grupo='fuera',t=5,sin='a'); 
+        caja(s,0,17,lg,52,8.4,HOR,'bruto','fuera',t=5); caja(s,0,25.4,lg*.8,60,5.2,HOS,'bruto','fuera',t=5,sin='a'); 
         for l in np.arange(-22,23,5.5):
             for d_ in(-1,1): caja(s+d_*(lg/2+.05),l,19.4,.2,3.6,2.4,V(.05,.05,.05),'luz','fuera',E=LAMB*(1.7 if int(l*3+s)%4 else .1),sin='raid'+('f' if d_>0 else 't'),t=9)
         for d_ in(-1,1): caja(s+d_*lg*.3,0,16.9,.5,17,.12,V(.3,.3,.3),'luz','fuera',E=V(1,.9,.7)*5,sin='rifdt',t=9)
@@ -234,41 +234,7 @@ def presa():
     LIM.append((3110,4085,13.4,-13.4))
 # ================================================================= la fábrica por fuera
 def fabrica():
-    s0,s1=4085.,4340.; w=64.
-    for sg in(1,-1):
-        tira('fuera','hormigon',s0-10,s1,sg*12.0,0,sg*w,.0,HOS,6,6,(0,1),uv0=12)
-        # muro bajo del patio y contrafuertes
-        tira('fuera','hormigon',s0,s1,sg*w,0,sg*w,13,HOR,6,5,(-sg,0)); tira('fuera','hormigon',s0,s1,sg*w,13,sg*(w+2),13,HOR,6,5,(0,1)); tira('fuera','hormigon',s0,s1,sg*(w+2),13,sg*(w+2),-90,HOR,6,12,(sg,0))
-        for s in np.arange(s0+10,s1-10,20.): caja(s,sg*(w-1.2),0,2.4,2.4,15.5,HOR,grupo='fuera',sin='a',t=5)
-        # testero hacia la presa
-        _,t,_,_=fr(s0); quad(('fuera',trozo(s0-1)),'hormigon',W(s0,sg*30,-90),W(s0,sg*(w+2),-90),W(s0,sg*(w+2),13),W(s0,sg*30,13),HOR,V(-t[0],0,-t[1]),6); quad(('fuera',trozo(s0-1)),'hormigon',W(s0,sg*15,-90),W(s0,sg*30,-90),W(s0,sg*30,7),W(s0,sg*15,7),HOR,V(-t[0],0,-t[1]),6); quad(('fuera',trozo(s0+1)),'hormigon',W(s0+2,sg*15,0),W(s0+2,sg*(w+2),0),W(s0+2,sg*(w+2),13),W(s0+2,sg*15,13),HOR,V(t[0],0,t[1]),6)
-        caja(s0+1,sg*17.5,0,6,5,17,HOR,grupo='fuera',sin='a',t=5); duro(s0+1,sg*16.4,2.4); caja(s0-2.1,sg*17.5,9,.2,1.6,5,V(.2,.2,.2),'luz','fuera',E=LROJ*3,sin='raidt',t=9)
-        # tubería enorme por encima del muro
-        tubo([W(q,sg*(w-8),19+2*math.sin(q*.05)) for q in np.arange(s0+14,s1+2,12.)],2.3,11,OXI,'metal',('fuera',trozo(s1-90)),U2=(1,0)); [caja(s,sg*(w-8),0,1.6,2,18,HOS,grupo='fuera',sin='a',t=5) for s in np.arange(s0+30,s1,40.)]
-        for s in np.arange(s0+40,s1-20,45.): caja(s,sg*33,0,4,4,3.2,HOR,grupo='fuera',sin='a'); caja(s,sg*33,3.2,1.6,1.6,11,HOR,grupo='fuera',sin='a'); caja(s,sg*31.6,13.4,1.4,5,1,HOR,grupo='fuera'); caja(s,sg*30.4,13.3,.8,1.6,.12,V(.3,.3,.3),'luz','fuera',E=LAMB*9,sin='rifdt'); duro(s,sg*33,2.5)
-    # fachada: hueco de 34 × 27, aletas, voladizo y ventanas encendidas
-    _,t,iz,_=fr(s1); n=V(-t[0],0,-t[1]); gr=('fuera',trozo(s1-1)); H=66.; q=lambda a,b,ya,yb,s=s1,A=HOR,m='hormigon',E=None: quad(gr,m,W(s,a,ya),W(s,b,ya),W(s,b,yb),W(s,a,yb),A,n,5,E=E,uv=(a,ya))
-    q(17,100,0,H);q(-100,-17,0,H);q(-17,17,27,H)
-    for sg in(1,-1):
-        for l in np.arange(23,98,7.5): caja(s1-1.6,sg*l,0,3.2,2.2,H-(7 if l<60 else 0),HOR,grupo='fuera',sin='at',t=5)
-        for l in np.arange(26.7,96,7.5):
-            for y in np.arange(12,56,7.): (int(l*3+y*5+sg)%3!=0) and caja(s1-.1,sg*l,y,.2,3.4,4.2,V(.03,.03,.03),'luz','fuera',E=LAMB*[.03,1.7,.9][int(l*7+y*3)%3],sin='raidt',t=9)
-        caja(s1-6,sg*20.4,0,12,5.6,34,HOR,grupo='fuera',sin='at',t=5); duro(s1-9,sg*19.6,2.6); duro(s1-5,sg*19.6,2.6)
-        # torres de los lados y chimeneas
-        caja(s1+16,sg*76,0,34,30,112,HOR,grupo='fuera',sin='a',t=8); caja(s1+16,sg*76,112,24,20,14,HOS,grupo='fuera',sin='a',t=8); 
-        for y in np.arange(72,108,9.): caja(s1-1.2,sg*76,y,.3,22,3.2,V(.05,.05,.05),'luz','fuera',E=LAMB*1.1 if int(y)%2 else LROJ*1.2,sin='raidt',t=12)
-        for k,(ds,l,h) in enumerate(((95,56,176),(170,64,205))): c=W(s1+ds,sg*l,0); torno(c,[(10.5,0),(9,14),(7.6,60),(6.4,h-6),(7.1,h-6),(7.1,h),(5.6,h),(5.2,h-9)],22,HOR,'hormigon',('fuera',trozo(s1+ds)),t=14,U2=(1,0),al=lambda AN,Y,h=h:HOR*(1-ss(h-46,h-4,Y)[...,None]*.72)); [torno(c,[(r_+.25,y),(r_+.25,y+1)],22,OXI,'metal',('fuera',trozo(s1+ds)),t=9,U2=(1,0)) for y,r_ in((40,8.3),(90,7.2),(h-24,6.6))]; [caja(s1+ds-6.6*math.cos(a_),sg*l+6.8*math.sin(a_),h-20,.8,.8,1.1,V(.3,.3,.3),'luz','fuera',E=LROJ*12,t=9) for a_ in(-1,.4,2,3.6)]
-        for a_ in np.arange(s1,4738,40.): tira('fuera','hormigon',a_,min(a_+40,4738),sg*43,-10,sg*43,54,HOR,12,9,(sg,0)); tira('fuera','hormigon',a_,min(a_+40,4738),0,54,sg*43,54,HOS,12,14,(0,1)); caja(a_+20,sg*44,-6,3,2.6,66,HOR,grupo='fuera',sin='a',t=9)
-        for a_ in np.arange(4740,5040,40.): tira('fuera','hormigon',a_,min(a_+40,5040),sg*58,-12,sg*58,74,HOR,14,12,(sg,0))
-        # cinta transportadora que sube hasta la torre
-        P=[W(s1-150+q_*166,sg*(w+22-q_*18),4+q_*78) for q_ in np.linspace(0,1,9)]; tubo(P,3.1,4,OXI*.9,'metal',gr,U2=(1,0)); [caja(s1-150+q_*166,sg*(w+22-q_*18),-30,2.4,2.4,31+q_*76,HOS,grupo='fuera',sin='ra',t=9) for q_ in(.22,.48,.74)]
-    caja(s1-7,0,27,14,46,9,HOR,grupo='fuera',sin='t',t=5); caja(s1-9,0,36,18,54,5,HOS,grupo='fuera',sin='t',t=5); 
-    for l in np.arange(-19,20,4.2): caja(s1-14.1,l,29.4,.2,2.6,3.6,V(.05,.05,.05),'luz','fuera',E=LROJ*2.1,sin='raidt',t=9)
-    for l in(-9,9): caja(s1-7,l,26.9,8,3,.12,V(.3,.3,.3),'luz','fuera',E=V(1,.8,.5)*6,sin='rifdt',t=9)
-    caja(s1+8,0,41,16,60,34,HOR,grupo='fuera',sin='at',t=6); 
-    for k in range(7): caja(s1-.2,-24+k*8,46,.3,4.4,22,V(.03,.03,.03),'luz','fuera',E=LAMB*(.55 if k%2 else 1.2),sin='raidt',t=9)
-    # el rótulo va en el juego (Label3D)
-    LIM.append((4085,4092,14.2,-14.2)); LIM.append((4092,4326,29.5,-29.5)); LIM.append((4326,4342,16.6,-16.6))
+    import fachada; fachada.monta(LIM,duro,alto,R)
 if __name__=='__main__':
     r,b=(int(sys.argv[1]),int(sys.argv[2])) if len(sys.argv)>2 else (128,3)
     piso(0,1000,0); piso(1000,3020,1); 

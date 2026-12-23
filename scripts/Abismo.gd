@@ -12,12 +12,13 @@ const LUCES := [
 	[1130.0, Color(0.50, 0.62, 0.48), 0.0036, Color(0.66, 0.82, 0.62), 0.60, Color(1.0, 0.90, 0.64), 0.72, 0.15, 0.35],
 	[2900.0, Color(0.50, 0.62, 0.50), 0.0036, Color(0.66, 0.82, 0.64), 0.60, Color(1.0, 0.90, 0.66), 0.72, 0.15, 0.6],
 	[3110.0, Color(0.50, 0.57, 0.61), 0.00080, Color(0.64, 0.70, 0.78), 0.60, Color(0.90, 0.94, 1.0), 0.66, 0.15, 1.0],
-	[4050.0, Color(0.46, 0.52, 0.56), 0.00090, Color(0.62, 0.68, 0.76), 0.56, Color(0.88, 0.93, 1.0), 0.58, 0.2, 1.0],
-	[4315.0, Color(0.34, 0.38, 0.41), 0.0011, Color(0.62, 0.68, 0.76), 0.50, Color(0.88, 0.93, 1.0), 0.46, 0.4, 1.0],
-	[4370.0, Color(0.085, 0.10, 0.12), 0.0016, Color(0.64, 0.72, 0.82), 0.46, Color(0.84, 0.92, 1.0), 0.36, 0.75, 1.0],
-	[4730.0, Color(0.085, 0.10, 0.12), 0.0016, Color(0.64, 0.72, 0.82), 0.46, Color(0.84, 0.92, 1.0), 0.36, 0.75, 1.0],
-	[4770.0, Color(0.30, 0.34, 0.37), 0.0012, Color(0.66, 0.72, 0.80), 0.50, Color(0.88, 0.93, 1.0), 0.46, 0.5, 1.0],
-	[5025.0, Color(0.30, 0.34, 0.37), 0.0012, Color(0.66, 0.72, 0.80), 0.50, Color(0.88, 0.93, 1.0), 0.46, 0.5, 1.0],
+	[3680.0, Color(0.50, 0.57, 0.61), 0.00080, Color(0.64, 0.70, 0.78), 0.60, Color(0.90, 0.94, 1.0), 0.66, 0.15, 1.0],
+	[4080.0, Color(0.30, 0.235, 0.22), 0.00100, Color(0.70, 0.66, 0.72), 0.52, Color(1.0, 0.62, 0.42), 0.34, 0.6, 2.0],
+	[4315.0, Color(0.25, 0.185, 0.165), 0.0012, Color(0.74, 0.66, 0.68), 0.50, Color(1.0, 0.58, 0.36), 0.32, 0.8, 2.0],
+	[4370.0, Color(0.075, 0.085, 0.100), 0.0021, Color(0.74, 0.74, 0.78), 0.54, Color(0.90, 0.94, 1.0), 0.44, 0.75, 1.0],
+	[4730.0, Color(0.075, 0.085, 0.100), 0.0021, Color(0.74, 0.74, 0.78), 0.54, Color(0.90, 0.94, 1.0), 0.44, 0.75, 1.0],
+	[4770.0, Color(0.27, 0.255, 0.265), 0.0012, Color(0.66, 0.72, 0.80), 0.50, Color(0.88, 0.93, 1.0), 0.46, 0.5, 1.7],
+	[5025.0, Color(0.27, 0.255, 0.265), 0.0012, Color(0.66, 0.72, 0.80), 0.50, Color(0.88, 0.93, 1.0), 0.46, 0.5, 1.7],
 	[5060.0, Color(0.105, 0.028, 0.016), 0.0042, Color(1.0, 0.44, 0.28), 0.50, Color(1.0, 0.52, 0.30), 0.40, 1.0, 1.0],
 	[5340.0, Color(0.105, 0.028, 0.016), 0.0042, Color(1.0, 0.44, 0.28), 0.50, Color(1.0, 0.52, 0.30), 0.40, 1.0, 1.0],
 	[5385.0, Color(0.07, 0.09, 0.105), 0.0013, Color(0.72, 0.76, 0.82), 0.48, Color(0.92, 0.95, 1.0), 0.42, 0.8, 1.0],
@@ -38,6 +39,7 @@ const LUCES := [
 	[10800.0, Color(0.60, 0.60, 0.56), 0.0011, Color(1.0, 1.0, 0.98), 0.80, Color(1.0, 0.99, 0.95), 0.82, 0.0, 1.0]]
 const AZUL := {"cenit": Color(0.05, 0.30, 0.80), "medio": Color(0.25, 0.60, 0.96), "horizonte": Color(0.76, 0.91, 0.98), "bruma": Color(1.0, 0.96, 0.86), "col_nubes": Color(1.0, 0.99, 0.96), "sombra_nubes": Color(0.60, 0.74, 0.92)}
 const GRIS := {"cenit": Color(0.27, 0.33, 0.38), "medio": Color(0.40, 0.46, 0.51), "horizonte": Color(0.58, 0.63, 0.66), "bruma": Color(0.66, 0.69, 0.70), "col_nubes": Color(0.60, 0.65, 0.69), "sombra_nubes": Color(0.30, 0.35, 0.40)}
+const OCASO := {"cenit": Color(0.10, 0.125, 0.17), "medio": Color(0.215, 0.215, 0.255), "horizonte": Color(0.56, 0.335, 0.235), "bruma": Color(0.70, 0.40, 0.24), "col_nubes": Color(0.40, 0.31, 0.30), "sombra_nubes": Color(0.125, 0.135, 0.175)}
 static var _mats := {}
 static var _tex := {}
 
@@ -86,6 +88,133 @@ void fragment() {
 	float t = texture(piel, UV * 0.2).r * 2.0;
 	float ch = texture(ruido, vec2(UV.x * 0.23, UV.y * 0.012)).r;
 	c *= mix(1.0, t, 0.92) * (0.78 + 0.44 * g) * (1.0 - 0.34 * smoothstep(0.56, 0.78, ch) * step(abs(NORMAL_V), 0.5));
+"""
+## Hormigón de los grandes volúmenes de la fábrica: placas de 10 × 5 m con su tono, junta honda y churretes que nacen de cada junta
+const BRUTO := """
+void fragment() {
+	vec3 c = luzv;
+	vec2 p = UV / vec2(10.0, 5.0);
+	vec2 id = floor(p);
+	vec2 f = fract(p);
+	vec2 q = (abs(f - 0.5)) * vec2(10.0, 5.0);
+	vec2 fw = fwidth(UV) + 0.001;
+	vec2 j2 = smoothstep(vec2(4.95, 2.45) - fw, vec2(4.99, 2.49), q) * (0.10 / (0.10 + fw));
+	float ju = max(j2.x, j2.y);
+	float ton = fract(sin(dot(id, vec2(12.98, 78.23))) * 437.58);
+	float g = texture(ruido, wp.xz * 0.0060 + vec2(wp.y * 0.0043, wp.y * 0.0071)).r;
+	float g2 = texture(ruido, wp.xz * 0.031 + vec2(wp.y * 0.023, -wp.y * 0.027)).r;
+	float t = texture(piel, UV * 0.2).r * 2.0;
+	float ho = texture(ruido, vec2(UV.x * 0.043 + id.y * 0.37, UV.y * 0.006 + id.y * 0.21)).r;
+	float pared = step(abs(wnor.y), 0.6);
+	float ch = smoothstep(0.48, 0.80, ho) * smoothstep(0.0, 0.85, f.y) * pared;
+	c *= mix(1.0, t, 0.72) * (0.90 + 0.15 * ton) * (0.66 + 0.68 * g) * (0.86 + 0.28 * g2);
+	c *= (1.0 - 0.42 * ch) * (1.0 - 0.62 * ju);
+	c += luzv * 0.10 * smoothstep(0.14 + fw.y, 0.05, abs(q.y - 2.36)) * step(f.y, 0.5) * pared;          // canto que pilla luz bajo la junta
+	c *= mix(vec3(1.0), vec3(1.06, 0.98, 0.88), ch);
+"""
+## Suelo mojado que refleja de verdad las luces del sitio (se calcula dónde pega el rayo). U = metros, lateral · UV2 = (6 patio de la fábrica, 7 nave), rumbo
+const PULIDO := """
+void fragment() {
+	float s = UV.x;
+	float l = UV.y;
+	float al = abs(l);
+	float nm = texture(ruido, wp.xz * 0.0091).r;
+	float n1 = texture(ruido, wp.xz * 0.043 + 0.3).r;
+	float n2 = texture(ruido, wp.xz * 0.21).r;
+	float fa = fwidth(al) + 0.002;
+	float fs = fwidth(s) + 0.002;
+	float t = texture(piel, vec2(s, l) * 0.2).r * 2.0;
+	// firme: hormigón oscuro en losas de 10 × 5,5 con las rayas gastadas; fuera, losa clara de 5 × 5
+	vec3 b = vec3(0.105, 0.110, 0.118) * mix(1.0, t, 0.55) * (0.72 + 0.56 * nm) * (0.80 + 0.40 * n1);
+	float ju = max(smoothstep(4.96 - fs, 4.99, abs(fract(s / 10.0) - 0.5) * 10.0) * 0.08 / (0.08 + fs), 0.0);
+	b *= 1.0 - 0.5 * ju;
+	float roto = 0.35 + 0.65 * smoothstep(0.30, 0.52, n2 * 0.6 + n1 * 0.4);
+	float pint = raya(al, 10.75, 0.30) + (raya(al, 0.0, 0.22) + raya(al, 5.4, 0.18)) * step(fract(s / 10.0), 0.42);
+	b = mix(b, vec3(0.80, 0.46, 0.03), clamp(pint, 0.0, 1.0) * roto);
+	vec2 q = abs(fract(vec2(s, l) / 5.0) - 0.5) * 5.0;
+	float j2 = max(smoothstep(2.46 - fs, 2.49, q.x) * 0.08 / (0.08 + fs), smoothstep(2.46 - fa, 2.49, q.y) * 0.08 / (0.08 + fa));
+	vec3 lo = vec3(0.205, 0.198, 0.188) * mix(1.0, t, 0.6) * (0.70 + 0.6 * nm) * (1.0 - 0.5 * j2);
+	lo *= 1.0 - 0.45 * smoothstep(0.52, 0.68, n1);
+	float fuera = smoothstep(12.0 - fa * 0.5, 12.0 + fa * 0.5, al);
+	b = mix(b, lo, fuera);
+	float ch = step(0.5, fract((s + al) / 2.5));
+	b = mix(b, mix(vec3(0.030), vec3(0.62, 0.36, 0.025), ch) * roto, smoothstep(11.25 - fa, 11.25, al) * (1.0 - fuera));
+	vec3 c = luzv * b;
+	// reflejo
+	vec3 v = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
+	float moja = smoothstep(0.36, 0.60, n1 * 0.7 + nm * 0.3);
+	float ro = mix(0.055, 0.012, moja) * smoothstep(0.75, 0.10, v.y);
+	vec3 n = normalize(vec3((n2 - 0.5) * ro * 2.0, 1.0, (texture(ruido, wp.zx * 0.19 + 0.6).r - 0.5) * ro * 2.0));
+	vec3 r = reflect(-v, n);
+	float sa = sin(UV2.y);
+	float ca = cos(UV2.y);
+	float rs = r.x * sa + r.z * ca;
+	float rl = r.x * ca - r.z * sa;
+	float ry = max(r.y, 0.015);
+	float fr = 0.045 + 0.955 * pow(1.0 - clamp(v.y, 0.0, 1.0), 5.0);
+	vec3 re = vec3(0.0);
+	float bl = 0.6 + 5.0 * (1.0 - moja);          // lo seco emborrona
+	if (UV2.x > 6.5) {
+		float k = 45.0 / ry;
+		float lc = l + rl * k;
+		float sc = s + rs * k;
+		float x = abs(fract(sc / 25.0 + 0.5) - 0.5) * 25.0;
+		re += vec3(0.80, 0.95, 1.10) * 1.5 * smoothstep(5.0 + bl, 5.0 - bl, abs(lc)) * smoothstep(1.5 - bl * 0.3, 1.5 + bl * 0.6, x) * step(0.0, sc) * step(sc, 400.0);
+		float la = rl > 0.0 ? 1.0 : -1.0;
+		float kw = (27.0 * la - l) / (abs(rl) < 0.001 ? 0.001 * la : rl);
+		float yw = ry * kw;
+		float sw = s + rs * kw;
+		float jb = floor(sw / 25.0);
+		float par = mod(jb + (la > 0.0 ? 1.0 : 0.0), 2.0);
+		vec2 dd = vec2((fract(sw / 25.0) - 0.5) * 25.0, yw - 12.4);
+		float en = step(0.0, sw) * step(sw, 400.0) * step(yw, 24.0);
+		re += vec3(1.0, 0.46, 0.13) * 2.2 * smoothstep(9.3 + bl, 6.0 - bl, length(dd)) * (1.0 - par) * en;
+		re += vec3(0.75, 0.70, 0.55) * 0.30 * smoothstep(10.6 + bl, 9.5 - bl, abs(dd.x)) * smoothstep(18.0 + bl, 17.0 - bl, yw) * par * en;
+		float xw = 12.5 - abs(dd.x);
+		re += vec3(1.0, 0.55, 0.16) * 3.0 * smoothstep(0.5 + bl * 0.25, 0.1, xw) * smoothstep(21.0, 18.0, yw) * smoothstep(1.5, 4.0, yw) * en / (1.0 + bl * 0.6);
+		re += luzv * 0.05;
+	} else {
+		float k = (255.0 - s) / max(rs, 0.02);
+		float lc = abs(l + rl * k);
+		float yc = ry * k;
+		float d = max((lc - 17.0) / 3.2, (yc - 27.0) / 3.4);
+		float an = 0.05 + bl * 0.05;
+		float li = smoothstep(0.10 + an, 0.02, abs(fract(d + 0.5) - 0.5)) / (1.0 + bl * 0.3) * smoothstep(0.30, 0.10, r.y);
+		float ad = step(0.0, rs);
+		re += mix(vec3(1.0, 0.62, 0.26), vec3(1.0, 0.13, 0.05), clamp(d / 5.0, 0.0, 1.0)) * 3.0 * li * step(-0.3, d) * step(d, 5.4) * ad;
+		re += mix(vec3(0.30, 0.27, 0.24), vec3(0.62, 0.66, 0.68), smoothstep(12.0, 25.0, yc) * smoothstep(9.0, 3.0, lc)) * smoothstep(0.02, -0.10 - bl * 0.05, d) * ad * smoothstep(0.36, 0.12, r.y);
+		re += vec3(0.30, 0.17, 0.11) * smoothstep(14.0, 19.0, d) * exp(-r.y * 3.0);
+	}
+	c += re * fr * mix(0.35, 1.0, moja) * (1.0 - 0.35 * fuera);
+"""
+## Ventanas: cada unidad de UV es un cristal. Unos encendidos y otros no, con su techo iluminado, su persiana y sus trastos. UV2 = (brillo, semilla + cuántos encendidos)
+const VIDRIO := """
+shader_type spatial;
+render_mode unshaded, shadows_disabled, cull_back;
+float az(vec2 p) { return fract(sin(dot(p, vec2(41.31, 289.17))) * 4375.85); }
+void fragment() {
+	vec2 id = floor(UV);
+	vec2 f = fract(UV);
+	float se = floor(UV2.y + 0.001);
+	float cu = fract(UV2.y + 0.001);
+	vec2 fw = fwidth(UV) + 0.001;
+	float sala = az(vec2(floor(id.x / 3.0), id.y) + se * 7.3);          // las luces van por habitaciones de tres cristales
+	float en = step(sala, cu);
+	float h = az(id + se * 3.1);
+	float per = step(0.72, h) * step(1.0 - fract(h * 7.0) * 0.8, f.y);
+	vec3 cal = mix(vec3(1.0, 0.50, 0.15), vec3(1.0, 0.80, 0.48), az(vec2(floor(id.x / 3.0), id.y + 9.0)));
+	float gr = mix(0.30, 1.15, f.y * f.y) + 1.8 * smoothstep(0.80, 0.84, f.y) * smoothstep(0.92, 0.88, f.y);
+	float tra = step(f.y, 0.10 + 0.34 * az(vec2(floor(UV.x * 4.0), id.y + se)));
+	gr *= 1.0 - 0.72 * tra;
+	gr *= 1.0 - 0.55 * per;
+	float le = clamp(max(fw.x, fw.y) * 1.6, 0.0, 1.0);
+	gr = mix(gr, 0.72, le);
+	vec3 c = COLOR.rgb * cal * UV2.x * gr * mix(0.05, 1.0, en) * (0.7 + 0.6 * h) + vec3(0.012, 0.016, 0.022);
+	vec2 m = smoothstep(vec2(0.44) - fw * 0.5, vec2(0.46) + fw * 0.5, abs(f - 0.5));
+	c *= 1.0 - 0.93 * max(m.x, m.y);
+	c *= 1.55;
+	ALBEDO = clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), 0.0, 1.0);
+}
 """
 const PIEDRA := """
 void fragment() {
@@ -371,14 +500,18 @@ static func material(nom: String) -> Material:
 		m = _nuevo(LUZ)
 	elif nom == "haz":
 		m = _nuevo(HAZ)
+	elif nom == "vidrio":
+		m = _nuevo(VIDRIO)
 	elif nom == "nube":
 		m = _nuevo(NUBE)
 	else:
-		var cuerpo: String = {"hormigon": HORMIGON, "travertino": PIEDRA, "marmol": MARMOL, "metal": METAL, "firme": FIRME, "agua": AGUA, "cae": CAE, "tierra": TIERRA, "corteza": CORTEZA, "copa": COPA, "liso": LISO, "mata": MATA, "embalse": EMBALSE}.get(nom, HORMIGON)
-		var cab := CABEZA.replace("ESCALA", "4.0" if nom in ["firme", "agua", "cae", "embalse"] else "2.0").replace("EXTRA", "nv = abs(NORMAL.y);" if nom == "hormigon" else ("VERTEX.xz += sin(TIME * 1.3 + wp.xz * 0.4) * 0.05 * max(0.0, VERTEX.y);" if nom == "mata" else ""))
+		var cuerpo: String = {"hormigon": HORMIGON, "bruto": BRUTO, "pulido": PULIDO, "gira": METAL, "travertino": PIEDRA, "marmol": MARMOL, "metal": METAL, "firme": FIRME, "agua": AGUA, "cae": CAE, "tierra": TIERRA, "corteza": CORTEZA, "copa": COPA, "liso": LISO, "mata": MATA, "embalse": EMBALSE}.get(nom, HORMIGON)
+		var cab := CABEZA.replace("ESCALA", "4.0" if nom in ["firme", "pulido", "agua", "cae", "embalse"] else "2.0").replace("EXTRA", "nv = abs(NORMAL.y);" if nom == "hormigon" else ("VERTEX.xz += sin(TIME * 1.3 + wp.xz * 0.4) * 0.05 * max(0.0, VERTEX.y);" if nom == "mata" else ""))
 		if nom == "hormigon":
 			cab = cab.replace("varying float solv;", "varying float solv;\nvarying float nv;")
 			cuerpo = cuerpo.replace("abs(NORMAL_V)", "nv")
+		if nom == "gira":          # hélices y volantes: dan vueltas sobre su eje X, cada uno a su aire
+			cab = cab.replace("cull_back", "cull_disabled").replace("void vertex() {", "void vertex() {\n\tfloat az = INSTANCE_CUSTOM.a;\n\tfloat an = TIME * (0.55 + 0.7 * fract(az * 7.0)) * (az > 0.5 ? 1.0 : -1.0) * UV2.y + az * 6.28;\n\tmat2 gi = mat2(vec2(cos(an), sin(an)), vec2(-sin(an), cos(an)));\n\tVERTEX.yz = gi * VERTEX.yz;\n\tNORMAL.yz = gi * NORMAL.yz;")
 		if nom == "firme":
 			cab = cab.replace("varying vec3 wp;", "uniform sampler2D asfalto : source_color, repeat_enable, filter_linear_mipmap;\nvarying vec3 wp;")
 		if nom == "tierra":
@@ -411,6 +544,8 @@ static func _sencillo(nom: String) -> StandardMaterial3D:
 		"copa", "corteza", "mata":
 			m.albedo_color = Color(1.6, 1.6, 1.6)
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		"pulido":
+			m.albedo_color = Color(0.30, 0.30, 0.32)
 		"haz", "nube":
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			m.albedo_color = Color(1, 1, 1, 0.0)
@@ -439,7 +574,7 @@ static func montar(raiz: Node3D, baja := false) -> void:
 	_rotulo(raiz, K, me - 2.45, 0.0, 18.25, "META", 620, Color(0.02, 0.07, 0.055))
 	_rotulo(raiz, K, 335.0, 0.0, 10.0, "RUTA AL ABISMO", 330, Color(1.0, 0.97, 0.88))
 	_rotulo(raiz, K, 3610.0 - 17.15, 0.0, 23.6, "PRESA NEGRA", 300, Color(0.86, 0.88, 0.86))
-	_rotulo(raiz, K, 4321.7, 0.0, 38.4, "FÁBRICA Nº 9", 460, Color(0.95, 0.30, 0.16))
+	_rotulo(raiz, K, 4308.2, 0.0, 51.9, "FÁBRICA Nº 9", 780, Color(1.0, 0.36, 0.18))
 
 
 static func _rotulo(raiz: Node3D, K, s: float, l: float, y: float, texto: String, tam: int, color: Color) -> void:
@@ -450,7 +585,8 @@ static func _rotulo(raiz: Node3D, K, s: float, l: float, y: float, texto: String
 	r.text = texto
 	r.font_size = 128
 	r.pixel_size = tam / 128.0 * 0.008
-	r.outline_size = 0
+	r.outline_size = 22 if tam > 700 else 0          # el rótulo grande, en gordo
+	r.outline_modulate = color
 	r.modulate = color
 	r.shaded = false
 	r.double_sided = false
@@ -545,7 +681,9 @@ static func tinte(e: Environment, s: float, dt: float, v: Dictionary) -> void:
 	v["ab_k"] = k
 	var m: ShaderMaterial = e.sky.sky_material
 	for c: String in AZUL:
-		m.set_shader_parameter(c, (AZUL[c] as Color).lerp(GRIS[c], k))
+		m.set_shader_parameter(c, (AZUL[c] as Color).lerp(GRIS[c], k) if k <= 1.0 else (GRIS[c] as Color).lerp(OCASO[c], k - 1.0))
+	m.set_shader_parameter("brasa", clampf(k - 1.0, 0.0, 1.0))
+	m.set_shader_parameter("disco", 1.0 - 0.82 * clampf(k - 1.0, 0.0, 1.0))
 	m.set_shader_parameter("suelo", l[1])
 	m.set_shader_parameter("nubes", 1.0)
 

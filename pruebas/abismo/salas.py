@@ -52,31 +52,98 @@ def tunel(s0,s1,wl=14.6,wr=14.6,h=9.5,est=3,A=HOS,cost=True,luz=LAMB,lum=5.,cada
         for l in(wl-.12,-wr+.12): caja(s,l,3.1,3.2,.2,.35,V(.3,.3,.3),'luz',E=luz*lum*1.6,sin='i' if l>0 else 'd',t=4)
     lim(s0,s1,wl-1.1,-wr+1.1)
 # ================================================================= la fábrica
+def Q(gru,mat,a,b,c,d,A,h,t=3.,E=None,U2=(0,0),uv=None,cap=0):
+    """cuatro esquinas en (s,l,y); h = (hacia delante, izquierda, arriba) hacia donde mira"""
+    K=[W(*q) for q in(a,b,c,d)]; s=(a[0]+b[0]+c[0]+d[0])/4; _,tg,iz,_=fr(s); n=V(tg[0],0,tg[1])*h[0]+V(iz[0],0,iz[1])*h[1]+V(0,1,0)*h[2]; quad((gru,trozo(s)),mat,*K,A,n,t,E,cap,uv,U2)
+def rumbo(s): t=fr(s)[1]; return math.atan2(t[0],t[1])
+def pulido(gru,s0,s1,l0,l1,est,o,ds=3.4,dl=2.7):
+    """suelo que refleja: U = (metros desde o, lateral), U2 = (estilo, rumbo de la carretera)"""
+    for sg in cortes(s0,s1,ds):
+        L=np.linspace(l0,l1,int(np.ceil((l1-l0)/dl))+1); S_,L_=np.meshgrid(sg,L,indexing='ij'); rejilla((gru,trozo(sg.mean())),'pulido',W(S_,L_,0),HOS*.5,np.stack([S_-o,L_],-1),(0,1,0),U2=(est,rumbo(sg.mean())))
+def plato(gru,mat,s,l,y,r0,r1,n,A,h,E=None,cap=0,k=3,U2=(0,0)):
+    """disco de pie. h=(delante,izquierda) hacia donde mira; E puede ser función del radio"""
+    _,tg,iz,_=fr(s); T=V(tg[0],0,tg[1]);Z=V(iz[0],0,iz[1]); nn=T*h[0]+Z*h[1]; u=np.cross(V(0,1,0),nn); r=np.linspace(r0,r1,k+1); an=np.linspace(0,math.tau,n+1); R_,AN=np.meshgrid(r,an,indexing='ij'); P=W(s,l,y)+u*(R_*np.cos(AN))[...,None]+V(0,1,0)*(R_*np.sin(AN))[...,None]; rejilla((gru,trozo(s)),mat,P,A,np.stack([R_*np.cos(AN),R_*np.sin(AN)],-1),nn,E=None if E is None else (E(R_) if callable(E) else E),cap=cap,U2=U2)
+GIRAN=[]          # hélices y volantes que dan vueltas: (nombre,s,l,y,giro,escala,luz)
+VERM=C(48,112,104);CREM=C(214,204,178);ROM=C(168,40,26)
 def turbinas():
-    s0,s1=M['turbinas']; w=36.; h=46.; piso(s0,s1,3); testero(s0,w,w,h,-1,17,17,27); testero(s1,w,w,h,1,17,17,27)
+    """nave de máquinas: pórticos de hormigón en trapecio, una raja de luz a lo largo de la cumbrera, hélices gigantes a contraluz y turbinas en nichos"""
+    s0,s1=M['turbinas']; gi='in'; B_='bruto'; BA=25.; nb=16
+    pulido(gi,s0,s1,-27,27,7,s0); testero(s0,27,27,47,-1,17,17,27,mat=B_); testero(s1,27,27,47,1,17,17,27,mat=B_)
+    # techo inclinado, faldón y la raja de la cumbrera
     for sg in(1,-1):
-        suelo(s0,s1,sg*12.6,sg*w,HOS); pared(s0,s1,sg*w,0,27,HOR); pared(s0,s1,sg*w,27,30,HOR); pared(s0,s1,sg*w,42,h,HOR)
-        # ventanas altas: rajas de luz fría entre machones
-        for s in np.arange(s0,s1,12.5): caja(s+1.6,sg*(w-.6),30,3.2,1.2,12,HOR,sin='ra'+('i' if sg>0 else 'd')); tira('in','luz',s+3.2,min(s+12.5,s1),sg*(w+.9),30,sg*(w+.9),42,V(.5,.5,.5),6,6,(-sg,0),E=FRIA*(5.2 if sg>0 else 2.2)); 
-        tira('in','hormigon',s0,s1,sg*w,30,sg*(w+.9),30,HOR,6,6,(0,1)); tira('in','hormigon',s0,s1,sg*w,42,sg*(w+.9),42,HOR,6,6,(0,-1))
-        # pilares colosales y la viga carril de la grúa
-        for s in np.arange(s0+12.5,s1,25.): caja(s,sg*19.5,0,4.2,3.2,h,HOR,sin='ra'); caja(s,sg*19.5,0,5.4,4.4,1.6,HOS,sin='a'); duro(s,sg*19.5,2.6)
-        tira('in','hormigon',s0,s1,sg*17.6,30,sg*17.6,33,HOR,4,4,(-sg,0)); tira('in','hormigon',s0,s1,sg*21.4,30,sg*21.4,33,HOR,4,4,(sg,0)); tira('in','hormigon',s0,s1,sg*17.6,30,sg*21.4,30,HOR,4,4,(0,-1)); tira('in','hormigon',s0,s1,sg*17.6,33,sg*21.4,33,HOR,4,4,(0,1))
-        # turbogeneradores: tambores tumbados con aros, tapa abombada y su zócalo
-        for s in np.arange(s0+37.5,s1-12,50.):
-            c=W(s,sg*28.5,6.2); _,tg,_,_=fr(s); T=V(tg[0],0,tg[1]); gr=('in',trozo(s)); L=8.6; pf=[(-L-2.6,.4),(-L-2.2,2.4),(-L-1,4.2),(-L,4.7),(-L,5.3),(-L+1.2,5.3),(-L+1.2,4.7),(-3.4,4.7),(-3.4,5.4),(-2.2,5.4),(-2.2,4.7),(2.2,4.7),(2.2,5.4),(3.4,5.4),(3.4,4.7),(L-1.2,4.7),(L-1.2,5.3),(L,5.3),(L,4.7),(L+1,4.2),(L+2.2,2.4),(L+2.6,.4)]
-            q=np.array(pf); an=np.linspace(0,math.tau,21); u=V(tg[1],0,-tg[0]); P=c+T*q[:,0][:,None,None]+(u*np.cos(an)[:,None]+V(0,1,0)*np.sin(an)[:,None])[None]*q[:,1][:,None,None]; hh=(u*np.cos(an)[:,None]+V(0,1,0)*np.sin(an)[:,None])[None]+T*np.where(np.abs(q[:,0])>L,np.sign(q[:,0]),0)[:,None,None]
-            rejilla(gr,'metal',P,MET*1.15,np.stack([q[:,0][:,None]*np.ones(21),an*5*np.ones((len(q),1))],-1),hh,U2=(1,0)); caja(s,sg*28.5,0,21,7.5,2.6,HOS,sin='a'); caja(s,sg*28.5,2.6,3,9,3,HOS,sin='a')
-            for q2 in(-6,6): caja(s+q2,sg*23.6,1.1,.7,.25,.45,V(.2,.2,.2),'luz',E=LROJ*7,sin='',t=9)
-            tubo([W(s,sg*28.5,11.4),W(s,sg*28.5,16),W(s,sg*30.5,19),W(s,sg*35.8,19)],.9,8,OXI,'metal',gr,U2=(1,0))
-    # techo: vigas de canto y claraboyas en hilera
-    hs=[(s-3,s+3,-6,6) for s in np.arange(s0+25,s1,25.)]; hueco_techo(s0,s1,-w,w,h,hs,HOS)
-    for k,s in enumerate(np.arange(s0+25,s1,25.)): lucerna(s,0,h,6,12,3.6,FRIA,2.2,haz=.10 if k%2==0 else 0)
-    for s in np.arange(s0+12.5,s1,12.5): caja(s,0,h-3,1.4,w*2,3,HOS,sin='rid',t=5)
+        tira(gi,B_,s0,s1,sg*27,24,sg*10,42,HOR,3.2,3.2,(-sg,-1.)); tira(gi,B_,s0,s1,sg*10,42,sg*5,42,HOR,3.2,3,(0,-1)); tira(gi,B_,s0,s1,sg*5,42,sg*5,46.6,HOR*1.1,3.2,3,(-sg,0))
+    tira(gi,'luz',s0,s1,-5,46.6,5,46.6,V(.5,.5,.5),6,5,(0,-1),E=V(.74,.95,1.16)*13.)
+    # pórticos
+    for j in range(1,nb):
+        s=s0+j*BA; e=1.5
+        for f in(-1,1):
+            for sg in(1,-1):
+                Q(gi,B_,(s+f*e,sg*23.6,0),(s+f*e,sg*27,0),(s+f*e,sg*27,24),(s+f*e,sg*23.6,21.6),HOR,(f,0,0),uv=(0,0)); Q(gi,B_,(s+f*e,sg*23.6,21.6),(s+f*e,sg*27,24),(s+f*e,sg*10,42),(s+f*e,sg*8.4,37.8),HOR,(f,0,0),uv=(0,20))
+            Q(gi,B_,(s+f*e,-8.4,37.8),(s+f*e,8.4,37.8),(s+f*e,10,42),(s+f*e,-10,42),HOR,(f,0,0),uv=(0,35))
+        for sg in(1,-1):
+            Q(gi,B_,(s-e,sg*23.6,0),(s+e,sg*23.6,0),(s+e,sg*23.6,21.6),(s-e,sg*23.6,21.6),HOR,(0,-sg,0),t=2.6); Q(gi,B_,(s-e,sg*23.6,21.6),(s+e,sg*23.6,21.6),(s+e,sg*8.4,37.8),(s-e,sg*8.4,37.8),HOR,(0,-sg,-1),uv=(0,21))
+            caja(s,sg*25.1,0,5.0,4.4,1.5,HOS,B_,sin='a'); Q(gi,'luz',(s-.2,sg*23.5,3.2),(s+.2,sg*23.5,3.2),(s+.2,sg*23.5,19.5),(s-.2,sg*23.5,19.5),V(.3,.3,.3),(0,-sg,0),6,E=V(1.,.60,.24)*3.4)
+        Q(gi,B_,(s-e,-8.4,37.8),(s+e,-8.4,37.8),(s+e,8.4,37.8),(s-e,8.4,37.8),HOR,(0,0,-1),uv=(0,37))
+    for j in range(nb):          # costilla fina a media luz, y el rayo que baja de la raja
+        s=s0+(j+.5)*BA
+        for sg in(1,-1):
+            for f in(-1,1): Q(gi,B_,(s+f*.5,sg*25.9,23.4),(s+f*.5,sg*27,24),(s+f*.5,sg*10,42),(s+f*.5,sg*9.4,40.6),HOR,(f,0,0),uv=(0,20))
+            Q(gi,B_,(s-.5,sg*25.9,23.4),(s+.5,sg*25.9,23.4),(s+.5,sg*9.4,40.6),(s-.5,sg*9.4,40.6),HOR,(0,-sg,-1))
+        P=np.array([[W(s,5,42),W(s,-5,42)],[W(s+3,11,3),W(s+3,-11,3)]]); tg=fr(s)[1]; rejilla(('haz',trozo(s)),'haz',P,V(0,0,0),np.array([[[0,0],[1,0]],[[0,1],[1,1]]],float),V(tg[0],0,tg[1]),E=V(.62,.86,1.0)*.05,cap=1)
+    # crujías: hélice a un lado, turbina al otro
+    for j in range(nb):
+        s=s0+(j+.5)*BA; a,b=s-BA/2,s+BA/2
+        for sg in(1,-1):
+            if (j+(sg>0))%2==0:
+                # muro con el hueco redondo
+                n=48; an=np.linspace(0,math.tau,n+1); yc=12.4; R0=9.3; cx,cy=np.cos(an),np.sin(an); tx=np.where(np.abs(cx)>1e-6,(BA/2)/np.maximum(np.abs(cx),1e-6),1e9); ty=np.where(cy>0,(24-yc)/np.maximum(cy,1e-6),yc/np.maximum(-cy,1e-6)); re=np.minimum(tx,ty); u=np.linspace(0,1,4)[:,None]; RR=R0*(1-u)+re*u; S_=s+RR*cx; Y_=yc+RR*cy
+                rejilla((gi,trozo(s)),B_,W(S_,sg*27.,Y_),HOR,np.stack([S_-s0,Y_],-1),W(S_,0,Y_)-W(S_,sg*27.,Y_))
+                D=np.linspace(0,5.4,4)[:,None]*np.ones(n+1); S2=s+R0*cx*np.ones((4,1)); Y2=yc+R0*cy*np.ones((4,1)); rejilla((gi,trozo(s)),'metal',W(S2,sg*(27+D),Y2),MET*.9,np.stack([an*R0*np.ones((4,1)),D],-1),W(s,0,yc)*0+(W(np.full_like(S2,s),sg*(27+D),np.full_like(Y2,yc))-W(S2,sg*(27+D),Y2)),U2=(1,0))
+                S3=s+np.array([R0,R0+1.1])[:,None]*cx; Y3=yc+np.array([R0,R0+1.1])[:,None]*cy; rejilla((gi,trozo(s)),'metal',W(S3,sg*26.75,Y3),AMA*.55,np.stack([an*R0*np.ones((2,1)),np.array([[0.],[1.1]])*np.ones(n+1)],-1),W(S3,0,Y3)-W(S3,sg*26.75,Y3),U2=(1,0))
+                fu=V(1.0,.52,.17) if (j//2)%3!=2 else V(1.0,.24,.09); plato(gi,'luz',s,sg*32.5,yc,.01,R0,28,V(.3,.3,.3),(0,-sg),E=lambda R_:fu*(8.5*np.exp(-(R_/5.2)**2)+1.5)[...,None],k=5)
+                GIRAN.append(('helice',s,sg*29.4,yc,0.,1.,.5))
+                for k in(-1,1):          # el resplandor que sale entre las palas
+                    P=np.array([[W(s-7*k,sg*28,yc+6),W(s+7*k,sg*28,yc-6)],[W(s-10*k,sg*6,yc+3),W(s+10*k,sg*6,yc-9)]]); rejilla(('haz',trozo(s)),'haz',P,V(0,0,0),np.array([[[0,0],[1,0]],[[0,1],[1,1]]],float),np.cross(P[0,1]-P[0,0],P[1,0]-P[0,0]),E=fu*.085,cap=1)
+            else:
+                w2=10.6; hn=18.6; f_=38.
+                for x,y in((a,s-w2),(s+w2,b)): Q(gi,B_,(x,sg*27,0),(y,sg*27,0),(y,sg*27,24),(x,sg*27,24),HOR,(0,-sg,0),t=2.6,uv=(x-s0,0))
+                Q(gi,B_,(s-w2,sg*27,hn),(s+w2,sg*27,hn),(s+w2,sg*27,24),(s-w2,sg*27,24),HOR,(0,-sg,0),uv=(s-w2-s0,hn))
+                Q(gi,B_,(s-w2,sg*27,0),(s+w2,sg*27,0),(s+w2,sg*f_,0),(s-w2,sg*f_,0),HOS,(0,0,1),t=2.4); Q(gi,B_,(s-w2,sg*27,hn),(s+w2,sg*27,hn),(s+w2,sg*f_,hn),(s-w2,sg*f_,hn),HOS,(0,0,-1),t=2.8); Q(gi,B_,(s-w2,sg*f_,0),(s+w2,sg*f_,0),(s+w2,sg*f_,hn),(s-w2,sg*f_,hn),HOR,(0,-sg,0),t=2.4,uv=(s-s0,0))
+                for f in(-1,1): Q(gi,B_,(s+f*w2,sg*27,0),(s+f*w2,sg*f_,0),(s+f*w2,sg*f_,hn),(s+f*w2,sg*27,hn),HOR,(-f,0,0),t=2.6)
+                turbina(s,sg)
+    # tuberías seguidas bajo el arranque del techo
+    for sg in(1,-1):
+        for l,y,r,A in((25.7,22.4,.72,OXI),(25.9,20.7,.42,CREM*.8)):
+            q=[s0]+[s0+k*20. for k in range(1,20)]+[s1]
+            for u,v in zip(q[:-1],q[1:]): tubo([W(u,sg*l,y),W((u+v)/2,sg*l,y),W(v,sg*l,y)],r,8,A,'metal',(gi,trozo((u+v)/2)),U2=(1,0))
     # puente grúa parado
-    for ds in(-2.4,2.4): caja(s0+232+ds,0,33.2,1.4,39,2.4,AMA*.8,'metal',t=5,U2=(2,0))
-    caja(s0+232,7,30.6,5,4,2.6,AMA*.8,'metal',U2=(2,0)); tubo([W(s0+232,7,30.6),W(s0+232,7,16.5)],.16,5,HON,'metal',('in',trozo(s0+232)),U2=(1,0)); caja(s0+232,7,14.6,2.4,1.4,2,HON,'metal')
-    lim(s0,s1,w-1,-w+1)
+    sc=s0+237.5-6
+    for ds in(-2.2,2.2): caja(sc+ds,0,26.2,1.3,48,2.6,AMA*.9,'metal',t=4,U2=(1,0)); caja(sc+ds*1.32,0,26.2,.06,48,.7,AMA*.9,'metal',t=6,U2=(2,0),sin='rida')
+    caja(sc,9,28.8,5.4,5,2.4,AMA*.7,'metal',U2=(1,0)); tubo([W(sc,9,26),W(sc,9,17)],.14,5,HON,'metal',(gi,trozo(sc)),U2=(1,0)); caja(sc,9,14.6,1.5,2.6,2.2,ROM,'metal',U2=(1,0)); caja(sc,-14,24.2,3.4,4,2.4,AMA*.7,'metal',U2=(1,0)); caja(sc-1.75,-14,24.7,.1,3.2,1.4,V(.05,.05,.05),'vidrio',E=V(1.,.86,.6)*2.6,sin='raidt',U2=(0,1.99),t=9)
+    # el reloj del turno, al fondo
+    y=34.2; plato(gi,B_,s1-.5,0,y,.01,6.4,32,HON,(-1,0)); plato(gi,'luz',s1-.62,0,y,.01,5.5,32,V(.4,.4,.4),(-1,0),E=lambda R_:V(1.,.90,.66)*(3.4*np.exp(-(R_/5.)**2)+.6)[...,None],k=4)
+    def aguja(an,r0,r1,w,s_): _,tg,iz,_=fr(s1); Z=V(iz[0],0,iz[1]); d=-Z*math.sin(an)+V(0,1,0)*math.cos(an); e=np.cross(d,V(tg[0],0,tg[1])); c=W(s_,0,y); quad((gi,trozo(s1-1)),'metal',c+d*r0-e*w,c+d*r0+e*w,c+d*r1+e*w*.7,c+d*r1-e*w*.7,C(8,8,10),V(-tg[0],0,-tg[1]),9,U2=(1,0),cap=1)
+    for k in range(12): aguja(k*math.tau/12,4.2 if k%3 else 3.8,5.1,.13 if k%3 else .24,s1-.7)
+    aguja(math.radians(298),-.7,3.1,.30,s1-.75); aguja(math.radians(-18),-1.,4.5,.19,s1-.8)
+    lim(s0,s1,22.4,-22.4)
+def turbina(s,sg):
+    """turbogenerador tumbado en su nicho: tambor por secciones, caperuza, volante al aire, consola y barandilla"""
+    gi='in'; gr=(gi,trozo(s)); l0=32.; yc=6.7; c=W(s,sg*l0,yc); _,tg,_,_=fr(s); T=V(tg[0],0,tg[1]); u=V(tg[1],0,-tg[0]); an=np.linspace(0,math.tau,25); ra=u*np.cos(an)[:,None]+V(0,1,0)*np.sin(an)[:,None]
+    def tambor(pf,A,mat='metal'): q=np.array(pf,float); d=np.gradient(q,axis=0); nn=np.stack([-d[:,1],d[:,0]],1); nn/=np.maximum(np.linalg.norm(nn,axis=1),1e-6)[:,None]; P=c+T*q[:,0][:,None,None]+ra[None]*q[:,1][:,None,None]; H_=ra[None]*nn[:,1][:,None,None]+T*nn[:,0][:,None,None]; rejilla(gr,mat,P,A,np.stack([q[:,0][:,None]*np.ones(25),an*4*np.ones((len(q),1))],-1),H_,U2=(1,0),N_=H_)
+    
+    for x0,x1 in((-6.4,-3.2),(-3.2,0),(0,3.4)): tambor([(x0+.05,4.3),(x0+.5,4.3),(x0+1.2,4.3),((x0+x1)/2,4.3),(x1-1.2,4.3),(x1-.5,4.3),(x1-.05,4.3)],VERM)
+    tambor([(3.75,4.2),(4.3,4.05),(5.0,3.75),(5.8,3.3)],VERM); tambor([(6.5,2.7),(7.2,2.55),(8.2,2.4)],VERM); tambor([(8.2,2.4),(8.9,2.1),(9.3,1.2),(9.4,.01)],ROM)
+    for x,r in((-6.4,4.3),(-3.2,4.3),(0,4.3),(3.4,4.3),(6.2,3.1)): tambor([(x-.28,r),(x-.28,r+.55),(x+.28,r+.55),(x+.28,r)],CREM*.85)
+    tambor([(-6.72,4.3),(-6.72,3.2),(-6.72,2.1),(-6.72,1.0)],VERM*.8); tambor([(-9.6,.7),(-6.6,.7)],MET*1.3); GIRAN.append(('volante',s-8.3,sg*l0,yc,math.pi/2,1.,1.))
+    caja(s-1.2,sg*l0,0,13.5,7.2,2.6,HOS,'bruto',sin='a'); caja(s-8.3,sg*l0,0,1.8,2.6,5.6,HOS,'bruto',sin='a'); caja(s+7,sg*l0,0,2,3.6,4.4,HOS,'bruto',sin='a')
+    tubo([W(s-1.5,sg*l0,10.6),W(s-1.5,sg*l0,14.6),W(s-1.5,sg*(l0+1.8),16.4),W(s-1.5,sg*38,16.6)],1.15,9,OXI,'metal',gr,U2=(1,0)); tubo([W(s+2,sg*l0,10.6),W(s+2,sg*l0,18.6)],.7,8,CREM*.8,'metal',gr,U2=(1,0))
+    # luces del nicho: dos regletas arriba y el piloto
+    for x in(-6,5): Q(gi,'luz',(s+x-2.4,sg*28.9,18.4),(s+x+2.4,sg*28.9,18.4),(s+x+2.4,sg*29.5,18.4),(s+x-2.4,sg*29.5,18.4),V(.3,.3,.3),(0,0,-1),6,E=V(1.,.97,.86)*30)
+    for y_,k_ in((14.,1.),(7.,.8)): Q(gi,'luz',(s-7,sg*27.6,y_+1.6),(s+7,sg*27.6,y_+1.6),(s+7,sg*27.6,y_),(s-7,sg*27.6,y_),V(.3,.3,.3),(0,sg,0),9,E=V(.85,.96,1.)*1.6*k_,cap=2)          # relleno que no se ve
+    caja(s+8.6,sg*28.1,0,2.2,1.0,1.7,MET,'metal',sin='a',U2=(1,0))
+    for k in range(4): caja(s+7.9+k*.45,sg*27.56,1.15,.2,.06,.2,V(.2,.2,.2),'luz',E=(LROJ,LAMB,V(.3,1.,.5),LROJ)[k]*5,t=9,sin='raft',cap=1)
+    for y in(.75,1.35): tubo([W(s-10.4,sg*27.2,y),W(s+7,sg*27.2,y)],.06,4,AMA,'metal',gr,U2=(1,0),cap=1)
+    for x in np.arange(-10.4,7.1,2.9): tubo([W(s+x,sg*27.2,0),W(s+x,sg*27.2,1.35)],.06,4,AMA,'metal',gr,U2=(1,0),cap=1)
 def silos():
     s0,s1=M['silos']; w=50.; h=74.; piso(s0,s1,3); testero(s0,w,w,h,-1,17,17,27); testero(s1,w,w,h,1,14.6,14.6,13)
     for sg in(1,-1):

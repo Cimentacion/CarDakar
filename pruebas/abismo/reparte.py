@@ -62,6 +62,8 @@ for s in np.arange(1010,3030,1.55):
             if 1905<a<1985 or 2380<a<2486 or kp.query([q[0],q[2]])[0]<1.2 or R.random()<.35: continue
             c=np.sqrt(np.clip(luz(q[0],q[2])/.55,.02,2.2)); m=['helecho0','helecho1','mata0'][R.choice(3,p=[.42,.33,.25])]; e=R.uniform(.7,1.5)*(1.5 if abs(l)>27 else 1.); pon('propias',m,a,l,R.uniform(0,6.28),e,col=tuple(c),dy=-.05); np_+=1
 print('helechos y matas',np_,'gigantes',len(d['lej']))
+# ------------------------------------------------ hélices y volantes de la nave de máquinas
+for nom,s,l,y,gi_,e,lu in pickle.load(open('/tmp/abismo/dentro.pkl','rb')).get('giran',[]): q=W(s,l,y); pon('propias',nom,s,l,gi_,e,pos=q,col=((lu*3.4)**.5,(lu*2.9)**.5,(lu*2.5)**.5) if nom=='helice' else (1.25,1.2,1.1))
 # ------------------------------------------------ piezas propias
 PIEZ=[]; K=2.
 def guarda(nom,sup,ve,lej=None): PIEZ.append((nom,sup,ve))
@@ -87,6 +89,30 @@ for k in range(2):          # helechos: frondes en arco
 L=[]
 for i in range(3): q=np.random.default_rng(60+i); a,b=np.meshgrid(np.linspace(0,math.tau,7),np.linspace(-.5,1.45,4),indexing='ij'); dd=np.stack([np.sin(a)*np.cos(b),np.sin(b),np.cos(a)*np.cos(b)],-1); rx=q.uniform(.6,1.0); P=dd*np.array([rx,rx*.8,rx])*(.85+.3*ruido(a*3,b*3,1,i)[...,None])+V(math.sin(i*2.1)*.7,rx*.3,math.cos(i*2.1)*.7); P[-1]=P[0]; L.append(reja(P,dd,C(88,124,58)*(.25+.75*ss(-.4,1,dd[...,1])[...,None])*.6,np.stack([a,b],-1),(0,0)))
 guarda('mata0',[sup_('mata',L)],105)
+# hélice y volante (giran en el juego; U2.y = velocidad). Eje = X
+def caj(x0,x1,y0,y1,z0,z1,c,ve,f=None):
+    L=[]
+    for h in([1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]):
+        i=[abs(k) for k in h].index(1); o=[k for k in range(3) if k!=i]; B0=[(x0,x1),(y0,y1),(z0,z1)]; P=np.zeros((2,2,3)); P[...,i]=B0[i][1 if h[i]>0 else 0]; P[:,:,o[0]]=np.array(B0[o[0]])[:,None]; P[:,:,o[1]]=np.array(B0[o[1]])[None]; q=reja(P,np.array(h,float),c,np.stack([P[...,o[0]],P[...,o[1]]],-1),(1,ve)); L.append(q if f is None else (f(q[0]),f(q[1]),*q[2:]))
+    return L
+ACE=C(70,74,80); L=[]; RT=8.75
+for k in range(9):
+    a=k*math.tau/9; rr=np.linspace(1.5,RT,6); w=np.linspace(-1,1,4); P=[]
+    for r_ in rr: u_=(r_-1.5)/(RT-1.5); an=a+w*np.arcsin(np.clip((.62+.95*u_)/r_,0,.5))+.16*u_*u_; P.append(np.stack([w*(1.0-.45*u_)+.05*w*w,r_*np.cos(an),r_*np.sin(an)],-1))
+    P=np.array(P); L.append(reja(P,V(1,0,0),ACE*(.50+.35*np.linspace(0,1,6))[:,None,None]*(1+.45*w)[None,:,None],np.stack([np.ones((6,1))*w*1.2,rr[:,None]*np.ones(4)],-1),(1,1)))
+an=np.linspace(0,math.tau,17)
+for (x0,r0),(x1,r1) in(((-1.5,.02),(-1.3,1.2)),((-1.3,1.2),(-.8,1.75)),((-.8,1.75),(.8,1.75)),((.8,1.75),(1.3,1.2)),((1.3,1.2),(1.5,.02))): P=np.stack([np.array([x0,x1])[:,None]*np.ones(17),np.array([r0,r1])[:,None]*np.cos(an),np.array([r0,r1])[:,None]*np.sin(an)],-1); L.append(reja(P,P*np.array([.4,1,1]),ACE*1.2,np.stack([an*1.7*np.ones((2,1)),np.array([[0.],[1.]])*np.ones(17)],-1),(1,1)))
+guarda('helice',[sup_('gira',L)],560)
+L=[]; ROV=C(176,46,30)
+for r0,r1,x0,x1,A in((3.3,3.95,-.42,.42,ROV),(.01,.95,-.7,.7,C(120,124,128))):
+    for (xa,ra),(xb,rb) in(((x0,r0),(x0,r1)),((x0,r1),(x1,r1)),((x1,r1),(x1,r0)),((x1,r0),(x0,r0))):
+        if ra==rb==.01: continue
+        P=np.stack([np.array([xa,xb])[:,None]*np.ones(29),np.array([ra,rb])[:,None]*np.cos(np.linspace(0,math.tau,29)),np.array([ra,rb])[:,None]*np.sin(np.linspace(0,math.tau,29))],-1); h=np.zeros(P.shape); 
+        if ra==rb: h[...,1:]=P[...,1:]*(1 if ra==r1 else -1)
+        else: h[...,0]=np.sign(xa)
+        L.append(reja(P,h,A*(1. if ra!=rb else .8),np.stack([np.linspace(0,24,29)*np.ones((2,1)),np.array([[0.],[.8]])*np.ones(29)],-1),(1,2.2)))
+for k in range(6): a=k*math.tau/6; f=lambda q,a=a:np.stack([q[:,0],q[:,1]*math.cos(a)-q[:,2]*math.sin(a),q[:,1]*math.sin(a)+q[:,2]*math.cos(a)],1); L+=caj(-.16,.16,.8,3.4,-.22,.22,ROV*.9,2.2,f)
+guarda('volante',[sup_('gira',L)],420)
 cab=[];pos=0;f=open('/tmp/abismo/piezas.bin','wb'); idp={}
 for i,(nom,sup,ve) in enumerate(PIEZ):
     idp[nom]=(i,ve,max(float(s[1][:,1].max()) for s in sup),max(float(np.hypot(s[1][:,0],s[1][:,2]).max()) for s in sup))

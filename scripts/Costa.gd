@@ -564,6 +564,7 @@ uniform vec3 sombra_nubes : source_color = vec3(0.55, 0.70, 0.90);
 uniform vec3 suelo : source_color = vec3(0.35, 0.6, 0.8);
 uniform float nubes = 1.0;
 uniform float brasa = 0.0;
+uniform float disco = 1.0;
 void sky() {
 	vec3 d = EYEDIR;
 	float y = max(d.y, 0.0);
@@ -574,7 +575,7 @@ void sky() {
 	vec2 q = vec2(atan(d.x, d.z) / 6.2832 + 0.5 + TIME * 0.00025, 1.0 - clamp(asin(clamp(d.y, -1.0, 1.0)) / 0.78, 0.0, 1.0));
 	vec4 t = textureLod(tex, q, 0.0);
 	float a = t.a * nubes * step(0.0, d.y);
-	c += LIGHT0_COLOR * (pow(s, 1200.0) * 4.0 + pow(s, 60.0) * 0.35 + pow(s, 8.0) * 0.12) * (1.0 - a);
+	c += LIGHT0_COLOR * (pow(s, 1200.0) * 4.0 * disco + pow(s, 60.0) * 0.35 * disco + pow(s, 8.0) * 0.12) * (1.0 - a);
 	vec3 cn = mix(sombra_nubes, col_nubes, t.r);
 	cn += LIGHT0_COLOR * pow(s, 6.0) * 0.12;
 	c = mix(c, cn, a);

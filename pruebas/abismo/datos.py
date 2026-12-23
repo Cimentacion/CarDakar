@@ -28,7 +28,7 @@ def emb(v):
     return v
 izq=np.where(izq<200,izq,90.); izq=emb(izq); izq=np.where((izq>75)&(SS<900),999.,izq); der=-emb(-der)
 TE=np.full(N,999.)          # hasta dónde se puede subir (techo), sobre la rasante
-for a,b,h in((sF,M['turbinas'][1],41.),(M['prensas'][0],M['prensas'][1],10.6),(M['pozo'][1]-24,M['catedral'][0],8.8),(M['pozo'][0],M['pozo'][0]+28,8.8),(M['vestibulo'][0]+3,M['vestibulo'][1]-3,10.6),(M['hipostila'][0]+3,M['hipostila'][1]-3,20.),(M['marmol'][0]+3,M['marmol'][1]-3,13.),(M['cisterna'][0]+34,M['cisterna'][1]-34,22.),(M['canal'][0]+3,M['canal'][1]-3,15.),(M['muros'][0]+3,M['muros'][1]-3,20.),(M['catedral'][0]+3,LAR,66.),(1922,1968,14.),(2384,2482,15.)): TE[(SS>=a)&(SS<=b)]=h
+for a,b,h in((sF,M['turbinas'][1],33.),(M['prensas'][0],M['prensas'][1],10.6),(M['pozo'][1]-24,M['catedral'][0],8.8),(M['pozo'][0],M['pozo'][0]+28,8.8),(M['vestibulo'][0]+3,M['vestibulo'][1]-3,10.6),(M['hipostila'][0]+3,M['hipostila'][1]-3,20.),(M['marmol'][0]+3,M['marmol'][1]-3,13.),(M['cisterna'][0]+34,M['cisterna'][1]-34,22.),(M['canal'][0]+3,M['canal'][1]-3,15.),(M['muros'][0]+3,M['muros'][1]-3,20.),(M['catedral'][0]+3,LAR,66.),(1922,1968,14.),(2384,2482,15.)): TE[(SS>=a)&(SS<=b)]=h
 m=(SS>M['pozo'][0]+28)&(SS<M['pozo'][1]-24); TE[m]=yt-YR[m]-6
 p=W(SS,0); ti=tierra(p[:,0],p[:,2]); costa=np.where(SS<1000,ti,999.); agua=np.where(SS<900,costa+7,999.)
 DU=np.concatenate([np.load('/tmp/abismo/duros_f.npy'),np.array(de['duros'],np.float32)]); print('duros',len(DU)); DU[:,2]=np.maximum(DU[:,2]-.05,.25)
