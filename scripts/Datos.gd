@@ -1027,7 +1027,7 @@ func coche_nuevo(carro := "utilitario") -> Dictionary:
 		niv[n["id"]] = 0
 	return {"carroceria": carro, "c1": PALETA[0], "c2": PALETA[1], "patron": 0,
 		"motor": "mono50", "slots": ["", ""], "truco": 0.0, "roto": false, "niv": niv,
-		"ruedas": "serie", "desgaste": 0.0, "repuestos": 0, "garrafas": [5.0], "quitado": [], "arma": ""}
+		"ruedas": "serie", "desgaste": 0.0, "repuestos": 0, "garrafas": [5.0], "quitado": [], "arma": "", "limpio": false}
 
 
 ## Cosas que van encima del techo: solo cabe una a la vez (si no, se atraviesan)
@@ -1112,6 +1112,7 @@ func normalizar(c) -> Dictionary:
 	b["roto"] = bool(c.get("roto", false))
 	b["desgaste"] = float(c.get("desgaste", 0.0))
 	b["repuestos"] = int(c.get("repuestos", 0))
+	b["limpio"] = bool(c.get("limpio", false))
 	var niv: Dictionary = b["niv"]
 	var cn = c.get("niv", {})
 	for k in niv.keys():

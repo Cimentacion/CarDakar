@@ -13,11 +13,8 @@ var lienzo: Control
 var _toque_nuevo := false
 var botones := {}          # nombre → Rect2 (zona táctil, invisible)
 var circulos := {}         # nombre → [centro: Vector2, radio: float] (lo que se dibuja)
-var con_arma := false
-var con_nitro := false
-var con_gancho := false
-var con_para := false
-var con_cacharro := false
+## Botones de acción de esta carrera, en su orden: {id, icono, texto}. Cada uno tiene su sitio fijo aunque otro se gaste
+var acciones: Array = []
 var coche_arma = null      # el coche del que se enseña la munición en el botón
 
 const COLORES := {
@@ -57,6 +54,43 @@ func _boton(nombre: String, c: Vector2, r: float, zona := Rect2()) -> void:
 	botones[nombre] = zona
 
 
+## Sitios de los botones de acción, en abanico alrededor del pulgar derecho (de la esquina, en unidades de pantalla)
+const HUECOS := [Vector2(0.135, 0.405), Vector2(0.325, 0.355), Vector2(0.515, 0.27), Vector2(0.135, 0.605), Vector2(0.325, 0.555), Vector2(0.515, 0.47)]
+
+
+## Qué lleva este coche que se use con un botón
+func preparar(c) -> void:
+	coche_arma = c
+	acciones.clear()
+	var niv: Dictionary = c.cfg.get("niv", {})
+	var el_que := func(ids: Array, si_no: String) -> String:
+		for id in ids:
+			if int(niv.get(id, 0)) > 0:
+				return id
+		return si_no
+	if c.cacharro != "":
+		acciones.append({"id": "cacharro", "icono": c.cacharro, "texto": _corto(str(Datos.nivel_def(c.cacharro).get("nombre", "")))})
+	if c.arma != "":
+		acciones.append({"id": "arma", "icono": c.arma, "texto": _corto(str(Datos.arma(c.arma).get("nombre", "")))})
+	if int(c.st.get("nitro_cargas", 0)) > 0:
+		acciones.append({"id": "nitro", "icono": el_que.call(["nitro_carreras", "nitro_doble", "nitro_botella", "nitro_lejia"], "nitro"), "texto": "NITRO"})
+	if int(c.st.get("para", 0)) > 0:
+		acciones.append({"id": "para", "icono": el_que.call(["paracaidas", "paracaidas_techo"], "paracaidas"), "texto": "FRENAR"})
+	if bool(c.st.get("gancho", false)):
+		acciones.append({"id": "gancho", "icono": "gancho", "texto": "GANCHO"})
+
+
+## Una palabra (o dos cortas) que quepa debajo del botón
+static func _corto(t: String) -> String:
+	var p := t.to_upper().split(" ", false)
+	if p.is_empty():
+		return ""
+	var r := p[0]
+	if r.length() <= 4 and p.size() > 1 and p[1].length() <= 7:
+		r += " " + p[1]
+	return r.left(12)
+
+
 func _calcular_botones() -> void:
 	var s := lienzo.size
 	var w := s.x
@@ -65,36 +99,22 @@ func _calcular_botones() -> void:
 	circulos.clear()
 	var u := minf(h, w * 0.6)        # unidad: así no crecen sin fin en pantallas anchas
 	if modo == "carrera":
-		var abajo := h - u * 0.12
+		var abajo := h - u * 0.13
 		# dirección: dos flechas abajo a la izquierda (zonas táctiles hasta media pantalla de alto)
-		_boton("izq", Vector2(w * 0.06, abajo), u * 0.07, Rect2(0, h * 0.55, w * 0.12, h * 0.45))
-		_boton("der", Vector2(w * 0.17, abajo), u * 0.07, Rect2(w * 0.12, h * 0.55, w * 0.12, h * 0.45))
+		_boton("izq", Vector2(maxf(w * 0.065, u * 0.11), abajo), u * 0.082, Rect2(0, h * 0.55, w * 0.125, h * 0.45))
+		_boton("der", Vector2(maxf(w * 0.185, u * 0.31), abajo), u * 0.082, Rect2(w * 0.125, h * 0.55, w * 0.135, h * 0.45))
 		# pedales abajo a la derecha
-		_boton("gas", Vector2(w - u * 0.12, abajo - u * 0.03), u * 0.088, Rect2(w * 0.86, h * 0.5, w * 0.14, h * 0.5))
-		_boton("freno", Vector2(w - u * 0.32, abajo + u * 0.01), u * 0.066, Rect2(w * 0.73, h * 0.62, w * 0.13, h * 0.38))
-		# pequeños: motor encima del freno, garrafa encima de la dirección
-		_boton("motor", Vector2(w - u * 0.32, abajo - u * 0.17), u * 0.042)
-		_boton("repostar", Vector2(w * 0.115, abajo - u * 0.17), u * 0.042)
-		if con_arma:
-			# encima del gas, a mano del pulgar derecho y lejos del velocímetro
-			_boton("arma", Vector2(w - u * 0.12, abajo - u * 0.25), u * 0.058)
-		if con_gancho:
-			# encima del freno, junto al motor
-			_boton("gancho", Vector2(w - u * 0.44, abajo - u * 0.25), u * 0.05)
-		if con_para:
-			# pegado al freno, que es cuando hace falta
-			_boton("para", Vector2(w - u * 0.45, abajo - u * 0.07), u * 0.052)
-		if con_nitro:
-			# a la izquierda del arma, también al alcance del pulgar derecho
-			_boton("nitro", Vector2(w - u * (0.28 if con_arma else 0.12), abajo - u * 0.25), u * 0.058)
-		if con_cacharro:
-			# el cacharro de casa: el primer hueco libre encima de los pedales, bien grande (hay que machacarlo)
-			var hueco := Vector2(0.13, 0.27)
-			if con_arma and con_nitro:
-				hueco = Vector2(0.2, 0.41)
-			elif con_arma or con_nitro:
-				hueco = Vector2(0.3, 0.27)
-			_boton("cacharro", Vector2(w - u * hueco.x, abajo - u * hueco.y), u * 0.07)
+		_boton("gas", Vector2(w - u * 0.135, abajo - u * 0.03), u * 0.1, Rect2(w - u * 0.245, h - u * 0.3, u * 0.245, u * 0.3))
+		_boton("freno", Vector2(w - u * 0.355, abajo + u * 0.005), u * 0.076, Rect2(w - u * 0.45, h - u * 0.245, u * 0.2, u * 0.245))
+		# encima de la dirección, lo que casi no se toca: apagar el motor y echar la garrafa
+		var yz := abajo - u * 0.19
+		_boton("motor", Vector2(maxf(w * 0.065, u * 0.11), yz), u * 0.045, Rect2(0, yz - u * 0.075, w * 0.12, u * 0.14))
+		if coche_arma != null and (not coche_arma.garrafas.is_empty() or coche_arma.repostando):
+			_boton("repostar", Vector2(maxf(w * 0.185, u * 0.31), yz), u * 0.045, Rect2(w * 0.125, yz - u * 0.075, w * 0.12, u * 0.14))
+		for k in mini(acciones.size(), HUECOS.size()):
+			var q: Vector2 = HUECOS[k]
+			var c := Vector2(w - u * q.x, h - u * q.y)
+			_boton(acciones[k]["id"], c, u * 0.068, Rect2(c - Vector2(0.092, 0.092) * u, Vector2(0.184, 0.19) * u))
 	elif modo == "menu":
 		_boton("arriba", Vector2(w - u * 0.12, h * 0.32), u * 0.08)
 		_boton("abajo", Vector2(w - u * 0.12, h * 0.54), u * 0.08)
@@ -145,20 +165,23 @@ func _dibujar() -> void:
 	if modo == "oculto" or modo == "unirse":
 		return
 	var fuente := ThemeDB.fallback_font
-	for nombre in circulos.keys():
+	for a: Dictionary in (acciones if modo == "carrera" else []):
+		if circulos.has(a["id"]):
+			_accion(fuente, a)
+	for nombre: String in circulos.keys():
+		if ACCIONES.has(nombre):
+			continue
 		var c: Vector2 = circulos[nombre][0]
 		var r: float = circulos[nombre][1]
 		var col: Color = COLORES.get(nombre, Color.WHITE)
 		var on := _pulsado(nombre)
-		var vacio: bool = nombre == "arma" and coche_arma != null and int(coche_arma.municion) <= 0
-		var a := 0.35 if vacio else 1.0
-		# sombra, disco oscuro translúcido y aro de color
-		lienzo.draw_circle(c + Vector2(0, r * 0.06), r, Color(0, 0, 0, 0.18 * a))
-		lienzo.draw_circle(c, r, Color(col.r * 0.25, col.g * 0.25, col.b * 0.25, (0.55 if on else 0.32) * a))
+		# sombra, disco oscuro y aro de color
+		lienzo.draw_circle(c + Vector2(0, r * 0.06), r, Color(0, 0, 0, 0.2))
+		lienzo.draw_circle(c, r, Color(0.05 + col.r * 0.16, 0.05 + col.g * 0.16, 0.06 + col.b * 0.16, 0.72 if on else 0.5))
 		if on:
-			lienzo.draw_circle(c, r * 0.92, Color(col.r, col.g, col.b, 0.3))
-		lienzo.draw_arc(c, r, 0, TAU, 48, Color(col.r, col.g, col.b, (0.95 if on else 0.6) * a), maxf(2.0, r * 0.07), true)
-		var blanco := Color(1, 1, 1, (0.95 if on else 0.8) * a)
+			lienzo.draw_circle(c, r * 0.92, Color(col.r, col.g, col.b, 0.38))
+		lienzo.draw_arc(c, r, 0, TAU, 48, Color(col.r, col.g, col.b, 1.0 if on else 0.8), maxf(2.0, r * 0.07), true)
+		var blanco := Color(1, 1, 1, 1.0 if on else 0.92)
 		var k := r * 0.42
 		match nombre:
 			"izq", "der", "arriba", "abajo":
@@ -168,13 +191,14 @@ func _dibujar() -> void:
 			"gas":
 				# dos chevrones hacia arriba
 				for j in 2:
-					var y := c.y - k * 0.15 + j * k * 0.75
+					var y := c.y - k * 0.05 + j * k * 0.75
 					lienzo.draw_polyline(PackedVector2Array([Vector2(c.x - k * 0.8, y + k * 0.4), Vector2(c.x, y - k * 0.4), Vector2(c.x + k * 0.8, y + k * 0.4)]),
 						blanco, maxf(2.0, r * 0.11), true)
-				_texto(fuente, "GAS", c + Vector2(0, -r * 0.55), r * 0.26, blanco)
+				_texto(fuente, "GAS", c + Vector2(0, -r * 0.56), r * 0.27, blanco)
 			"freno":
-				lienzo.draw_rect(Rect2(c.x - k * 0.75, c.y - k * 0.7, k * 0.5, k * 1.4), blanco)
-				lienzo.draw_rect(Rect2(c.x + k * 0.25, c.y - k * 0.7, k * 0.5, k * 1.4), blanco)
+				_texto(fuente, "FRENO", c + Vector2(0, -r * 0.5), r * 0.29, blanco)
+				for x in [-0.62, 0.18]:
+					lienzo.draw_rect(Rect2(c.x + k * x, c.y - k * 0.38, k * 0.44, k * 1.3), blanco)
 			"aceptar":
 				lienzo.draw_polyline(PackedVector2Array([c + Vector2(-k, 0), c + Vector2(-k * 0.25, k * 0.75), c + Vector2(k, -k * 0.7)]),
 					blanco, maxf(2.0, r * 0.12), true)
@@ -182,80 +206,85 @@ func _dibujar() -> void:
 				# símbolo de encendido
 				lienzo.draw_arc(c, k, deg_to_rad(-60), deg_to_rad(240), 24, blanco, maxf(2.0, r * 0.12), true)
 				lienzo.draw_line(c + Vector2(0, -k * 1.2), c + Vector2(0, -k * 0.1), blanco, maxf(2.0, r * 0.12), true)
+				_texto(fuente, "MOTOR", c + Vector2(0, r * 1.38), r * 0.42, blanco)
 			"repostar":
 				# garrafa: cuerpo con asa
 				lienzo.draw_rect(Rect2(c.x - k * 0.65, c.y - k * 0.6, k * 1.3, k * 1.5), blanco)
 				lienzo.draw_rect(Rect2(c.x - k * 0.3, c.y - k * 1.05, k * 0.6, k * 0.35), blanco, false, maxf(1.5, r * 0.08))
-			"gancho":
-				# gancho: anzuelo con su eslabón
-				lienzo.draw_arc(c + Vector2(0, k * 0.2), k * 0.55, deg_to_rad(0), deg_to_rad(200), 16, blanco, maxf(2.0, r * 0.11), true)
-				lienzo.draw_line(c + Vector2(k * 0.55, k * 0.2), c + Vector2(k * 0.55, -k * 0.9), blanco, maxf(2.0, r * 0.11), true)
-				lienzo.draw_arc(c + Vector2(k * 0.55, -k * 1.05), k * 0.2, 0, TAU, 12, blanco, maxf(1.5, r * 0.08), true)
-				if coche_arma != null and coche_arma.enganchado != null:
-					_texto(fuente, "SOLTAR", c + Vector2(0, r * 1.35), r * 0.3, Color(1, 1, 1, 0.85))
-			"para":
-				# copa con sus cuerdas
-				var gast: bool = coche_arma != null and int(coche_arma.para_usos) <= 0
-				var bl := Color(blanco.r, blanco.g, blanco.b, blanco.a * (0.35 if gast else 1.0))
-				var pp := PackedVector2Array()
-				for j in 13:
-					pp.push_back(c + Vector2(cos(PI + PI * j / 12.0) * k * 1.15, sin(PI + PI * j / 12.0) * k * 0.95 - k * 0.05))
-				lienzo.draw_colored_polygon(pp, bl)
-				for j in 4:
-					lienzo.draw_line(c + Vector2(k * 1.1 * (j / 1.5 - 1.0), -k * 0.05), c + Vector2(0, k * 1.15), bl, maxf(1.5, r * 0.05), true)
-				if gast:
-					_texto(fuente, "USADO", c + Vector2(0, r * 1.35), r * 0.3, Color(1, 1, 1, 0.6))
-			"nitro":
-				# rayo
-				lienzo.draw_colored_polygon(PackedVector2Array([c + Vector2(k * 0.25, -k * 1.1), c + Vector2(-k * 0.55, k * 0.15),
-					c + Vector2(-k * 0.05, k * 0.15), c + Vector2(-k * 0.3, k * 1.1), c + Vector2(k * 0.55, -k * 0.2), c + Vector2(k * 0.05, -k * 0.2)]), blanco)
-				if coche_arma != null:
-					var n := int(coche_arma.nitro_cargas)
-					_texto(fuente, "×%d" % n if coche_arma.nitro_t <= 0.0 else "¡YA!", c + Vector2(0, r * 1.35), r * 0.34, Color(1, 1, 1, 0.85))
-			"cacharro":
-				# su dibujo, un aro que se llena (presión, vueltas de la batidora o recarga) y lo que queda
-				if coche_arma != null and coche_arma.cacharro != "":
-					var ca: String = coche_arma.cacharro
-					var listo: bool = coche_arma.cach_cd <= 0.0 and coche_arma.cach_usos != 0
-					Icono.pintar(lienzo, ca, Color(0.95, 0.95, 0.95) if listo else Color(0.55, 0.55, 0.55), Rect2(c - Vector2(r, r) * 0.68, Vector2(r, r) * 1.36))
-					var lleno := 1.0
-					var col_l := Color(0.3, 1.0, 0.9)
-					var pie := "×%d" % coche_arma.cach_usos if coche_arma.cach_usos >= 0 else "¡YA!"
-					if ca == "olla":
-						lleno = coche_arma.presion
-						col_l = Color(0.3, 0.9, 0.4).lerp(Color(1.0, 0.2, 0.1), lleno)
-						pie = "¡SUELTA!" if lleno >= 1.0 else "%d %%" % int(lleno * 100.0)
-					elif ca == "batidora":
-						lleno = coche_arma.bate
-						col_l = Color(1.0, 0.8, 0.2).lerp(Color(1.0, 0.2, 0.1), clampf((lleno - 0.7) * 3.3, 0.0, 1.0))
-						pie = "¡MACHACA!" if lleno < 0.5 else "+%d %%" % int(lleno * 45.0)
-					elif ca == "rebobinar" or ca == "remolque_cohete":
-						# lo que manda es la gasolina que queda
-						lleno = clampf(coche_arma.combustible / maxf(0.1, float(coche_arma.st["deposito"])), 0.0, 1.0)
-						col_l = Color(0.45, 0.75, 1.0) if ca == "rebobinar" else Color(1.0, 0.6, 0.15)
-						pie = ("◀◀" if coche_arma.rebobina_t > 0.0 else "ATRÁS") if ca == "rebobinar" else ("APAGAR" if coche_arma.cohete_on else "¡FUEGO!")
-					elif ca == "trago" and not listo:
-						lleno = 1.0 - clampf(coche_arma.cach_cd / 5.0, 0.0, 1.0)
-						col_l = Color(1.0, 0.8, 0.3)
-					elif not listo:
-						var esp := float((Datos.nivel_def(ca).get("cacharro", {}) as Dictionary).get("espera", 1.0))
-						lleno = 1.0 - clampf(coche_arma.cach_cd / maxf(0.1, esp), 0.0, 1.0)
-						col_l = Color(0.7, 0.7, 0.7)
-						if coche_arma.cach_usos < 0:
-							pie = "%.0f s" % ceilf(coche_arma.cach_cd)
-						elif coche_arma.cach_usos == 0:
-							pie = "VACÍO"
-							lleno = 0.0
-					lienzo.draw_arc(c, r * 1.06, -PI * 0.5, -PI * 0.5 + TAU * lleno, 40, col_l, maxf(3.0, r * 0.13), true)
-					_texto(fuente, pie, c + Vector2(0, r * 1.38), r * 0.32, Color(1, 1, 1, 0.9))
-			"arma":
-				# punto de mira y munición debajo
-				lienzo.draw_arc(c, k * 0.75, 0, TAU, 32, blanco, maxf(2.0, r * 0.08), true)
-				for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-					lienzo.draw_line(c + d * k * 0.35, c + d * k * 1.15, blanco, maxf(2.0, r * 0.08), true)
-				if coche_arma != null:
-					var m := int(coche_arma.municion)
-					_texto(fuente, "×%d" % m if m > 0 else "VACÍA", c + Vector2(0, r * 1.35), r * 0.34, Color(1, 1, 1, 0.85))
+				_texto(fuente, "GARRAFA", c + Vector2(0, r * 1.38), r * 0.42, blanco)
+
+
+const ACCIONES := ["arma", "nitro", "cacharro", "para", "gancho"]
+
+
+## Botón de algo que llevas: su foto, un aro que se llena mientras carga, su nombre y lo que queda. Lo gastado se apaga
+func _accion(f: Font, a: Dictionary) -> void:
+	var id: String = a["id"]
+	var c: Vector2 = circulos[id][0]
+	var r: float = circulos[id][1]
+	var col: Color = COLORES.get(id, Color.WHITE)
+	var on := _pulsado(id)
+	var lleno := 1.0
+	var gastado := false
+	var pie: String = a["texto"]
+	var q = coche_arma
+	if q == null:
+		return
+	match id:
+		"arma":
+			gastado = int(q.municion) <= 0
+			pie += " ×%d" % int(q.municion)
+		"nitro":
+			gastado = int(q.nitro_cargas) <= 0 and q.nitro_t <= 0.0
+			pie = "¡YA!" if q.nitro_t > 0.0 else "NITRO ×%d" % int(q.nitro_cargas)
+		"para":
+			gastado = int(q.para_usos) <= 0 and q.para_t < 0.0
+			pie = "SOLTAR" if q.para_t >= 0.0 else pie
+		"gancho":
+			pie = "SOLTAR" if q.enganchado != null else "GANCHO"
+		"cacharro":
+			var ca: String = q.cacharro
+			var listo: bool = q.cach_cd <= 0.0 and q.cach_usos != 0
+			if q.cach_usos > 0:
+				pie += " ×%d" % q.cach_usos
+			if ca == "olla":
+				lleno = q.presion
+				col = Color(0.3, 0.9, 0.4).lerp(Color(1.0, 0.2, 0.1), lleno)
+				pie = "¡SUELTA!" if lleno >= 1.0 else "OLLA %d %%" % int(lleno * 100.0)
+			elif ca == "batidora":
+				lleno = q.bate
+				col = Color(1.0, 0.8, 0.2).lerp(Color(1.0, 0.2, 0.1), clampf((lleno - 0.7) * 3.3, 0.0, 1.0))
+				pie = "¡MACHACA!" if lleno < 0.5 else "+%d %%" % int(lleno * 45.0)
+			elif ca == "rebobinar" or ca == "remolque_cohete":
+				# lo que manda es la gasolina que queda
+				lleno = clampf(q.combustible / maxf(0.1, float(q.st["deposito"])), 0.0, 1.0)
+				col = Color(0.45, 0.75, 1.0) if ca == "rebobinar" else Color(1.0, 0.6, 0.15)
+				pie = ("◀◀" if q.rebobina_t > 0.0 else "ATRÁS") if ca == "rebobinar" else ("APAGAR" if q.cohete_on else "¡FUEGO!")
+			elif ca == "trago" and not listo:
+				lleno = 1.0 - clampf(q.cach_cd / 5.0, 0.0, 1.0)
+			elif not listo:
+				gastado = q.cach_usos == 0
+				var esp := float((Datos.nivel_def(ca).get("cacharro", {}) as Dictionary).get("espera", 1.0))
+				lleno = 0.0 if gastado else 1.0 - clampf(q.cach_cd / maxf(0.1, esp), 0.0, 1.0)
+				if not gastado and q.cach_cd > 0.95:
+					pie = "%.0f s" % ceilf(q.cach_cd)
+	var al := 0.38 if gastado else 1.0
+	lienzo.draw_circle(c + Vector2(0, r * 0.06), r, Color(0, 0, 0, 0.22 * al))
+	lienzo.draw_circle(c, r, Color(0.06 + col.r * 0.14, 0.065 + col.g * 0.14, 0.08 + col.b * 0.14, (0.85 if on else 0.68) * al))
+	if on:
+		lienzo.draw_circle(c, r * 0.94, Color(col.r, col.g, col.b, 0.4 * al))
+	var li := r * 1.42
+	Icono.pintar(lienzo, a["icono"], Color(1, 1, 1, al) if lleno >= 1.0 or id == "cacharro" and lleno > 0.99 else Color(0.62, 0.62, 0.62, al), Rect2(c - Vector2(li, li) * 0.5, Vector2(li, li)))
+	lienzo.draw_arc(c, r, 0, TAU, 48, Color(col.r, col.g, col.b, 0.35 * al), maxf(2.0, r * 0.08), true)
+	if lleno > 0.0 and not gastado:
+		lienzo.draw_arc(c, r, -PI * 0.5, -PI * 0.5 + TAU * lleno, 48, col, maxf(3.0, r * 0.12), true)
+	# el nombre, en su chapita para que se lea sobre cualquier fondo
+	var ts := int(maxf(11.0, r * 0.36))
+	pie = "GASTADO" if gastado else pie
+	var an := minf(f.get_string_size(pie, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x, r * 2.7)
+	var ch := Rect2(c.x - an * 0.5 - ts * 0.45, c.y + r * 0.92, an + ts * 0.9, ts * 1.35)
+	lienzo.draw_rect(ch, Color(0.04, 0.045, 0.06, 0.8 * al))
+	lienzo.draw_string(f, Vector2(ch.position.x + ts * 0.45, ch.position.y + ts * 1.03), pie, HORIZONTAL_ALIGNMENT_LEFT, r * 2.75, ts, Color(1, 1, 1, al))
 
 
 func _texto(f: Font, t: String, centro: Vector2, tam: float, col: Color) -> void:

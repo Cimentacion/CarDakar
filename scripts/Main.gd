@@ -657,19 +657,9 @@ func _iniciar_carrera() -> void:
 		tactil.modo = "carrera"
 	for v in vistas:
 		v["hud"].con_tactil = tactil.modo == "carrera"
-	tactil.con_arma = false
-	tactil.con_nitro = false
-	tactil.con_gancho = false
-	tactil.con_para = false
-	tactil.con_cacharro = false
 	for c: CocheSim in carrera.jugadores_coches:
 		if not c.remoto:
-			tactil.coche_arma = c
-			tactil.con_arma = c.arma != ""
-			tactil.con_nitro = int(c.st.get("nitro_cargas", 0)) > 0
-			tactil.con_gancho = bool(c.st.get("gancho", false))
-			tactil.con_para = int(c.st.get("para", 0)) > 0
-			tactil.con_cacharro = c.cacharro != ""
+			tactil.preparar(c)
 			break
 
 

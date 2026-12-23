@@ -941,8 +941,22 @@ static func _cuerpo(s: RefCounted, cfg: Dictionary, detalle: bool) -> Dictionary
 				M.amortiguador(s, an[0], an[1])
 			M.t(s, Vector3(p.x * 0.05, r + 0.04, p.z), Vector3(p.x * 0.92, r, p.z), 0.05, 0.05, GRIS, 6)
 	if detalle:
-		_extras(s, cfg, info)
+		_extras(s, pelado(cfg) if bool(cfg.get("limpio", false)) else cfg, info)
 	return info
+
+
+## El coche sin nada puesto encima (botón COCHE LIMPIO): las piezas siguen funcionando, pero no se ven. Los remolques sí, que ocupan sitio
+static func pelado(cfg: Dictionary) -> Dictionary:
+	var c := cfg.duplicate()
+	var niv := {}
+	for k: String in cfg.get("niv", {}):
+		niv[k] = int(cfg["niv"][k]) if Datos.REMOLQUES.has(k) and not k.begins_with("pack_") or k in ["enganche_doble", "monster"] else 0
+	c["niv"] = niv
+	c["garrafas"] = []
+	c["repuestos"] = 0
+	c["arma"] = ""
+	c["slots"] = []
+	return c
 
 
 static func _cuerpo_base(s: RefCounted, cfg: Dictionary, q: Array, detalle: bool) -> Dictionary:

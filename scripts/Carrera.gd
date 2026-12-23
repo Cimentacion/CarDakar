@@ -257,6 +257,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 		estado = "corriendo"
 
 
+var _dicho_torre := false
 var _estela_luz: EstelaLuz = null
 var _paracas: Array = []
 var _quiere_polvo: Array = []
@@ -1003,6 +1004,10 @@ func _physics_process(dt: float) -> void:
 		cuenta -= dt
 		if cuenta <= 0.0 and rol != "cliente":
 			estado = "corriendo"
+		if cuenta < 3.0 and not _dicho_torre and Torre.tiempo_extra(terreno.torre) > 0.0:          # para que nadie crea que el reloj va mal
+			_dicho_torre = true
+			for ct2: CocheSim in jugadores_coches:
+				ct2.avisar("HAY TORRE: +%d SEGUNDOS DE CARRERA" % int(Torre.tiempo_extra(terreno.torre)), 4.5)
 	if corriendo and not demo:
 		tiempo += dt
 		CocheSim.Vias.reloj = tiempo
@@ -2950,6 +2955,7 @@ func _bidones(c: CocheSim, v: Dictionary, dt: float) -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = ModeloCoche.malla_bidon()
 		mi.layers = 1 << (14 + c.jugador % 4)
+		mi.visible = not bool(c.cfg.get("limpio", false))
 		nodo.add_child(mi)
 		lista.append({"nodo": mi, "base": huecos[lista.size()], "o": Vector3(0, 0.25, 0), "vo": Vector3.ZERO})
 	while lista.size() > quiero:

@@ -208,9 +208,13 @@ func _tripmaster(esq: Vector2) -> void:
 	_lcd("T", Vector2(r.position.x, yb), 12, AMBAR, w - 20.0 * e - _ancho(_mono, tt, 32), HORIZONTAL_ALIGNMENT_RIGHT)
 	# clima y viento, pequeño, debajo
 	var cl := "%s · %s · VIENTO %d" % [str(carrera.terreno.mapa.get("nombre", "")).to_upper(), carrera.clima.nombre().to_upper(), int(carrera.clima.fuerza * 3.6)]
-	_lcd(cl, Vector2(r.position.x, r.end.y + 18.0 * e), 13, AMBAR, w, HORIZONTAL_ALIGNMENT_RIGHT)
-	if coche.arma != "":
-		_lcd("%s ×%d" % [str(Datos.arma(coche.arma).get("nombre", "")).to_upper(), coche.municion], Vector2(r.position.x, r.end.y + 36.0 * e), 13, AMBAR, w, HORIZONTAL_ALIGNMENT_RIGHT)
+	if con_tactil:          # en el móvil, una línea corta en su chapa (lo de las armas ya va en su botón)
+		cl = "%s · VIENTO %d" % [carrera.clima.nombre().to_upper(), int(carrera.clima.fuerza * 3.6)]
+	var wc := minf(w, _ancho(_mono, cl, 13) + 16.0 * e)
+	draw_rect(Rect2(r.end.x - wc, r.end.y + 5.0 * e, wc, 19.0 * e), Color(0.05, 0.042, 0.03, 0.72))
+	draw_string(_mono, Vector2(r.end.x - wc + 8.0 * e, r.end.y + 19.0 * e), cl, HORIZONTAL_ALIGNMENT_LEFT, wc - 12.0 * e, _fs(13), AMBAR)
+	if coche.arma != "" and not con_tactil:
+		_lcd("%s ×%d" % [str(Datos.arma(coche.arma).get("nombre", "")).to_upper(), coche.municion], Vector2(r.position.x, r.end.y + 42.0 * e), 13, AMBAR, w, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 ## Cochecito visto desde arriba con sus 4 ruedas, el motor (color de temperatura), el depósito
@@ -268,7 +272,13 @@ func _cuadro(esq: Vector2) -> void:
 	var y_vel := esq.y - 8.0 * e                 # línea base de la velocidad
 	var alto_vel := 70.0 * e
 	var y_top := y_vel - alto_vel - 80.0 * e     # arriba del bloque de gasolina
-	_sombra_suave(Vector2(esq.x - W * 0.45, (y_top + esq.y) * 0.5), Vector2(W * 0.95, (esq.y - y_top) * 0.85), 0.45)
+	if con_tactil:          # caja oscura: sobre la arena clara las letras se perdían
+		var sbc := StyleBoxFlat.new()
+		sbc.bg_color = Color(0.05, 0.042, 0.03, 0.62)
+		sbc.set_corner_radius_all(int(9.0 * e))
+		draw_style_box(sbc, Rect2(x0 - 62.0 * e, y_top - 6.0 * e, W + 72.0 * e, esq.y - y_top + 8.0 * e))
+	else:
+		_sombra_suave(Vector2(esq.x - W * 0.45, (y_top + esq.y) * 0.5), Vector2(W * 0.95, (esq.y - y_top) * 0.85), 0.45)
 
 
 	# --- gasolina: litros del depósito en grande, barra fina y litros en garrafas
@@ -279,7 +289,7 @@ func _cuadro(esq: Vector2) -> void:
 	var gw := esq.x - gx
 	var energia := str(coche.st.get("energia", "gasolina"))
 	_lcd({"carbon": "CARBÓN", "vapor": "PRESIÓN", "electrico": "BATERÍA", "animal": "VIDA", "vino": "VINO"}.get(energia, "GAS"), Vector2(gx, y_top + 12.0 * e), 11, AMBAR)
-	if int(coche.st.get("nitro_cargas", 0)) > 0:
+	if int(coche.st.get("nitro_cargas", 0)) > 0 and not con_tactil:
 		var tn := "NITRO ×%d" % coche.nitro_cargas if coche.nitro_t <= 0.0 else "NITRO %.1f s" % coche.nitro_t
 		_lcd(tn, Vector2(gx + 110.0 * e, y_top + 12.0 * e), 11, Color(0.4, 0.75, 1.0) if (coche.nitro_cargas > 0 or coche.nitro_t > 0.0) else Color(0.4, 0.5, 0.6, 0.5))
 	if coche.repostando:
@@ -306,7 +316,7 @@ func _cuadro(esq: Vector2) -> void:
 		_lcd("CALDERA · SIN COMBUSTIBLE", Vector2(gx, y_top + 74.0 * e), 12, Color(AMBAR.r, AMBAR.g, AMBAR.b, 0.6))
 	elif en_garrafas > 0.05:
 		_lcd({"carbon": "+ %s kg EN SACOS", "electrico": "+ %s kWh EN BATERÍAS", "animal": "+ %s kg DE ZANAHORIAS", "vino": "+ %s L EN ÁNFORAS"}.get(energia, "+ %s L EN GARRAFAS") % _num(en_garrafas), Vector2(gx, y_top + 74.0 * e), 12, AMBAR)
-	else:
+	elif not con_tactil:
 		_lcd({"carbon": "SIN SACOS", "electrico": "SIN BATERÍAS EXTRA", "animal": "SIN ZANAHORIAS", "vino": "SIN ÁNFORAS"}.get(energia, "SIN GARRAFAS"), Vector2(gx, y_top + 74.0 * e), 12, Color(AMBAR.r, AMBAR.g, AMBAR.b, 0.5))
 
 	# --- botón de cambiar rueda: solo con gato y motor apagado

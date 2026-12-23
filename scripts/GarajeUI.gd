@@ -81,6 +81,7 @@ var grande := false              # la sección abierta llena la pantalla de piez
 var _cols_g := 1
 var _r_ver := Rect2()
 var _r_luz := Rect2()
+var _r_limpio := Rect2()
 
 
 func _ready() -> void:
@@ -188,6 +189,31 @@ func _marcar_lo_mio() -> void:
 
 
 func _construir_items() -> void:
+	var elegido := str(_items[sel]["nombre"]) if sel >= 0 and sel < _items.size() and _sec_items == seccion else ""
+	_montar_items()
+	_n_puestas = 0
+	if seccion in ["CHASIS", "AERO", "LOCURAS", "NITRO", "ARMAS", "TRANSMISIÓN", "GASOLINA"]:
+		# lo que llevas puesto, delante; luego lo que ya es tuyo y al final lo que se compra
+		var grupos := [[], [], []]
+		for it: Dictionary in _items:
+			var p := str(it["precio"])
+			var g := 0 if p in ["QUITAR", "MONTADA", "MONTADO"] else (1 if p in ["MONTAR", "montar", "tuya", "MÁX"] else 2)
+			(grupos[g] as Array).append(it)
+		_n_puestas = (grupos[0] as Array).size()
+		_items = grupos[0] + grupos[1] + grupos[2]
+		if elegido != "":
+			for i in _items.size():
+				if str(_items[i]["nombre"]) == elegido:
+					sel = i
+					break
+	_sec_items = seccion
+
+
+var _sec_items := ""
+var _n_puestas := 0
+
+
+func _montar_items() -> void:
 	var r := _ranura()
 	var cfg := _cfg()
 	var dinero := int(r["dinero"])
@@ -824,6 +850,10 @@ func pulsar(p: Vector2) -> void:
 		Datos.guardar_ajustes()
 		_clave_dibujo = ""
 		return
+	if _r_limpio.has_point(p):
+		_cfg()["limpio"] = not bool(_cfg().get("limpio", false))
+		_hecho("Coche limpio: lo de encima no se ve, pero sigue funcionando" if _cfg()["limpio"] else "Se ve todo lo que llevas puesto")
+		return
 	if _r_listo.has_point(p):
 		listo = not listo
 		return
@@ -1146,6 +1176,17 @@ func _pintar() -> void:
 	_caja(_r_luz, Color(0.36, 0.18, 0.44), Color(1, 1, 1, 0.3), 6.0, 1.0)
 	_txt_en(_r_luz, tl, 14, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	x_der = _r_luz.position.x
+	# el coche sin nada encima, para verlo bien (en el taller y en la carrera)
+	var limpio := bool(_cfg().get("limpio", false))
+	var tl2 := "COCHE LIMPIO"
+	var wl2 := _ancho(tl2, 14) + 48.0 * e
+	_r_limpio = Rect2(x_der - wl2 - 8.0 * e, rd.position.y + 2.0 * e, wl2, rd.size.y - 4.0 * e)
+	_caja(_r_limpio, TEAL.darkened(0.55) if limpio else Color(0.13, 0.15, 0.19), TEAL if limpio else Color(1, 1, 1, 0.3), 6.0, 1.5 if limpio else 1.0)
+	var pal := Rect2(_r_limpio.position.x + 8.0 * e, _r_limpio.get_center().y - 7.0 * e, 26.0 * e, 14.0 * e)
+	_caja(pal, TEAL if limpio else Color(1, 1, 1, 0.22), Color(0, 0, 0, 0), 7.0)
+	lienzo.draw_circle(Vector2(pal.end.x - 7.0 * e if limpio else pal.position.x + 7.0 * e, pal.get_center().y), 5.4 * e, Color.WHITE)
+	_txt_en(Rect2(pal.end.x + 6.0 * e, _r_limpio.position.y, _r_limpio.end.x - pal.end.x - 8.0 * e, _r_limpio.size.y), tl2, 14, Color.WHITE)
+	x_der = _r_limpio.position.x
 	if carrera:
 		var info := "Carrera %d · %s" % [numero, carrera.clima.nombre()]
 		if x_der - _ancho(info, 15) - 24.0 * e > x:
@@ -1520,7 +1561,7 @@ func _pintar_catalogo(c: Rect2, cfg: Dictionary, previa: Dictionary) -> void:
 	var c_sec: Color = Datos.COLOR_SECCION.get(seccion, Color.WHITE)
 	lienzo.draw_rect(Rect2(c.position.x, y + 5.0 * e, 4.0 * e, hc - 12.0 * e), c_sec)
 	var tit := "ELIGE PIEZA PARA EL SLOT %d" % (slot_abierto + 1) if slot_abierto >= 0 else seccion
-	_txt_cabe(Rect2(c.position.x + 12.0 * e, y, x_fin - c.position.x - 14.0 * e, hc - 2.0 * e), "%s  ·  %d" % [tit, n], 18, TEXTO)
+	_txt_cabe(Rect2(c.position.x + 12.0 * e, y, x_fin - c.position.x - 14.0 * e, hc - 2.0 * e), ("%s  ·  %d" % [tit, n]) + ("  ·  LLEVAS %d" % _n_puestas if _n_puestas > 0 else ""), 18, TEXTO)
 
 	# ---- fichas
 	for f in filas:
