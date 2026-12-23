@@ -60,6 +60,7 @@ static func _toon() -> Shader:
 		c = c.replace("render_mode cull_disabled;", "render_mode cull_disabled, ambient_light_disabled;")
 		c = c.replace("varying float pat;", """varying float pat;
 varying float lustre;
+varying float curva;
 uniform int estilo = 1;
 uniform float dentro = 0.0;
 """)
@@ -79,13 +80,15 @@ uniform float dentro = 0.0;
 	al = mix(al, max(al, vec3(lu * 0.9 + 0.05)) * franja * 1.25, espejo * 0.85);
 	vec3 amb = mix(vec3(0.5), vec3(0.13, 0.15, 0.26), noche) * (1.0 - 0.45 * dentro);
 	float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	// lo curva que es la chapa (1/m): en un panel plano y grande el brillo no puede encender la cara entera
+	curva = smoothstep(0.03, 0.3, length(fwidth(NORMAL)) / max(1e-5, length(fwidth(VERTEX))));
 	vec3 em;
 	if (estilo == 1) {
 		// CÓMIC: una sombra plana y azulada
 		em = al * amb * vec3(0.5, 0.54, 0.98) * 1.1;
 	} else if (estilo == 2) {
 		// JUGUETE: plástico, con el borde encendido
-		em = al * amb * (0.82 + 0.45 * step(0.35, nw.y)) + (al * 0.8 + 0.1) * smoothstep(0.62, 0.66, fr) * amb * 1.3 * step(-0.25, nw.y);
+		em = al * amb * (0.82 + 0.45 * step(0.35, nw.y)) + (al * 0.8 + 0.1) * smoothstep(0.62, 0.66, fr) * amb * 1.3 * step(-0.25, nw.y) * (0.35 + 0.65 * curva);
 	} else if (estilo == 3) {
 		// ACUARELA: sombras moradas que se funden con luces cálidas
 		em = al * amb * mix(vec3(1.15, 0.7, 1.2), vec3(1.2, 1.35, 1.6), nw.y * 0.5 + 0.5) + vec3(0.6, 0.55, 0.85) * fr * fr * fr * amb * 0.7;
@@ -112,15 +115,15 @@ void light() {
 		float punto = length(fract(q) - 0.5);
 		float k = smoothstep(0.02, 0.42, ndl);
 		t = smoothstep(punto - 0.09, punto + 0.09, k * 0.95) * step(0.02, ndl) * 1.02;
-		b = smoothstep(0.988, 0.991, s) * 0.5 * step(0.35, lustre);
+		b = smoothstep(mix(0.9988, 0.988, curva), mix(0.9993, 0.991, curva), s) * 0.5 * step(0.35, lustre);
 	} else if (estilo == 2) {
 		t = 0.4 * smoothstep(-0.03, 0.02, ndl) + 0.55 * smoothstep(0.42, 0.46, ndl);
-		b = smoothstep(0.955, 0.962, s) * 0.8 * step(0.22, lustre);
+		b = smoothstep(mix(0.9982, 0.955, curva), mix(0.9990, 0.962, curva), s) * 0.8 * step(0.22, lustre);
 	} else if (estilo == 3) {
 		t = smoothstep(-0.55, 0.95, ndl) * 0.95;
 	} else {
 		t = 0.34 * smoothstep(0.3, 0.33, ndl);
-		b = smoothstep(0.98, 0.985, s) * 0.6 * step(0.35, lustre);
+		b = smoothstep(mix(0.9985, 0.98, curva), mix(0.9992, 0.985, curva), s) * 0.6 * step(0.35, lustre);
 	}
 	vec3 l = LIGHT_COLOR * ATTENUATION / PI;
 	DIFFUSE_LIGHT += l * t;
