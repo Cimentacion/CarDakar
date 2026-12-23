@@ -292,6 +292,15 @@ def fuera():
     for l in (-1, 1):          # muros rotos que encauzan hasta la puerta
         z = pl.ZF - 66
         while z < pl.ZF - 8: e = g.uniform(3, 8); w = float(pl.ancho(z + e / 2)) + 1.2; h = g.uniform(1, 6); v.caja(*sorted((l * w, l * (w + 2.4))), Y0 - 1, Y0 + h, z, z + e, 'sillar' if g.random() < .75 else 'roja', np.array(B) * g.uniform(.84, 1.02), 'a'); z += e
+    for l in (-1, 1):          # murallas rotas en embudo: el que baja de lado acaba en la puerta
+        wd = float(pl.ancho(pl.ZF)) + 1.6; d = unit(V3(l * .9, 0, -1)); L = (pl.ZF - 340) * math.hypot(.9, 1) + 6; s = 6.0; nn = V3(-d[2], 0, d[0]) * (-l); k = 0
+        while s < L:
+            e = g.uniform(3.5, 7.5); a, b = [V3(l * wd, 0, pl.ZF) + d * q + nn * -2.0 for q in (s, s + e)]; r0 = math.hypot(*(((a + b) / 2)[[0, 2]] - (CX, CZ)))
+            if r0 > RE - 1:
+                ya, yb = sy(a[0], a[2]), sy(b[0], b[2]); h = g.uniform(5.5, 10.0) if g.random() < .62 else g.uniform(2.6, 4.5); lo = min(ya, yb) - 1.2; m0 = 'sil_g' if g.random() < .8 else 'roja_g'; c0 = np.array(B) * g.uniform(.84, 1.02); up = V3(0, 1, 0); A, B_ = a + up * (lo + h / 2 - 0), b + up * (lo + h / 2); v.barra(A, B_, 3.2, h, m0, c0); v.barra(A + up * (h / 2 + .4), B_ + up * (h / 2 + .4), 3.9, .8, 'roja_g', RJ) if h > 5.4 and g.random() < .7 else None
+                for q in (.2, .8): p_ = a + (b - a) * q; pie(SOMBRAS, p_[0], p_[2], 5.2, .55)
+                if k % 9 == 4: columna(v, *((a + nn * 3.4)[[0, 2]]), 1.9, g.uniform(9, 22), sy(a[0], a[2]) - .4, True, 8, q=g)
+            k += 1; s += e
     for _ in range(150):          # lo que se ha caído de arriba
         a, r = g.uniform(0, 6.28), g.uniform(184, 330); x, z, e = CX + r * math.cos(a), CZ + r * math.sin(a), g.uniform(2, 11) * (1.2 if r < 230 else .7)
         if abs(x) > 40 or z > CZ: bloque(v, V3(x, sy(x, z) + e * .08, z), e * 1.4, e * .8, e, ('sil_g', 'sil_g', 'roja_g')[g.integers(3)], (g.uniform(0, 6.3), g.uniform(-.45, .45))); pie(SOMBRAS, x, z, e * 1.25)
@@ -522,7 +531,7 @@ def losa_sala(m, y, po, gama=0, grueso=7.0):
 DISCO = Point(0, 0).buffer(RI + .5, 24)
 def suelos(M):
     g = np.random.default_rng(61); di = lambda p, h=3.0, w=5.0: dientes(p, h, w, g); an = [A0 + s / pl.RT for s in np.linspace(600, 815, 26)]; corona = Polygon([(-105.5 * math.sin(a), -105.5 * math.cos(a)) for a in an] + [(-160 * math.sin(a), -160 * math.cos(a)) for a in an[::-1]]).buffer(0)          # por aquí asoma la rampa
-    losa_sala(M['s2'], F2, DISCO.difference(corona), 0); losa_sala(M['s3'], F3, DISCO.difference(box(-12.2, 46.5, 10.8, 73.5)), 1); losa_sala(M['s4'], F4, DISCO.difference(unary_union([box(-13, -66, 34, -34), box(-29.4, -63.0, -12, -37.0), di(mancha(36, -48, 20, 17, g))])), 2)
+    losa_sala(M['s2'], F2, DISCO.difference(corona), 0); losa_sala(M['s3'], F3, DISCO.difference(box(-36.0, 44.5, 10.8, 75.5)), 1); losa_sala(M['s4'], F4, DISCO.difference(unary_union([box(-13, -66, 34, -34), box(-29.4, -63.0, -12, -37.0), di(mancha(36, -48, 20, 17, g))])), 2)
     su, sw = pl.SAC[0] - CX, pl.SAC[1] - CZ; losa_sala(M['s5'], F5, DISCO.difference(Point(su, sw).buffer(46.5, 12).difference(box(-36, -90, 20, -13.2))), 3)
     u = pl.X_CIMA - CX; p = next(p for p in pl.vias[-1]['P'] if p[1] > F6 - 4); hu = [di(mancha(p[0] - CX, p[2] - CZ, 25, 23, g))] + [di(mancha(*q, g)) for q in ((62, 30, 52, 60), (-96, 40, 32, 48), (-92, -66, 24, 26), (56, -84, 36, 26))]; losa_sala(M['s6'], F6, DISCO.difference(unary_union(hu).difference(box(u - 17, p[2] - CZ + 22, u + 17, 200))), 4)
     for n, y in enumerate((F3, F4, F5)):          # nervios de los techos
@@ -579,7 +588,7 @@ def sala2(m, d):
     g = np.random.default_rng(62); H = F3 - F2; bosque(m, F2, H, g, ((66, 10, .2), (118, 16, .4)), 4.0, .82); orilla(d, pl.Z_GIRO + 815, pl.vias[0]['z0'] - 2, g, F2); cascotes(m, F2, H, g); u0, u1, w0, w1 = -13.0, 11.6, 45.6, 74.4; [viga(m, C3(u, F2 - 1, w), C3(u, F3 + 16, w), 1.7) for u in (u0, u1) for w in (w0, w1)]
     for k, y in enumerate(np.arange(F2 + 15, F3 - 4, 15.0)):
         for w in (w0, w1): viga(m, C3(u0, y, w), C3(u1, y, w), .9); viga(m, C3(u0 if k % 2 else u1, y, w), C3(u1 if k % 2 else u0, min(y + 15, F3), w), .7)
-        if y > F2 + 20: viga(m, C3(u0, y, w0), C3(u0, y, w1), .9); y < F3 - 20 and viga(m, C3(u1, y, w0), C3(u1, y, w1), .9)
+        if y > F2 + 20 and y < F3 - 20: viga(m, C3(u1, y, w0), C3(u1, y, w1), .9)          # por detrás, abierto: es por donde mira la cámara
     for w, h1 in ((w0 - 9, 96), (w1 + 9, 62)):
         c = C3(-1, F2 + 15.5, w); rueda_madera(m, c, 14.0, (0, 0, 1), g); [viga(m, C3(-1 + q, F2, w + h), c + V3(0, 0, h), 1.1) for q in (-9, 9) for h in (-5.4, 5.4)]; [m.barra(C3(-1 + q, F2 + 15.5, w), C3(-1 + q, F3 + 2, w), .45, .45, 'hierro', FE) for q in (-13.6, 13.6)]
         x = CX - 14.6; z = CZ + w; m.caja(x - 3.2, x + 3.2, F2 + h1, F2 + h1 + 12, z - 3, z + 3, 'sillar', B); m.caja(x - 3.5, x + 3.5, F2 + h1 + 4, F2 + h1 + 6, z - 3.3, z + 3.3, 'hierro', FE)

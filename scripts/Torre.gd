@@ -85,6 +85,12 @@ static func suelo(zt: float) -> float:
 	return _de(_suelo, zt)
 
 
+const EMBUDO_Z0 := 340.0          # donde empiezan las dos murallas que llevan a la puerta
+## Hasta dónde se puede uno abrir a cada lado antes de la puerta
+static func embudo(z: float) -> float:
+	return ancho(Z_CARA) + (Z_CARA - clampf(z, EMBUDO_Z0, Z_CARA)) * 0.9
+
+
 ## Medio ancho de la pista (donde están los muretes)
 static func ancho(zt: float) -> float:
 	return _de(_ancho, zt)
@@ -115,7 +121,7 @@ static func piso(tr: Dictionary, x: float, z: float, y: float) -> float:
 	var dz := z - g[1]
 	var X := dx * g[2] - dz * g[3]
 	var Z := dx * g[3] + dz * g[2]
-	if X < -60.0 or X > CX + RE or Z < Z_CARA - 24.0 or Z > ZP_SALTO + 1.0 or y < YB - 40.0:
+	if X < -60.0 or X > CX + RE or Z < CZ - RI - 2.0 or Z > ZP_SALTO + 1.0 or y < YB - 40.0:
 		return -INF
 	var mejor := -INF
 	var dm := INF
@@ -274,6 +280,28 @@ static func corrige_camara(tr: Dictionary, p: Vector3) -> Vector3:
 		return p
 	mueve = mueve.rotated(-float(tr["rumbo"]))
 	return Vector3(p.x + mueve.x, p.y, p.z + mueve.y)
+
+
+## Sitio del recorrido como marco (x = izquierda, y = arriba, z = hacia delante): suelo, muro, sacacorchos o cañón. El montacargas no cuenta: ahí los metros van hacia arriba
+static func marco_cam(tr: Dictionary, zt: float) -> Transform3D:
+	var k := via_en(zt)
+	var de_mas := 0.0
+	if k >= 0:
+		var v: Dictionary = vias[k]
+		if str(v["nom"]) != "montacargas":
+			return load("res://scripts/Vias.gd").marco(tr, k, zt - float(v["z0"]))
+		var fin := float(v["z0"]) + float(v["L"]) + 0.5
+		de_mas = zt - fin
+		zt = fin
+	var f := maxf(0.0, zt / 5.0)
+	var i := clampi(int(f), 0, planta_ruta.size() / 2 - 2)
+	var u := clampf(f - i, 0.0, 1.0)
+	var p := planta_ruta[i * 2].lerp(planta_ruta[i * 2 + 2], u)
+	var d := planta_ruta[i * 2 + 1].lerp(planta_ruta[i * 2 + 3], u).normalized()
+	var o := mundo(tr, p)
+	var d2 := mundo(tr, p + d) - o
+	var t := Vector3(d2.x, 0, d2.y).normalized()
+	return Transform3D(Basis(Vector3.UP.cross(t), Vector3.UP, t), Vector3(o.x, suelo(zt), o.y) + t * de_mas)
 
 
 ## Solo se dibuja la sala en la que hay alguien (y la de al lado); desde dentro, la piel de fuera no, y de lejos, solo la mitad que se ve

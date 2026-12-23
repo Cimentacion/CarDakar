@@ -1355,6 +1355,9 @@ func _medir_apreton() -> void:   # TODO-TESTEO: cómo de juntos van
 			printerr("ROTAS j%d %s ruedas=%s fuera=%s vuelcos=%d prog=%.0f" % [cj.jugador, cj.rotas, cj.ruedas_dano.map(func(x): return snappedf(x, 0.01)), cj.ruedas_fuera, cj.vueltas_dadas, cj.progreso])
 
 
+const ALTO_PUERTA := 34.0          # más arriba, lo que hay es muro
+
+
 ## Metro del recorrido, lateral e índice de quien está subiendo la torre (o a punto de entrar, o cayendo desde arriba). INF = no toca
 func _en_torre(c: CocheSim) -> Vector3:
 	c.curva_via = 0.0
@@ -1369,7 +1372,7 @@ func _en_torre(c: CocheSim) -> Vector3:
 	if c.torre_fase == 0:
 		if c.avance < float(tt["a0"]) - 150.0 or c.avance > M + 2.0 * Torre.Z_CARA or q.y < -150.0 or absf(q.x) > 1200.0:
 			return Vector3(INF, 0, 0)
-		if q.y > Torre.Z_CARA - 3.0 and absf(q.x) < Torre.ancho(Torre.Z_CARA) + 6.0 and q.y < Torre.Z_CARA + 60.0:
+		if q.y > Torre.Z_CARA - 3.0 and absf(q.x) < Torre.ancho(Torre.Z_CARA) + 6.0 and q.y < Torre.Z_CARA + 60.0 and c.pos.y < Torre.YB + ALTO_PUERTA:
 			c.torre_fase = 1
 		var z0 := minf(q.y, Torre.Z_CARA - 1.0)
 		return Vector3(M + z0, q.x, terreno.ruta.indice(M + z0))
@@ -1407,6 +1410,19 @@ func _en_torre(c: CocheSim) -> Vector3:
 			if not c.remoto and c.rebobina_t <= 0.0 and Torre.via_en(zt) < 0:
 				var p := Torre.mundo(tt, _planta_de(zt, lat))
 				c.pos = Vector3(p.x, Torre.suelo(zt) + 0.4, p.y)
+	elif Torre.busca(tt, c.pos) < 90.0:
+		# va por el aire y se ha salido de la pista: hay muro, así que se queda en su carril
+		zt = Torre._zt
+		var wa := maxf(1.0, Torre.ancho(zt) - c.radio_c)
+		lat = clampf(Torre._lat, -wa, wa)
+		if Torre.via_en(zt) < 0:
+			var pa := Torre.mundo(tt, _planta_de(zt, lat))
+			c.pos.x = pa.x
+			c.pos.z = pa.y
+			var da := terreno.ruta.dirs[terreno.ruta.indice(M + zt)]
+			var va := c.vel.x * da.x + c.vel.z * da.y
+			c.vel.x = da.x * va
+			c.vel.z = da.y * va
 	if not c.remoto and c.rebobina_t <= 0.0:
 		var k := Torre.via_en(zt)
 		if k >= 0:
@@ -1754,7 +1770,7 @@ func _muros_torre(tr: Dictionary) -> void:
 			var fu := Vector2(c.pos.x, c.pos.z) - cen
 			var dt := fu.length()
 			var falta := Torre.RE + 8.0 + c.radio_c + c.semi * 0.6 - dt
-			if falta > 0.0 and dt > 1.0 and not (absf(c.lateral) < Torre.ancho(zt) + 1.0 and zt > Torre.Z_CARA - 60.0):
+			if falta > 0.0 and dt > 1.0 and not (absf(c.lateral) < Torre.ancho(zt) + 1.0 and zt > Torre.Z_CARA - 60.0 and c.pos.y < Torre.YB + ALTO_PUERTA):
 				var nf := fu / dt
 				c.pos.x += nf.x * falta
 				c.pos.z += nf.y * falta
@@ -1762,7 +1778,31 @@ func _muros_torre(tr: Dictionary) -> void:
 				if vf < 0.0:
 					c.vel.x -= nf.x * vf * 1.2
 					c.vel.z -= nf.y * vf * 1.2
-			if zt < Torre.Z_CARA - 60.0 or absf(c.lateral) > 80.0:
+			# y a los lados de la puerta hay dos murallas en embudo: nadie se va por detrás de la torre
+			var qe := Torre.planta(tr, c.pos.x, c.pos.z)
+			if qe.y > Torre.EMBUDO_Z0 - 140.0 and not (absf(qe.x) < Torre.ancho(Torre.Z_CARA) and qe.y > Torre.Z_CARA - 60.0):
+				var lim := Torre.embudo(qe.y) - c.radio_c
+				var pasa := absf(qe.x) - lim
+				if pasa > 0.0:
+					var sg := signf(qe.x)
+					var np := Vector2(-sg, -0.9 if qe.y > Torre.EMBUDO_Z0 else 0.0).normalized()
+					var nw := Torre.mundo(tr, qe + np) - Vector2(c.pos.x, c.pos.z)
+					var mete := minf(pasa * absf(np.x), 0.9)
+					c.pos.x += nw.x * mete
+					c.pos.z += nw.y * mete
+					var ve := c.vel.x * nw.x + c.vel.z * nw.y
+					if ve < 0.0:
+						c.vel.x -= nw.x * ve * 1.05
+						c.vel.z -= nw.y * ve * 1.05
+						var tw := Vector2(-nw.y, nw.x)
+						if tw.dot(terreno.ruta.direccion(c.avance)) < 0.0:
+							tw = -tw
+						if absf(c.vf) > 3.0 or c.gas > 0.1:
+							c.yaw = lerp_angle(c.yaw, atan2(tw.x, tw.y), clampf(-ve * 0.03, 0.04, 0.25))
+						if ve < -8.0:
+							c.golpe = maxf(c.golpe, clampf(-ve / 20.0, 0.25, 1.0))
+							c.golpe_dir = Vector3(nw.x, 0, nw.y)
+			if zt < Torre.Z_CARA - 60.0 or absf(c.lateral) > Torre.ancho(zt) + 6.0:
 				continue
 		var y := Torre.suelo(zt)
 		if zt > Torre.Z_CARA:
@@ -1775,6 +1815,8 @@ func _muros_torre(tr: Dictionary) -> void:
 		var sale := absf(c.lateral) + c.radio_c * 0.9 + 0.1 + c.semi * absf(c.base.z.x * dirv.y - c.base.z.z * dirv.x) - w
 		if sale <= 0.0:
 			continue
+		if c.torre_fase == 0:
+			sale = minf(sale, 0.7)          # quien llega de lado a la puerta va entrando, sin saltos
 		var n := Vector2(-dirv.y, dirv.x) * signf(c.lateral)
 		c.pos.x += n.x * sale
 		c.pos.z += n.y * sale

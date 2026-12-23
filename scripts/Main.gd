@@ -1585,6 +1585,61 @@ func _unhandled_input(ev: InputEvent) -> void:
 			_ir_menu()
 
 
+## Dentro de la torre la cámara va por el mismo recorrido que el coche, unos metros por detrás: ni se mete en los muros ni se cae de piso.
+## Devuelve su sitio y hacia dónde mira (y = arriba, z = delante)
+func _camara_torre(v: Dictionary, c: CocheSim, atras: float, alto: float, dt: float) -> Transform3D:
+	var tt: Dictionary = carrera.terreno.torre
+	var zt := c.avance - float(tt["M"])
+	# el metro del recorrido puede dar un saltito al cambiar de tramo: la cámara lo reparte
+	var sube := c.via >= 0 and Torre.via_nombre(c.via) == "montacargas"
+	if v.has("rz") and float(v.get("rk", 0.0)) > 0.0 and not sube and not bool(v.get("rsube", false)):
+		var salto := zt - (float(v["rz"]) + float(v["rv"]) * dt)
+		v["rv"] = lerpf(float(v["rv"]), (zt - float(v["rzt"])) / maxf(dt, 0.001) if absf(zt - float(v["rzt"])) < 6.0 else float(v["rv"]), 0.3)
+		v["rzt"] = zt
+		zt = zt - salto * exp(-7.0 * dt) if absf(salto) < 30.0 else zt
+	else:
+		v["rv"] = c.vf
+		v["rzt"] = zt
+	v["rz"] = zt
+	v["rsube"] = sube
+	var aqui := Torre.marco_cam(tt, zt)
+	if sube:
+		aqui = CocheSim.Vias.marco(tt, c.via, 0.0)
+		alto += 3.0
+	var lat := c.lateral
+	var t := aqui.basis.z
+	var giro := 0.0 if c.via >= 0 and not sube else wrapf(c.yaw - atan2(t.x, t.z), -PI, PI)
+	var b := atras * cos(giro)
+	var l := lat - atras * sin(giro) * 0.85
+	if v.get("rb") == null or float(v.get("rk", 0.0)) == 0.0:
+		v["rb"] = b
+		v["rl"] = l
+		v["rn"] = aqui.basis.y
+		v["rh"] = alto
+	var k := 1.0 - exp(-5.0 * dt)
+	v["rb"] = lerpf(float(v["rb"]), b, k)
+	v["rl"] = lerpf(float(v["rl"]), l, k)
+	if c.via >= 0 and Torre.via_nombre(c.via) == "cañón":
+		alto = minf(alto, 5.4)          # que quepa en el tubo
+	v["rh"] = lerpf(float(v["rh"]), alto, k)
+	b = v["rb"]
+	var m := aqui
+	if sube:
+		m.origin = c.pos - m.basis.x * lat - t * b - Vector3(0, c.via_p.y, 0)
+	else:
+		m = Torre.marco_cam(tt, zt - b)
+	var w := maxf(2.0, Torre.ancho(zt - b) - 1.6)
+	if sube:
+		w = 10.0
+	var pos := m.origin + m.basis.x * clampf(float(v["rl"]), -w, w) + m.basis.y * float(v["rh"])
+	# entre el suelo del coche y el de la cámara, para que en los codos no dé tirones
+	var n := (aqui.basis.y + m.basis.y).normalized()
+	v["rn"] = (v["rn"] as Vector3).lerp(n, 1.0 - exp(-8.0 * dt)).normalized()
+	n = v["rn"]
+	var z := (t - n * t.dot(n)).normalized()
+	return Transform3D(Basis(n.cross(z), n, z), pos)
+
+
 func _camaras(dt: float) -> void:
 	if carrera == null:
 		return
@@ -1633,21 +1688,6 @@ func _camaras(dt: float) -> void:
 		if v["nueva"]:
 			v["cam_pos"] = deseada
 			v["nueva"] = false
-		if c.via >= 0 and _test_cam.is_empty():
-			# por la pared, la cámara se tumba con el coche
-			var bv: Basis = (v.get("base_via", c.base) as Basis).orthonormalized().slerp(c.base.orthonormalized(), 1.0 - exp(-7.0 * dt))
-			v["base_via"] = bv
-			var es := Torre.via_nombre(c.via) == "montacargas"
-			var pv := p - bv.z * (10.5 + extra) + bv.y * (3.9 + extra * 0.3)
-			if es:
-				pv = p - bv.z * (12.0 + extra) + Vector3(0, 7.0 + extra * 0.3, 0)
-			v["cam_pos"] = (v["cam_pos"] as Vector3 + c.vel * dt).lerp(pv, 1.0 - exp(-9.0 * dt))
-			cam.global_position = v["cam_pos"]
-			if (pv - p).length() > 0.5:
-				cam.look_at(p + bv.z * 5.0 + bv.y * 1.2, bv.y if not es else Vector3.UP)
-			carrera.terreno.y_ref = p.y
-			continue
-		v.erase("base_via")
 		var cp2: Vector3 = v["cam_pos"]
 		# va con el coche: antes, a 270 km/h, se quedaba 20 m atrás y el coche se veía enano
 		cp2 += Vector3(c.vel.x, 0, c.vel.z) * dt * lerpf(0.5, 0.94, smoothstep(6.0, 40.0, vk))
@@ -1659,14 +1699,25 @@ func _camaras(dt: float) -> void:
 			deseada = p - f * (lerpf(9.0, 7.6, alt) + extra) + Vector3(0, lerpf(5.5, 12.0, alt) + extra * lerpf(0.3, 1.0, alt), 0)
 		cp2 = cp2.lerp(deseada, 1.0 - exp(-4.0 * dt))
 		carrera.terreno.y_ref = p.y
+		var riel := Transform3D()
+		var por_riel := _test_cam.is_empty() and not carrera.terreno.torre.is_empty() and not c.cae and c.rebobina_t <= 0.0 and c.torre_fase < 2
+		if por_riel and c.torre_fase == 0:          # ya encarado a la puerta
+			var qp := Torre.planta(carrera.terreno.torre, p.x, p.z)
+			por_riel = qp.y > Torre.Z_CARA - 75.0 and qp.y < Torre.Z_CARA + 20.0 and absf(qp.x) < Torre.ancho(qp.y) + 2.0 and p.y < Torre.YB + 14.0
+		if por_riel:
+			riel = _camara_torre(v, c, 8.5 + extra - 1.1 * rap - 1.3 * float(v["fre"]), 3.6 + extra * 0.32 - 0.75 * rap + c.elev * 0.7 + c.cam_alta, dt)
+			v["rk"] = minf(1.0, float(v.get("rk", 0.0)) + dt / 0.6)
+			cp2 = cp2.lerp(riel.origin, smoothstep(0.0, 1.0, float(v["rk"])))
+		else:
+			v["rk"] = 0.0
 		var tr_c := carrera.terreno.tramos.tramo_en(c.avance)
-		if not tr_c.is_empty() and int(tr_c["tipo"]) in Tramos.ENTEROS and _test_cam.is_empty():
+		if not por_riel and not tr_c.is_empty() and int(tr_c["tipo"]) in Tramos.ENTEROS and _test_cam.is_empty():
 			var G = Tramos.modulo(int(tr_c["tipo"]))
 			cp2 = G.corrige_camara(tr_c, cp2)
 			# y que no salga por el techo
 			cp2.y = minf(cp2.y, carrera.terreno.altura(cp2.x, cp2.z, cp2.y) + float(G.techo(c.avance - float(tr_c["M"]))) - 0.8)
-		var suelo := carrera.terreno.altura(cp2.x, cp2.z, cp2.y) + 1.4
-		cp2.y = maxf(cp2.y, suelo)
+		if not por_riel:
+			cp2.y = maxf(cp2.y, carrera.terreno.altura(cp2.x, cp2.z, cp2.y) + 1.4)
 		v["cam_pos"] = cp2
 		var temblor := Vector3.ZERO
 		if c.golpe > 0.0:
@@ -1675,7 +1726,13 @@ func _camaras(dt: float) -> void:
 			temblor = Vector3(randf() - 0.5, randf() - 0.5, 0.0) * (rap - 0.6) * 0.07      # a tope vibra todo un poco
 		cam.global_position = cp2 + temblor
 		var mira := p + f * (3.0 if _test_cam.is_empty() else 0.0) + Vector3(0, c.mira_alto() if _test_cam.is_empty() or c.alto_total > 4.5 else 0.8, 0)
-		if cam.global_position.distance_to(mira) > 0.5:
+		if por_riel:          # en la torre mira por el recorrido, tumbada con la pista
+			var rk2 := smoothstep(0.0, 1.0, float(v["rk"]))
+			mira = mira.lerp(p + riel.basis.y * (c.mira_alto() if c.via < 0 else maxf(1.2, c.mira_alto() * 0.7)) + riel.basis.z * 3.5, rk2)
+			var arr := Vector3.UP.lerp(riel.basis.y, rk2).normalized()
+			if cam.global_position.distance_to(mira) > 0.5:
+				cam.look_at(mira, arr)
+		elif cam.global_position.distance_to(mira) > 0.5:
 			cam.look_at(mira)
 			# se tumba un pelo con la curva
 			v["tumba"] = lerpf(float(v.get("tumba", 0.0)), clampf(c.lat_acel * 0.0035, -0.05, 0.05) if c.en_suelo else 0.0, 1.0 - exp(-3.0 * dt))
@@ -1692,9 +1749,24 @@ func _camaras(dt: float) -> void:
 				pm.direction = w3.normalized()
 				pm.initial_velocity_min = w3.length() * 0.9
 				pm.initial_velocity_max = w3.length() * 1.4
+	if _log_cam:
+		_apunta_camaras()
 
 
 var _test_cam := OS.get_environment("PYC_CAMARA").split(":", false)
+var _log_cam := OS.get_environment("PYC_CAMLOG") != ""   # TODO-TESTEO: coche y cámara en coordenadas de la torre, cada fotograma
+
+
+func _apunta_camaras() -> void:   # TODO-TESTEO
+	var tt: Dictionary = carrera.terreno.torre
+	if tt.is_empty() or estado != Estado.CARRERA:
+		return
+	for i in vistas.size():
+		var c: CocheSim = vistas[i]["coche"]
+		var g: Vector3 = (vistas[i]["cam"] as Camera3D).global_position
+		var q := Torre.planta(tt, c.pos.x, c.pos.z)
+		var k := Torre.planta(tt, g.x, g.z)
+		print("CAM %d %.2f %.0f %d %.2f %.2f %.2f %.2f %.2f %.2f %.1f" % [i, carrera.tiempo, c.avance - float(tt["M"]), c.via, q.x, c.pos.y, q.y, k.x, g.y, k.y, c.mira_alto()])
 # TODO-TESTEO: PYC_FOTOS="3.5,7.1" fotos en esos segundos de carrera, dibujando solo los fotogramas de alrededor (con --fixed-fps)
 var _fotos := Array(OS.get_environment("PYC_FOTOS").split(",", false)).map(func(x): return float(x))
 var _foto_n := 0
