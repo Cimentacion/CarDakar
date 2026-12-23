@@ -258,6 +258,9 @@ static func corrige_camara(tr: Dictionary, p: Vector3) -> Vector3:
 	var q := planta(tr, p.x, p.z)
 	var c := Vector2(q.x - CX, q.y - CZ)
 	var d := c.length()
+	if q.y > CZ + 120.0 and q.y < ZP_SALTO + 3.0 and absf(q.x - X_SALTO) < 15.0 and p.y > 780.0:
+		# en el puente roto, por encima de las losas: al caer el coche no se mete en la piedra
+		return Vector3(p.x, maxf(p.y, suelo(Z_SALTO - maxf(0.0, ZP_SALTO - q.y) - 0.1) + 2.4), p.z)
 	if d > RE + 4.0 or p.y < YB:
 		return p
 	var mueve := Vector2.ZERO
