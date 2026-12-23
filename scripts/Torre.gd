@@ -229,9 +229,9 @@ static func terreno(tr: Dictionary, x: float, z: float, h: float) -> Vector3:
 	if r > R_CRATER + 240.0:
 		return Vector3(lerpf(h, h * 0.55, smoothstep(R_CRATER + 240.0, R_CRATER + 420.0, r) * (1.0 - smoothstep(120.0, 260.0, absf(p.x - X_SALTO)))), 0.0, 0.0)
 	var k := smoothstep(R_CRATER - 10.0, R_CRATER + 235.0, r)
-	var pista := 1.0 - smoothstep(24.0, 70.0, absf(p.x)) * 1.0 if p.y < Z_CARA else 0.0
+	var pista := 1.0 - smoothstep(48.0, 100.0, absf(p.x)) if p.y < Z_CARA else 0.0
 	return Vector3(perfil(r) + h * k * (1.0 - pista * 0.8), (1.0 - smoothstep(R_CRATER + 20.0, R_CRATER + 150.0, r)) * smoothstep(R_FONDO - 60.0, R_FONDO + 40.0, r) * 0.95,
-		smoothstep(R_FONDO, R_FONDO + 90.0, r) * (1.0 - k) * (1.0 - pista))
+		smoothstep(R_FONDO + 78.0, R_FONDO + 160.0, r) * (1.0 - k) * (1.0 - pista))
 
 
 ## Hasta dónde se puede saltar
@@ -363,6 +363,12 @@ static func material(nom: String) -> Material:
 			m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 			m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		if t == "sombra":          # sombra de contacto en la arena: multiplica lo que hay debajo
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+			m.disable_fog = true
 		if t == "nube":
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
@@ -439,7 +445,7 @@ static func _coloca(raiz: Node3D, m: ArrayMesh, grupo: String) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	var det := grupo.ends_with("_det")
-	mi.visibility_range_end = 230.0 if det else ({"ext": 1100.0 if movil else 1700.0, "piel": 1350.0 if movil else 1900.0, "casco": 1000.0 if movil else 1500.0, "bruma": 1700.0}.get(grupo, 480.0))
+	mi.visibility_range_end = 230.0 if det else ({"ext": 1100.0 if movil else 1700.0, "piel": 1350.0 if movil else 1900.0, "casco": 1000.0 if movil else 1500.0, "bruma": 1700.0, "pie": 420.0}.get(grupo, 480.0))
 	if not grupo in ["ext", "piel"] or movil:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if grupo == "pad":          # las plataformas del montacargas: las mueve Vias

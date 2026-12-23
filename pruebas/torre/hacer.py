@@ -5,7 +5,7 @@ import sys, time, os, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import planot as pl
 import torre as G
 from malla import *; import hornear as H; from ruido import ruido3
-q = set(sys.argv[1:]); rap = 'rapido' in q; q.discard('rapido'); todo = not q; t0 = time.time(); SIN = ('cielo', 'luz', 'ventana', 'bruma', 'nube')
+q = set(sys.argv[1:]); rap = 'rapido' in q; q.discard('rapido'); todo = not q; t0 = time.time(); SIN = ('cielo', 'luz', 'ventana', 'bruma', 'nube', 'sombra')
 def trocea(m, lad, fino={}):
     p, n, u, c, mt, mats = m.junta(); l = np.full(len(p), float(lad))
     for x in mats: l[mt == mats.index(x)] = 1e3 if x in SIN else fino.get(x, lad)
@@ -16,6 +16,8 @@ def solape(L):
 def patina(p, n, fuerza=1.0, verde=1.0):
     """Manchas grandes, churretes que bajan por el muro y musgo en lo que mira arriba: para que no parezca nueva ni se note que la textura se repite"""
     a = ruido3(p + 200, 1 / 62.0); b = ruido3(p + 31, 1 / 19.0); s = np.arctan2(p[..., 0] - G.CX, p[..., 2] - G.CZ) * 170; ch = ruido3(np.stack([s, p[..., 1] * .07, s * 0 + 3], -1), 1 / 5.5); k = 1 - fuerza * (.34 * np.clip(.62 - a, 0, 1) + .26 * np.clip(.60 - b, 0, 1) + .34 * np.clip(ch - .55, 0, 1)); c = np.stack([k, k * (1 - .05 * (1 - k)), k * (1 - .16 * (1 - k))], -1); m = verde * np.clip(ruido3(p + 77, 1 / 11.0) - .54, 0, 1) * 2.0 * np.clip(.35 + n[..., 1], 0, 1); m = np.clip(m, 0, .5)[..., None]; return c * (1 - m) + np.array((.52, .60, .34)) * c * m
+def suelo_crater():
+    r, a = np.linspace(168, 560, 26), np.linspace(0, 2 * np.pi, 97); X = np.stack([G.CX + r[:, None] * np.cos(a), np.repeat(pl.perfil(r)[:, None] - .1, 97, 1), G.CZ + r[:, None] * np.sin(a)], -1); A, B, C, D = X[:-1, :-1], X[:-1, 1:], X[1:, 1:], X[1:, :-1]; return np.concatenate([np.stack([A, B, C], -2).reshape(-1, 3, 3), np.stack([A, C, D], -2).reshape(-1, 3, 3)])
 def clave_ang(p, n, alto): c = p.mean(1); a = np.arctan2(G.CX - c[:, 0], G.CZ - c[:, 2]); return np.stack([np.floor(G.rel(a) / (np.pi * 2 / n)), np.floor((c[:, 1] + 120) / alto)], 1).astype(int)
 def sala(p):
     """Tono y fuerza de la luz de cada sala, según la altura"""
@@ -24,8 +26,8 @@ def recorrido(c):
     """Metro del recorrido de cada punto de la sala 1: en la recta de entrada, la recta; en la rampa, su ángulo"""
     a = np.arctan2(G.CX - c[:, 0], G.CZ - c[:, 2]); return np.where((np.abs(c[:, 0]) < 24) & (c[:, 2] < pl.Z_GIRO) & (c[:, 1] < pl.F1 + 75), c[:, 2], pl.Z_GIRO + G.rel(a) * pl.RT)
 if todo or 'ext' in q:
-    v, m = G.fuera(); p, n, u, c, mt, mats, gr = solape([trocea(v, 62.0, {'losa': 14.0, 'roja': 1e3, 'roja_g': 1e3, 'sillar': 60.0}), trocea(m, 60.0, {'roja': 1e3, 'roja_g': 1e3, 'sillar': 1e3, 'ladrillo': 1e3})]); ao = H.oclusion(p, n, p, 16 if rap else 48, 34.0); k = .16 + .84 * ao ** 1.1; print('ext', len(p), 'tri', {i: int((gr == i).sum()) for i in (0, 1)}, {mats[i]: int((mt == i).sum()) for i in range(len(mats))}); b = G.brumas(); bp, bn, bu, bc, bm, bms = b.junta(); col = H.lineal(c * patina(p, n)) * k[..., None]
-    H.exporta('/tmp/tr/ext', {'ext': tuple(x[gr == 0] for x in (p, n, u, col, mt)) + (mats, (400.0, 156.0)), 'piel': tuple(x[gr == 1] for x in (p, n, u, col, mt)) + (mats, clave_ang(p[gr == 1], 10, 330.0)), 'bruma': (bp, bn, bu, H.lineal(bc), bm, bms, (400.0, 2000.0))})
+    v, m = G.fuera(); p, n, u, c, mt, mats, gr = solape([trocea(v, 62.0, {'losa': 14.0, 'roja': 1e3, 'roja_g': 1e3, 'sillar': 60.0}), trocea(m, 60.0, {'roja': 1e3, 'roja_g': 1e3, 'sillar': 1e3, 'ladrillo': 1e3})]); ao = H.oclusion(p, n, np.concatenate([p, suelo_crater()]), 16 if rap else 48, 34.0); k = .16 + .84 * ao ** 1.1; print('ext', len(p), 'tri', {i: int((gr == i).sum()) for i in (0, 1)}, {mats[i]: int((mt == i).sum()) for i in range(len(mats))}); b = G.brumas(); bp, bn, bu, bc, bm, bms = b.junta(); col = H.lineal(c * patina(p, n)) * k[..., None]
+    H.exporta('/tmp/tr/ext', {'ext': tuple(x[gr == 0] for x in (p, n, u, col, mt)) + (mats, (400.0, 156.0)), 'piel': tuple(x[gr == 1] for x in (p, n, u, col, mt)) + (mats, clave_ang(p[gr == 1], 10, 330.0)), 'bruma': (bp, bn, bu, H.lineal(bc), bm, bms, (400.0, 2000.0)), 'pie': (lambda j: (j[0], j[1], j[2], H.lineal(j[3]), j[4], j[5], (400.0, 400.0)))(G.SOMBRAS.junta())})
 if todo or 'in' in q:
     M = G.dentro(); hz = {k: M.pop(k) for k in list(M) if k.endswith('_haz')}; nom = list(M); CAS = {'k_roja': 1e3, 'roja': 1e3, 'k_ladrillo': 40.0, 'k_sillar': 26.0, 'k_losa': 18.0, 'k_escombro': 14.0, 'k_mosaico': 14.0, 'k_azulejo': 20.0, 'sillar': 16.0}; fino = lambda k: (30.0, CAS) if k == 'casco' else ((6.0, {'roja': 1e3, 'escombro': 5.0, 'sillar': 30.0, 'ladrillo': 30.0, 'losa': 7.0}) if k.endswith('_det') or k == 'pad' else (16.0, {'ladrillo': 15.0, 'roja': 1e3, 'losa': 11.0, 'azulejo': 14.0, 'mosaico': 12.0, 'madera': 1e3, 'hierro': 1e3, 'bronce': 1e3, 'tela': 1e3}))
     p, n, u, c, mt, mats, gr = solape([trocea(M[k], *fino(k)) for k in nom]); ALB = dict(azulejo=.60, losa=.52, ladrillo=.52, sillar=.6, sil_g=.6, roja=.2, roja_g=.2, cenefa=.45, mosaico=.36, escombro=.45); alb = H.lineal(c.mean(1)) * np.array([ALB.get(x.replace('k_', ''), .3) for x in mats])[mt][:, None]; em = np.zeros((len(p), 3)); e = np.isin(mt, [mats.index(x) for x in SIN if x in mats])

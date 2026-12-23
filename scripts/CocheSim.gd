@@ -1498,7 +1498,11 @@ func _paso_suelo(dt: float, t: Terreno, viento: Vector2, mult_agarre: float) -> 
 	var vy_aire := vel.y - G * dt
 	pos.x = nx
 	pos.z = nz
-	if vy_aire > vy_suelo + 2.0 and v > 4.0 and not pegado():
+	if h - h2 > 8.0 and not t.torre.is_empty():          # se acaba el puente roto de la torre: debajo no hay nada en 900 m
+		en_suelo = false
+		vel.y = vy_aire
+		pos.y += vy_aire * dt
+	elif vy_aire > vy_suelo + 2.0 and v > 4.0 and not pegado():
 		en_suelo = false
 		# los muelles suman un empujón, no multiplican (con tres piezas de salto la gente acababa a 40 m de altura)
 		vel.y = vy_aire + (clampf(vy_aire * float(st.get("salto", 0.0)), 0.0, 4.5) if vy_aire > 0.0 else 0.0)

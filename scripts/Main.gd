@@ -1655,7 +1655,8 @@ func _camaras(dt: float) -> void:
 			cp2 = p + (cp2 - p).rotated(Vector3.UP, c.giro_via * dt)
 		if c.cae:          # cayendo del puente roto: baja con él, un poco por encima
 			cp2.y += c.vel.y * dt * 0.97
-			deseada = p - f * (9.0 + extra) + Vector3(0, 5.5 + extra * 0.3, 0)
+			var alt := smoothstep(20.0, 260.0, p.y)          # desde arriba se mira hacia abajo: se ve venir el suelo
+			deseada = p - f * (lerpf(9.0, 7.6, alt) + extra) + Vector3(0, lerpf(5.5, 12.0, alt) + extra * lerpf(0.3, 1.0, alt), 0)
 		cp2 = cp2.lerp(deseada, 1.0 - exp(-4.0 * dt))
 		carrera.terreno.y_ref = p.y
 		var tr_c := carrera.terreno.tramos.tramo_en(c.avance)

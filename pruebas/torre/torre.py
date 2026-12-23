@@ -276,17 +276,26 @@ def piel(m):
     pf = [(200, Y0 - 3), (189, Y0 + 5), (181, Y0 + 13), (174, Y0 + 21), (170.6, Y0 + 28)]; an = 90; X = np.array([[V3(CX - (r + 6 * (ruido3(V3(math.cos(t) * 9, math.sin(t) * 9, y * .05), 1.0) - .5)) * math.sin(t), y + (5 * (ruido3(V3(math.cos(t) * 14, 3, math.sin(t) * 14), 1.0) - .6) if 0 < k < 4 else 0), CZ - (r + 6 * (ruido3(V3(math.cos(t) * 9, math.sin(t) * 9, y * .05), 1.0) - .5)) * math.cos(t)) for t in np.linspace(0, math.tau, an + 1)] for k, (r, y) in enumerate(pf)]); te = np.linspace(0, math.tau, an + 1); ok = np.abs(((te[:-1] + te[1:]) / 2 - AE - .02 + math.pi) % math.tau - math.pi) > .2; [m.rejilla(X[:, a:b + 1], 'auto', None, B, 'sil_g', dentro=False) for a, b in ((k, k + 1) for k in range(an) if ok[k])]
 
 
+def pie(m, x, z, r, f=.42, largo=0.0, a=0.0):
+    """Sombra de contacto en la arena, para que lo caído no parezca que flota"""
+    n = 12; c = V3(1, 1, 1); o = V3(f, f * .96, f * 1.02); d = V3(math.sin(a), 0, math.cos(a)) * largo; sy = lambda p: V3(p[0], float(pl.perfil(math.hypot(p[0] - CX, p[2] - CZ))) + .22, p[2]); k = [V3(x + r * math.sin(t), 0, z + r * math.cos(t)) for t in np.linspace(0, math.tau, n + 1)]; k = [sy(q + d * np.sign(np.dot(q - V3(x, 0, z), d))) if largo else sy(q) for q in k]; g = [sy(q * .45 + V3(x, 0, z) * .55) for q in k]; ce = sy(V3(x, 0, z)); T, C = [], []
+    for i in range(n): T += [[ce, g[i], g[i + 1]], [g[i], k[i], k[i + 1]], [g[i], k[i + 1], g[i + 1]]]; C += [[o, o * 1.15, o * 1.15], [o * 1.15, c, c], [o * 1.15, c, o * 1.15]]
+    T, C = np.array(T), np.minimum(np.array(C), 1); inv = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])[:, 1] < 0; T[inv] = T[inv][:, ::-1]; C[inv] = C[inv][:, ::-1]; m.tris(T, 'sombra', C, None, T[..., [0, 2]] / 10)
+
+
+SOMBRAS = Malla()
 def fuera():
-    v, m = Malla(), Malla(); g = np.random.default_rng(15); sy = lambda x, z: float(pl.perfil(math.hypot(x - CX, z - CZ)))
+    v, m = Malla(), Malla(); g = np.random.default_rng(15); sy = lambda x, z: float(pl.perfil(math.hypot(x - CX, z - CZ))); SOMBRAS.__init__()
+    def caida_(x, z, r_, L, up, mat='sillar'): a = g.uniform(0, 6.3); d = V3(math.sin(a), 0, math.cos(a)); p, q = [V3(x, 0, z) + d * L * t for t in (.02, .98)]; b = math.atan2(sy(q[0], q[2]) - sy(p[0], p[2]), L); tumbada(v, V3(x, sy(x, z) + up, z), r_, L, a, b, mat); pie(SOMBRAS, *((V3(x, 0, z) + d * L / 2)[[0, 2]]), r_ * 1.7, .45, L / 2 - r_ * .3, a)
     for k, z in enumerate(np.arange(210, pl.ZF - 20, 38.0)):          # columnata rota a los lados del camino que baja al cráter
-        for l in (-1, 1): x = l * (27 + g.uniform(-1, 1)); h = g.choice((g.uniform(4, 11), g.uniform(14, 30))); columna(v, x, z, 1.9, 32 if g.random() < .24 else h, sy(x, z) - .4, h != 32 and g.random() < .85, 8, q=g); g.random() < .5 and tumbada(v, V3(x + l * g.uniform(5, 12), sy(x, z) + 1.6, z + g.uniform(-8, 8)), 1.9, g.uniform(6, 15), g.uniform(0, 6.3), g.uniform(-.1, .15))
+        for l in (-1, 1): x = l * (27 + g.uniform(-1, 1)); h = g.choice((g.uniform(4, 11), g.uniform(14, 30))); columna(v, x, z, 1.9, 32 if g.random() < .24 else h, sy(x, z) - .4, h != 32 and g.random() < .85, 8, q=g); pie(SOMBRAS, x, z, 6.5); g.random() < .5 and caida_(x + l * g.uniform(5, 12), z + g.uniform(-8, 8), 1.9, g.uniform(6, 15), .8)
     for l in (-1, 1):          # muros rotos que encauzan hasta la puerta
         z = pl.ZF - 66
         while z < pl.ZF - 8: e = g.uniform(3, 8); w = float(pl.ancho(z + e / 2)) + 1.2; h = g.uniform(1, 6); v.caja(*sorted((l * w, l * (w + 2.4))), Y0 - 1, Y0 + h, z, z + e, 'sillar' if g.random() < .75 else 'roja', np.array(B) * g.uniform(.84, 1.02), 'a'); z += e
     for _ in range(150):          # lo que se ha caído de arriba
         a, r = g.uniform(0, 6.28), g.uniform(184, 330); x, z, e = CX + r * math.cos(a), CZ + r * math.sin(a), g.uniform(2, 11) * (1.2 if r < 230 else .7)
-        if abs(x) > 40 or z > CZ: bloque(v, V3(x, sy(x, z) + e * .25, z), e * 1.4, e * .8, e, ('sil_g', 'sil_g', 'roja_g')[g.integers(3)], (g.uniform(0, 6.3), g.uniform(-.45, .45)))
-    for _ in range(22): a, r = g.uniform(0, 6.28), g.uniform(195, 300); x, z = CX + r * math.cos(a), CZ + r * math.sin(a); (abs(x) > 60 or z > CZ) and tumbada(v, V3(x, sy(x, z) + 3.4, z), 4.2, g.uniform(12, 40), g.uniform(0, 6.3), g.uniform(-.08, .12), 'sil_g')
+        if abs(x) > 40 or z > CZ: bloque(v, V3(x, sy(x, z) + e * .08, z), e * 1.4, e * .8, e, ('sil_g', 'sil_g', 'roja_g')[g.integers(3)], (g.uniform(0, 6.3), g.uniform(-.45, .45))); pie(SOMBRAS, x, z, e * 1.25)
+    for _ in range(22): a, r = g.uniform(0, 6.28), g.uniform(195, 300); x, z = CX + r * math.cos(a), CZ + r * math.sin(a); (abs(x) > 60 or z > CZ) and caida_(x, z, 4.2, g.uniform(12, 40), 1.9, 'sil_g')
     puente_roto(v); piel(m); return v, m
 
 
@@ -310,7 +319,7 @@ def brumas():
         t = k * math.tau / 10 + U(-.2, .2); r_ = U(200, 270); x, z = CX + math.cos(t) * r_, CZ + math.sin(t) * r_; y = U(230, 330) if k < 10 else (U(430, 560) if k < 20 else U(640, 800)); w, h = U(80, 150), U(22, 44); q = [V3(x + w, y - h, z), V3(x - w, y - h, z), V3(x - w, y + h, z), V3(x + w, y + h, z)]; m.quad(*q, 'nube', (1, 1, 1), uv=[(0, 1), (1, 1), (1, 0), (0, 0)])
     g = np.random.default_rng(31)
     for k in range(20):          # y las que se atraviesan cayendo desde el puente, tumbadas hacia el que cae
-        y = 760 - k * 27.0; z = pl.ZP_SALTO + (897 - y) * .52 + g.uniform(-30, 50); x = pl.X_CIMA + (g.uniform(30, 190) * g.choice((-1, 1)) if k % 4 else g.uniform(-25, 25)); w = g.uniform(45, 95); h = w * g.uniform(.36, .5); d = V3(0, .74, .67) * h; o = V3(x, y, z); e = V3(w, 0, 0); f = g.random() < .5; m.quad(o + e - d, o - e - d, o - e + d, o + e + d, 'nube', (1, 1, 1), uv=[(0, 1), (1, 1), (1, 0), (0, 0)] if f else [(1, 1), (0, 1), (0, 0), (1, 0)])
+        y = 760 - k * 27.0; ti = math.sqrt((897 - y) / 11) if y > 487 else 6.1 + (487 - y) / 135; z = pl.ZP_SALTO + ti * 58 + g.uniform(-20, 40); x = pl.X_CIMA + (g.uniform(30, 190) * g.choice((-1, 1)) if k % 4 else g.uniform(-25, 25)); w = g.uniform(45, 95); h = w * g.uniform(.36, .5); d = V3(0, .74, .67) * h; o = V3(x, y, z); e = V3(w, 0, 0); f = g.random() < .5; m.quad(o + e - d, o - e - d, o - e + d, o + e + d, 'nube', (1, 1, 1), uv=[(0, 1), (1, 1), (1, 0), (0, 0)] if f else [(1, 1), (0, 1), (0, 0), (1, 0)])
     return m
 
 

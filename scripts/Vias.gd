@@ -207,8 +207,8 @@ static func caida(c: CocheSim, dt: float, t: Terreno) -> void:
 	var con_para := c.para_t >= 0.0
 	vz = move_toward(vz, clampf(vz, 24.0 if con_para else 58.0, 95.0), 16.0 * dt)
 	vx = lerpf(vx, -c.giro * 30.0, minf(1.0, 1.6 * dt))
-	var tope := -17.0 if con_para else -112.0
-	c.vel.y = maxf(c.vel.y - 17.0 * dt, tope) if c.vel.y > tope else move_toward(c.vel.y, tope, 60.0 * dt)
+	var tope := -17.0 if con_para else -135.0
+	c.vel.y = maxf(c.vel.y - 22.0 * dt, tope) if c.vel.y > tope else move_toward(c.vel.y, tope, 60.0 * dt)
 	c.vel = fw * vz + iz * vx + Vector3(0, c.vel.y, 0)
 	c.pos += c.vel * dt
 	c.vf = vz
