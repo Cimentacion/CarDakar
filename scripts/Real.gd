@@ -8,6 +8,7 @@ const Vedette := preload("res://scripts/Vedette.gd")
 const Maquinas := preload("res://scripts/Maquinas.gd")
 const Coronela := preload("res://scripts/Coronela.gd")
 const Mercado := preload("res://scripts/Mercado.gd")
+const Astillero := preload("res://scripts/Astillero.gd")
 
 static var _res := {}
 static var _mats := {}
@@ -234,6 +235,28 @@ const FICHA := {
 		"ruedas": [Vector3(0, 0.4047, 1.9312), Vector3(0, 0.4047, 1.9312), Vector3(0.852, 0.4047, -1.3064), Vector3(-0.852, 0.4047, -1.3064)],
 		"escapes": [Vector3(0.40, 0.37, -2.1)], "bidones": Vector3(0, 2.4, -1.1), "rueda_real": "r_jaula",
 		"piezas": {"delante": Vector3(0, 0.4047, 1.9312), "cabeza": Vector3(0, 1.914, 0.5215)}},
+	"torito": {"radio": 0.4275, "ancho_rueda": 0.2625, "techo": 3.1, "capo": 1.4, "alto_real": 3.5, "largo": 4.6, "ancho": 1.8, "cam_alta": 0.4,
+		"ruedas": [Vector3(0.705, 0.4275, 0.78), Vector3(-0.705, 0.4275, 0.78), Vector3(0.705, 0.4275, -1.11), Vector3(-0.705, 0.4275, -1.11)],
+		"escapes": [Vector3(0.45, 1.25, -1.75)], "bidones": Vector3(0, 1.5, -1.45), "rueda_real": "r_torito", "tropa": ["suelta"],
+		"piezas": {"cabeza": Vector3(0, 2.0741, -0.238)}},
+	"lancha": {"radio": 0.4, "ancho_rueda": 0.3, "techo": 2.2, "capo": 1.6, "alto_real": 2.9, "largo": 9.0, "ancho": 3.1, "cam_alta": 0.6,
+		"ruedas": [Vector3(1.0, 0.4, 2.6), Vector3(-1.0, 0.4, 2.6), Vector3(1.0, 0.4, -3.2), Vector3(-1.0, 0.4, -3.2)], "escapes": [], "bidones": Vector3(0, 0.75, -3.2),
+		"ruedas_visibles": false, "orugas_propias": true, "tropa": ["fardo"],
+		"piezas": {"cab_0": Vector3(-0.3264, 2.7404, -1.4824), "cab_1": Vector3(0.3672, 2.7404, -1.4552), "cab_2": Vector3(-0.0272, 2.5637, 1.3536),
+			"motor_0": Vector3(-0.8976, 0.816, -4.3792), "motor_1": Vector3(-0.2992, 0.816, -4.3792), "motor_2": Vector3(0.2992, 0.816, -4.3792), "motor_3": Vector3(0.8976, 0.816, -4.3792)},
+		"copias": {"motor_0": "motor", "motor_1": "motor", "motor_2": "motor", "motor_3": "motor"}},
+	"ferry": {"radio": 0.5, "ancho_rueda": 0.6, "techo": 6.4, "capo": 3.0, "alto_real": 8.1, "largo": 15.6, "ancho": 4.9, "cam_alta": 1.2,
+		"ruedas": [Vector3(1.9, 0.5, 4.6), Vector3(-1.9, 0.5, 4.6), Vector3(1.9, 0.5, -5.2), Vector3(-1.9, 0.5, -5.2)], "escapes": [Vector3(0.24, 7.95, -2.7), Vector3(-0.24, 7.95, -2.7)], "bidones": Vector3(0, 3.1, -6.9),
+		"ruedas_visibles": false, "orugas_propias": true, "tropa": ["coche"],
+		"piezas": {"rampa": Vector3(0, 0.62, 3.35), "radar": Vector3(0, 7.0, 1.43)}},
+	"patera": {"radio": 0.4, "ancho_rueda": 0.3, "techo": 2.6, "capo": 1.6, "alto_real": 3.4, "largo": 12.8, "ancho": 3.5, "cam_alta": 1.0,
+		"ruedas": [Vector3(1.2, 0.4, 3.6), Vector3(-1.2, 0.4, 3.6), Vector3(1.2, 0.4, -4.0), Vector3(-1.2, 0.4, -4.0)], "escapes": [], "bidones": Vector3(0.6, 1.0, -5.6),
+		"ruedas_visibles": false, "orugas_propias": true, "tropa": ["torso_0", "brazo_0", "ante_0", "torso_1", "brazo_1", "ante_1", "torso_2", "brazo_2", "ante_2", "torso_3", "brazo_3", "ante_3", "remo"],
+		"piezas": {"patron": Vector3(0, 3.248, -4.9155), "maza": Vector3(0.2581, 2.958, -4.9764)}},
+	"giganta": {"radio": 0.5, "ancho_rueda": 0.7, "techo": 5.4, "capo": 2.6, "alto_real": 11.0, "largo": 8.5, "ancho": 4.9, "cam_alta": 5.2,
+		"ruedas": [Vector3(1.92, 0.5, 1.5), Vector3(-1.92, 0.5, 1.5), Vector3(1.92, 0.5, -1.5), Vector3(-1.92, 0.5, -1.5)], "escapes": [Vector3(-1.0, 5.4, -2.9), Vector3(-0.62, 5.25, -2.9)], "bidones": Vector3(0, 4.9, -2.1),
+		"ruedas_visibles": false, "orugas_propias": true, "tropa": ["zapata"],
+		"piezas": {"rodete": Vector3(0, 1.98, 11.2), "luz_baliza": Vector3(0, 10.85, -1.1)}},
 }
 
 ## Ruedas de la moto oruga (z, y, radio) por las que pasa la cadena, y cuántas zapatas lleva
@@ -314,6 +337,8 @@ static func empezar(d: RefCounted, tipo: String) -> void:
 		d.via.montar(d.nodo, float(FICHA[tipo]["via"]), float(FICHA[tipo]["largo"]))
 	if Maquinas.TRENES.has(tipo):
 		Maquinas.montar_orugas(d, tipo, malla(tipo, "zapata"), material(tipo))
+	if tipo in Astillero.TIPOS:
+		Astillero.empezar(d, tipo, func(k: String) -> Mesh: return malla(tipo, k), material(tipo))
 	match tipo:
 		"jaula":
 			d.extra = Mercado.Corral.new()
@@ -340,6 +365,9 @@ static func mueve(d: RefCounted, tipo: String, v: float, gas: float, c: CocheSim
 		d.via.paso(c, d.terreno)
 	if tipo in Mercado.TIPOS:
 		Mercado.mueve(d, tipo, v, giro, c, dt)
+		return
+	if tipo in Astillero.TIPOS:
+		Astillero.mueve(d, tipo, v, giro, c, dt)
 		return
 	match tipo:
 		"motocarro":

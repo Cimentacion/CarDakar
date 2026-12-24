@@ -23,7 +23,7 @@ static var _mat_luz: StandardMaterial3D
 ## Mira si el coche quiere y puede disparar. Devuelve el disparo a crear o {}.
 const Son := preload("res://scripts/Audio.gd")
 const SON_CREA := {"clavos": "disparo", "perfora": "disparo", "escopeta": "disparo", "arpon": "gancho", "mina": "herramienta", "aceite": "salpica", "pinchos": "herramienta", "cohete": "misil", "misil": "misil", "proyectil": "canon", "obus": "canon", "bolaza": "canon", "bala": "canon",
-	"bomba": "clic", "vaca": "vaca", "cerdo": "cerdo", "noria": "yunque", "gallina": "gallina", "clueca": "gallina", "botella": "vapor", "sandia": "clic", "harina": "clic", "tarta": "clic", "col": "clic", "te": "vapor", "meteoro": "meteoro", "agujero": "agujero", "charco": "salpica", "pilum": "clic"}
+	"bomba": "clic", "vaca": "vaca", "cerdo": "cerdo", "noria": "yunque", "gallina": "gallina", "clueca": "gallina", "botella": "vapor", "sandia": "clic", "harina": "clic", "tarta": "clic", "col": "clic", "te": "vapor", "meteoro": "meteoro", "agujero": "agujero", "charco": "salpica", "pilum": "clic", "caja": "clic", "fardo": "aterriza", "cochecito": "claxon"}
 
 
 func intentar(c: CocheSim, dt: float) -> Dictionary:
@@ -258,6 +258,23 @@ func _intentar_loca(c: CocheSim, fwd: Vector3) -> Dictionary:
 		"cluecas":
 			espera = 1.3
 			d = {"tipo": "cluecas", "pos": c.pos - fwd * (morro + 0.6), "vel": fwd * maxf(v0 * 0.7, 6.0)}
+		"cajas":
+			# al que lleves delante, y si no, a donde caiga
+			espera = 0.85
+			var oc := _objetivo(c, 60.0)
+			var ic := c.pos + fwd * (morro + 1.2) + Vector3(0, 2.3, 0)
+			var vc0 := fwd * (v0 + 30.0) + Vector3(0, 4.2, 0)
+			if oc != null:
+				var tc := clampf(oc.pos.distance_to(ic) / maxf(18.0, v0 + 32.0 - oc.vel.dot(fwd)), 0.15, 1.7)
+				vc0 = (oc.pos + oc.vel * tc + Vector3(0, 0.6, 0) - ic) / tc + Vector3(0, 15.0 * tc * 0.5, 0)
+			d = {"tipo": "caja", "pos": ic, "vel": vc0}
+		"fardos":
+			espera = 0.55
+			d = {"tipo": "fardo", "pos": c.pos - fwd * (morro + 1.3) + Vector3(0, 1.3, 0), "vel": fwd * (v0 * 0.55) + c.izquierda() * randf_range(-3.5, 3.5) + Vector3(0, 3.0, 0)}
+		"embarque":
+			espera = 2.0
+			d = {"tipo": "cochecito", "pos": c.pos + fwd * (morro + 1.6) + Vector3(0, 0.6, 0), "vel": fwd * maxf(v0 + 17.0, 24.0)}
+			c.golpe = maxf(c.golpe, 0.25)
 		"latas":
 			# el cañón asoma por la fachada: apunta solo, pero nada más que hacia delante
 			espera = 0.42 if c.municion % 3 != 1 else 1.7
@@ -500,7 +517,7 @@ func _suelta_estela(o: Dictionary) -> void:
 func quita_visual(oid: int) -> void:
 	if objetos.has(oid):
 		_suelta_estela(objetos[oid])
-		if objetos[oid]["tipo"] in ["gallina", "tarta", "col", "clueca", "sandia"]:
+		if objetos[oid]["tipo"] in ["gallina", "tarta", "col", "clueca", "sandia", "caja", "fardo"]:
 			Locas.reventar(self, objetos[oid]["tipo"], carrera.M(objetos[oid]["pos"]))
 		objetos[oid]["nodo"].queue_free()
 		objetos.erase(oid)
@@ -518,6 +535,22 @@ func _objetivo(c: CocheSim, alcance := 75.0) -> CocheSim:
 		if dist < dmin and dist > 2.0 and fwd.dot(d / dist) > 0.82:
 			dmin = dist
 			mejor = o
+	return mejor
+
+
+## El que tenga delante algo que rueda solo
+func _objetivo_de(p: Vector3, v: Vector3, alcance: float, excepto: int) -> CocheSim:
+	var f := Vector3(v.x, 0, v.z).normalized()
+	var mejor: CocheSim = null
+	var dm := alcance
+	for q: CocheSim in carrera.coches:
+		if q.id == excepto or q.volcado_t > 0.0:
+			continue
+		var d := q.pos - p
+		var l := d.length()
+		if l < dm and l > 0.5 and f.dot(d / l) > 0.72:
+			dm = l
+			mejor = q
 	return mejor
 
 
@@ -961,6 +994,89 @@ func _paso_loca(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 					_quitar(oid)
 					return
 			elif ti > 18.0:
+				quita_visual(oid)
+				return
+		"caja":
+			# da tumbos y revienta contra el primero; si no, al segundo bote
+			v.y -= 15.0 * dt
+			p += v * dt
+			var sj := t.altura(p.x, p.z, p.y) + 0.4
+			if p.y < sj:
+				p.y = sj
+				o["n"] = int(o["n"]) + 1
+				v = Vector3(v.x * 0.72, absf(v.y) * 0.45, v.z * 0.72)
+				Son.en("golpe1", carrera.M(p), 0.5, 1.3, 70.0)
+			nodo.basis = Basis(Vector3.UP, atan2(v.x, v.z)) * Basis(Vector3(1, 0.2, 0.1).normalized(), ti * 6.5)
+			if autoridad:
+				var g := _coche_cerca(p, 2.3, due)
+				if g != null:
+					_aplicar(g, "caja", Vector3(v.x, 0, v.z).normalized() * 6.0, due)
+					_quitar(oid)
+					return
+				if int(o["n"]) > 2 or ti > 7.0:
+					_quitar(oid)
+					return
+			elif ti > 9.0:
+				quita_visual(oid)
+				return
+		"fardo":
+			# cae, resbala un poco y ahí se queda estorbando
+			if int(o["fase"]) == 0:
+				v.y -= 15.0 * dt
+				p += v * dt
+				var sf := t.altura(p.x, p.z, p.y) + 0.17
+				nodo.basis = Basis(Vector3.UP, ti * 2.0) * Basis(Vector3.RIGHT, minf(ti, 0.7) * 5.0)
+				if p.y < sf:
+					p.y = sf
+					v = Vector3(v.x * (1.0 - minf(1.0, 3.0 * dt)), absf(v.y) * 0.3 if v.y < -3.0 else 0.0, v.z * (1.0 - minf(1.0, 3.0 * dt)))
+					nodo.basis = Basis(Vector3.UP, oid * 1.3 + minf(ti, 3.0))
+					if Vector2(v.x, v.z).length() < 1.0:
+						o["fase"] = 1
+			if autoridad:
+				var g := _coche_cerca(p + Vector3(0, 0.5, 0), 1.9, due if ti < 1.6 else -1)
+				if g != null:
+					_aplicar(g, "fardo", Vector3.ZERO, due)
+					_quitar(oid)
+					return
+				if ti > 25.0:
+					_quitar(oid)
+					return
+			elif ti > 27.0:
+				quita_visual(oid)
+				return
+		"cochecito":
+			# sin conductor y cuesta abajo: se lleva a tres por delante y se para
+			v.y -= 16.0 * dt
+			p += v * dt
+			var sc := t.altura(p.x, p.z, p.y)
+			var nc := Vector3.UP
+			if p.y < sc + 0.05:
+				p.y = sc
+				nc = t.normal(p.x, p.z, p.y)
+				v.y = (v.y * -0.25) if v.y < -6.0 else 0.0
+				v += Vector3(nc.x, 0, nc.z) * 8.0 * dt
+				v -= Vector3(v.x, 0, v.z) * 0.09 * dt
+			var ec := _objetivo_de(p, v, 26.0, due)
+			var hv := Vector3(v.x, 0, v.z)
+			if ec != null and hv.length() > 4.0:
+				var qh := Vector3(ec.pos.x - p.x, 0, ec.pos.z - p.z).normalized()
+				hv = hv.normalized().slerp(qh, minf(1.0, dt * 1.6)) * hv.length()
+				v = Vector3(hv.x, v.y, hv.z)
+			if hv.length() > 0.5:
+				var xc := nc.cross(hv).normalized()
+				var bc := Basis(xc, nc, xc.cross(nc))
+				nodo.basis = nodo.basis.orthonormalized().slerp(bc, minf(1.0, dt * 10.0)) if ti > dt * 1.5 else bc
+			if autoridad:
+				var g := _coche_cerca(p + Vector3(0, 0.8, 0), 2.7, due)
+				if g != null and ti > float(o.get("t_g", 0.0)):
+					_aplicar(g, "atropello", hv.normalized() * 8.0, due)
+					o["t_g"] = ti + 0.6
+					o["n"] = int(o["n"]) + 1
+					v *= 0.8
+				if int(o["n"]) > 2 or ti > 8.0 or (ti > 1.0 and hv.length() < 3.0):
+					_quitar(oid, true)
+					return
+			elif ti > 10.0:
 				quita_visual(oid)
 				return
 		"harina":

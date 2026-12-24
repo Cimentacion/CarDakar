@@ -7,6 +7,7 @@ const Viejo := preload("res://scripts/Viejo.gd")
 const Sumo := preload("res://scripts/Sumo.gd")
 const Maquinas := preload("res://scripts/Maquinas.gd")
 const Mercado := preload("res://scripts/Mercado.gd")
+const Astillero := preload("res://scripts/Astillero.gd")
 const ALCANCE_SUMO := 24.0
 const ALCANCE_RESPETO := 20.0
 const ALCANCE_PAPA := 32.0
@@ -41,6 +42,12 @@ func paso(ca, dt: float) -> void:
 			Mercado.topetazo(ca, c, dt, toca)
 		if bool(c.st.get("de_repuesto", false)):
 			Mercado.repuesto(c, dt)
+		if bool(c.st.get("horquilla", false)):
+			Astillero.horquilla(ca, c, dt, toca)
+		if bool(c.st.get("remos", false)):
+			Astillero.remazo(ca, c, dt, toca)
+		if bool(c.st.get("rodete", false)):
+			Astillero.rodete(ca, c, dt, toca)
 		if c.noria_t > 0.0:
 			c.noria_t = maxf(0.0, c.noria_t - dt)
 	if not rayos.is_empty() or _hay_rayo:

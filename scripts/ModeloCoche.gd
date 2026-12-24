@@ -718,7 +718,7 @@ static func _motor_visto(s: RefCounted, zc: float, y: float, cfg: Dictionary) ->
 
 ## Cuánto sube la carrocería por nivel de suspensión (los que no tienen, no suben)
 const SIN_SUSP := ["cosechadora", "camion_minero", "tanque_ligero", "tanque_medio", "tanque_pesado", "moto_engranaje", "avispon", "transformer",
-	"cernicalo", "trasatlantico", "tanque_tortuga", "tanque_tetera", "record_plata", "cazacarros", "obus", "torreon", "carro_caballos", "testudo", "bombarda", "barco_pirata", "golfista", "moto_oruga", "torre_andante", "escarabajo", "aerotaxi", "bolido", "paso_palio", "grua", "topo", "tienda", "choque"]
+	"cernicalo", "trasatlantico", "tanque_tortuga", "tanque_tetera", "record_plata", "cazacarros", "obus", "torreon", "carro_caballos", "testudo", "bombarda", "barco_pirata", "golfista", "moto_oruga", "torre_andante", "escarabajo", "aerotaxi", "bolido", "paso_palio", "grua", "topo", "tienda", "choque", "lancha", "ferry", "patera", "giganta"]
 ## Tamaño de la rueda según el neumático
 const TAM_RUEDA := {"balonas": 1.18, "macizas": 0.9, "avion": 1.1, "carretilla": 0.55, "carruaje": 1.7, "oruga": 1.05, "oruga_gigante": 1.6, "tren": 1.1, "tractor": 1.5, "lunar": 1.08, "palas": 1.2, "panal": 1.03}
 const DE_CAMION := ["camion", "cisterna", "autobus", "camion_minero", "camion_cerdos", "ring_sumo"]

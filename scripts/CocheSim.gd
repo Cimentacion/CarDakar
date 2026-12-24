@@ -373,6 +373,8 @@ func sitio_camara() -> float:
 		return e - 2.3
 	if str(cfg.get("carroceria", "")) == "amazona":
 		return -1.9
+	if str(cfg.get("carroceria", "")) == "giganta":          # el contrapeso va muy atrás y tapa
+		return e + 4.5
 	var nr := 0 if rem == null else rem.todos().size() as int
 	return minf(e, 14.0 if nr < 2 else 19.0 + (nr - 2) * 2.4)
 
@@ -2252,7 +2254,7 @@ func suena(id: String, vol := 1.0, tono := 1.0) -> void:
 ## Qué suena al usar cada cacharro y al recibir cada cosa
 const SON_CACH := {"tostadora": "muelle", "microondas": "campana", "roomba": "robo", "vater": "salpica", "tendedero": "paraca", "piano": "yunque", "levadura": "gigante", "sabana": "fantasma", "cambiazo": "cambiazo",
 	"meteorito": "aviso_misil", "frio": "hielo", "extintor": "vapor", "vacas": "vaca", "gallinas": "gallina", "tartas": "splat", "guante": "muelle", "yunque": "clic", "encoge": "encoge", "agujero": "agujero", "disco": "campana", "rayo": "rayo", "martillo": "clic"}
-const SON_RECIBE := {"topetazo": "muelle", "sandia": "splat", "harina": "splat", "fumigado": "vapor", "refresco": "salpica", "cerdo": "cerdo", "noria": "choque", "sumo": "aterriza", "grua": "gancho", "taladro": "choque", "bendito": "coro", "robo_gas": "robo", "robo_rueda": "robo", "botin_gas": "cobro", "botin_rueda": "herramienta", "misil": "choque", "temblor": "aterriza", "hielo": "hielo", "balas": "chispa", "bolazo": "golpe3", "te": "salpica", "escupe": "agujero", "carrito": "golpe2", "abuelo": "golf", "metralla": "golpe2", "vaca": "vaca", "gallina": "gallina",
+const SON_RECIBE := {"horquilla": "gancho", "remazo": "salpica", "rodete": "choque", "caja": "golpe2", "fardo": "golpe1", "atropello": "claxon", "topetazo": "muelle", "sandia": "splat", "harina": "splat", "fumigado": "vapor", "refresco": "salpica", "cerdo": "cerdo", "noria": "choque", "sumo": "aterriza", "grua": "gancho", "taladro": "choque", "bendito": "coro", "robo_gas": "robo", "robo_rueda": "robo", "botin_gas": "cobro", "botin_rueda": "herramienta", "misil": "choque", "temblor": "aterriza", "hielo": "hielo", "balas": "chispa", "bolazo": "golpe3", "te": "salpica", "escupe": "agujero", "carrito": "golpe2", "abuelo": "golf", "metralla": "golpe2", "vaca": "vaca", "gallina": "gallina",
 	"tarta": "splat", "col": "splat", "piano": "yunque", "yunque": "yunque", "guante": "golpe3", "encoge": "encoge", "calambre": "rayo", "charco": "salpica", "tostada": "splat", "clavos": "reventon", "perfora": "reventon", "escopeta": "reventon", "pinchos": "reventon",
 	"arpon": "gancho", "aceite": "derrapa", "bomba": "explosion3", "mina": "explosion3", "disco": "campana", "apagon": "encoge", "humo": "vapor", "escobazo": "golpe1"}
 
@@ -2438,6 +2440,29 @@ func recibir(efecto: String, extra := Vector3.ZERO) -> void:
 		"grua":
 			lanzar(extra, Vector3(randf_range(-2.0, 2.0), randf_range(-2.0, 2.0), randf_range(-1.5, 1.5)), "¡TE HA PILLADO LA GRÚA!")
 			danar(0.4)
+		"horquilla":
+			lanzar(extra, Vector3(randf_range(-3.0, -1.6), randf_range(-1.2, 1.2), randf_range(-1.2, 1.2)), "¡AL PALÉ!")
+			danar(0.5)
+		"remazo":
+			lanzar(extra, Vector3(randf_range(-1.5, 1.5), randf_range(-2.5, 2.5), randf_range(-2.0, 2.0)), "¡REMAZO!")
+			danar(0.35)
+		"rodete":
+			lanzar(extra, Vector3(randf_range(-3.0, 3.0), randf_range(-2.0, 2.0), randf_range(-3.0, 3.0)), "¡TE HA RECOGIDO LA GIGANTA!")
+			danar(1.0)
+		"caja":
+			lanzar(Vector3(0, 4.8, 0) + extra, Vector3(randf_range(-2.0, 2.0), randf_range(-2.5, 2.5), randf_range(-2.0, 2.0)), ["¡ERAN YUNQUES!", "¡FRÁGIL!", "¡CAJAZO!"][randi() % 3])
+			danar(0.7, -extra)
+		"fardo":
+			vel.x *= 0.62
+			vel.z *= 0.62
+			yaw_rate += 5.2 if randf() < 0.5 else -5.2
+			confuso_t = maxf(confuso_t, 1.5)
+			golpe = maxf(golpe, 0.5)
+			danar(0.3)
+			avisar("¡TE HAS COMIDO UN FARDO!", 1.1)
+		"atropello":
+			lanzar(Vector3(0, 5.6, 0) + extra, Vector3(randf_range(-2.4, 2.4), randf_range(-2.0, 2.0), randf_range(-2.4, 2.4)), "¡ATROPELLADO!")
+			danar(1.0, -extra)
 		"taladro":
 			lanzar(extra, Vector3(randf_range(-1.5, 1.5), randf_range(-2.5, 2.5), randf_range(-3.0, 3.0)), "¡TALADRADO!")
 			danar(0.9)

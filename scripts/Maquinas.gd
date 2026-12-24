@@ -6,7 +6,8 @@ const Fig := preload("res://scripts/Figuras.gd")
 const TRENES := {
 	"grua": [[[1.95, 0.50, 0.40], [1.28, 0.235, 0.205], [-1.28, 0.235, 0.205], [-1.95, 0.50, 0.40]], 1.12, 42, 1.16],
 	"topo": [[[2.05, 0.52, 0.43], [1.25, 0.24, 0.21], [-1.25, 0.24, 0.21], [-2.05, 0.52, 0.43]], 1.20, 42, 1.14],
-	"tienda": [[[1.62, 0.70, 0.36], [1.08, 0.27, 0.235], [-1.08, 0.27, 0.235], [-1.62, 0.70, 0.36]], 0.98, 34, 1.2]}
+	"tienda": [[[1.62, 0.70, 0.36], [1.08, 0.27, 0.235], [-1.08, 0.27, 0.235], [-1.62, 0.70, 0.36]], 0.98, 34, 1.2],
+	"giganta": [[[1.55, 0.50, 0.40], [0.95, 0.36, 0.27], [0.32, 0.36, 0.27], [-0.32, 0.36, 0.27], [-0.95, 0.36, 0.27], [-1.55, 0.50, 0.40]], 1.92, 40, 1.0]}
 const GARRA_DURA := 2.3          # lo que tarda la grúa en ir, agarrar y soltar
 const GARRA_COGE := 0.95
 
@@ -54,7 +55,7 @@ static func camino(tipo: String) -> Array:
 
 static func montar_orugas(d: RefCounted, tipo: String, malla: Mesh, mat: Material) -> void:
 	var n := int(TRENES[tipo][2]) * 2
-	d.mm = Fig.tropa(d.cuerpo, malla, n, AABB(Vector3(-2.2, -0.2, -3.2), Vector3(4.4, 1.8, 6.4)))
+	d.mm = Fig.tropa(d.cuerpo, malla, n, AABB(Vector3(-2.6, -0.2, -3.2), Vector3(5.2, 1.8, 6.4)))
 	(d.cuerpo.get_child(-1) as MultiMeshInstance3D).material_override = mat
 	for k in n:
 		d.mm.set_instance_color(k, Color(1, 1, 1, 1))

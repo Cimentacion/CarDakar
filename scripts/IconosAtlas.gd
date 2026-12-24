@@ -54,5 +54,6 @@ const MAPA := {
 	"c:dresina": 376, "c:monorrueda": 377, "c:motocarro": 378, "c:oruga_1938": 379, "c:tranvia_obras": 380, "c:vedette": 381, "doble_embrague": 382, "m:boxer12": 383,
 	"m:hidrogeno": 384, "m:petrolero": 385, "r:lunar": 386, "r:palas": 387, "r:panal": 388, "superdirecta": 389, "variador": 390, "c:grua": 391,
 	"c:reparto": 392, "c:tienda": 393, "c:topo": 394, "c:triciclo_luna": 395, "c:amazona": 396, "c:bebidas": 397, "c:burbuja": 398, "c:carrito": 399,
-	"c:choque": 400, "c:fumiga": 401, "c:furgochapa": 402, "c:grajo": 403, "c:jaula": 404,
+	"c:choque": 400, "c:fumiga": 401, "c:furgochapa": 402, "c:grajo": 403, "c:jaula": 404, "c:ferry": 405, "c:giganta": 406, "c:lancha": 407,
+	"c:patera": 408, "c:torito": 409,
 }
