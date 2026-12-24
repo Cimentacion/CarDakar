@@ -2269,7 +2269,7 @@ func suena(id: String, vol := 1.0, tono := 1.0) -> void:
 ## Qué suena al usar cada cacharro y al recibir cada cosa
 const SON_CACH := {"tostadora": "muelle", "microondas": "campana", "roomba": "robo", "vater": "salpica", "tendedero": "paraca", "piano": "yunque", "levadura": "gigante", "sabana": "fantasma", "cambiazo": "cambiazo",
 	"meteorito": "aviso_misil", "frio": "hielo", "extintor": "vapor", "vacas": "vaca", "gallinas": "gallina", "tartas": "splat", "guante": "muelle", "yunque": "clic", "encoge": "encoge", "agujero": "agujero", "disco": "campana", "rayo": "rayo", "martillo": "clic"}
-const SON_RECIBE := {"horquilla": "gancho", "remazo": "salpica", "rodete": "choque", "caja": "golpe2", "fardo": "golpe1", "atropello": "claxon", "topetazo": "muelle", "sandia": "splat", "harina": "splat", "fumigado": "vapor", "refresco": "salpica", "cerdo": "cerdo", "noria": "choque", "sumo": "aterriza", "grua": "gancho", "taladro": "choque", "bendito": "coro", "robo_gas": "robo", "robo_rueda": "robo", "botin_gas": "cobro", "botin_rueda": "herramienta", "misil": "choque", "temblor": "aterriza", "hielo": "hielo", "balas": "chispa", "bolazo": "golpe3", "te": "salpica", "escupe": "agujero", "carrito": "golpe2", "abuelo": "golf", "metralla": "golpe2", "vaca": "vaca", "gallina": "gallina",
+const SON_RECIBE := {"campanazo": "campana", "bocinazo": "claxon", "vendaval": "vapor", "pulso": "encoge", "castana": "golpe1", "garrafa": "salpica", "chapa": "choque", "portazo": "golpe2", "horquilla": "gancho", "remazo": "salpica", "rodete": "choque", "caja": "golpe2", "fardo": "golpe1", "atropello": "claxon", "topetazo": "muelle", "sandia": "splat", "harina": "splat", "fumigado": "vapor", "refresco": "salpica", "cerdo": "cerdo", "noria": "choque", "sumo": "aterriza", "grua": "gancho", "taladro": "choque", "bendito": "coro", "robo_gas": "robo", "robo_rueda": "robo", "botin_gas": "cobro", "botin_rueda": "herramienta", "misil": "choque", "temblor": "aterriza", "hielo": "hielo", "balas": "chispa", "bolazo": "golpe3", "te": "salpica", "escupe": "agujero", "carrito": "golpe2", "abuelo": "golf", "metralla": "golpe2", "vaca": "vaca", "gallina": "gallina",
 	"tarta": "splat", "col": "splat", "piano": "yunque", "yunque": "yunque", "guante": "golpe3", "encoge": "encoge", "calambre": "rayo", "charco": "salpica", "tostada": "splat", "clavos": "reventon", "perfora": "reventon", "escopeta": "reventon", "pinchos": "reventon",
 	"arpon": "gancho", "aceite": "derrapa", "bomba": "explosion3", "mina": "explosion3", "disco": "campana", "apagon": "encoge", "humo": "vapor", "escobazo": "golpe1"}
 
@@ -2455,6 +2455,43 @@ func recibir(efecto: String, extra := Vector3.ZERO) -> void:
 		"grua":
 			lanzar(extra, Vector3(randf_range(-2.0, 2.0), randf_range(-2.0, 2.0), randf_range(-1.5, 1.5)), "¡TE HA PILLADO LA GRÚA!")
 			danar(0.4)
+		"campanazo":
+			vel.x *= 0.6
+			vel.z *= 0.6
+			confuso_t = maxf(confuso_t, 2.4)
+			golpe = maxf(golpe, 0.4)
+			avisar("¡TE ZUMBAN LOS OÍDOS!", 1.6)
+		"bocinazo":
+			vel += extra
+			golpe = maxf(golpe, 0.3)
+			yaw_rate += 1.6 * signf(extra.dot(izquierda()))
+			avisar("¡QUE TE QUITES!", 1.0)
+		"vendaval":
+			lanzar(extra, Vector3(randf_range(-1.6, 1.6), randf_range(-3.0, 3.0), randf_range(-1.6, 1.6)), "¡SE TE LLEVA EL VIENTO!")
+		"pulso":
+			apagon_t = 2.0
+			motor_on = false
+			avisar("¡PULSO!  motor apagado", 1.4)
+		"castana":
+			temp += 0.075
+			vel.x *= 0.96
+			vel.z *= 0.96
+			golpe = maxf(golpe, 0.18)
+			danar(0.08)
+			if aviso_t <= 0.0:
+				avisar(["¡QUEMA!", "¡CASTAÑAZO!", "¡CALENTITA!"][randi() % 3], 0.6)
+		"garrafa":
+			yaw_rate += 4.2 if randf() < 0.5 else -4.2
+			confuso_t = maxf(confuso_t, 1.0)
+			golpe = maxf(golpe, 0.35)
+			danar(0.2)
+			avisar("¡GARRAFAZO!", 1.0)
+		"chapa":
+			lanzar(Vector3(0, 4.2, 0) + extra, Vector3(randf_range(-1.6, 1.6), randf_range(-2.6, 2.6), randf_range(-2.0, 2.0)), "¡CHAPA!")
+			danar(0.8, -extra)
+		"portazo":
+			lanzar(extra, Vector3(randf_range(-1.0, 1.0), randf_range(-2.5, 2.5), randf_range(-2.6, 2.6)), "¡PORTAZO!")
+			danar(0.6)
 		"horquilla":
 			lanzar(extra, Vector3(randf_range(-3.0, -1.6), randf_range(-1.2, 1.2), randf_range(-1.2, 1.2)), "¡AL PALÉ!")
 			danar(0.5)

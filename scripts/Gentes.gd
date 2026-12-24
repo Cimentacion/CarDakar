@@ -8,6 +8,7 @@ const Sumo := preload("res://scripts/Sumo.gd")
 const Maquinas := preload("res://scripts/Maquinas.gd")
 const Mercado := preload("res://scripts/Mercado.gd")
 const Astillero := preload("res://scripts/Astillero.gd")
+const Calle := preload("res://scripts/Calle.gd")
 const ALCANCE_SUMO := 24.0
 const ALCANCE_RESPETO := 20.0
 const ALCANCE_PAPA := 32.0
@@ -46,6 +47,8 @@ func paso(ca, dt: float) -> void:
 			Astillero.horquilla(ca, c, dt, toca)
 		if bool(c.st.get("remos", false)):
 			Astillero.remazo(ca, c, dt, toca)
+		if bool(c.st.get("portazo", false)):
+			Calle.portazo(ca, c, dt, toca)
 		if bool(c.st.get("rodete", false)):
 			Astillero.rodete(ca, c, dt, toca)
 		if c.noria_t > 0.0:

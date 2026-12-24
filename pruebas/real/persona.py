@@ -85,7 +85,7 @@ def manos_manillar(c,rb=.016,dorso=(0,1,.35),x=.27):
     d=np.array(dorso,float); d/=np.linalg.norm(d); kk=np.cross([1.,0,0],d)
     for s in(1,-1): p=np.array(c,float)+[s*x,0,0]; M.append(tuple(p+d*(rb+.016)-kk*.070)); B.append((tuple(p),(1,0,0),tuple(d),-s))
     return M,B
-def civil(v,parte,cab_parte,J,cab,cara,cam,pan,zap=(56,40,30),mira=(0,0,1),mas=None,manga=1.72,chaq=None,delantal=None,cuello=C(226,222,212),caras=5200,caras_c=3000,peso=.8,gordo=.3,ancho=1.02,pecho=0.,h=.0105,centro=True,dibujo=None,guantes=None,bota=.0,cab_h=.0046,hi=(.13,.16,.17),pernera=1.92):
+def civil(v,parte,cab_parte,J,cab,cara,cam,pan,zap=(56,40,30),mira=(0,0,1),mas=None,manga=1.72,chaq=None,delantal=None,cuello=C(226,222,212),caras=5200,caras_c=3000,peso=.8,gordo=.3,ancho=1.02,pecho=0.,h=.0105,centro=True,dibujo=None,guantes=None,bota=.0,cab_h=.0046,hi=(.13,.16,.17),pernera=1.92,piernas=True):
     """persona vestida de calle: cam (color de camisa o jersey), chaq (cazadora abierta), delantal, guantes; dibujo(q,n,c,g) pinta sobre el pecho"""
     P_=Persona(J,cara,cab,mira,(0,1,.02),ancho,gordo,pecho); A=Ropa()
     def camisa(p,f):
@@ -107,13 +107,13 @@ def civil(v,parte,cab_parte,J,cab,cara,cam,pan,zap=(56,40,30),mira=(0,0,1),mas=N
         A.pon(chaqueta,lambda p,n:tela(p,n,chaq,8))
     def pant(p,f):
         d=P_.cadera(p,.016)
-        for k in(0,1): d=u(d,P_.pernera(p,k,pernera,.020),.035)
+        for k in(0,1) if piernas else(): d=u(d,P_.pernera(p,k,pernera,.020),.035)
         return d-(caida(p,.007,22,5)+sum(arrugas(p,J['ca'][k],J['ro'][k],(.1,.95),.006,.09,80,k) for k in(0,1)) if f else 0)
     A.pon(pant,lambda p,n:tela(p,n,pan,6))
     if delantal is not None:
         def del_(p,f): q=loc(p,P_.bp); d=u(P_.tronco(p,.024),P_.cadera(p,.030),.04); d=np.maximum(np.maximum(d,.02-q[...,2]),np.maximum(np.abs(q[...,0])-.105-.12*ss(.06,-.08,q[...,1]),q[...,1]-.115)); return d-(caida(p,.005,16,9) if f else 0)
         A.pon(del_,lambda p,n:tela(p,n,delantal,9))
-    A.pon(lambda p,f:np.minimum.reduce([np.minimum(*zapato(p,J['to'][k],J['pie'][k],e=1.08,cana=bota)) for k in(0,1)]),lambda p,n:cuero(p,n,zap,3))
+    if piernas: A.pon(lambda p,f:np.minimum.reduce([np.minimum(*zapato(p,J['to'][k],J['pie'][k],e=1.08,cana=bota)) for k in(0,1)]),lambda p,n:cuero(p,n,zap,3))
     if cuello is not None: B_=base(J['cue'],V(*J['mira']),V(*J['cue'])-V(*J['pec'])); A.pon(lambda p,f:cuello_camisa(loc(p,B_)+V(0,.004,0),f),lambda p,n:tela(p,n,cuello,4))
     def manos(p,f):
         d=9.
@@ -121,7 +121,7 @@ def civil(v,parte,cab_parte,J,cab,cara,cam,pan,zap=(56,40,30),mira=(0,0,1),mas=N
         if manga<=0: d=u(np.minimum(d,9.),P_.tronco(p,.003),.03)
         return d
     A.pon(manos,P_.piel if guantes is None else (lambda p,n:cuero(p,n,guantes,5)))
-    P=np.array([c for k in('ho','co','mu','ca','ro','to') for c in J[k]]+[J['pel'],J['pec'],J['cue']]); v.pon(parte,A.campo(False),tuple(P.min(0)-.17),tuple(P.max(0)+V(.17,.12,.20)),h,caras,A.pinta,A.campo(),peso,ao=.07)
+    P=np.array([c for k in(('ho','co','mu','ca','ro','to') if piernas else('ho','co','mu','ca')) for c in J[k]]+[J['pel'],J['pec'],J['cue']]); v.pon(parte,A.campo(False),tuple(P.min(0)-.17),tuple(P.max(0)+V(.17,.12,.20)),h,caras,A.pinta,A.campo(),peso,ao=.07)
     P_.pon_cabeza(v,cab_parte,caras_c,peso*1.9,cab_h,mas=mas,centro=centro,hi=hi); return P_
 def de_pie(x,y,z,muñecas,rumbo=0.,man=None,barra=None,alza=0.,codo=(.7,-1,-.4),abre=.09):
     """de pie en (x,y,z) mirando hacia `rumbo` (rad, 0 = +z): muñecas en ejes del cuerpo, desde el suelo. → J, cabeza, mirada"""

@@ -9,6 +9,7 @@ const Maquinas := preload("res://scripts/Maquinas.gd")
 const Coronela := preload("res://scripts/Coronela.gd")
 const Mercado := preload("res://scripts/Mercado.gd")
 const Astillero := preload("res://scripts/Astillero.gd")
+const Calle := preload("res://scripts/Calle.gd")
 
 static var _res := {}
 static var _mats := {}
@@ -257,6 +258,43 @@ const FICHA := {
 		"ruedas": [Vector3(1.92, 0.5, 1.5), Vector3(-1.92, 0.5, 1.5), Vector3(1.92, 0.5, -1.5), Vector3(-1.92, 0.5, -1.5)], "escapes": [Vector3(-1.0, 5.4, -2.9), Vector3(-0.62, 5.25, -2.9)], "bidones": Vector3(0, 4.9, -2.1),
 		"ruedas_visibles": false, "orugas_propias": true, "tropa": ["zapata"],
 		"piezas": {"rodete": Vector3(0, 1.98, 11.2), "luz_baliza": Vector3(0, 10.85, -1.1)}},
+	"mototaxi": {"radio": 0.2924, "ancho_rueda": 0.1564, "techo": 2.36, "capo": 1.4, "alto_real": 2.45, "largo": 3.7, "ancho": 1.7, "cam_alta": 0.1,
+		"ruedas": [Vector3(0, 0.2924, 1.3328), Vector3(0, 0.2924, 1.3328), Vector3(0.7072, 0.2924, -1.1696), Vector3(-0.7072, 0.2924, -1.1696)],
+		"escapes": [Vector3(0.34, 0.38, -1.95)], "bidones": Vector3(0, 1.3, -1.8), "rueda_real": "r_mototaxi",
+		"piezas": {"delante": Vector3(0, 0.2924, 1.3328), "cabeza": Vector3(0, 1.7785, 0.0631), "cab_1": Vector3(0.3536, 1.7993, -0.9602), "cab_2": Vector3(-0.3536, 1.7993, -0.9602)}},
+	"castanas": {"radio": 0.4686, "ancho_rueda": 0.1, "techo": 2.3, "capo": 1.4, "alto_real": 3.0, "largo": 3.6, "ancho": 1.4, "cam_alta": 0.5,
+		"ruedas": [Vector3(0.6958, 0.4686, 0.9), Vector3(-0.6958, 0.4686, 0.9), Vector3(0.6958, 0.4686, -1.5), Vector3(-0.6958, 0.4686, -1.5)], "escapes": [], "bidones": Vector3(0, 0.8, -1.2),
+		"ruedas_visibles": false, "orugas_propias": true,
+		"piezas": {"cabeza": Vector3(0, 2.1531, -1.9442), "rueda_0": Vector3(0.6958, 0.4686, 0.0568), "rueda_1": Vector3(-0.6958, 0.4686, 0.0568), "p_muslo_0": Vector3(0.1349, 1.3206, -2.13), "p_muslo_1": Vector3(-0.1349, 1.3206, -2.13), "p_pierna_0": Vector3(0.1349, 0.71, -2.13), "p_pierna_1": Vector3(-0.1349, 0.71, -2.13)},
+		"copias": {"p_muslo_0": "p_muslo", "p_muslo_1": "p_muslo", "p_pierna_0": "p_pierna", "p_pierna_1": "p_pierna", "rueda_0": "rueda", "rueda_1": "rueda"}},
+	"pedales": {"radio": 0.4047, "ancho_rueda": 0.065, "techo": 1.9, "capo": 1.1, "alto_real": 1.95, "largo": 3.3, "ancho": 1.4, "cam_alta": 0.0,
+		"ruedas": [Vector3(0.5112, 0.4047, 1.0224), Vector3(-0.5112, 0.4047, 1.0224), Vector3(0.5112, 0.4047, -0.9372), Vector3(-0.5112, 0.4047, -0.9372)], "escapes": [], "bidones": Vector3(0, 1.1, -1.2), "rueda_fija": "r_pedales",
+		"piezas": {"cabeza": Vector3(0, 1.6047, -0.6599), "platos": Vector3(0, 0.5964, 0.5112), "pedal_0": Vector3(0.165, 0.76, 0.5112), "pedal_1": Vector3(-0.165, 0.43, 0.5112), "p_muslo_0": Vector3(0.142, 0.7597, -0.568), "p_muslo_1": Vector3(-0.142, 0.7597, -0.568), "p_pierna_0": Vector3(0.142, 0.76, 0), "p_pierna_1": Vector3(-0.142, 0.76, 0)},
+		"copias": {"p_muslo_0": "p_muslo", "p_muslo_1": "p_muslo", "p_pierna_0": "p_pierna", "p_pierna_1": "p_pierna", "pedal_0": "pedal", "pedal_1": "pedal"}},
+	"burros": {"radio": 0.408, "ancho_rueda": 0.204, "techo": 3.2, "capo": 1.6, "alto_real": 3.4, "largo": 5.9, "ancho": 1.9, "cam_alta": 0.6,
+		"ruedas": [Vector3(0.9792, 0.408, 1.7), Vector3(-0.9792, 0.408, 1.7), Vector3(0.9792, 0.408, -1.564), Vector3(-0.9792, 0.408, -1.564)], "escapes": [], "bidones": Vector3(0, 1.0, -3.1),
+		"ruedas_visibles": false, "orugas_propias": true, "tropa": ["suelta"],
+		"piezas": {"b_cuerpo_0": Vector3(0.4896, 0, 1.6592), "b_cabeza_0": Vector3(0.4896, 1.7952, 2.6112), "b_brazo_0": Vector3(0.6324, 0.9792, 2.1352), "b_cana_0": Vector3(0.6324, 0.5304, 2.1352), "b_muslo_0": Vector3(0.6324, 1.0336, 1.1424), "b_canat_0": Vector3(0.6324, 0.5576, 1.1424), "b_brazo_1": Vector3(0.3468, 0.9792, 2.1352), "b_cana_1": Vector3(0.3468, 0.5304, 2.1352), "b_muslo_1": Vector3(0.3468, 1.0336, 1.1424), "b_canat_1": Vector3(0.3468, 0.5576, 1.1424), "b_cuerpo_1": Vector3(-0.4896, 0, 1.6592), "b_cabeza_1": Vector3(-0.4896, 1.7952, 2.6112), "b_brazo_2": Vector3(-0.3468, 0.9792, 2.1352), "b_cana_2": Vector3(-0.3468, 0.5304, 2.1352), "b_muslo_2": Vector3(-0.3468, 1.0336, 1.1424), "b_canat_2": Vector3(-0.3468, 0.5576, 1.1424), "b_brazo_3": Vector3(-0.6324, 0.9792, 2.1352), "b_cana_3": Vector3(-0.6324, 0.5304, 2.1352), "b_muslo_3": Vector3(-0.6324, 1.0336, 1.1424), "b_canat_3": Vector3(-0.6324, 0.5576, 1.1424), "cabeza": Vector3(0.1656, 3.2232, -0.1225), "rueda_0": Vector3(0.9792, 0.408, -1.564), "rueda_1": Vector3(-0.9792, 0.408, -1.564)},
+		"copias": {"b_cuerpo_0": "b_cuerpo", "b_cabeza_0": "b_cabeza", "b_brazo_0": "b_brazo", "b_cana_0": "b_cana", "b_muslo_0": "b_muslo", "b_canat_0": "b_canat", "b_brazo_1": "b_brazo", "b_cana_1": "b_cana", "b_muslo_1": "b_muslo", "b_canat_1": "b_canat", "b_cuerpo_1": "b_cuerpo", "b_cabeza_1": "b_cabeza", "b_brazo_2": "b_brazo", "b_cana_2": "b_cana", "b_muslo_2": "b_muslo", "b_canat_2": "b_canat", "b_brazo_3": "b_brazo", "b_cana_3": "b_cana", "b_muslo_3": "b_muslo", "b_canat_3": "b_canat", "rueda_0": "rueda", "rueda_1": "rueda"}},
+	"hinchable": {"radio": 0.3, "ancho_rueda": 0.2, "techo": 2.2, "capo": 1.4, "alto_real": 2.4, "largo": 3.8, "ancho": 1.7, "cam_alta": 0.1,
+		"ruedas": [Vector3(0.6, 0.3, 1.2), Vector3(-0.6, 0.3, 1.2), Vector3(0.6, 0.3, -1.3), Vector3(-0.6, 0.3, -1.3)], "escapes": [], "bidones": Vector3(0, 0.7, -1.7), "ruedas_visibles": false, "orugas_propias": true,
+		"piezas": {"cabeza": Vector3(0, 1.8023, -0.1537), "cab_1": Vector3(0, 1.8676, -0.8207), "helice": Vector3(0, 0.232, -2.3635)}},
+	"scooter": {"radio": 0.426, "ancho_rueda": 0.19, "techo": 2.35, "capo": 1.5, "alto_real": 2.45, "largo": 2.7, "ancho": 0.9, "cam_alta": -0.1,
+		"ruedas": [Vector3(0, 0.426, 1.0508), Vector3(0, 0.426, -0.9372)], "escapes": [], "bidones": Vector3(0, 1.45, -1.2), "rueda_fija": "r_scooter",
+		"piezas": {"cabeza": Vector3(0, 2.1869, -0.266), "delante": Vector3(0, 0.426, 1.0508)}},
+	"caseta": {"radio": 0.4284, "ancho_rueda": 0.3196, "techo": 2.66, "capo": 1.2, "alto_real": 2.9, "largo": 3.4, "ancho": 1.95, "cam_alta": 0.3,
+		"ruedas": [Vector3(0.68, 0.4284, 0.8976), Vector3(-0.68, 0.4284, 0.8976), Vector3(0.68, 0.4284, -0.8976), Vector3(-0.68, 0.4284, -0.8976)], "escapes": [Vector3(-0.462, 3.0, -1.292)], "bidones": Vector3(0, 1.1, -1.8), "rueda_real": "r_caseta",
+		"piezas": {"cabeza": Vector3(0, 2.0235, -0.4002), "puerta": Vector3(0.8432, 1.5368, -0.0544), "luz_farol": Vector3(0.2448, 1.9992, 0.136)}},
+	"chapero": {"radio": 0.3886, "ancho_rueda": 0.2378, "techo": 2.0, "capo": 1.15, "alto_real": 2.4, "largo": 5.0, "ancho": 2.15, "cam_alta": 0.2,
+		"ruedas": [Vector3(0.928, 0.3886, 1.5312), Vector3(-0.928, 0.3886, 1.5312), Vector3(0.928, 0.3886, -1.5312), Vector3(-0.928, 0.3886, -1.5312)], "escapes": [Vector3(-0.534, 2.35, -0.72)], "bidones": Vector3(0, 1.25, -2.0), "rueda_real": "r_chapero", "tropa": ["suelta"],
+		"piezas": {"cabeza": Vector3(0.4176, 1.4468, 0.075), "antena": Vector3(0.464, 2.0184, -0.87)}},
+	"carroza": {"radio": 1.1696, "ancho_rueda": 0.38, "techo": 4.9, "capo": 1.6, "alto_real": 6.1, "largo": 5.0, "ancho": 3.8, "cam_alta": 1.2,
+		"ruedas": [Vector3(1.632, 1.1696, 1.3872), Vector3(-1.632, 1.1696, 1.3872), Vector3(1.632, 1.1696, -1.3872), Vector3(-1.632, 1.1696, -1.3872)], "escapes": [], "bidones": Vector3(0, 1.4, -2.2), "rueda_fija": "r_carroza",
+		"piezas": {"cab_0": Vector3(0, 2.3501, 1.8958), "parasol": Vector3(0, 4.76, 0)}},
+	"cacharro": {"radio": 0.5152, "ancho_rueda": 0.2912, "techo": 4.5, "capo": 2.2, "alto_real": 6.0, "largo": 7.1, "ancho": 2.7, "cam_alta": 0.8,
+		"ruedas": [Vector3(1.0304, 0.5152, 2.184), Vector3(-1.0304, 0.5152, 2.184), Vector3(1.0304, 0.5152, -2.072), Vector3(-1.0304, 0.5152, -2.072)], "escapes": [Vector3(0.28, 5.8, -2.18), Vector3(0.616, 5.35, -1.79)], "bidones": Vector3(0, 2.3, -3.3), "rueda_real": "r_cacharro",
+		"piezas": {"cabeza": Vector3(-0.28, 5.572, 1.7136), "molino_0": Vector3(0, 6.104, -0.448), "molino_1": Vector3(0.616, 5.432, -0.336), "turbina": Vector3(0, 1.1424, 3.136), "ventila_0": Vector3(0.784, 3.0464, 1.9264), "ventila_1": Vector3(-0.784, 3.0464, 1.9264), "ventila_l_0": Vector3(1.232, 0.8736, 1.456), "ventila_l_1": Vector3(-1.232, 0.8736, 1.456)},
+		"copias": {"molino_0": "molino", "molino_1": "molino", "ventila_0": "ventila", "ventila_1": "ventila", "ventila_l_0": "ventila_l", "ventila_l_1": "ventila_l"}},
 }
 
 ## Ruedas de la moto oruga (z, y, radio) por las que pasa la cadena, y cuántas zapatas lleva
@@ -337,6 +375,8 @@ static func empezar(d: RefCounted, tipo: String) -> void:
 		d.via.montar(d.nodo, float(FICHA[tipo]["via"]), float(FICHA[tipo]["largo"]))
 	if Maquinas.TRENES.has(tipo):
 		Maquinas.montar_orugas(d, tipo, malla(tipo, "zapata"), material(tipo))
+	if tipo in Calle.TIPOS:
+		Calle.empezar(d, tipo)
 	if tipo in Astillero.TIPOS:
 		Astillero.empezar(d, tipo, func(k: String) -> Mesh: return malla(tipo, k), material(tipo))
 	match tipo:
@@ -365,6 +405,9 @@ static func mueve(d: RefCounted, tipo: String, v: float, gas: float, c: CocheSim
 		d.via.paso(c, d.terreno)
 	if tipo in Mercado.TIPOS:
 		Mercado.mueve(d, tipo, v, giro, c, dt)
+		return
+	if tipo in Calle.TIPOS:
+		Calle.mueve(d, tipo, v, giro, c, dt)
 		return
 	if tipo in Astillero.TIPOS:
 		Astillero.mueve(d, tipo, v, giro, c, dt)

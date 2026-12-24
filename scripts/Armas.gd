@@ -22,7 +22,8 @@ static var _mat_luz: StandardMaterial3D
 
 ## Mira si el coche quiere y puede disparar. Devuelve el disparo a crear o {}.
 const Son := preload("res://scripts/Audio.gd")
-const SON_CREA := {"clavos": "disparo", "perfora": "disparo", "escopeta": "disparo", "arpon": "gancho", "mina": "herramienta", "aceite": "salpica", "pinchos": "herramienta", "cohete": "misil", "misil": "misil", "proyectil": "canon", "obus": "canon", "bolaza": "canon", "bala": "canon",
+const Calle := preload("res://scripts/Calle.gd")
+const SON_CREA := {"campanazo": "campana", "bocinazo": "claxon", "vendaval": "vapor", "pulso": "encoge", "castana": "clic", "garrafa": "aterriza", "chapa": "herramienta", "clavos": "disparo", "perfora": "disparo", "escopeta": "disparo", "arpon": "gancho", "mina": "herramienta", "aceite": "salpica", "pinchos": "herramienta", "cohete": "misil", "misil": "misil", "proyectil": "canon", "obus": "canon", "bolaza": "canon", "bala": "canon",
 	"bomba": "clic", "vaca": "vaca", "cerdo": "cerdo", "noria": "yunque", "gallina": "gallina", "clueca": "gallina", "botella": "vapor", "sandia": "clic", "harina": "clic", "tarta": "clic", "col": "clic", "te": "vapor", "meteoro": "meteoro", "agujero": "agujero", "charco": "salpica", "pilum": "clic", "caja": "clic", "fardo": "aterriza", "cochecito": "claxon"}
 
 
@@ -258,6 +259,37 @@ func _intentar_loca(c: CocheSim, fwd: Vector3) -> Dictionary:
 		"cluecas":
 			espera = 1.3
 			d = {"tipo": "cluecas", "pos": c.pos - fwd * (morro + 0.6), "vel": fwd * maxf(v0 * 0.7, 6.0)}
+		"bocinazo", "campanazo", "pulso", "vendaval":
+			espera = {"bocinazo": 1.6, "campanazo": 3.2, "pulso": 2.8, "vendaval": 1.9}[c.arma]
+			d = {"tipo": c.arma, "pos": c.pos + (Vector3(0, 1.2, 0) if c.arma == "campanazo" else fwd * morro + Vector3(0, 1.1, 0)), "vel": fwd}
+			if c.arma == "campanazo":
+				for k in 10:
+					c._son(520.0 + 70.0 * ((k * 5) % 7), 0.16, k * 0.07)
+		"piernas", "valvula":
+			if c.nitro_t > 0.0:
+				return {}
+			c.nitro_t = 2.4 if c.arma == "piernas" else 1.9
+			c.vel += fwd * 5.0
+			c.avisar("¡DALE, DALE, DALE!" if c.arma == "piernas" else "¡PRRRRRRR!", 1.0)
+			c.suena("nitro" if c.arma == "piernas" else "vapor", 0.8, 1.3)
+			_cd[c.id] = 3.2
+			c.municion -= 1
+			return {}
+		"castanazos":
+			espera = 0.13
+			var oq := _objetivo(c, 55.0)
+			var iq := c.pos + fwd * (morro + 0.3) + Vector3(randf_range(-0.3, 0.3), 1.5, 0)
+			var vq := fwd * (v0 + 42.0) + Vector3(0, 2.4, 0)
+			if oq != null:
+				var tq := clampf(oq.pos.distance_to(iq) / maxf(24.0, v0 + 44.0 - oq.vel.dot(fwd)), 0.08, 1.4)
+				vq = (oq.pos + oq.vel * tq + Vector3(0, 0.8, 0) - iq) / tq + Vector3(0, 14.0 * tq * 0.5, 0)
+			d = {"tipo": "castana", "pos": iq, "vel": vq + Vector3(randf_range(-1.6, 1.6), randf_range(-0.8, 0.8), randf_range(-1.6, 1.6))}
+		"garrafas":
+			espera = 0.6
+			d = {"tipo": "garrafa", "pos": c.pos - fwd * (morro + 0.9) + Vector3(0, 1.6, 0), "vel": fwd * (v0 * 0.55) + c.izquierda() * randf_range(-3.0, 3.0) + Vector3(0, 2.5, 0)}
+		"chapas":
+			espera = 0.9
+			d = {"tipo": "chapa", "pos": c.pos + fwd * (morro + 0.8) + Vector3(0, 0.9, 0), "vel": fwd * (v0 + 34.0)}
 		"cajas":
 			# al que lleves delante, y si no, a donde caiga
 			espera = 0.85
@@ -517,7 +549,7 @@ func _suelta_estela(o: Dictionary) -> void:
 func quita_visual(oid: int) -> void:
 	if objetos.has(oid):
 		_suelta_estela(objetos[oid])
-		if objetos[oid]["tipo"] in ["gallina", "tarta", "col", "clueca", "sandia", "caja", "fardo"]:
+		if objetos[oid]["tipo"] in ["gallina", "tarta", "col", "clueca", "sandia", "caja", "fardo", "castana", "garrafa", "chapa"]:
 			Locas.reventar(self, objetos[oid]["tipo"], carrera.M(objetos[oid]["pos"]))
 		objetos[oid]["nodo"].queue_free()
 		objetos.erase(oid)
@@ -1019,7 +1051,77 @@ func _paso_loca(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 			elif ti > 9.0:
 				quita_visual(oid)
 				return
-		"fardo":
+		"campanazo", "bocinazo", "pulso", "vendaval":
+			var on: Dictionary = Calle.ONDAS[tipo]
+			var dir := Vector3(v.x, 0, v.z).normalized()
+			if nodo.get_meta("puesta", false) == false:
+				nodo.set_meta("puesta", true)
+				nodo.basis = Basis(Vector3.UP, atan2(dir.x, dir.z))
+			Calle.anima_aros(nodo.get_child(0) as Node3D, tipo, ti)
+			if autoridad:
+				if not o.has("hechos"):
+					o["hechos"] = {}
+				for g: CocheSim in Calle.pilla(carrera, tipo, p, dir, maxf(0.0, ti - dt) * float(on["vel"]), ti * float(on["vel"]), due, o["hechos"]):
+					var fu := Vector3(g.pos.x - p.x, 0, g.pos.z - p.z).normalized()
+					var la := Vector3(dir.z, 0, -dir.x)
+					la *= signf(la.dot(g.pos - p)) if absf(la.dot(g.pos - p)) > 0.05 else 1.0
+					match tipo:
+						"bocinazo":
+							_aplicar(g, tipo, la * 11.0 + fu * 3.0 + Vector3(0, 2.6, 0), due)
+						"vendaval":
+							_aplicar(g, tipo, la * 6.0 + fu * 11.0 + Vector3(0, 8.0, 0), due)
+						_:
+							_aplicar(g, tipo, Vector3.ZERO, due)
+			if ti * float(on["vel"]) > float(on["radio"]) + 6.0:
+				if autoridad:
+					_quitar(oid, true)
+				else:
+					quita_visual(oid)
+				return
+		"castana":
+			v.y -= 14.0 * dt
+			p += v * dt
+			nodo.basis = Basis(Vector3(1, 0.3, 0).normalized(), ti * 21.0)
+			var sq := t.altura(p.x, p.z, p.y) + 0.1
+			if p.y < sq:
+				p.y = sq
+				o["n"] = int(o["n"]) + 1
+				v = Vector3(v.x * 0.6, absf(v.y) * 0.4, v.z * 0.6)
+			if autoridad:
+				var g := _coche_cerca(p, 1.7, due)
+				if g != null:
+					_aplicar(g, "castana", Vector3.ZERO, due)
+					_quitar(oid)
+					return
+				if int(o["n"]) > 1 or ti > 2.5:
+					_quitar(oid, true)
+					return
+			elif ti > 3.5:
+				quita_visual(oid)
+				return
+		"chapa":
+			# a ras de suelo, girando como un disco y buscando un poco al de delante
+			var ex := _objetivo_de(p, v, 45.0, due)
+			var hv := Vector3(v.x, 0, v.z)
+			if ex != null:
+				hv = hv.normalized().slerp(Vector3(ex.pos.x - p.x, 0, ex.pos.z - p.z).normalized(), minf(1.0, dt * 2.6)) * hv.length()
+			p += hv * dt
+			v = hv
+			p.y = lerpf(p.y, t.altura(p.x, p.z, p.y) + 0.8, minf(1.0, dt * 9.0))
+			nodo.basis = Basis(Vector3(0, 0, 1), 0.16 * sin(ti * 9.0)) * Basis(Vector3.UP, ti * 17.0)
+			if autoridad:
+				var g := _coche_cerca(p, 2.2, due)
+				if g != null and ti > float(o.get("t_g", 0.0)):
+					_aplicar(g, "chapa", hv.normalized() * 5.0, due)
+					o["t_g"] = ti + 0.4
+					o["n"] = int(o["n"]) + 1
+				if int(o["n"]) > 1 or ti > 3.2:
+					_quitar(oid)
+					return
+			elif ti > 4.0:
+				quita_visual(oid)
+				return
+		"fardo", "garrafa":
 			# cae, resbala un poco y ahí se queda estorbando
 			if int(o["fase"]) == 0:
 				v.y -= 15.0 * dt
@@ -1035,7 +1137,7 @@ func _paso_loca(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 			if autoridad:
 				var g := _coche_cerca(p + Vector3(0, 0.5, 0), 1.9, due if ti < 1.6 else -1)
 				if g != null:
-					_aplicar(g, "fardo", Vector3.ZERO, due)
+					_aplicar(g, tipo, Vector3.ZERO, due)
 					_quitar(oid)
 					return
 				if ti > 25.0:
