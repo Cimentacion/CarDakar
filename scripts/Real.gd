@@ -374,7 +374,9 @@ class Via:
 				mm.set_instance_transform(k, Transform3D(Basis(), Vector3(0, 0, (k - (n - 1) * 0.5) * PASO)))
 			return
 		nodo.top_level = true
-		nodo.global_transform = Transform3D(Basis(), c.pos)
+		var N = load("res://scripts/Neon.gd") if t.neon else null          # en la pista de neón la física va en plano y se dobla al pintar
+		var cen: Vector3 = N.marco(c.pos.z, c.pos.x).origin if N != null else c.pos
+		nodo.global_transform = Transform3D(Basis(), cen)
 		nodo.custom_aabb = AABB(Vector3(-12, -8, -12), Vector3(24, 16, 24))
 		var ad := c.adelante()
 		var de := c.pos + ad * (largo * 0.5 + 1.9)
@@ -393,7 +395,7 @@ class Via:
 			ult.y = c.pos.y
 			pp.append(ult)
 			pp.pop_front()
-		var suelto := clampf(1.0 - c.elev * 2.0, 0.0, 1.0) if c.pegado() else 0.0
+		var suelto := clampf(1.0 - c.elev * 2.0, 0.0, 1.0) if c.en_suelo else 0.0
 		for k in n:
 			var p: Vector3 = pp[k]
 			var a: Vector3 = pp[maxi(k - 1, 0)]
@@ -401,12 +403,16 @@ class Via:
 			var y := t.altura(p.x, p.z, c.pos.y + 0.6)
 			var f := Vector3(b.x - a.x, 0, b.z - a.z)
 			f = f.normalized() if f.length_squared() > 0.0001 else ad
-			var up := t.normal(p.x, p.z, c.pos.y + 0.6)
+			var up := Vector3.UP if N != null else t.normal(p.x, p.z, c.pos.y + 0.6)
 			var x := up.cross(f).normalized()
 			# las de las puntas aparecen y se recogen
 			var e := minf(clampf((n - 0.5 - k) / 2.0, 0.0, 1.0), clampf((k + 0.5) / 2.0, 0.0, 1.0)) * suelto
-			if absf(y - c.pos.y) > 4.0:
+			if N == null and absf(y - c.pos.y) > 4.0:
 				e = 0.0
+			if N != null:
+				var m: Transform3D = N.marco(p.z, p.x)
+				mm.set_instance_transform(k, Transform3D(m.basis * Basis(x, up, x.cross(up)).scaled(Vector3.ONE * maxf(0.001, e)), m.origin + m.basis.y * 0.115 * e - cen))
+				continue
 			mm.set_instance_transform(k, Transform3D(Basis(x, up, x.cross(up)).scaled(Vector3.ONE * maxf(0.001, e)), Vector3(p.x, y + 0.115 * e, p.z) - c.pos))
 
 

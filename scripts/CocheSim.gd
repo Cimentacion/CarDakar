@@ -366,6 +366,8 @@ func sitio_camara() -> float:
 		e += (talla.x - 1.0) * 5.5
 	if bool(st.get("mini", false)) and e < 1.0:
 		return -4.3
+	if en_linea and e < 0.6:          # motos y bicis: más cerca, que si no no se ven
+		return e - 2.3
 	var nr := 0 if rem == null else rem.todos().size() as int
 	return minf(e, 14.0 if nr < 2 else 19.0 + (nr - 2) * 2.4)
 

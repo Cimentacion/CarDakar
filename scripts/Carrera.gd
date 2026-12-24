@@ -3724,7 +3724,7 @@ func _process_real(dt: float) -> void:
 			for k in ms_r.size():
 				(v["remolques"][k] as Node3D).transform = ms_r[k].transformacion()
 		var post := c.transformacion() * sus.paso(c, dt, rec)
-		nodo.transform = post.translated_local(Vector3(0, float(info["sobre_via"]), 0)) if info.has("sobre_via") and c.pegado() else post
+		nodo.transform = post.translated_local(Vector3(0, float(info["sobre_via"]), 0)) if info.has("sobre_via") else post
 		if v.has("vida"):
 			v["vida"].paso(c, terreno, dt)
 		if v.has("golf") and c.golf != null:
