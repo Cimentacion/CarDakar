@@ -208,6 +208,10 @@ static func _sencillo(nom: String) -> StandardMaterial3D:
 	match nom:
 		"calle":
 			m.albedo_color = Color(0.62, 0.58, 0.50)
+		"bordillo", "pintura":
+			m.albedo_color = Color(0.70, 0.62, 0.46)
+		"cable":
+			m.albedo_color = Color(0.1, 0.08, 0.07)
 		"casa", "muro", "teja", "losa", "lejos":
 			m.albedo_texture = _t("tz_%s.png" % {"casa": "fachadas"}.get(nom, nom))
 		"reja":
