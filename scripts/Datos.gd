@@ -266,7 +266,7 @@ const CARROCERIAS := [
 		"orugas_propias": true, "sin_eje": true, "pasos": "caballos", "arma": "garrafas", "dep_l": 420.0, "agarre_x": 1.3, "consumo_x": 0.6, "umbral_k": 1.9,
 		"desc": "Dos burros, un carro y un muro de garrafas atado con cuerdas: 420 litros de reserva. Por la arena van como nadie. Botón ARMA: suelta una garrafa por detrás, y al que la pisa se le va el coche."},
 	{"id": "hinchable", "nombre": "Tiburón 2000", "precio": 12000, "peso": 180, "cda": 0.5, "estab": 3.0, "arena": 0.3, "viento": 1.2, "raro": true,
-		"orugas_propias": true, "sin_eje": true, "barco": true, "flota": true, "topetazo": true, "arma": "valvula", "agarre_x": 1.05, "giro_x": 1.25, "consumo_x": 0.4, "umbral_k": 9.0,
+		"orugas_propias": true, "sin_eje": true, "barco": true, "flota": true, "feria": true, "arma": "valvula", "agarre_x": 1.05, "giro_x": 1.25, "consumo_x": 0.4, "umbral_k": 9.0,
 		"desc": "Moto de agua hinchable con un padre de familia, sus manguitos y la suegra remando. Flota, no vuelca y es de goma: el que la toca sale rebotado. Botón ARMA: abre la válvula y sale disparada culebreando."},
 	{"id": "scooter", "nombre": "Cometa 88", "precio": 21000, "peso": 170, "cda": 0.36, "estab": 0.95, "arena": 0.6, "viento": 0.9, "raro": true,
 		"sin_eje": true, "arma": "pulso", "agarre_x": 1.4, "giro_x": 1.3, "hp_x": 1.1, "top_x": 1.1, "consumo_x": 0.4, "umbral_k": 1.4,

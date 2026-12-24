@@ -978,7 +978,8 @@ func _paso_loca(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 	var v: Vector3 = o["vel"]
 	var ti: float = o["t"]
 	var due := int(o["dueno"])
-	match o["tipo"]:
+	var tipo: String = o["tipo"]
+	match tipo:
 		"vaca":
 			v.y -= 15.0 * dt
 			p += v * dt
