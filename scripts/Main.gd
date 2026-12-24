@@ -605,6 +605,8 @@ func _actualizar() -> void:
 func _ir_menu() -> void:
 	Datos.fase("")
 	_prep_gen += 1
+	if _montando != null:
+		_montando.cancelada = true
 	_preparando = false
 	espera = []
 	_espera_info = {}
@@ -640,6 +642,7 @@ func _ahorra() -> bool:
 ## Suelta lo que se guardó para las carreras anteriores: mallas de rivales que ya no salen, vehículos esculpidos y mapas.
 ## (Lo que siga en pantalla no se pierde: cada cosa conserva lo suyo.)
 func _soltar_memoria() -> void:
+	Datos.olvida_adelantos()
 	ModeloCoche._mallas_ia.clear()
 	ModeloCoche._bases.clear()
 	const Real_ := preload("res://scripts/Real.gd")
@@ -666,7 +669,21 @@ func _soltar_memoria() -> void:
 
 
 
-func _nueva_carrera(semilla: int, tipo: int, jugadores: Array, demo: bool, rivales: Array = []) -> void:
+var _cargando_k := 0.0
+var _montando: Carrera          # la carrera que se está preparando (hasta que no está entera no es «carrera»)
+
+
+## Prepara la carrera a pasos cortos, sin congelar la pantalla. Devuelve false si mientras tanto se ha dejado de querer.
+func _nueva_carrera(semilla: int, tipo: int, jugadores: Array, demo: bool, rivales: Array = []) -> bool:
+	_prep_gen += 1
+	var gen := _prep_gen
+	if _montando != null:          # quedaba otra a medias: que pare y se quite antes de empezar esta
+		_montando.cancelada = true
+		while _montando != null:
+			await get_tree().process_frame
+		if gen != _prep_gen:
+			return false
+	var t_suelta := Time.get_ticks_usec()
 	if carrera:
 		audio.carrera = null
 		if _ahorra():
@@ -678,11 +695,25 @@ func _nueva_carrera(semilla: int, tipo: int, jugadores: Array, demo: bool, rival
 	if _ahorra():
 		_soltar_memoria()
 	Datos.fase("CARGANDO %s · %d jugadores" % [Clima.NOMBRES[clampi(tipo, 0, Clima.NOMBRES.size() - 1)], jugadores.size()])
-	carrera = Carrera.new()
-	carrera.n_coches = 24 if demo else (Datos.n_coches() if modo == "local" else _n_coches_red)
-	add_child(carrera)
-	var rol := "local" if demo else modo
-	carrera.preparar(semilla, tipo, jugadores, demo, rol, rivales, mi_indice if modo != "local" else 0)
+	if OS.get_environment("PYC_PASOS") != "":          # TODO-TESTEO
+		print("PRUEBA soltar %.0f ms" % ((Time.get_ticks_usec() - t_suelta) / 1000.0))
+	await Datos.respira("soltar memoria")
+	var nueva := Carrera.new()
+	_montando = nueva
+	nueva.n_coches = 24 if demo else (Datos.n_coches() if modo == "local" else _n_coches_red)
+	nueva.process_mode = Node.PROCESS_MODE_DISABLED          # a medio hacer no corre nada
+	var leidos: Array = await _lee_antes(tipo, jugadores, rivales if not rivales.is_empty() else Datos.rivales)
+	if gen == _prep_gen:
+		add_child(nueva)
+		await nueva.preparar(semilla, tipo, jugadores, demo, "local" if demo else modo, rivales, mi_indice if modo != "local" else 0)
+	leidos.clear()
+	Datos.olvida_adelantos(1100)          # lo que se leyó y nadie ha usado (las de 600 las pide la ciudad más adelante)
+	_montando = null
+	if gen != _prep_gen:
+		nueva.free()
+		return false
+	nueva.process_mode = Node.PROCESS_MODE_INHERIT
+	carrera = nueva
 	carrera.terminada.connect(_on_terminada)
 	if modo == "cliente" and not demo:
 		carrera.pide_disparo.connect(func(d): Red.enviar({"t": "disparo", "d": d}, 1))
@@ -694,6 +725,53 @@ func _nueva_carrera(semilla: int, tipo: int, jugadores: Array, demo: bool, rival
 	if modo == "host":
 		carrera.clima.rayo.connect(func(p): Red.enviar({"t": "rayo", "p": p}))
 	audio.carrera = carrera
+	return true
+
+
+## Lo que pesa (mapas y vehículos esculpidos) se lee del disco en segundo plano antes de montar nada
+func _lee_antes(tipo: int, jugadores: Array, rivales: Array) -> Array:
+	var l: Array = ({Clima.Tipo.COSTA: ["costa_datos", "costa_suelo", "costa_obra", "costa_piezas", "costa_sitios", "costa_sombras"],
+		Clima.Tipo.RUTA: ["abismo_datos", "abismo_fuera", "abismo_dentro", "abismo_piezas", "costa_piezas", "abismo_sitios", "abismo_sombras"],
+		Clima.Tipo.CIUDAD: ["tinta_datos", "tinta_ciudad", "tinta_sitios"], Clima.Tipo.NEON: ["neon"]}.get(tipo, ["monolitos"]) as Array).map(func(q): return "res://modelos/%s.res" % q)
+	# las texturas del mapa (en modo compatible se usan muchas menos)
+	var tx: Array = {Clima.Tipo.COSTA: ["i_nubes.png"], Clima.Tipo.CIUDAD: ["tz_losa.png", "tz_fachadas.png", "tz_muro.png", "tz_rejas.png", "tz_teja.png", "tz_lejos.png"],
+		Clima.Tipo.NEON: ["neon_letreros.png", "neon_firme.png", "neon_cielo.jpg", "neon_casco.png", "neon_fachada.png", "neon_calles.png"]}.get(tipo, []).duplicate()
+	if not Datos.compatible:
+		tx.append_array({Clima.Tipo.COSTA: ["i_ruido.png", "arena.png", "pared.png", "asfalto.png", "i_letreros.png", "i_pancarta.png", "i_carteles.png", "i_sombras.png"],
+			Clima.Tipo.RUTA: ["i_ruido.png", "arena.png", "pared.png", "asfalto.png", "i_sombras.png", "a_piel.png"],
+			Clima.Tipo.CIUDAD: ["tz_cosas.png", "tz_firme.png", "tz_adoquin.png", "tz_brujas.png", "tz_gente.png", "tz_cielo.png"], Clima.Tipo.NEON: []}.get(tipo, []))
+	if not tipo in [Clima.Tipo.COSTA, Clima.Tipo.RUTA, Clima.Tipo.CIUDAD, Clima.Tipo.NEON] and not Datos.compatible:
+		for q: String in ["arena", "tierra", "roca", "pared", "estratos", "asfalto"]:
+			l.append("res://texturas/%s.png" % q)          # estas van siempre enteras
+	tx = tx.map(func(q): return "res://texturas/" + q)
+	const Real_ := preload("res://scripts/Real.gd")
+	for q: Dictionary in jugadores.map(func(j): return j["cfg"]) + rivales.map(func(v): return v["coche"]):
+		var c := str(q.get("carroceria", ""))
+		if Real_.FICHA.has(c):
+			var suyas := ["res://modelos/fig_r_%s.res" % c]
+			if l.size() < 40 and jugadores.any(func(j): return str(j["cfg"].get("carroceria", "")) == c):
+				suyas.append("res://modelos/r_%s.res" % c)
+				for t: String in ["res://texturas/r_%s_c.png" % c, "res://texturas/r_%s_n.png" % c]:
+					if not tx.has(t) and ResourceLoader.exists(t):
+						tx.append(t)
+			for s: String in suyas:
+				if not l.has(s):
+					l.append(s)
+	var r: Array = []
+	if Datos.graficos_bajos:          # versión pequeña: la lee y la encoge otro núcleo, de una en una (que no se junten en memoria)
+		for t: String in tx:
+			Datos.adelanta(t)
+			while not Datos.adelantada(t):
+				await get_tree().process_frame
+	else:
+		l.append_array(tx)
+	for s: String in l:
+		if not ResourceLoader.exists(s) or ResourceLoader.load_threaded_request(s) != OK:
+			continue
+		while ResourceLoader.load_threaded_get_status(s) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await get_tree().process_frame
+		r.append(ResourceLoader.load_threaded_get(s))
+	return r
 
 
 func _elegir_clima(n: int) -> int:
@@ -856,7 +934,8 @@ func _preparar_local(tipo_forzado: int) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var tipo := tipo_forzado if tipo_forzado >= 0 else _elegir_clima(Datos.carrera_num)
-	_nueva_carrera((int(OS.get_environment("PYC_SEMILLA")) if OS.get_environment("PYC_SEMILLA") != "" else randi()), tipo, _jugadores_locales(), false)
+	if not await _nueva_carrera((int(OS.get_environment("PYC_SEMILLA")) if OS.get_environment("PYC_SEMILLA") != "" else randi()), tipo, _jugadores_locales(), false):
+		return
 	var idx: Array = []
 	for i in Datos.jugadores.size():
 		idx.append(i)
@@ -1320,6 +1399,8 @@ func _on_preparar(d: Dictionary) -> void:
 	_preparando = true
 	_prep_gen += 1
 	var gen := _prep_gen
+	if _montando != null:
+		_montando.cancelada = true
 	_espera_info = {}
 	lobby.visible = false
 	menu.visible = false
@@ -1353,7 +1434,8 @@ func _on_preparar(d: Dictionary) -> void:
 	for id in orden:
 		if info_red.has(id):
 			info_red[id]["listo"] = info_red[id].get("fuera", false)
-	_nueva_carrera(int(d["semilla"]), int(d["tipo"]), jugadores, false, d["rivales"] if modo == "cliente" else [])
+	if not await _nueva_carrera(int(d["semilla"]), int(d["tipo"]), jugadores, false, d["rivales"] if modo == "cliente" else []):
+		return          # la preparación más nueva es la que sigue
 	_crear_vistas([mi_indice], 1)
 	cargando.visible = false
 	_preparando = false
@@ -1709,6 +1791,11 @@ func _mover_escaparate(dt: float) -> void:
 func _process(dt: float) -> void:
 	_lan_menu(dt)
 	_atender_espera(dt)
+	if cargando.visible:
+		_cargando_k = lerpf(_cargando_k, _montando.progreso if _montando != null and _montando.is_inside_tree() else (1.0 if carrera != null else 0.02), 1.0 - exp(-6.0 * dt))
+		cargando.text = cargando.text.get_slice("   ", 0) + "   %d %%" % int(_cargando_k * 100.0)
+	else:
+		_cargando_k = 0.0
 	var hago := "%d %s %d %d" % [estado, Red.codigo if Red.activo else "", orden.size() + espera.size(), carrera.clima.tipo if carrera != null and carrera.clima != null else -1]
 	if hago != _contado:
 		_contado = hago

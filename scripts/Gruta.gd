@@ -15,6 +15,7 @@ const PARTES := ["ext", "in"]
 const Z_TAPON := 444.0
 
 static var _mats := {}
+static var _menudas: Array = []          # las pequeñas (gráficos bajos), que lee otro núcleo
 static var _pedidas := {}
 static var _sd := PackedByteArray()
 static var _suelo := PackedFloat32Array()
@@ -283,16 +284,26 @@ static func pinta(m: ArrayMesh) -> void:
 
 ## Pide los modelos en segundo plano (pesan: así la carrera no se para)
 static func pedir() -> void:
+	_menudas.clear()
 	for p: String in PARTES:
 		ResourceLoader.load_threaded_request("res://modelos/gruta_%s.res" % p)
-	if _mats.is_empty() and _pedidas.is_empty() and not Datos.graficos_bajos:
+	if _mats.is_empty() and _pedidas.is_empty():
 		for t: String in ["g_roca", "g_piso", "g_agata", "g_agua", "g_cae"]:
 			var arch := "res://texturas/%s.png" % t
-			if ResourceLoader.load_threaded_request(arch) == OK:
+			if Datos.graficos_bajos:
+				Datos.adelanta(arch, 600)
+				_menudas.append(arch)
+			elif ResourceLoader.load_threaded_request(arch) == OK:
 				_pedidas[arch] = true
 
 
 static func lista(p: String) -> bool:
+	for arch: String in _menudas:
+		if not Datos.adelantada(arch, 600):
+			return false
+	for arch: String in _pedidas:          # las texturas también leídas, que si no se para a esperarlas
+		if ResourceLoader.load_threaded_get_status(arch) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return false
 	return ResourceLoader.load_threaded_get_status("res://modelos/gruta_%s.res" % p) != ResourceLoader.THREAD_LOAD_IN_PROGRESS
 
 

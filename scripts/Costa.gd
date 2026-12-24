@@ -798,18 +798,19 @@ static func montar(raiz: Node3D, baja := false) -> void:
 	ligero = baja
 	_sol_puesto = Vector3.ZERO
 	if cual == 2:
-		Tinta.montar(raiz, baja)
+		await Tinta.montar(raiz, baja)
 		_mar(raiz)
 		return
 	if cual == 1:
-		Abismo.montar(raiz, baja)
-		_piezas(raiz, baja)
+		await Abismo.montar(raiz, baja)
+		await _piezas(raiz, baja)
 		_mar(raiz)
 		if Datos.compatible:
 			_firme_sencillo(raiz)
 		return
 	var ms: Resource = load("res://modelos/costa_suelo.res")
 	for q: Array in ms.get_meta("mallas"):
+		await Datos.respira("isla")
 		var mi := MeshInstance3D.new()
 		mi.mesh = q[2]
 		mi.position = q[3]
@@ -820,6 +821,7 @@ static func montar(raiz: Node3D, baja := false) -> void:
 		raiz.add_child(mi)
 	var ob: Resource = load("res://modelos/costa_obra.res")
 	for q: Array in ob.get_meta("mallas"):
+		await Datos.respira("isla")
 		var m: ArrayMesh = q[2]
 		for i in m.get_surface_count():
 			m.surface_set_material(i, material(m.surface_get_name(i)))
@@ -831,7 +833,7 @@ static func montar(raiz: Node3D, baja := false) -> void:
 		if q[0] == "avion":
 			mi.custom_aabb = AABB(Vector3(-260, 0, -260), Vector3(520, 140, 520))
 		raiz.add_child(mi)
-	_piezas(raiz, baja)
+	await _piezas(raiz, baja)
 	if Datos.compatible:
 		_firme_sencillo(raiz)
 	_mar(raiz)
@@ -862,6 +864,7 @@ static func _maciza(m: ArrayMesh) -> ArrayMesh:
 static func _piezas(raiz: Node3D, baja: bool) -> void:
 	var por := {}
 	for q: Array in (load("res://modelos/costa_piezas.res") as Resource).get_meta("mallas"):
+		await Datos.respira("piezas")
 		var m: ArrayMesh = q[2]
 		for i in m.get_surface_count():
 			m.surface_set_material(i, material(m.surface_get_name(i)))
@@ -877,6 +880,7 @@ static func _piezas(raiz: Node3D, baja: bool) -> void:
 	var buf: PackedFloat32Array = st.get_meta("buf")
 	var k := 0.7 if baja else 1.0
 	for q: Array in st.get_meta("tabla"):
+		await Datos.respira("piezas")
 		var n := int(q[2])
 		var p0 := int(q[3])
 		var b := buf.slice(p0, p0 + n * 20)
@@ -917,6 +921,7 @@ static func _piezas(raiz: Node3D, baja: bool) -> void:
 				mi.visibility_range_end = float(q[5]) * k
 			raiz.add_child(mi)
 	for q: Array in (load("res://modelos/%s_sombras.res" % pre) as Resource).get_meta("mallas"):
+		await Datos.respira("piezas")
 		var mi := MeshInstance3D.new()
 		mi.mesh = q[2]
 		mi.position = q[3]

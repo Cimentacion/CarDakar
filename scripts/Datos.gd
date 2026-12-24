@@ -1878,6 +1878,22 @@ func gpu_problematica() -> bool:
 	return false
 
 
+var _resp_t := 0
+var peor_paso := [0.0, ""]          # TODO-TESTEO: el paso de carga más largo sin soltar la pantalla
+
+## Para trabajos largos: si ya se ha comido un buen trozo de fotograma, espera al siguiente (la pantalla sigue viva)
+func respira(donde := "") -> void:
+	var t := (Time.get_ticks_usec() - _resp_t) / 1000.0
+	if t < 7.0:
+		return
+	if t < 60000.0 and t > float(peor_paso[0]):
+		peor_paso = [t, donde]
+	if OS.get_environment("PYC_PASOS") != "" and t > 25.0 and t < 60000.0:
+		printerr("PASO %.0f ms antes de %s" % [t, donde])
+	await get_tree().process_frame
+	_resp_t = Time.get_ticks_usec()
+
+
 ## Memoria del aparato en MB (0 si no se sabe)
 func ram_mb() -> int:
 	if OS.get_environment("PYC_RAM") != "":   # TODO-TESTEO
@@ -1899,8 +1915,41 @@ const RAM_JUSTA := 4600        # MB: con 4 GB o menos se empieza en gráficos ba
 
 ## Textura para un material. Con gráficos bajos, las grandes se leen ya a la mitad (la cuarta parte de memoria):
 ## se saca del archivo la versión reducida sin llegar a cargar nunca la entera.
+var _adelantos := {}          # "ruta@tope" -> {id, sale}: texturas pequeñas que otro núcleo está leyendo
+
+
+## Con gráficos bajos: que otro núcleo vaya leyendo y encogiendo la textura; luego tex() la encuentra hecha
+func adelanta(ruta: String, tope := 1100) -> void:
+	var k := "%s@%d" % [ruta, tope]
+	if _adelantos.has(k):
+		return
+	var sale := []
+	_adelantos[k] = {"id": WorkerThreadPool.add_task(func() -> void:
+		var im := _img_media(ruta, tope)
+		sale.append(im if im != null else load(ruta)), false, "textura"), "sale": sale}
+
+
+func adelantada(ruta: String, tope := 1100) -> bool:
+	var k := "%s@%d" % [ruta, tope]
+	return not _adelantos.has(k) or WorkerThreadPool.is_task_completed(_adelantos[k]["id"])
+
+
+func olvida_adelantos(tope := 0) -> void:
+	for k: String in _adelantos.keys():
+		if tope == 0 or k.ends_with("@%d" % tope):
+			WorkerThreadPool.wait_for_task_completion(_adelantos[k]["id"])
+			_adelantos.erase(k)
+
+
 func tex(ruta: String, tope := 1100) -> Texture2D:
 	if graficos_bajos:
+		var ya := "%s@%d" % [ruta, tope]
+		if _adelantos.has(ya):
+			var d: Dictionary = _adelantos[ya]
+			_adelantos.erase(ya)
+			WorkerThreadPool.wait_for_task_completion(d["id"])
+			var q = d["sale"][0]
+			return ImageTexture.create_from_image(q) if q is Image else q
 		var t := _tex_media(ruta, tope)
 		if t != null:
 			return t
@@ -1908,6 +1957,12 @@ func tex(ruta: String, tope := 1100) -> Texture2D:
 
 
 func _tex_media(ruta: String, tope := 1100) -> Texture2D:
+	var im := _img_media(ruta, tope)
+	return ImageTexture.create_from_image(im) if im != null else null
+
+
+## Lee y encoge la imagen (se puede llamar desde otro núcleo). null = se usa la normal
+func _img_media(ruta: String, tope: int) -> Image:
 	var cf := ConfigFile.new()
 	if cf.load(ruta + ".import") != OK:
 		return null
@@ -1941,7 +1996,7 @@ func _tex_media(ruta: String, tope := 1100) -> Texture2D:
 		im.shrink_x2()
 	if mips > 0:
 		im.generate_mipmaps()
-	return ImageTexture.create_from_image(im)
+	return im
 
 
 ## Chivato de cierres: se apunta por dónde va el juego y se borra al salir bien. Si al abrir sigue ahí, es que se cerró solo.

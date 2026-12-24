@@ -285,11 +285,11 @@ func y_de(avance: float) -> float:
 func construir() -> void:
 	if neon:
 		material = StandardMaterial3D.new()
-		Neon.montar(self, calidad_baja)
+		await Neon.montar(self, calidad_baja)
 		return
 	if costa:
 		material = Costa.material("suelo") if Costa.cual == 0 else (Costa.Abismo.material("tierra") if Costa.cual == 1 else Costa.Tinta.material("losa"))
-		Costa.montar(self, calidad_baja or OS.has_feature("mobile") or OS.get_environment("PYC_MOVIL") != "")
+		await Costa.montar(self, calidad_baja or OS.has_feature("mobile") or OS.get_environment("PYC_MOVIL") != "")
 		for e: PackedFloat32Array in Costa.duros():
 			# postes, palmeras y casetas: contra esto se choca. Cada uno, en todos los trozos que toca
 			for a in [-e[2] - 2.0, e[2] + 2.0]:
@@ -532,11 +532,19 @@ void light() {
 		for nom in ["arena", "tierra", "roca", "pared", "estratos", "asfalto"]:
 			shm.set_shader_parameter("tex_" + nom, load("res://texturas/%s.png" % nom))
 		material = shm
+	await Datos.respira("material del suelo")
 	_construir_marcas()
-	_construir_fondo()
-	_construir_tramos()
+	await _construir_fondo()
+	await Datos.respira("horizonte")
+	await _construir_tramos()
 	# solo lo de alrededor de la salida; el resto se va haciendo mientras se juega (antes tardaba muchísimo en cargar)
-	actualizar([Vector3.ZERO], 26)
+	_crear_gemelo()
+	_hace_lista([Vector3.ZERO])
+	_encarga(26)
+	await _montar_muestra()
+	while _recoge_troceos(3):
+		await get_tree().process_frame
+		Datos._resp_t = Time.get_ticks_usec()
 
 
 var _valles: Array = []
@@ -578,9 +586,17 @@ func _obras_ciudad(focos: Array, todo := false) -> void:
 			for f: Vector3 in focos:
 				var av := tramos.rc(f.x, f.z).x
 				cerca = cerca or (av > float(c["tr"]["a0"]) - 900.0 and av < float(c["tr"]["a1"]) + 200.0)
+			while todo and not bool(G.lista(c["faltan"][0])):          # que lo acabe de leer sin parar el dibujo
+				await get_tree().process_frame
+				Datos._resp_t = Time.get_ticks_usec()
 			if cerca and (todo or bool(G.lista(c["faltan"][0]))):
 				cola.append_array(G.obras(self, c["tr"], (c["faltan"] as Array).pop_front(), calidad_baja))
+		var t0 := Time.get_ticks_usec()
 		for _k in (cola.size() if todo else mini(2, cola.size())):
+			if todo:
+				await Datos.respira("obras")
+			elif Time.get_ticks_usec() - t0 > 2500:
+				break
 			(cola.pop_front() as Callable).call()
 
 
@@ -600,6 +616,25 @@ func actualizar(focos: Array, presupuesto := 3) -> void:
 			_obras_valle(focos)
 		if not _ciudades.is_empty():
 			_obras_ciudad(focos)
+	if _muestra != null and focos.size() > 0 and focos[0] != Vector3.ZERO:
+		_muestra_n += 1
+		if _muestra_n > 45:
+			_muestra.queue_free()
+			_muestra = null
+	_recoge(presupuesto)
+	if not _troceos.is_empty():
+		_recoge_troceos(1)
+	# la lista solo se rehace cuando la cámara se ha movido unos metros
+	var ahora := PackedVector2Array()
+	for f: Vector3 in focos:
+		ahora.append((Vector2(f.x, f.z) / 8.0).floor())
+	if ahora != _vistos:
+		_vistos = ahora
+		_hace_lista(focos)
+	_encarga(3)
+
+
+func _hace_lista(focos: Array) -> void:
 	var necesarios := {}
 	var r_celdas := int(ceil(radio / TAM_TROZO))
 	for f in focos:
@@ -614,6 +649,7 @@ func actualizar(focos: Array, presupuesto := 3) -> void:
 				var lod := 0 if d < RADIO_LOD else 1
 				if not necesarios.has(k) or necesarios[k][0] > lod:
 					necesarios[k] = [lod, d]
+	_necesarios = necesarios
 	# quitar los que sobran
 	for k in trozos.keys():
 		if not necesarios.has(k):
@@ -621,26 +657,22 @@ func actualizar(focos: Array, presupuesto := 3) -> void:
 			trozos.erase(k)
 			_alturas.erase(k)
 			hitos.erase(k)
-	# construir los que faltan, primero los más cercanos
-	var pendientes: Array = []
+	# los que faltan, primero los más cercanos (los que no tienen nada puesto, antes que los que solo mejoran)
+	var ya := {}
+	for d: Dictionary in _listos:
+		ya[d["k"]] = d["lod"]
+	for q: Array in _en_obra:
+		ya[q[1]] = q[2]
+	_pend = []
 	for k in necesarios.keys():
 		var lod: int = necesarios[k][0]
-		if not trozos.has(k) or trozos[k]["lod"] != lod:
-			pendientes.append([necesarios[k][1], k, lod])
-	pendientes.sort_custom(func(a, b): return a[0] < b[0])
-	for i in mini(presupuesto, pendientes.size()):
-		var k2: Vector2i = pendientes[i][1]
-		if trozos.has(k2):
-			trozos[k2]["nodo"].queue_free()
-		var t0 := Time.get_ticks_usec()
-		trozos[k2] = {"nodo": _trozo(k2, pendientes[i][2]), "lod": pendientes[i][2]}
-		if OS.get_environment("PYC_TRAMO") != "":   # TODO-TESTEO
-			var dt_us := Time.get_ticks_usec() - t0
-			if dt_us > (40000 if OS.get_environment("PYC_TROZOS") == "" else 0):
-				print("TROZO lento %d ms tipo=%d lod=%d" % [dt_us / 1000, tramos.b_tipo, pendientes[i][2]])
+		if (not trozos.has(k) or trozos[k]["lod"] != lod) and ya.get(k, -1) != lod:
+			_pend.append([necesarios[k][1] + (90.0 if trozos.has(k) else 0.0), k, lod])
+	_pend.sort_custom(func(a, b): return a[0] < b[0])
 
 
-func _trozo(k: Vector2i, lod: int) -> Node3D:
+## Todas las cuentas de un trozo, sin tocar nada del juego: esto corre en otro núcleo (lo hace el gemelo, ver _crear_gemelo)
+func _calcula(k: Vector2i, lod: int) -> Dictionary:
 	var celdas := 16 if lod == 0 else 8
 	var x0 := k.x * TAM_TROZO
 	var z0 := k.y * TAM_TROZO
@@ -836,39 +868,240 @@ func _trozo(k: Vector2i, lod: int) -> Node3D:
 	arr[Mesh.ARRAY_TEX_UV] = uvs
 	arr[Mesh.ARRAY_TEX_UV2] = uvs2
 	arr[Mesh.ARRAY_INDEX] = idx
+	var alt := PackedFloat32Array()
+	alt.resize(n * n)
+	for jz in n:
+		for ix in n:
+			alt[jz * n + ix] = hs[(jz + 1) * w + (ix + 1)]
+	_alturas = {k: alt}          # lo que se apoya en el suelo se apoya en esta malla
+	hitos.clear()
+	var cosas: Array = []
+	var hito := {}
+	if tipos.has(Tramos.VALLE):
+		Valle.arboles(self, cosas, k, x0, z0, lod, {"n": n, "hs": hs, "bos": bos, "lats": lats, "avs": avs, "pesos": pesos, "tipos": tipos})
+	if lod == 0:
+		hito = _props(cosas, k, x0, z0)
+	return {"k": k, "lod": lod, "arr": arr, "alt": alt, "cosas": cosas, "hito": hito, "choca": hitos.get(k)}
+
+
+## Pone en el mapa un trozo ya calculado: aquí solo se crean los nodos
+func _monta(d: Dictionary) -> void:
+	var k: Vector2i = d["k"]
+	if trozos.has(k):
+		trozos[k]["nodo"].queue_free()
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, d["arr"])
 	var raiz := Node3D.new()
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	mi.material_override = material
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	raiz.add_child(mi)
-	if tipos.has(Tramos.VALLE):
-		Valle.arboles(self, raiz, k, x0, z0, lod, {"n": n, "hs": hs, "bos": bos, "lats": lats, "avs": avs, "pesos": pesos, "tipos": tipos})
-	if lod == 0:
-		_props(raiz, k, x0, z0)
+	for q: Dictionary in d["cosas"]:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = q.get("col", false)
+		mm.use_custom_data = q.get("cus", false)
+		mm.mesh = _malla_de(q["m"])
+		mm.instance_count = q["n"]
+		mm.buffer = q["b"]
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		if q["m"] == "arbol":
+			mmi.material_override = Valle.material_arbol()
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if q.get("som", false) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_end = q.get("ran", 0.0)
+		raiz.add_child(mmi)
+	if d["choca"] != null:
+		hitos[k] = d["choca"]
+	else:
+		hitos.erase(k)
+	if not (d["hito"] as Dictionary).is_empty():
+		_monta_hito(raiz, d["hito"])
 	add_child(raiz)
-	var alt := PackedFloat32Array()
-	alt.resize(n * n)
-	for jz in n:
-		for ix in n:
-			alt[jz * n + ix] = hs[(jz + 1) * w + (ix + 1)]
-	_alturas[k] = alt
-	return raiz
+	_alturas[k] = d["alt"]
+	trozos[k] = {"nodo": raiz, "lod": d["lod"]}
 
 
-func _props(raiz: Node3D, k: Vector2i, x0: float, z0: float) -> void:
-	if _malla_roca == null:
-		_malla_roca = _hacer_roca((mapa.get("cara", Color(0.6, 0.42, 0.25)) as Color).lerp(Color(0.5, 0.44, 0.38), 0.45))
-		_malla_mata = _hacer_mata()
+var _muestra: Node3D               # un ejemplar de cada cosa bajo la salida: la gráfica lo prepara todo antes de arrancar
+var _muestra_n := 0
+
+
+## Enseña una vez cada cosa del mapa (enterrada delante de la salida) para que la gráfica no se pare a prepararla a mitad de carrera
+func _montar_muestra() -> void:
+	_muestra = Node3D.new()
+	add_child(_muestra)
+	var p := punto(9.0, 0.0)
+	_muestra.position = p - Vector3(0, 3.0, 0)
+	var ids := ["roca", "mata", "0", "1", "2", "3", "salvia"]
+	if tramos.lista.any(func(t: Dictionary) -> bool: return int(t["tipo"]) == Tramos.RIO):
+		ids.append_array(["palmera", "arbusto"])
+	if not _valles.is_empty():
+		ids.append("arbol")
+	for q: String in ids:
+		await Datos.respira("muestra " + q)
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = q == "salvia"
+		mm.use_custom_data = q == "arbol"
+		mm.mesh = _malla_de(q)
+		mm.instance_count = 1
+		mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.05), Vector3.ZERO))
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		if q == "arbol":
+			mmi.material_override = Valle.material_arbol()
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_muestra.add_child(mmi)
+	for id: String in Hitos.TIPOS + (["iglesia", "caserio", "vacas", "balas"] if not _valles.is_empty() else []):
+		await Datos.respira("hito " + id)
+		Hitos.malla(id)          # hacerlas cuesta varios milisegundos: aquí no se nota
+	Hitos.aspas()
+	# los materiales de los biomas, en un cuadradito cada uno
+	var cu := QuadMesh.new()
+	cu.size = Vector2(0.1, 0.1)
+	var vistos := {}
+	for t: Dictionary in _troceos:
+		vistos[t["mat"]] = true
+	vistos[ModeloCoche.material_mapa()] = true
+	for mat: Material in vistos:
+		var mi := MeshInstance3D.new()
+		mi.mesh = cu
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_muestra.add_child(mi)
+
+
+func _malla_de(q: String) -> Mesh:
+	match q:
+		"roca":
+			if _malla_roca == null:
+				_malla_roca = _hacer_roca((mapa.get("cara", Color(0.6, 0.42, 0.25)) as Color).lerp(Color(0.5, 0.44, 0.38), 0.45))
+			return _malla_roca
+		"mata":
+			if _malla_mata == null:
+				_malla_mata = _hacer_mata()
+			return _malla_mata
+		"salvia":
+			if _malla_salvia == null:
+				_malla_salvia = Tramos.Monolitos.mata()
+			return _malla_salvia
+		"palmera":
+			if _malla_palmera == null:
+				_malla_palmera = _hacer_palmera()
+			return _malla_palmera
+		"arbusto":
+			if _malla_arbusto == null:
+				_malla_arbusto = _hacer_arbusto()
+			return _malla_arbusto
+		"arbol":
+			return Valle._cuadro()
+	if _mallas_extra.is_empty():
+		_mallas_extra = [_malla_cactus(), _malla_huesos(), _malla_neumatico(), _malla_chatarra()]
+	return _mallas_extra[int(q)]
+
+
+## Apunta una copia en la lista de un MultiMesh (el formato que se manda entero a la gráfica)
+static func apunta(b: PackedFloat32Array, t: Transform3D) -> void:
+	b.append_array([t.basis.x.x, t.basis.y.x, t.basis.z.x, t.origin.x, t.basis.x.y, t.basis.y.y, t.basis.z.y, t.origin.y,
+		t.basis.x.z, t.basis.y.z, t.basis.z.z, t.origin.z])
+
+
+# ------------------------------------------------------------------ el hilo que calcula los trozos
+
+var _gemelo: Terreno               # hace las cuentas en otro núcleo: misma ruta y mismos ruidos, pero sus propios apuntes
+var _tarea := -1
+var _salida: Array = []            # (del gemelo) lo que lleva calculado del encargo
+var _en_obra: Array = []           # el encargo que tiene ahora entre manos
+var _listos: Array = []            # calculados, a falta de ponerlos
+var _pend: Array = []              # los que faltan: [distancia, trozo, detalle], el más cercano primero
+var _necesarios := {}
+var _vistos := PackedVector2Array()          # dónde estaban las cámaras al hacer la lista
+
+
+func _crear_gemelo() -> void:
+	var g := Terreno.new()
+	g.radio = radio
+	g.calidad_baja = calidad_baja
+	g.semilla = semilla
+	g.mapa = mapa
+	g.eje_dunas = eje_dunas
+	g.ruta = ruta
+	for q in ["n_zona", "n_zona2", "n_warp", "n_campo", "n_fase", "n_ondula", "n_rizo", "n_piedra", "n_blanda"]:
+		g.set(q, get(q))
+	var t := Tramos.new()
+	t.ruta = ruta
+	t.lista = tramos.lista.duplicate(true)
+	t.tramo_i = tramos.tramo_i
+	t._celdas = tramos._celdas
+	for q in ["n_monte", "n_monte2", "n_det", "n_borde"]:
+		t.set(q, tramos.get(q))
+	g.tramos = t
+	for c: Dictionary in _ciudades:
+		g._ciudades.append({"tr": c["tr"]})
+	_gemelo = g
+
+
+func _faena(lote: Array) -> void:
+	for q: Array in lote:
+		_salida.append(_calcula(q[1], q[2]))
+
+
+func _encarga(cuantos: int) -> void:
+	if _tarea >= 0 or _pend.is_empty() or _gemelo == null:
+		return
+	var lote := _pend.slice(0, cuantos)
+	_pend = _pend.slice(cuantos)
+	_en_obra = lote
+	_tarea = WorkerThreadPool.add_task(_gemelo._faena.bind(lote), false, "trozos de mapa")
+
+
+func _recoge(cuantos: int) -> void:
+	if _tarea >= 0 and WorkerThreadPool.is_task_completed(_tarea):
+		WorkerThreadPool.wait_for_task_completion(_tarea)
+		_tarea = -1
+		_en_obra = []
+		_listos.append_array(_gemelo._salida)
+		_gemelo._salida = []
+	var puestos := 0
+	while puestos < cuantos and not _listos.is_empty():
+		var d: Dictionary = _listos.pop_front()
+		if _necesarios.has(d["k"]) and int(_necesarios[d["k"]][0]) == int(d["lod"]):
+			_monta(d)
+			puestos += 1
+
+
+## ¿Está ya puesto lo que rodea a este sitio?
+func listo_en(p: Vector3, dist := 150.0) -> bool:
+	if neon or costa:
+		return true
+	for k: Vector2i in _necesarios:
+		if not trozos.has(k) and Vector2((k.x + 0.5) * TAM_TROZO, (k.y + 0.5) * TAM_TROZO).distance_to(Vector2(p.x, p.z)) < dist:
+			return false
+	return not _necesarios.is_empty()
+
+
+func _exit_tree() -> void:
+	for t: Dictionary in _troceos:
+		if int(t["id"]) >= 0:
+			WorkerThreadPool.wait_for_task_completion(t["id"])
+	_troceos.clear()
+	if _tarea >= 0:
+		WorkerThreadPool.wait_for_task_completion(_tarea)
+		_tarea = -1
+	if _gemelo != null:
+		_gemelo.free()
+		_gemelo = null
+
+
+func _props(cosas: Array, k: Vector2i, x0: float, z0: float) -> Dictionary:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(Vector3i(k.x, k.y, semilla))
 	var cz := zonas(x0 + 32.0, z0 + 32.0)
 	var bt := tramos.b_tipo
 	var bw := tramos.b_peso
 	if bt == Tramos.VALLE and bw > 0.3 or (bt in Tramos.ENTEROS) and bw > 0.5:
-		return
+		return {}
 	var n_rocas := int(cz.y * 12.0 + cz.x * 2.0)
 	var n_matas := int(cz.x * 5.0 + cz.z * 2.0)
 	var rocoso := bt == Tramos.MONTANAS or bt == Tramos.DESFILADERO or bt == Tramos.ACANTILADO
@@ -884,17 +1117,14 @@ func _props(raiz: Node3D, k: Vector2i, x0: float, z0: float) -> void:
 	elif bt == Tramos.MONOLITOS:
 		n_matas = 0
 		n_rocas = int(n_rocas * (1.0 - bw * 0.5))
-		_salvias(raiz, r, x0, z0, bw)
+		_salvias(cosas, r, x0, z0, bw)
 	if bw > 0.2 and bt == Tramos.RIO:
-		_props_rio(raiz, r, x0, z0, bw)
+		_props_rio(cosas, r, x0, z0, bw)
 	for tipo in 2:
 		var cuantos := n_rocas if tipo == 0 else n_matas
 		if cuantos <= 0:
 			continue
-		var mm2 := MultiMesh.new()
-		mm2.transform_format = MultiMesh.TRANSFORM_3D
-		mm2.mesh = _malla_roca if tipo == 0 else _malla_mata
-		mm2.instance_count = cuantos
+		var b2 := PackedFloat32Array()
 		for i in cuantos:
 			var x := x0 + r.randf() * TAM_TROZO
 			var z := z0 + r.randf() * TAM_TROZO
@@ -904,16 +1134,10 @@ func _props(raiz: Node3D, k: Vector2i, x0: float, z0: float) -> void:
 			if rocoso and normal(x, z).y < 0.8:
 				e = 0.01
 			var b := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(e, e * r.randf_range(0.5, 0.9), e * r.randf_range(0.7, 1.2)))
-			mm2.set_instance_transform(i, Transform3D(b, Vector3(x, altura(x, z) - e * 0.12, z)))
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm2
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mmi.visibility_range_end = 160.0      # piedras y matas pequeñas: de lejos ni se distinguen
-		raiz.add_child(mmi)
-	_hito(raiz, k, x0, z0, bt, bw, r.randi())
+			apunta(b2, Transform3D(b, Vector3(x, altura(x, z) - e * 0.12, z)))
+		cosas.append({"m": "roca" if tipo == 0 else "mata", "b": b2, "n": cuantos, "ran": 160.0})      # piedras y matas pequeñas: de lejos ni se distinguen
+	var hito := _hito(k, x0, z0, bt, bw, r.randi())
 	# cactus, huesos, neumáticos viejos y coches abandonados (fuera de la pista)
-	if _mallas_extra.is_empty():
-		_mallas_extra = [_malla_cactus(), _malla_huesos(), _malla_neumatico(), _malla_chatarra()]
 	var cuantos_x := [int(cz.y * 4.0 + cz.z * 3.0 + cz.x * 1.2 + r.randf() * 1.5), int(r.randf() * 2.2), 1 if r.randf() < 0.25 else 0, 1 if r.randf() < 0.07 else 0]
 	if bt != Tramos.NINGUNO:
 		cuantos_x[0] = int(cuantos_x[0] * (1.0 - bw * (0.5 if rocoso else 0.9)))
@@ -921,10 +1145,7 @@ func _props(raiz: Node3D, k: Vector2i, x0: float, z0: float) -> void:
 	for tipo in 4:
 		if cuantos_x[tipo] <= 0:
 			continue
-		var mm3 := MultiMesh.new()
-		mm3.transform_format = MultiMesh.TRANSFORM_3D
-		mm3.mesh = _mallas_extra[tipo]
-		var tr: Array = []
+		var b3 := PackedFloat32Array()
 		for i in cuantos_x[tipo]:
 			var x := x0 + r.randf() * TAM_TROZO
 			var z := z0 + r.randf() * TAM_TROZO
@@ -935,17 +1156,10 @@ func _props(raiz: Node3D, k: Vector2i, x0: float, z0: float) -> void:
 			var b := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * e)
 			if tipo == 3:
 				b = b.rotated(Vector3.FORWARD, r.randf_range(-0.3, 0.3))
-			tr.append(Transform3D(b, Vector3(x, altura(x, z) - (0.35 if tipo == 3 else 0.05), z)))
-		if tr.is_empty():
-			continue
-		mm3.instance_count = tr.size()
-		for i in tr.size():
-			mm3.set_instance_transform(i, tr[i])
-		var mmi3 := MultiMeshInstance3D.new()
-		mmi3.multimesh = mm3
-		mmi3.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if tipo in [0, 3] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mmi3.visibility_range_end = 260.0
-		raiz.add_child(mmi3)
+			apunta(b3, Transform3D(b, Vector3(x, altura(x, z) - (0.35 if tipo == 3 else 0.05), z)))
+		if not b3.is_empty():
+			cosas.append({"m": str(tipo), "b": b3, "n": b3.size() / 12, "ran": 260.0, "som": tipo in [0, 3]})
+	return hito
 
 
 func poner_valle(k: float) -> void:
@@ -963,21 +1177,20 @@ var hitos := {}                      # trozo -> [x, z, radio]: contra esto se ch
 
 
 ## De vez en cuando, cerca de la ruta, algo grande que mirar (y contra lo que darse)
-func _hito(raiz: Node3D, k: Vector2i, x0: float, z0: float, bt: int, bw: float, sem: int) -> void:
-	hitos.erase(k)
+func _hito(k: Vector2i, x0: float, z0: float, bt: int, bw: float, sem: int) -> Dictionary:
 	if bw > 0.05 or bt != Tramos.NINGUNO:
-		return
+		return {}
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(Vector3i(k.x * 3 + 1, k.y, semilla))
 	var c := Vector2(x0 + r.randf_range(20.0, 44.0), z0 + r.randf_range(20.0, 44.0))
 	var q := ruta.proyectar(c.x, c.y)
 	var de := absf(q.y)
 	if r.randf() > (0.42 if de < 120.0 else 0.12) or c.length() < 90.0:
-		return
+		return {}
 	var id: String = Hitos.TIPOS[r.randi() % Hitos.TIPOS.size()]
 	var rad: float = Hitos.RADIOS[id]
 	if de < rad + 15.0:
-		return
+		return {}
 	# solo donde el suelo sea medio llano
 	var mn := INF
 	var mx := -INF
@@ -987,12 +1200,24 @@ func _hito(raiz: Node3D, k: Vector2i, x0: float, z0: float, bt: int, bw: float, 
 		mn = minf(mn, y)
 		mx = maxf(mx, y)
 		if tramos.b_tipo != Tramos.NINGUNO:
-			return
+			return {}
 	if mx - mn > (2.4 if id in ["arco", "costillas", "radiofaro", "molino"] else 1.3) or mn < Tramos.NIVEL_AGUA + 0.6:
-		return
+		return {}
+	var giro := r.randf() * TAU
+	if id == "arco":
+		# por debajo del arco se pasa: solo chocan las patas
+		var d := Vector2(cos(giro), -sin(giro)) * 7.0
+		hitos[k] = [[c.x + d.x, c.y + d.y, 2.9], [c.x - d.x, c.y - d.y, 2.9]]
+	else:
+		hitos[k] = [[c.x, c.y, rad * 0.72]]
+	return {"id": id, "p": Vector3(c.x, mn - 0.05, c.y), "g": giro}
+
+
+func _monta_hito(raiz: Node3D, d: Dictionary) -> void:
+	var id: String = d["id"]
 	var n := Node3D.new()
-	n.position = Vector3(c.x, mn - 0.05, c.y)
-	n.rotation.y = r.randf() * TAU
+	n.position = d["p"]
+	n.rotation.y = d["g"]
 	var mi := MeshInstance3D.new()
 	mi.mesh = Hitos.malla(id)
 	mi.material_override = ModeloCoche.material_mapa()
@@ -1015,12 +1240,6 @@ func _hito(raiz: Node3D, k: Vector2i, x0: float, z0: float, bt: int, bw: float, 
 		h.amount_ratio = 0.6
 		h.emitting = true
 		n.add_child(h)
-	if id == "arco":
-		# por debajo del arco se pasa: solo chocan las patas
-		var d := Vector2(cos(n.rotation.y), -sin(n.rotation.y)) * 7.0
-		hitos[k] = [[c.x + d.x, c.y + d.y, 2.9], [c.x - d.x, c.y - d.y, 2.9]]
-	else:
-		hitos[k] = [[c.x, c.y, rad * 0.72]]
 
 
 ## ¿Se mete en algo grande? Deja la normal como los quitamiedos
@@ -1267,6 +1486,7 @@ func _construir_fondo() -> void:
 	var verts := PackedVector3Array()
 	var cols := PackedColorArray()
 	for j in anillos:
+		await Datos.respira("horizonte")
 		var f := float(j) / (anillos - 1)
 		var r := lerpf(r0, r1, pow(f, 1.3))
 		for i in segs:
@@ -1283,6 +1503,7 @@ func _construir_fondo() -> void:
 			cols.append(Color(tono.r, tono.g, tono.b, 0.0 if torre.is_empty() else 1.0))
 	var idx := PackedInt32Array()
 	for j in anillos - 1:
+		await Datos.respira("horizonte")
 		for i in segs:
 			var a0 := j * segs + i
 			var a1 := j * segs + (i + 1) % segs
@@ -1292,11 +1513,11 @@ func _construir_fondo() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for k in idx:
+		await Datos.respira("horizonte")
 		st.set_color(cols[k])
 		st.add_vertex(verts[k])
-	st.generate_normals()
 	fondo = MeshInstance3D.new()
-	fondo.mesh = st.commit()
+	fondo.mesh = await _suaviza(st)
 	fondo.material_override = _material_con_hueco() if not torre.is_empty() else material
 	fondo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(fondo)
@@ -1306,6 +1527,7 @@ func _construir_fondo() -> void:
 	st2.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var c_f := (mapa["ham"] as Color).lerp(mapa["fondo"], 0.3)
 	for q in [[radio - 95.0, 560.0, -7.0, -2.0], [1690.0, 6000.0, -4.0, -40.0]]:
+		await Datos.respira("horizonte")
 		for i in 80:
 			var v: Array = []
 			for w in [[0, i], [1, i], [0, i + 1], [1, i + 1]]:
@@ -1321,7 +1543,22 @@ func _construir_fondo() -> void:
 	fondo_alto.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	fondo_alto.visible = false
 	add_child(fondo_alto)
-	_cuenco()
+	await _cuenco()
+
+
+## Calcula las normales en otro núcleo, que con miles de triángulos cuesta
+func _suaviza(st: SurfaceTool) -> ArrayMesh:
+	var sale: Array = []
+	var ta := WorkerThreadPool.add_task(func() -> void:
+		st.generate_normals()
+		sale.append(st.commit_to_arrays()), false, "normales")
+	while not WorkerThreadPool.is_task_completed(ta):
+		await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(ta)
+	Datos._resp_t = Time.get_ticks_usec()
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, sale[0])
+	return m
 
 
 ## El horizonte de mentira va a ras de suelo: dentro del cráter hay que recortarlo
@@ -1350,6 +1587,7 @@ func _cuenco() -> void:
 	var v: Array = []
 	var cr: Array = []
 	for r: float in radios:
+		await Datos.respira("cuenco")
 		for i in N:
 			var a := TAU * i / N
 			var x := c.x + cos(a) * r
@@ -1361,6 +1599,7 @@ func _cuenco() -> void:
 			var co := (mapa["ham"] as Color).lerp(Color(0.58, 0.32, 0.23), ht.y)
 			cr.append(Color(co.r, co.g, co.b, 0.5))
 	for j in radios.size() - 1:
+		await Datos.respira("cuenco")
 		for i in N:
 			var i1 := (i + 1) % N
 			for k: int in [j * N + i, (j + 1) * N + i, j * N + i1, j * N + i1, (j + 1) * N + i, (j + 1) * N + i1]:
@@ -1368,9 +1607,8 @@ func _cuenco() -> void:
 				st.set_uv(Vector2(0.8 if (v[k] as Vector3).y > -68.0 else 0.0, 0.0))
 				st.set_uv2(Vector2(0.0, 1000.0))
 				st.add_vertex(v[k])
-	st.generate_normals()
 	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
+	mi.mesh = await _suaviza(st)
 	mi.material_override = material
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
@@ -1392,6 +1630,9 @@ func poner_mojado(v: float) -> void:
 func _construir_tramos() -> void:
 	es_tramo = true
 	for tr: Dictionary in tramos.lista:
+		es_tramo = false
+		await Datos.respira("tramo %d" % int(tr["tipo"]))
+		es_tramo = true
 		match int(tr["tipo"]):
 			Tramos.RIO:
 				_construir_rio(tr)
@@ -1410,7 +1651,7 @@ func _construir_tramos() -> void:
 			Tramos.VIA_TREN:
 				_construir_via(tr)
 			Tramos.OASIS:
-				_construir_oasis(tr)
+				await _construir_oasis(tr)
 			Tramos.EOLICO:
 				_construir_eolico(tr)
 			Tramos.TORMENTA:
@@ -1419,7 +1660,7 @@ func _construir_tramos() -> void:
 				# se levanta cuando te acercas, a trocitos: hacerlos todos al cargar tardaba demasiado
 				_valles.append({"tr": tr, "obras": null})
 			Tramos.FABRICAS:
-				_construir_fabricas(tr)
+				await _construir_fabricas(tr)
 			Tramos.MONOLITOS:
 				Tramos.Monolitos.construir(self, tr)
 			Tramos.CIUDAD, Tramos.CUEVA, Tramos.TORRE:
@@ -1427,7 +1668,7 @@ func _construir_tramos() -> void:
 				G.pedir()
 				_ciudades.append({"tr": tr, "mod": G, "faltan": (G.PARTES as Array).duplicate(), "cola": []})
 				if float(tr["a0"]) < 700.0:
-					_obras_ciudad([Vector3.ZERO], true)          # se ve desde la salida: la muralla tiene que estar ya
+					await _obras_ciudad([Vector3.ZERO], true)          # se ve desde la salida: la muralla tiene que estar ya
 	es_tramo = false
 
 
@@ -1575,10 +1816,8 @@ func _construir_puente(tr: Dictionary) -> void:
 var _malla_salvia: ArrayMesh
 
 ## Matas de salvia por todas partes, cada una de su verde
-func _salvias(raiz: Node3D, r: RandomNumberGenerator, x0: float, z0: float, bw: float) -> void:
-	if _malla_salvia == null:
-		_malla_salvia = Tramos.Monolitos.mata()
-	var tr: Array = []
+func _salvias(cosas: Array, r: RandomNumberGenerator, x0: float, z0: float, bw: float) -> void:
+	var b := PackedFloat32Array()
 	var movil := OS.has_feature("mobile") or calidad_baja
 	for i in int((70 if movil else 150) * bw):
 		var x := x0 + r.randf() * TAM_TROZO
@@ -1586,36 +1825,23 @@ func _salvias(raiz: Node3D, r: RandomNumberGenerator, x0: float, z0: float, bw: 
 		if absf(ruta.proyectar(x, z).y) < 6.5 + r.randf() * 6.0 or n_zona2.get_noise_2d(x * 3.0, z * 3.0) < r.randf_range(-0.6, 0.1) or normal(x, z).y < 0.75:
 			continue
 		var e := r.randf_range(0.45, 1.0) * (1.9 if r.randf() < 0.12 else 1.0)
-		tr.append([Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(e, e * r.randf_range(0.7, 1.05), e)), Vector3(x, altura(x, z) - 0.06, z)),
-			[Color(0.36, 0.36, 0.22), Color(0.50, 0.48, 0.33), Color(0.27, 0.29, 0.17), Color(0.62, 0.50, 0.30)][r.randi() % 4] * r.randf_range(0.8, 1.15)])
-	if tr.is_empty():
-		return
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = _malla_salvia
-	mm.instance_count = tr.size()
-	for i in tr.size():
-		mm.set_instance_transform(i, tr[i][0])
-		mm.set_instance_color(i, tr[i][1])
-	var mi := MultiMeshInstance3D.new()
-	mi.multimesh = mm
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.visibility_range_end = 150.0 if movil else 230.0
-	raiz.add_child(mi)
+		apunta(b, Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(e, e * r.randf_range(0.7, 1.05), e)), Vector3(x, altura(x, z) - 0.06, z)))
+		var co: Color = [Color(0.36, 0.36, 0.22), Color(0.50, 0.48, 0.33), Color(0.27, 0.29, 0.17), Color(0.62, 0.50, 0.30)][r.randi() % 4] * r.randf_range(0.8, 1.15)
+		b.append_array([co.r, co.g, co.b, co.a])
+	if not b.is_empty():
+		cosas.append({"m": "salvia", "b": b, "n": b.size() / 16, "col": true, "ran": 150.0 if movil else 230.0})
 
 
-func _props_rio(raiz: Node3D, r: RandomNumberGenerator, x0: float, z0: float, bw: float) -> void:
-	if _malla_palmera == null:
-		_malla_palmera = _hacer_palmera()
-		_malla_arbusto = _hacer_arbusto()
+func _props_rio(cosas: Array, r: RandomNumberGenerator, x0: float, z0: float, bw: float) -> void:
 	for tipo in 2:
-		var tr_l: Array = []
+		var b1 := PackedFloat32Array()
 		var intentos := int((10.0 if tipo == 0 else 26.0) * bw)
 		for i in intentos:
 			var x := x0 + r.randf() * TAM_TROZO
 			var z := z0 + r.randf() * TAM_TROZO
 			var h := altura(x, z)
+			tramos.evaluar(x, z)          # de aquí salen el cauce y el verde de este punto
+			tramos.altura(x, z, h)
 			var dr := tramos.b_rio
 			if h < Tramos.NIVEL_AGUA + 0.35 or absf(tramos.b_l) < 9.0:
 				continue
@@ -1625,20 +1851,9 @@ func _props_rio(raiz: Node3D, r: RandomNumberGenerator, x0: float, z0: float, bw
 				continue
 			var e := r.randf_range(0.8, 1.25) if tipo == 0 else r.randf_range(0.6, 1.6)
 			var b := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(e, e * (r.randf_range(0.85, 1.2) if tipo == 0 else r.randf_range(0.6, 1.0)), e))
-			tr_l.append(Transform3D(b, Vector3(x, h - 0.1, z)))
-		if tr_l.is_empty():
-			continue
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = _malla_palmera if tipo == 0 else _malla_arbusto
-		mm.instance_count = tr_l.size()
-		for i in tr_l.size():
-			mm.set_instance_transform(i, tr_l[i])
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if tipo == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mmi.visibility_range_end = 420.0
-		raiz.add_child(mmi)
+			apunta(b1, Transform3D(b, Vector3(x, h - 0.1, z)))
+		if not b1.is_empty():
+			cosas.append({"m": "palmera" if tipo == 0 else "arbusto", "b": b1, "n": b1.size() / 12, "ran": 420.0, "som": tipo == 0})
 
 
 var _malla_palmera: Mesh
@@ -1825,12 +2040,15 @@ func _mat_tex(nombre: String, metros: float, rugoso := 0.9, metal := 0.0, despla
 
 
 func _malla(s: SurfaceTool, mat: Material, sombra := true) -> void:
-	var m := s.commit()
-	if m.get_surface_count() == 0:
-		return
 	# las mallas grandes (biomas enteros) se trocean: así solo se dibuja lo que está delante y cerca
 	if es_tramo:
-		_trocear(m.surface_get_arrays(0), mat, sombra)
+		var arr := s.commit_to_arrays()
+		if arr[Mesh.ARRAY_VERTEX] == null or (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+			return
+		_a_trocear(arr, mat, sombra)
+		return
+	var m := s.commit()
+	if m.get_surface_count() == 0:
 		return
 	m.surface_set_material(0, mat)
 	var mi := MeshInstance3D.new()
@@ -1845,8 +2063,46 @@ var es_tramo := false        # mientras se construyen los biomas: sus mallas se 
 const VISTA_TROZO := 800.0
 
 
-## Reparte los triángulos de una malla grande en bloques de 160 m (cada uno su nodo, con distancia máxima de dibujo)
-func _trocear(arr: Array, mat: Material, sombra: bool) -> void:
+var _troceos: Array = []
+
+
+## Encarga a otro núcleo trocear una malla; los nodos los pone _recoge_troceos
+func _a_trocear(arr: Array, mat: Material, sombra: bool) -> void:
+	var sale: Array = []
+	_troceos.append({"id": WorkerThreadPool.add_task(_trocear.bind(arr, sale), false, "trocear bioma"), "sale": sale, "mat": mat, "sombra": sombra})
+
+
+## Pone en el mapa lo que ya esté troceado (como mucho "cuantos" bloques). Devuelve si queda algo
+func _recoge_troceos(cuantos: int) -> bool:
+	while cuantos > 0 and not _troceos.is_empty():
+		var t: Dictionary = _troceos[0]
+		if int(t["id"]) >= 0:
+			if not WorkerThreadPool.is_task_completed(t["id"]):
+				return true
+			WorkerThreadPool.wait_for_task_completion(t["id"])
+			t["id"] = -1
+		var sale: Array = t["sale"]
+		if sale.is_empty():
+			_troceos.pop_front()
+			continue
+		var q: Array = sale.pop_back()
+		var am := ArrayMesh.new()
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, q[1])
+		am.surface_set_material(0, t["mat"])
+		var mi := MeshInstance3D.new()
+		mi.mesh = am
+		mi.position = q[0]
+		mi.visibility_range_end = VISTA_TROZO
+		mi.visibility_range_end_margin = 60.0
+		if not t["sombra"]:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		cuantos -= 1
+	return not _troceos.is_empty()
+
+
+## Reparte los triángulos de una malla grande en bloques de 300 m (cada uno su nodo, con distancia máxima de dibujo). Corre en otro núcleo
+static func _trocear(arr: Array, sale: Array) -> void:
 	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var norms: PackedVector3Array = arr[Mesh.ARRAY_NORMAL] if arr[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
 	var cols: PackedColorArray = arr[Mesh.ARRAY_COLOR] if arr[Mesh.ARRAY_COLOR] != null else PackedColorArray()
@@ -1899,17 +2155,7 @@ func _trocear(arr: Array, mat: Material, sombra: bool) -> void:
 			a2[Mesh.ARRAY_COLOR] = c2
 		if not uvs.is_empty():
 			a2[Mesh.ARRAY_TEX_UV] = u2
-		var am := ArrayMesh.new()
-		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a2)
-		am.surface_set_material(0, mat)
-		var mi := MeshInstance3D.new()
-		mi.mesh = am
-		mi.position = origen
-		mi.visibility_range_end = VISTA_TROZO
-		mi.visibility_range_end_margin = 60.0
-		if not sombra:
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(mi)
+		sale.append([origen, a2])
 
 
 ## Cono/pincho de roca (estalactita o estalagmita) de base a punta
@@ -2205,6 +2451,7 @@ func _construir_oasis(tr: Dictionary) -> void:
 
 	# ---- muros de dentro (pilares con las esquinas achaflanadas y muros exteriores)
 	for bq: Array in tr["bloques"]:
+		await Datos.respira("canteras")
 		var ba0: float = bq[0]
 		var ba1: float = bq[1]
 		var bl0: float = bq[2]
@@ -2260,6 +2507,7 @@ func _construir_oasis(tr: Dictionary) -> void:
 				if not en_fachada:
 					paredes.append([pa, pb, offs[k], offs[(k + 1) % poli.size()], cen])
 		for pd: Array in paredes:
+			await Datos.respira("canteras")
 			var pa: Vector2 = pd[0]
 			var pb: Vector2 = pd[1]
 			var oa: Vector2 = pd[2]
@@ -2338,9 +2586,11 @@ func _construir_oasis(tr: Dictionary) -> void:
 
 	# ---- sillares cortados apilados contra los muros de fuera
 	for lado in [-1.0, 1.0]:
+		await Datos.respira("canteras")
 		var lf2: float = bi if lado < 0.0 else bd
 		var ab := A0 + r.randf_range(55.0, 75.0)
 		while ab < A1 - 55.0:
+			await Datos.respira("canteras")
 			var filas_s := r.randi_range(1, 3)
 			for fy in filas_s:
 				for k in r.randi_range(2, 4) - fy:
@@ -2356,7 +2606,9 @@ func _construir_oasis(tr: Dictionary) -> void:
 	var cortes_a := _cortes(A0, A1, 5.0, pozos, 0, 5.5)
 	var cortes_l := _cortes(bi - 1.6, bd + 1.6, 5.0, pozos, 1, 5.5)
 	for i in cortes_a.size() - 1:
+		await Datos.respira("canteras")
 		for j in cortes_l.size() - 1:
+			await Datos.respira("canteras")
 			var a0c: float = cortes_a[i]
 			var a1c: float = cortes_a[i + 1]
 			var l0c: float = cortes_l[j]
@@ -2381,7 +2633,9 @@ func _construir_oasis(tr: Dictionary) -> void:
 	var ca2 := _cortes(A0, A1, 6.0, [], 0, 0.0)
 	var cl2 := _cortes(bi, bd, 6.0, [], 1, 0.0)
 	for i in ca2.size() - 1:
+		await Datos.respira("canteras")
 		for j in cl2.size() - 1:
+			await Datos.respira("canteras")
 			var amf := (float(ca2[i]) + float(ca2[i + 1])) * 0.5
 			if (amf < A0 + 45.0 or amf > A1 - 45.0) and absf((float(cl2[j]) + float(cl2[j + 1])) * 0.5) > 13.0:
 				continue
@@ -2443,19 +2697,24 @@ func _construir_oasis(tr: Dictionary) -> void:
 	var cortes_c: Array = []
 	var ac := Ac0 - D
 	while ac < Ac0:
+		await Datos.respira("canteras")
 		cortes_c.append(ac)
 		ac += 0.5 if ac < Ac0 - D + 14.0 else 3.0
 	ac = Ac0
 	while ac < Ac1:
+		await Datos.respira("canteras")
 		cortes_c.append(ac)
 		ac += 9.0
 	ac = Ac1
 	while ac <= Ac1 + D + 0.01:
+		await Datos.respira("canteras")
 		cortes_c.append(ac)
 		ac += 4.0
 	var NT := 64
 	for i in cortes_c.size() - 1:
+		await Datos.respira("canteras")
 		for j in NT:
+			await Datos.respira("canteras")
 			var a0c: float = cortes_c[i]
 			var a1c: float = cortes_c[i + 1]
 			var t0 := PI * float(j) / NT
@@ -2482,7 +2741,9 @@ func _construir_oasis(tr: Dictionary) -> void:
 			_quad_liso(sdo, vs6, med - cen6)
 	# zócalo: del borde de la cúpula baja en vertical al fondo del abismo
 	for i in cortes_c.size() - 1:
+		await Datos.respira("canteras")
 		for lado in [0.0, PI]:
+			await Datos.respira("canteras")
 			var p0c: Vector3 = punto_cupula.call(cortes_c[i], lado)
 			var p1c: Vector3 = punto_cupula.call(cortes_c[i + 1], lado)
 			var f0 := Vector3(p0c.x, Tramos.ABISMO - 14.0, p0c.z)
@@ -2499,6 +2760,7 @@ func _construir_oasis(tr: Dictionary) -> void:
 	var GR := 2.6         # grosor de las dovelas
 	var YS := 8.0         # arranque del arco
 	for af in [A0, A1]:
+		await Datos.respira("canteras")
 		var out: float = -1.0 if af == A0 else 1.0
 		var pw := func(a: float, l: float, y: float) -> Vector3:
 			var w := ruta.punto(a, l)
@@ -2512,6 +2774,7 @@ func _construir_oasis(tr: Dictionary) -> void:
 		var n_d := 15
 		var junta := 0.012
 		for k in n_d:
+			await Datos.respira("canteras")
 			var clave := k == n_d / 2
 			var f0 := PI * float(k) / n_d + junta
 			var f1 := PI * float(k + 1) / n_d - junta
@@ -2555,6 +2818,7 @@ func _construir_oasis(tr: Dictionary) -> void:
 				ModeloCoche._quad(sk, pj[0], pj[1], pj[2], pj[3], tono * 0.55, cj)
 		# jambas de sillares, imposta moldurada en el arranque y basa abajo
 		for lado in [-1.0, 1.0]:
+			await Datos.respira("canteras")
 			var la: float = lado * RA
 			var lb: float = lado * (RA + GR)
 			var a_j: float = a_en.call(lado * (RA + GR), YS, 0.7)
@@ -2569,12 +2833,14 @@ func _construir_oasis(tr: Dictionary) -> void:
 		var a_f: float = a_en.call(0.0, 0.0, -1.0)
 		var a_i: float = af - out * 14.0
 		for lado in [-1.0, 1.0]:
+			await Datos.respira("canteras")
 			var q0: Vector3 = pw.call(a_f, lado * RA, -0.3)
 			var q1: Vector3 = pw.call(a_i, lado * RA, -0.3)
 			var q2: Vector3 = pw.call(a_i, lado * RA, YS)
 			var q3: Vector3 = pw.call(a_f, lado * RA, YS)
 			_quad_col(si, [[q0, _luz_cantera(0.0)], [q1, _luz_cantera(0.0)], [q2, _luz_cantera(YS)], [q3, _luz_cantera(YS)]])
 		for k in 18:
+			await Datos.respira("canteras")
 			var f0 := PI * float(k) / 18.0
 			var f1 := PI * float(k + 1) / 18.0
 			var y0 := YS + sin(f0) * RA
@@ -2598,6 +2864,7 @@ func _construir_oasis(tr: Dictionary) -> void:
 	sdo.generate_normals()
 	_malla(sdo, m_cup, false)
 	for k in 34:
+		await Datos.respira("canteras")
 		var ax := lerpf(float(tr["P0"]) - 150.0, float(tr["P1"]) + 150.0, r.randf())
 		var lx := (1.0 if r.randf() < 0.5 else -1.0) * r.randf_range(Wd + 40.0, 520.0)
 		var wq := ruta.punto(ax, lx)
@@ -2606,6 +2873,7 @@ func _construir_oasis(tr: Dictionary) -> void:
 		var c_prev := Vector3(wq.x, Tramos.ABISMO - 15.0, wq.y)
 		var n_tr := 6
 		for mm in n_tr:
+			await Datos.respira("canteras")
 			var f1 := float(mm + 1) / n_tr
 			var c_sig := Vector3(wq.x + r.randf_range(-3.0, 3.0), Tramos.ABISMO - 15.0 + alto * f1, wq.y + r.randf_range(-3.0, 3.0))
 			var r0 := rad * (1.0 - float(mm) / n_tr * 0.7)
@@ -2615,8 +2883,10 @@ func _construir_oasis(tr: Dictionary) -> void:
 	var sn := SurfaceTool.new()
 	sn.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for capa in [[-55.0, 0.3], [-90.0, 0.5]]:
+		await Datos.respira("canteras")
 		var an := float(tr["P0"]) - 260.0
 		while an < float(tr["P1"]) + 260.0:
+			await Datos.respira("canteras")
 			var bn := an + 40.0
 			var q0 := ruta.punto(an, -520.0)
 			var q1 := ruta.punto(bn, -520.0)
@@ -2635,15 +2905,17 @@ func _construir_oasis(tr: Dictionary) -> void:
 	mn.uv1_scale = Vector3.ONE / 220.0
 	mn.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mn.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	_trocear(sn.commit().surface_get_arrays(0), mn, false)
+	_a_trocear(sn.commit().surface_get_arrays(0), mn, false)
 
 	# ---- pozos de luz: chimenea abierta al cielo, haz de luz y matojos colgando
 	for pz: Array in pozos:
+		await Datos.respira("canteras")
 		var ap: float = pz[0]
 		var lp2: float = pz[1]
 		var h := 5.5
 		var esq2 := [Vector2(ap - h, lp2 - h), Vector2(ap + h, lp2 - h), Vector2(ap + h, lp2 + h), Vector2(ap - h, lp2 + h)]
 		for k in 4:
+			await Datos.respira("canteras")
 			var pa2: Vector2 = esq2[k]
 			var pb2: Vector2 = esq2[(k + 1) % 4]
 			for sub in 3:
@@ -2672,6 +2944,7 @@ func _construir_oasis(tr: Dictionary) -> void:
 		var bq3 := ruta.punto(ap - h, lp2 + h)
 		_quad_col(sp, [[Vector3(bq0.x, top, bq0.y), Color(1.0, 0.97, 0.9)], [Vector3(bq1.x, top, bq1.y), Color(1.0, 0.97, 0.9)], [Vector3(bq2.x, top, bq2.y), Color(1.0, 0.97, 0.9)], [Vector3(bq3.x, top, bq3.y), Color(1.0, 0.97, 0.9)]])
 		for ang in [0.35, 0.35 + PI * 0.5]:
+			await Datos.respira("canteras")
 			var dx := Vector3(cos(ang), 0, sin(ang)) * h
 			var c3 := Vector3(cz.x, 0.4, cz.y)
 			_quad_uv(sg, c3 - dx, c3 + dx, c3 + dx + Vector3(0, top - 0.4, 0), c3 - dx + Vector3(0, top - 0.4, 0), Color(1.0, 0.93, 0.78, 0.3))
@@ -3097,6 +3370,7 @@ func _construir_fabricas(tr: Dictionary) -> void:
 	var sa := SurfaceTool.new()      # asfalto
 	var sl := SurfaceTool.new()      # liso (cristales, marcos, puertas, carteles, postes, tuberías, ladrillo)
 	for st in [sws[0], sws[1], sws[2], sh, sa, sl]:
+		await Datos.respira("fábricas")
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var f: float = tr["f"]
 	var z0: float = float(tr["a0"]) + f * 0.6
@@ -3106,20 +3380,24 @@ func _construir_fabricas(tr: Dictionary) -> void:
 	var calles: Array = tr["calles"]
 	var cruces: Array = tr["cruces"]
 	while a < z1:
+		await Datos.respira("fábricas")
 		var b := minf(a + 6.0, z1)
 		var en_cruce := false
 		for cr in cruces:
+			await Datos.respira("fábricas")
 			if b > float(cr[0]) and a < float(cr[1]):
 				en_cruce = true
 		var piezas: Array = [[-10.5, 10.5, sa, suelo + 0.06, Color(0.55, 0.55, 0.56)], [10.8, 13.5, sh, suelo + 0.2, Color(0.82, 0.8, 0.77)],
 				[-13.5, -10.8, sh, suelo + 0.2, Color(0.82, 0.8, 0.77)], [13.5, 140.0, sh, suelo + 0.05, Color(0.7, 0.68, 0.64)],
 				[-140.0, -13.5, sh, suelo + 0.05, Color(0.7, 0.68, 0.64)]]
 		for cl in calles.slice(1):
+			await Datos.respira("fábricas")
 			piezas.append([cl[0], cl[1], sa, suelo + 0.08, Color(0.52, 0.52, 0.53)])
 		if en_cruce:
 			piezas.append([-138.0, -10.5, sa, suelo + 0.09, Color(0.5, 0.5, 0.51)])
 			piezas.append([10.5, 138.0, sa, suelo + 0.09, Color(0.5, 0.5, 0.51)])
 		for tramo in piezas:
+			await Datos.respira("fábricas")
 			var qa := ruta.punto(a, tramo[0])
 			var qb := ruta.punto(a, tramo[1])
 			var qc := ruta.punto(b, tramo[1])
@@ -3128,9 +3406,11 @@ func _construir_fabricas(tr: Dictionary) -> void:
 			ModeloCoche._quad(tramo[2], Vector3(qa.x, y, qa.y), Vector3(qb.x, y, qb.y), Vector3(qc.x, y, qc.y), Vector3(qd.x, y, qd.y), tramo[4], Vector3(qa.x, y - 5.0, qa.y))
 		# bordillos
 		for lado in [-1.0, 1.0]:
+			await Datos.respira("fábricas")
 			_caja_ruta(sh, a, b, lado * 10.5, lado * 10.8, suelo, suelo + 0.2, Color(0.9, 0.88, 0.85))
 		# línea discontinua en el centro y continuas a los lados
 		for ll in [[-0.12, 0.12, 0.5], [-9.9, -9.7, 1.0], [9.7, 9.9, 1.0]]:
+			await Datos.respira("fábricas")
 			var lb := a + 6.0 * float(ll[2])
 			var qa2 := ruta.punto(a, ll[0])
 			var qb2 := ruta.punto(a, ll[1])
@@ -3144,6 +3424,7 @@ func _construir_fabricas(tr: Dictionary) -> void:
 	var tintes := [Color(1.0, 0.82, 0.7), Color(0.75, 0.85, 0.95), Color(0.8, 0.9, 0.78), Color(0.95, 0.95, 0.95), Color(1.0, 0.7, 0.55), Color(0.9, 0.86, 0.75)]
 	var humos := 0
 	for nv: Dictionary in tr["naves"]:
+		await Datos.respira("fábricas")
 		var a0: float = float(nv["a"]) - float(nv["la"]) * 0.5
 		var a1: float = float(nv["a"]) + float(nv["la"]) * 0.5
 		var l0: float = float(nv["l"]) - float(nv["an"]) * 0.5
@@ -3156,6 +3437,7 @@ func _construir_fabricas(tr: Dictionary) -> void:
 		var hacia_calle := -1.0 if float(nv["l"]) > 0.0 else 1.0
 		var mejor_d := INF
 		for cl in tr["calles"]:
+			await Datos.respira("fábricas")
 			for borde in [float(cl[0]), float(cl[1])]:
 				if absf(borde - l0) < mejor_d:
 					mejor_d = absf(borde - l0)
@@ -3309,6 +3591,7 @@ func _construir_fabricas(tr: Dictionary) -> void:
 	# ---- contenedores apilados en las explanadas
 	var a5 := z0 + 10.0
 	while a5 < z1 - 10.0:
+		await Datos.respira("fábricas")
 		var lado := 1.0 if r.randf() < 0.5 else -1.0
 		var lcn := lado * r.randf_range(15.0, 30.0)
 		if tramos.nave_en(tr, a5, lcn).is_empty() and tramos.nave_en(tr, a5 + 6.0, lcn).is_empty():
@@ -3322,7 +3605,9 @@ func _construir_fabricas(tr: Dictionary) -> void:
 	var postes := {-1.0: [], 1.0: []}
 	var a6 := z0 + 5.0
 	while a6 < z1:
+		await Datos.respira("fábricas")
 		for lado in [-1.0, 1.0]:
+			await Datos.respira("fábricas")
 			var qp2 := ruta.punto(a6, lado * 12.6)
 			var top := Vector3(qp2.x, suelo + 9.0, qp2.y)
 			ModeloCoche._tubo(sl, Vector3(qp2.x, suelo, qp2.y), top, 0.16, 0.12, Color(0.36, 0.27, 0.18))
@@ -3346,16 +3631,19 @@ func _construir_fabricas(tr: Dictionary) -> void:
 	# ---- puentes de tuberías que cruzan las calles (entre naves), a 7-9 m de altura
 	var a7 := z0 + 30.0
 	while a7 < z1 - 30.0:
+		await Datos.respira("fábricas")
 		var cl7: Array = calles[r.randi() % calles.size()]
 		var lc0: float = float(cl7[0]) - 2.0
 		var lc1: float = float(cl7[1]) + 2.0
 		var y7 := suelo + r.randf_range(7.0, 9.0)
 		var colp: Color = [Color(0.7, 0.62, 0.2), Color(0.55, 0.56, 0.58), Color(0.6, 0.3, 0.15)][r.randi() % 3]
 		for k in 3:
+			await Datos.respira("fábricas")
 			var qa7 := ruta.punto(a7 + k * 0.55, lc0)
 			var qb7 := ruta.punto(a7 + k * 0.55, lc1)
 			ModeloCoche._tubo(sl, Vector3(qa7.x, y7 + (k % 2) * 0.3, qa7.y), Vector3(qb7.x, y7 + (k % 2) * 0.3, qb7.y), 0.22 - k * 0.04, 0.22 - k * 0.04, colp * (1.0 - k * 0.1))
 		for lp in [lc0, lc1]:
+			await Datos.respira("fábricas")
 			var qp7 := ruta.punto(a7 + 0.55, lp)
 			ModeloCoche._tubo(sl, Vector3(qp7.x, suelo, qp7.y), Vector3(qp7.x, y7 + 0.4, qp7.y), 0.18, 0.18, Color(0.4, 0.4, 0.42))
 			_caja_ruta(sl, a7 - 0.4, a7 + 1.5, lp - 0.4, lp + 0.4, y7 - 0.3, y7 - 0.15, Color(0.35, 0.35, 0.37))
@@ -3367,6 +3655,7 @@ func _construir_fabricas(tr: Dictionary) -> void:
 		var qt3 := ruta.punto(at, lt)
 		var base_t := Vector3(qt3.x, suelo, qt3.y)
 		for k in 4:
+			await Datos.respira("fábricas")
 			var ang := k * TAU / 4.0 + 0.6
 			var pie := base_t + Vector3(cos(ang), 0, sin(ang)) * 3.2
 			ModeloCoche._tubo(sl, pie, base_t + Vector3(cos(ang), 0, sin(ang)) * 2.2 + Vector3(0, 16.0, 0), 0.22, 0.18, Color(0.35, 0.3, 0.26))
@@ -3375,6 +3664,7 @@ func _construir_fabricas(tr: Dictionary) -> void:
 	# ---- bidones y palés en las aceras
 	var a3 := z0 + 6.0
 	while a3 < z1 - 6.0:
+		await Datos.respira("fábricas")
 		var lado3 := 1.0 if r.randf() < 0.5 else -1.0
 		var q3 := ruta.punto(a3, lado3 * r.randf_range(11.8, 13.0))
 		if r.randf() < 0.5:

@@ -161,6 +161,7 @@ static func camino_de(c: float) -> int:
 
 # ------------------------------------------------------------------ mallas
 
+static var _menudas: Array = []          # las pequeñas (gráficos bajos), que lee otro núcleo
 static var _pedidas := {}          # texturas que se están leyendo en segundo plano
 
 static func _textura(arch: String) -> Texture2D:
@@ -249,16 +250,26 @@ const PARTES := ["ext", "cat", "sub"]
 
 ## Pide los modelos en segundo plano (pesan: así la carrera no se para)
 static func pedir() -> void:
+	_menudas.clear()
 	for p: String in PARTES:
 		ResourceLoader.load_threaded_request("res://modelos/ciudad_%s.res" % p)
-	if _mats.is_empty() and _pedidas.is_empty() and not Datos.graficos_bajos:
+	if _mats.is_empty() and _pedidas.is_empty():
 		for t: String in ["teja", "adoquin", "muralla", "sillar", "marmol", "vidriera", "oro", "boveda", "lava", "casas"]:
 			var arch := "res://texturas/c_%s.png" % t
-			if ResourceLoader.load_threaded_request(arch) == OK:
+			if Datos.graficos_bajos:
+				Datos.adelanta(arch, 600)
+				_menudas.append(arch)
+			elif ResourceLoader.load_threaded_request(arch) == OK:
 				_pedidas[arch] = true
 
 
 static func lista(p: String) -> bool:
+	for arch: String in _menudas:
+		if not Datos.adelantada(arch, 600):
+			return false
+	for arch: String in _pedidas:          # las texturas también leídas, que si no se para a esperarlas
+		if ResourceLoader.load_threaded_get_status(arch) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return false
 	return ResourceLoader.load_threaded_get_status("res://modelos/ciudad_%s.res" % p) != ResourceLoader.THREAD_LOAD_IN_PROGRESS
 
 

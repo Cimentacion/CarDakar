@@ -318,6 +318,7 @@ static func montar(raiz: Node3D, baja := false) -> void:
 	plano()
 	var torres_m := {}
 	for q: Array in _res.get_meta("mallas"):
+		await Datos.respira("neón")
 		var m: ArrayMesh = q[2]
 		for s in m.get_surface_count():
 			m.surface_set_material(s, material(m.surface_get_name(s)))
@@ -332,6 +333,7 @@ static func montar(raiz: Node3D, baja := false) -> void:
 		raiz.add_child(mi)
 	var ts: Array = _res.get_meta("torres")
 	for k in ts.size():
+		await Datos.respira("neón")
 		var f: PackedFloat32Array = ts[k]
 		var n := f.size() / 9
 		var mm := MultiMesh.new()
@@ -370,6 +372,7 @@ static func montar(raiz: Node3D, baja := false) -> void:
 	r.seed = 3
 	var c2 := [Color(1.0, 0.95, 0.8), Color(1.0, 0.18, 0.12)]
 	for i in ca.size():
+		await Datos.respira("neón")
 		var q: PackedFloat32Array = ca[i]
 		for l in 2:
 			for j in por:

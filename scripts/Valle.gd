@@ -73,7 +73,7 @@ static func _cuadro() -> ArrayMesh:
 
 
 ## Los árboles de un trozo de 64 m: de cerca sueltos, de lejos macizos enteros de un golpe
-static func arboles(t: Terreno, raiz: Node3D, k: Vector2i, x0: float, z0: float, lod: int, g: Dictionary) -> void:
+static func arboles(t: Terreno, cosas: Array, k: Vector2i, x0: float, z0: float, lod: int, g: Dictionary) -> void:
 	var tm := t.tramos
 	# todo sale de la rejilla que ya se ha calculado para el suelo (sin volver a tirar de ruido)
 	var ng: int = g["n"]
@@ -92,8 +92,7 @@ static func arboles(t: Terreno, raiz: Node3D, k: Vector2i, x0: float, z0: float,
 		paso = 8.0 if lod == 0 else 15.0
 	var n := int(Terreno.TAM_TROZO / paso)
 	paso = Terreno.TAM_TROZO / n
-	var trs: Array = []
-	var cus: Array = []
+	var b := PackedFloat32Array()
 	for i in n:
 		for j in n:
 			var x := x0 + (i + r.randf()) * paso
@@ -149,23 +148,10 @@ static func arboles(t: Terreno, raiz: Node3D, k: Vector2i, x0: float, z0: float,
 				w = h * lerpf(0.95, 1.2, q2) * (0.82 if celda == 3 else 1.0)
 				if d >= 0.35:
 					y -= h * 0.12
-			trs.append(Transform3D(Basis.from_scale(Vector3(w, h, w)), Vector3(x, y, z)))
-			cus.append(Color(celda / 8.0, clampf(q2 * 0.75 + (0.25 if suelto else 0.0), 0.0, 1.0), q3, 0))
-	if trs.is_empty():
-		return
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_custom_data = true
-	mm.mesh = _cuadro()
-	mm.instance_count = trs.size()
-	for i in trs.size():
-		mm.set_instance_transform(i, trs[i])
-		mm.set_instance_custom_data(i, cus[i])
-	var mi := MultiMeshInstance3D.new()
-	mi.multimesh = mm
-	mi.material_override = material_arbol()
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if lod == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	raiz.add_child(mi)
+			Terreno.apunta(b, Transform3D(Basis.from_scale(Vector3(w, h, w)), Vector3(x, y, z)))
+			b.append_array([celda / 8.0, clampf(q2 * 0.75 + (0.25 if suelto else 0.0), 0.0, 1.0), q3, 0.0])
+	if not b.is_empty():
+		cosas.append({"m": "arbol", "b": b, "n": b.size() / 16, "cus": true, "som": lod == 0})
 
 
 # ------------------------------------------------------------------ lo que se construye una vez
@@ -194,7 +180,8 @@ static func obras(t: Terreno, tr: Dictionary, desde: float) -> Array:
 	for q: Array in trozos:
 		for lado in [-1.0, 1.0]:
 			r.append(_quitamiedos.bind(t, tr, lado, q[0], q[1]))
-	r.append(_edificios.bind(t, tr))
+	for q in [["iglesia", [tr["iglesia"]]], ["caserio", tr["casas"]], ["vacas", tr["vacas"]], ["balas", tr["balas"]]]:
+		r.append(_edificios.bind(t, q))
 	r.append(_camino.bind(t, tr))
 	for lado in [-1.0, 1.0]:
 		var b := float(tr["a0"]) + 260.0
@@ -204,19 +191,18 @@ static func obras(t: Terreno, tr: Dictionary, desde: float) -> Array:
 	return r
 
 
-static func _edificios(t: Terreno, tr: Dictionary) -> void:
-	for q in [["iglesia", [tr["iglesia"]]], ["caserio", tr["casas"]], ["vacas", tr["vacas"]], ["balas", tr["balas"]]]:
-		for s: Array in q[1]:
-			var a := float(s[0])
-			var l := float(s[1])
-			var mi := MeshInstance3D.new()
-			mi.mesh = Hitos.malla(q[0])
-			mi.material_override = ModeloCoche.material_mapa()
-			mi.position = _p(t, a, l, _y(t, a, l) - (0.25 if q[0] in ["iglesia", "caserio"] else 0.05))
-			# la iglesia, de costado a la carretera con el campanario hacia el que llega; las casas, de frente
-			mi.rotation.y = t.ruta.rumbo(a) + (0.25 * signf(l) if q[0] == "iglesia" else 0.4)
-			mi.visibility_range_end = 700.0 if q[0] == "iglesia" else 420.0
-			t.add_child(mi)
+static func _edificios(t: Terreno, q: Array) -> void:
+	for s: Array in q[1]:
+		var a := float(s[0])
+		var l := float(s[1])
+		var mi := MeshInstance3D.new()
+		mi.mesh = Hitos.malla(q[0])
+		mi.material_override = ModeloCoche.material_mapa()
+		mi.position = _p(t, a, l, _y(t, a, l) - (0.25 if q[0] in ["iglesia", "caserio"] else 0.05))
+		# la iglesia, de costado a la carretera con el campanario hacia el que llega; las casas, de frente
+		mi.rotation.y = t.ruta.rumbo(a) + (0.25 * signf(l) if q[0] == "iglesia" else 0.4)
+		mi.visibility_range_end = 700.0 if q[0] == "iglesia" else 420.0
+		t.add_child(mi)
 
 
 ## Doble bionda con postes gruesos, a los dos lados, sin un hueco

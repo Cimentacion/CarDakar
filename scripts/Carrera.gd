@@ -52,6 +52,8 @@ var clasificacion: Array = []
 var _rejilla := {}
 var _humo_t := 0.0
 var rol := "local"
+var progreso := 0.0             # 0..1 de la carga
+var cancelada := false          # se ha salido mientras cargaba: preparar() lo deja
 var mi_jugador := 0
 
 
@@ -73,12 +75,19 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	terreno.costa = tipo_clima in [Clima.Tipo.COSTA, Clima.Tipo.RUTA, Clima.Tipo.CIUDAD]
 	Terreno.Costa.cual = {Clima.Tipo.RUTA: 1, Clima.Tipo.CIUDAD: 2}.get(tipo_clima, 0)
 	add_child(terreno)
+	await Datos.respira("nueva carrera")
 	terreno.configurar(semilla, angulo)
-	terreno.construir()
+	await Datos.respira("ruta")
+	await terreno.construir()
+	if cancelada:
+		return
+	progreso = 0.25
+	await Datos.respira("terreno")
 	ModeloCoche.Patas.suelo = terreno.altura
 	clima = Clima.new()
 	add_child(clima)
 	clima.configurar(tipo_clima, semilla + 5, terreno, (jugadores.size() <= 2 or rol != "local") and not Datos.graficos_bajos)
+	await Datos.respira("clima")
 	# los faros brillan de noche y el polvo de los coches es de la arena de este mapa
 	_noche_coches = {Clima.Tipo.NOCHE: 1.0, Clima.Tipo.TORMENTA: 0.6, Clima.Tipo.ARENA: 0.45}.get(clima.tipo, 0.0)
 	_noche_puesta = _noche_coches
@@ -101,6 +110,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	armas.evento.connect(func(d): arma_evento.emit(d))
 	armas.golpe.connect(func(id, ef, ex): arma_golpe.emit(id, ef, ex))
 
+	await Datos.respira("armas")
 	# parrilla ancha y al tresbolillo; los humanos delante en el centro. Igual en todos los aparatos.
 	var huecos: Array = []
 	for i in n_coches:
@@ -147,6 +157,9 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	for q in nota.size():
 		hueco_de[por_fuerza[nota[q][1]]] = huecos[q]
 	for i in n_coches:
+		await Datos.respira("coche")
+		if cancelada:
+			return
 		var c := CocheSim.new()
 		c.id = i
 		var hueco: int
@@ -240,12 +253,18 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 		_meta = Terreno.Costa.meta(terreno.ruta)
 	if OS.get_environment("PYC_DURACION") != "":   # TODO-TESTEO: carreras más cortas
 		_duracion = float(OS.get_environment("PYC_DURACION"))
-	_crear_multimesh()
+	progreso = 0.35
+	await _crear_multimesh()
+	progreso = 0.85
+	if cancelada:
+		return
 	_somb_real = clima.sol.shadow_enabled and not OS.has_feature("mobile") and OS.get_environment("PYC_MOVIL") == ""      # TODO-TESTEO
 	_crear_sombras()
 	for c: CocheSim in jugadores_coches:
+		await Datos.respira("sombras o jugador")
 		_crear_visual(c)
 	for f in grupos_ia.keys():
+		await Datos.respira("medidas")
 		for c: CocheSim in grupos_ia[f]["coches"]:
 			_medir(c, grupos_ia[f]["info"])
 			_pon_estela(c)
@@ -262,10 +281,12 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 			for _k in 6:
 				nombres.append(nom)
 	# (sin carteles ni público: Publico.gd queda en el proyecto por si se quiere volver a poner)
+	await Datos.respira("nombres")
 	if not terreno.neon and not terreno.costa:
 		banderas = Banderas.new()
 		add_child(banderas)
 		banderas.construir(terreno, coches, clima)
+	await Datos.respira("banderas")
 	if not Datos.compatible:
 		ambiente = Ambiente.new()
 		add_child(ambiente)
@@ -275,11 +296,14 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 				n_cam += 1
 		ambiente.solo_rayas = terreno.neon or terreno.costa
 		ambiente.preparar(terreno, clima, maxi(1, n_cam), Datos.graficos_bajos or OS.has_feature("mobile") or OS.get_environment("PYC_MOVIL") != "")
+	progreso = 0.93
+	await Datos.respira("ambiente")
 	for i in 14:
 		var h := Efectos.humo(28)
 		h.emitting = false
 		add_child(h)
 		humo_pool.append({"nodo": h, "coche": null})
+	await Datos.respira("humo")
 	# se estrenan ahora (bajo el suelo) para que el primer golpe no dé un tirón preparando el dibujo
 	if not jugadores_coches.is_empty():
 		var p0: Vector3 = (jugadores_coches[0] as CocheSim).pos + (jugadores_coches[0] as CocheSim).adelante() * 6.0 - Vector3(0, 4.0, 0)
@@ -298,6 +322,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 				if q != null:
 					(q as GPUParticles3D).global_position = p0
 					(q as GPUParticles3D).emitting = true
+	await Datos.respira("efectos")
 	if demo:
 		estado = "corriendo"
 	if terreno.neon:
@@ -308,6 +333,10 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 			if c.es_jugador:
 				_pon_estela(c)
 		_a_mundo()
+	# el suelo de la salida lo está calculando otro núcleo desde el principio: casi siempre ya está
+	while not cancelada and not terreno.listo_en(Vector3.ZERO, 190.0):
+		terreno.actualizar([Vector3.ZERO], 4)
+		await get_tree().process_frame
 
 
 # ------------------------------------------------------------------ circuito de neón
@@ -1008,6 +1037,10 @@ func _crear_multimesh() -> void:
 		grupos_ia[tipo]["coches"].append(c)
 	var cuantas := {}
 	for tipo in grupos_ia.keys():
+		progreso += 0.45 / grupos_ia.size()
+		await Datos.respira("rival")
+		if cancelada:
+			return
 		var g: Dictionary = grupos_ia[tipo]
 		var malla := ModeloCoche.malla_ia_cfg(g["cfg"])
 		g["info"] = malla.get_meta("info")
@@ -1041,6 +1074,7 @@ func _crear_multimesh() -> void:
 		var mmr := MultiMesh.new()
 		mmr.transform_format = MultiMesh.TRANSFORM_3D
 		mmr.use_colors = true
+		await Datos.respira("ruedas")
 		mmr.mesh = ModeloCoche.malla_rueda_tipo(rt, 12)
 		mmr.instance_count = cuantas[rt]
 		mmr.visible_instance_count = 0
@@ -1063,6 +1097,7 @@ func _crear_multimesh() -> void:
 				grupos_rem[idr] = {"n": 0}
 			grupos_rem[idr]["n"] = int(grupos_rem[idr]["n"]) + 1
 	for idr in grupos_rem.keys():
+		await Datos.respira("remolque")
 		var mmk := MultiMesh.new()
 		mmk.transform_format = MultiMesh.TRANSFORM_3D
 		mmk.use_custom_data = true
@@ -1084,6 +1119,7 @@ func _crear_multimesh() -> void:
 	for c: CocheSim in ia:
 		var tc: String = str(c.cfg.get("carroceria", "utilitario"))
 		if not grupos_lejos.has(tc):
+			await Datos.respira("rival de lejos")
 			var mml := MultiMesh.new()
 			mml.transform_format = MultiMesh.TRANSFORM_3D
 			mml.use_custom_data = true

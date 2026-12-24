@@ -298,6 +298,7 @@ static func _lamina(cod: String, tex: String) -> ShaderMaterial:
 
 static func montar(raiz: Node3D, baja := false) -> void:
 	for q: Array in (load("res://modelos/tinta_ciudad.res") as Resource).get_meta("mallas"):
+		await Datos.respira("tinta")
 		if baja and Datos.compatible and q[0] in ["cable"]:
 			continue
 		var m: ArrayMesh = q[2]
@@ -314,6 +315,7 @@ static func montar(raiz: Node3D, baja := false) -> void:
 	var st: Resource = load("res://modelos/tinta_sitios.res")
 	var buf: PackedFloat32Array = st.get_meta("buf")
 	for q: Array in st.get_meta("tabla"):
+		await Datos.respira("tinta")
 		var gente: bool = q[0] == "gente"
 		var pl := QuadMesh.new()
 		pl.size = Vector2(1.032, 2.064) if gente else Vector2(2.52, 2.52)

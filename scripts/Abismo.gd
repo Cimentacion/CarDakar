@@ -648,10 +648,12 @@ static func montar(raiz: Node3D, baja := false) -> void:
 	ligero = baja
 	_bruma.x = -1.0
 	for nom in ["dentro", "fuera"]:
+		await Datos.respira("abismo")
 		var ruta := "res://modelos/abismo_%s.res" % nom
 		if not ResourceLoader.exists(ruta):
 			continue
 		for q: Array in (load(ruta) as Resource).get_meta("mallas"):
+			await Datos.respira("abismo")
 			if q[0] in ["haz", "nube"] and (baja or Datos.compatible):
 				continue
 			var m: ArrayMesh = q[2]
