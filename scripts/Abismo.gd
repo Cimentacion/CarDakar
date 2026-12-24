@@ -515,7 +515,7 @@ void fragment() {
 
 static func _t(nom: String) -> Texture2D:
 	if not _tex.has(nom):
-		_tex[nom] = load("res://texturas/" + nom)
+		_tex[nom] = Datos.tex("res://texturas/" + nom)
 	return _tex[nom]
 
 

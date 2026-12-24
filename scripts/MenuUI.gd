@@ -132,7 +132,7 @@ func _draw() -> void:
 
 	# columna derecha: online
 	var cx := S.x - m - minf(S.x * 0.34, 440.0 * e)
-	var alto_on := (282.0 if online_txt == "" and online_ok else 318.0) + (74.0 if invitacion != "" else 0.0)
+	var alto_on := (282.0 if online_txt == "" and online_ok else 318.0 + 21.0 * online_txt.count("\n")) + (74.0 if invitacion != "" else 0.0)
 	var r_on := Rect2(cx, 92.0 * e, S.x - m - cx, alto_on * e)
 	_panel(r_on)
 	_txt("ONLINE", r_on.position + Vector2(16, 33) * e, 24, CREMA, -1, fuente_b)
@@ -156,7 +156,9 @@ func _draw() -> void:
 	yy += 64.0 * e
 	var otxt := online_txt if online_ok else "Online no disponible en esta plataforma"
 	if otxt != "":
-		_txt(otxt, Vector2(bx, yy + 16.0 * e), 16, Color(0.8, 0.88, 1.0), bw, fuente)
+		for lin in otxt.split("\n"):
+			_txt(lin, Vector2(bx, yy + 16.0 * e), 16, Color(0.8, 0.88, 1.0), bw, fuente)
+			yy += 21.0 * e
 
 	# versión y actualización (arriba a la derecha)
 	var r_v := Rect2(cx, 22.0 * e, S.x - m - cx, 56.0 * e)

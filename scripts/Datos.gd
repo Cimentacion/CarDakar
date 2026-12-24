@@ -12,7 +12,8 @@ const DINERO_INICIAL := 80
 const N_RIVALES := 96
 const MAX_GARRAFAS := 4
 const MAX_REPUESTOS := 4
-const COLORES := [Color(0.82, 0.24, 0.14), Color(0.18, 0.42, 0.82), Color(0.93, 0.72, 0.12), Color(0.28, 0.66, 0.28)]
+const COLORES := [Color(0.82, 0.24, 0.14), Color(0.18, 0.42, 0.82), Color(0.93, 0.72, 0.12), Color(0.28, 0.66, 0.28),
+	Color(0.60, 0.32, 0.80), Color(0.10, 0.68, 0.72)]
 const PALETA := ["c83a24", "e8e2d0", "1f4fa8", "f0b818", "2f8f3a", "111215", "8a1c1c", "d86a1a",
 	"6a3fa0", "1aa0a8", "b0b4b8", "f06aa0", "5a4630", "9acd32", "283c64", "ffffff"]
 const PATRONES := ["Liso", "Degradado", "Franjas", "Dos tonos", "Rayo", "Cuadros", "Llamas", "Desierto"]
@@ -1859,6 +1860,116 @@ func gpu_problematica() -> bool:
 	return false
 
 
+## Memoria del aparato en MB (0 si no se sabe)
+func ram_mb() -> int:
+	if OS.get_environment("PYC_RAM") != "":   # TODO-TESTEO
+		return int(OS.get_environment("PYC_RAM"))
+	var m := int(OS.get_memory_info().get("physical", -1))
+	if m > 0:
+		return m / 1048576
+	var f := FileAccess.open("/proc/meminfo", FileAccess.READ)
+	if f:
+		for i in 5:
+			var l := f.get_line()
+			if l.begins_with("MemTotal"):
+				return int(l) / 1024
+	return 0
+
+
+const RAM_JUSTA := 4600        # MB: con 4 GB o menos se empieza en gráficos bajos
+
+
+## Textura para un material. Con gráficos bajos, las grandes se leen ya a la mitad (la cuarta parte de memoria):
+## se saca del archivo la versión reducida sin llegar a cargar nunca la entera.
+func tex(ruta: String, tope := 1100) -> Texture2D:
+	if graficos_bajos:
+		var t := _tex_media(ruta, tope)
+		if t != null:
+			return t
+	return load(ruta)
+
+
+func _tex_media(ruta: String, tope := 1100) -> Texture2D:
+	var cf := ConfigFile.new()
+	if cf.load(ruta + ".import") != OK:
+		return null
+	var f := FileAccess.open(str(cf.get_value("remap", "path", "")), FileAccess.READ)
+	if f == null or f.get_buffer(4).get_string_from_ascii() != "GST2":
+		return null
+	f.seek(36)          # cabecera de textura de Godot; detrás viene la imagen, un archivo suelto por cada tamaño
+	var como := f.get_32()          # 1 = PNG, 2 = WebP (las comprimidas para la gráfica ya ocupan poco)
+	var ancho := f.get_16()
+	var alto := f.get_16()
+	var mips := f.get_32()
+	f.get_32()
+	if not como in [1, 2] or maxi(ancho, alto) <= tope:
+		return null
+	var im: Image = null
+	var lado := maxi(ancho, alto)
+	for i in mips + 1:
+		var n := f.get_32()
+		if lado > tope and mips > 0:
+			f.seek(f.get_position() + n)
+			lado /= 2
+			continue
+		var b := f.get_buffer(n)
+		im = Image.new()
+		if (im.load_png_from_buffer(b) if como == 1 else im.load_webp_from_buffer(b)) != OK:
+			return null
+		break
+	if im == null or im.is_empty():
+		return null
+	while maxi(im.get_width(), im.get_height()) > tope:          # las que solo traen un tamaño
+		im.shrink_x2()
+	if mips > 0:
+		im.generate_mipmaps()
+	return ImageTexture.create_from_image(im)
+
+
+## Chivato de cierres: se apunta por dónde va el juego y se borra al salir bien. Si al abrir sigue ahí, es que se cerró solo.
+const RUTA_FASE := "user://fase.txt"
+var _fase := ""
+var cierre_bajado := false     # …y si por eso se han bajado los gráficos
+var cierre := ""               # dónde se cerró la última vez ("" si acabó bien)
+
+
+func fase(t: String) -> void:
+	_fase = t
+	if t == "":
+		if FileAccess.file_exists(RUTA_FASE):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(RUTA_FASE))
+		return
+	var f := FileAccess.open(RUTA_FASE, FileAccess.WRITE)
+	if f:
+		f.store_string(t)
+
+
+## Al mandar el juego al fondo, Android puede cerrarlo cuando quiera: eso no cuenta como fallo
+func fase_pausa(si: bool) -> void:
+	if si:
+		var t := _fase
+		fase("")
+		_fase = t
+	elif _fase != "":
+		fase(_fase)
+
+
+## Si la última vez se cerró solo cargando o corriendo, se baja un escalón de gráficos
+func _mirar_cierre() -> void:
+	if not FileAccess.file_exists(RUTA_FASE):
+		return
+	cierre = FileAccess.get_file_as_string(RUTA_FASE)
+	fase("")
+	if cierre.begins_with("SALA") or not (OS.has_feature("mobile") or OS.get_environment("PYC_MOVIL") != ""):
+		return
+	cierre_bajado = not compatible
+	if not graficos_bajos:
+		graficos_bajos = true
+	elif not compatible:
+		compatible = true
+	guardar_ajustes()
+
+
 func cargar_ajustes() -> void:
 	var cf := ConfigFile.new()
 	if cf.load(RUTA_AJUSTES) == OK:
@@ -1871,6 +1982,10 @@ func cargar_ajustes() -> void:
 			compatible = gpu_problematica()
 	else:
 		compatible = gpu_problematica()
+	# móviles con poca memoria: gráficos bajos de salida (una sola vez; si luego los sube a mano, se respeta)
+	var ram := ram_mb()
+	if (OS.has_feature("mobile") or OS.get_environment("PYC_MOVIL") != "") and ram > 0 and ram < RAM_JUSTA and not bool(cf.get_value("graficos", "ram_vista", false)):
+		graficos_bajos = true
 	if compatible:
 		graficos_bajos = true
 	ModeloCoche.estilo = posmod(int(cf.get_value("graficos", "luz_coches", 2)), ModeloCoche.LUCES.size())
@@ -1878,11 +1993,13 @@ func cargar_ajustes() -> void:
 		ModeloCoche.estilo = int(OS.get_environment("PYC_LUZ"))
 	if OS.get_environment("PYC_COMPATIBLE") != "":   # TODO-TESTEO
 		compatible = true
+	_mirar_cierre()
 
 
 func guardar_ajustes() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("graficos", "bajos", graficos_bajos)
+	cf.set_value("graficos", "ram_vista", true)
 	cf.set_value("graficos", "compatible", compatible)
 	cf.set_value("audio", "musica", vol_musica)
 	cf.set_value("audio", "sonido", vol_sonido)

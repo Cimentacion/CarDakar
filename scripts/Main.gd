@@ -57,6 +57,8 @@ var l_online: Label
 var lobby: Panel
 var l_lobby: Label
 var b_empezar: Button
+var _ver_mem := OS.get_environment("PYC_MEM") != ""
+var _ver_mem_t := 0.0
 var orden: Array = []          # ids de red por orden de jugador (anfitrión = 1)
 var info_red := {}             # id -> {"mejoras", "garrafas", "listo"}
 var mi_indice := 0
@@ -114,6 +116,8 @@ func _ready() -> void:
 	_crear_ui()
 	Red.estado.connect(func(t): l_online.text = t; _texto_lobby())
 	Datos.cargar_ajustes()
+	if Datos.graficos_bajos:
+		RenderingServer.directional_shadow_atlas_set_size(1024, false)
 	Red.conectado.connect(_on_red_conectado)
 	Red.desconectado.connect(_on_red_desconectado)
 	Red.mensaje.connect(_on_red_mensaje)
@@ -199,6 +203,9 @@ func _ready() -> void:
 		_preparar_local(int(partes[1]) if partes.size() > 1 else -1)
 	else:
 		_ir_menu()
+		if Datos.cierre != "":
+			l_online.text = "La última vez el juego se cerró solo:\n%s%s\n%s · %d MB" % [Datos.cierre,
+				"\nTe he bajado los gráficos un punto" if Datos.cierre_bajado else "", Datos.nombre_gpu(), Datos.ram_mb()]
 		if _prueba_online == "host":
 			_online_crear()
 		elif _prueba_online.begins_with("cliente:"):
@@ -331,7 +338,7 @@ func _crear_ui() -> void:
 	lobby.set_anchors_preset(Control.PRESET_FULL_RECT)
 	lobby.visible = false
 	ui.add_child(lobby)
-	l_lobby = _label_ui(lobby, 30, Color.WHITE, 6)
+	l_lobby = _label_ui(lobby, 25, Color.WHITE, 6)
 	l_lobby.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b_empezar = Button.new()
 	b_empezar.text = "¡EMPEZAR!"
@@ -395,7 +402,7 @@ func _maquetar() -> void:
 	_poner(b_jugar_aqui, Vector2(40, 410), Vector2(minf(col_izq, 440.0), 64))
 	_poner(panel_online, Vector2(W - 476, 205), Vector2(450, 250))
 	_poner(l_menu_info, Vector2(20, H - 96), Vector2(W - 40, 90))
-	_poner(l_lobby, Vector2(0, 50), Vector2(W * 0.62, 440))
+	_poner(l_lobby, Vector2(0, 26), Vector2(W * 0.62, 430))
 	_poner(b_empezar, Vector2(W * 0.31 - 160, H - 160), Vector2(320, 64))
 	_poner(b_salir, Vector2(20, H - 70), Vector2(160, 50))
 	_poner(b_inv_wa, Vector2(W * 0.31 - 330, H - 250), Vector2(320, 60))
@@ -568,6 +575,7 @@ func _actualizar() -> void:
 # ------------------------------------------------------------------ estados comunes
 
 func _ir_menu() -> void:
+	Datos.fase("")
 	estado = Estado.MENU
 	modo = "local"
 	unidos.clear()
@@ -589,13 +597,54 @@ func _ir_menu() -> void:
 	_escap_t = 0.0
 
 
+## ¿Hay que mirar por la memoria? (móviles y gráficos bajos)
+func _ahorra() -> bool:
+	return Datos.graficos_bajos or OS.has_feature("mobile") or OS.get_environment("PYC_MOVIL") != ""
+
+
+## Suelta lo que se guardó para las carreras anteriores: mallas de rivales que ya no salen, vehículos esculpidos y mapas.
+## (Lo que siga en pantalla no se pierde: cada cosa conserva lo suyo.)
+func _soltar_memoria() -> void:
+	ModeloCoche._mallas_ia.clear()
+	ModeloCoche._bases.clear()
+	const Real_ := preload("res://scripts/Real.gd")
+	for d: Dictionary in [Real_._res, Real_._mats, Real_._ruedas]:
+		d.clear()
+	Real_.Fig._mallas.clear()
+	for q: String in ["Costa", "Abismo", "Tinta", "Neon", "Monolitos", "Ciudad", "Gruta", "Torre"]:
+		var sc: GDScript = load("res://scripts/%s.gd" % q)
+		if sc.get("_pedidas") is Dictionary:          # lo que se pidió de fondo y nadie recogió también ocupa
+			for arch: String in sc.get("_pedidas"):
+				ResourceLoader.load_threaded_get(arch)
+			(sc.get("_pedidas") as Dictionary).clear()
+		(sc.get("_mats") as Dictionary).clear()
+		if sc.get("_tex") is Dictionary:
+			(sc.get("_tex") as Dictionary).clear()
+	# los mapas enteros: cada uno se vuelve a leer cuando toca
+	Terreno.Costa._res = null
+	Terreno.Costa._cargado = -1
+	Terreno.Costa._sol_puesto = Vector3.ZERO          # estos valores solo se mandan al cambiar: que vuelvan a mandarse
+	Terreno.Costa.Abismo._bruma = Vector4(-1, 0, 0, 0)
+	Terreno.Neon._res = null
+	Terreno.Neon.L = 0.0
+	(load("res://scripts/Monolitos.gd") as GDScript).set("_res", null)
+
+
+
 func _nueva_carrera(semilla: int, tipo: int, jugadores: Array, demo: bool, rivales: Array = []) -> void:
 	if carrera:
-		carrera.queue_free()
+		audio.carrera = null
+		if _ahorra():
+			carrera.free()          # ya mismo: si no, la vieja y la nueva están a la vez en memoria mientras carga
+		else:
+			carrera.queue_free()
 		carrera = null
 	_limpiar_vistas()
+	if _ahorra():
+		_soltar_memoria()
+	Datos.fase("CARGANDO %s · %d jugadores" % [Clima.NOMBRES[clampi(tipo, 0, Clima.NOMBRES.size() - 1)], jugadores.size()])
 	carrera = Carrera.new()
-	carrera.n_coches = 24 if demo else (_n_coches_red if modo == "cliente" else Datos.n_coches())
+	carrera.n_coches = 24 if demo else (Datos.n_coches() if modo == "local" else _n_coches_red)
 	add_child(carrera)
 	var rol := "local" if demo else modo
 	carrera.preparar(semilla, tipo, jugadores, demo, rol, rivales, mi_indice if modo != "local" else 0)
@@ -659,6 +708,7 @@ func _clima_desierto(n: int) -> int:
 
 func _iniciar_carrera() -> void:
 	estado = Estado.CARRERA
+	Datos.fase("CARRERA %s · %d jugadores" % [carrera.clima.nombre(), carrera.jugadores_coches.size()])
 	_esperando = false
 	cargando.visible = false
 	for v in vistas:
@@ -696,6 +746,7 @@ func _iniciar_carrera() -> void:
 
 func _entrar_garaje() -> void:
 	estado = Estado.GARAJE
+	Datos.fase("TALLER")
 	_listo_previo = false
 	_calentar = 12        # unos cuadros con la carrera detrás (compila sus shaders) y luego se apaga
 	for v in vistas:
@@ -899,6 +950,8 @@ func _online_crear() -> void:
 	mi_indice = 0
 	orden = [1]
 	info_red = {1: {"listo": false}}
+	_sala_n = 0
+	_sala_viejos = []
 	Red.crear_sala()
 	_mi_codigo = Red.codigo
 	_abrir_lobby()
@@ -923,6 +976,7 @@ func _online_unirse(cod: String) -> void:
 
 func _abrir_lobby() -> void:
 	estado = Estado.LOBBY
+	Datos.fase("SALA (%s)" % ("anfitrión" if modo == "host" else "uniéndose"))
 	menu.visible = false
 	lobby.visible = true
 	tactil.modo = "oculto"
@@ -940,32 +994,60 @@ func _texto_lobby() -> void:
 		t += "Invita a tus amigos: les llega el código por WhatsApp\n\n"
 	else:
 		t += "SALA  %s\n\n" % Red.codigo
-	for i in 4:
+	for i in Red.MAX_JUGADORES:
 		if i < orden.size():
-			t += "J%d  %s\n" % [i + 1, "(tú)" if orden[i] == Red.mi_id else ("anfitrión" if orden[i] == 1 else "conectado")]
+			t += "J%d  %s%s\n" % [i + 1, "(tú)" if orden[i] == Red.mi_id else ("anfitrión" if orden[i] == 1 else "conectado"),
+				"  · otra versión: que actualice" if i in _sala_viejos else ""]
 		else:
 			t += "J%d  · libre ·\n" % (i + 1)
-	t += "\n" + l_online.text
+	if orden.size() > 1 and _sala_n > 0 and _sala_n < 100:
+		t += "Carrera de %d coches, para el móvil más justo\n" % _sala_n
+	t += l_online.text
 	l_lobby.text = t
 	b_empezar.visible = modo == "host"
 	b_inv_wa.visible = modo == "host" and Red.codigo != ""
 	b_inv_copiar.visible = b_inv_wa.visible
-	b_empezar.disabled = orden.size() < 2 and _prueba_online == ""
+	# las versiones viejas solo saben de 4 jugadores
+	b_empezar.disabled = (orden.size() < 2 and _prueba_online == "") or (orden.size() > 4 and not _sala_viejos.is_empty())
+
+
+var _sala_n := 0               # coches que habrá: manda el móvil más justo de la sala
+var _sala_viejos: Array = []   # puestos de los que llevan otra versión del juego
+
+
+## Coches con los que puede el aparato más flojo de los que están en la sala
+func _coches_sala() -> int:
+	var n: int = Datos.n_coches()
+	for id in orden:
+		if id != Red.mi_id and not info_red.get(id, {}).get("fuera", false):
+			n = mini(n, int(info_red.get(id, {}).get("n", 100)))
+	return clampi(n, 12, 100)
+
+
+## Anfitrión: cómo queda la sala, para que lo vean todos
+func _contar_sala() -> void:
+	_sala_n = _coches_sala()
+	_sala_viejos = []
+	for i in orden.size():
+		var inf: Dictionary = info_red.get(orden[i], {})
+		if orden[i] != Red.mi_id and inf.has("v") and int(inf["v"]) != VERSION:
+			_sala_viejos.append(i)
+	Red.enviar({"t": "lobby", "orden": orden, "n": _sala_n, "viejos": _sala_viejos})
+	_texto_lobby()
 
 
 func _mis_datos() -> Dictionary:
-	return {"cfg": Datos.ranuras[0]["coche"]}
+	return {"cfg": Datos.ranuras[0]["coche"], "n": Datos.n_coches(), "v": VERSION}
 
 
 func _on_red_conectado(id: int) -> void:
 	if modo == "host":
-		if estado != Estado.LOBBY or orden.size() >= 4:
+		if estado != Estado.LOBBY or orden.size() >= Red.MAX_JUGADORES:
 			Red.enviar({"t": "ocupada"}, id)
 			return
 		orden.append(id)
 		info_red[id] = {"listo": false}
-		Red.enviar({"t": "lobby", "orden": orden})
-		_texto_lobby()
+		_contar_sala()
 	elif modo == "cliente" and id == 1:
 		Red.enviar(_mis_datos().merged({"t": "hola"}), 1)
 		l_online.text = "¡Conectado! Esperando a que el anfitrión empiece"
@@ -977,8 +1059,7 @@ func _on_red_desconectado(id: int) -> void:
 		if estado == Estado.LOBBY:
 			orden.erase(id)
 			info_red.erase(id)
-			Red.enviar({"t": "lobby", "orden": orden})
-			_texto_lobby()
+			_contar_sala()
 		else:
 			info_red[id] = {"listo": true, "fuera": true}   # su coche se queda parado
 			_comprobar_listos()
@@ -994,9 +1075,14 @@ func _on_red_mensaje(de: int, d: Dictionary) -> void:
 		"hola":
 			if modo == "host" and info_red.has(de):
 				info_red[de]["cfg"] = Datos.normalizar(d["cfg"])
+				info_red[de]["n"] = int(d.get("n", 100))
+				info_red[de]["v"] = int(d.get("v", 0))
+				_contar_sala()
 		"lobby":
 			orden = d["orden"]
 			mi_indice = orden.find(Red.mi_id)
+			_sala_n = int(d.get("n", 0))
+			_sala_viejos = d.get("viejos", [])
 			_texto_lobby()
 		"ocupada":
 			Red.cerrar()
@@ -1008,6 +1094,7 @@ func _on_red_mensaje(de: int, d: Dictionary) -> void:
 		"listo":
 			if modo == "host" and info_red.has(de):
 				info_red[de]["listo"] = bool(d["v"])
+				info_red[de]["n"] = int(d.get("n", info_red[de].get("n", 100)))
 				info_red[de]["cfg"] = Datos.normalizar(d["cfg"])
 				var i := orden.find(de)
 				if carrera and i >= 0:
@@ -1087,7 +1174,7 @@ func _host_empezar(tipo_forzado := -1) -> void:
 		coches.append({"cfg": inf.get("cfg", Datos.coche_nuevo())})
 	var d := {"t": "preparar", "semilla": (int(OS.get_environment("PYC_SEMILLA")) if OS.get_environment("PYC_SEMILLA") != "" else randi()), "tipo": tipo_forzado if tipo_forzado >= 0 else _elegir_clima(Datos.carrera_num), "orden": orden,
 		"coches": coches, "rivales": Datos.rivales, "num": Datos.carrera_num + 1, "mercado": Datos.mercado,
-		"chatarra": Datos.chatarra, "n": Datos.n_coches()}
+		"chatarra": Datos.chatarra, "n": _coches_sala()}
 	Red.enviar(d)
 	_on_preparar(d)
 
@@ -1290,6 +1377,7 @@ func _enviar_listo(v: bool) -> void:
 		info_red[1] = {"listo": v, "cfg": dat["cfg"]}
 		_comprobar_listos()
 	else:
+		dat.erase("v")          # en este mensaje «v» es si está listo
 		Red.enviar(dat.merged({"t": "listo", "v": v}), 1)
 
 
@@ -1487,6 +1575,20 @@ func _process(dt: float) -> void:
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)])
 	_maquetar()
+	if _ver_mem:   # TODO-TESTEO: PYC_MEM=1 apunta la memoria cada segundo
+		_ver_mem_t -= dt
+		if _ver_mem_t <= 0.0:
+			_ver_mem_t = 1.0
+			printerr("MEM estado=%s fijo=%d texturas=%d mallas=%d MB fps=%d" % [Estado.keys()[estado], OS.get_static_memory_usage() / 1048576, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) / 1048576, Engine.get_frames_per_second()])
+			if estado == Estado.CARRERA and OS.get_environment("PYC_MEM") == "2":
+				OS.set_environment("PYC_MEM", "1")
+				var us: Array = []
+				for q in DirAccess.get_files_at("res://texturas"):
+					if q.ends_with(".import") and ResourceLoader.has_cached("res://texturas/" + q.trim_suffix(".import")):
+						var tt: Texture2D = load("res://texturas/" + q.trim_suffix(".import"))
+						us.append([tt.get_width() * tt.get_height() * 5.33 / 1048576.0, tt.get_size(), q])
+				us.sort_custom(func(x, y): return x[0] > y[0])
+				printerr("TEX sombras ", ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/size"), " ", us)
 	if menu_ui and _parche_http and _parche_http.get_body_size() > 0:
 		menu_ui.descarga = float(_parche_http.get_downloaded_bytes()) / float(_parche_http.get_body_size())
 	if menu_ui and estado == Estado.MENU and l_online.text != _ultimo_online:
@@ -1524,7 +1626,7 @@ func _process(dt: float) -> void:
 			_red_t -= dt
 			if _red_t <= 0.0:
 				if modo == "host":
-					_red_t = 1.0 / 15.0
+					_red_t = 1.0 / (15.0 if orden.size() <= 4 else 12.0)          # con 5 o 6, el anfitrión sube bastante más
 					Red.enviar_snapshot(carrera.empaquetar())
 				elif modo == "cliente":
 					_red_t = 1.0 / 20.0
@@ -2182,6 +2284,12 @@ func _mirar_invitacion() -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		Datos.fase_pausa(true)
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		Datos.fase_pausa(false)
+	elif what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		Datos.fase("")
 	if what == NOTIFICATION_APPLICATION_FOCUS_IN and estado == Estado.MENU:
 		_mirar_invitacion()
 		if menu_ui and menu_ui.update_estado != "nueva":

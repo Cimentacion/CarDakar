@@ -624,7 +624,7 @@ void sky() {
 
 static func _t(nom: String) -> Texture2D:
 	if not _tex.has(nom):
-		_tex[nom] = load("res://texturas/%s" % nom)
+		_tex[nom] = Datos.tex("res://texturas/%s" % nom)
 	return _tex[nom]
 
 
@@ -681,7 +681,7 @@ static func sol_piezas(sol: DirectionalLight3D) -> void:
 
 static func bruma_piezas(v: Vector4) -> void:
 	for k in ["pieza", "hoja", "gira"]:
-		if ligero and _mats.has(k):
+		if ligero and _mats.get(k) is ShaderMaterial:          # (en gráficos compatibles son materiales normales)
 			(_mats[k] as ShaderMaterial).set_shader_parameter("bruma", v)
 
 

@@ -125,7 +125,7 @@ static func material(nom: String) -> Material:
 		m.vertex_color_use_as_albedo = true
 		m.roughness = 1.0
 		m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-		m.albedo_texture = load("res://texturas/%s.png" % nom)
+		m.albedo_texture = Datos.tex("res://texturas/%s.png" % nom)
 		m.albedo_color = Color(1.12, 1.06, 1.02)
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if OS.has_feature("mobile") else BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		_mats[nom] = m

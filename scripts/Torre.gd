@@ -352,6 +352,8 @@ void fragment() {
 }"
 
 static func _textura(arch: String) -> Texture2D:
+	if Datos.graficos_bajos and not _pedidas.has(arch):
+		return Datos.tex(arch, 600)
 	if _pedidas.has(arch):
 		_pedidas.erase(arch)
 		return ResourceLoader.load_threaded_get(arch)
@@ -437,7 +439,7 @@ static func pinta(m: ArrayMesh) -> void:
 static func pedir() -> void:
 	for p: String in PARTES:
 		ResourceLoader.load_threaded_request("res://modelos/torre_%s.res" % p)
-	if _mats.is_empty() and _pedidas.is_empty():
+	if _mats.is_empty() and _pedidas.is_empty() and not Datos.graficos_bajos:
 		for t: String in ["t_azulejo", "t_losa", "t_ladrillo", "t_roja", "t_cenefa", "t_mosaico", "t_nube", "t_sillar", "t_escombro", "t_bronce", "t_madera"]:
 			var arch := "res://texturas/%s.png" % t
 			if ResourceLoader.load_threaded_request(arch) == OK:

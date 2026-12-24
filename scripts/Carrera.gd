@@ -105,7 +105,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	var huecos: Array = []
 	for i in n_coches:
 		huecos.append(i)
-	var huecos_jug := [6, 7, 5, 8] if not terreno.costa else [2, 3, 1, 4]          # en la isla, en primera fila
+	var huecos_jug := [6, 7, 5, 8, 4, 9] if not terreno.costa else [2, 3, 1, 4, 0, 5]          # en la isla, en primera fila
 	for h in huecos_jug.slice(0, jugadores.size()):
 		huecos.erase(h)
 	var rng_p := RandomNumberGenerator.new()
@@ -1218,7 +1218,7 @@ func _crear_visual(c: CocheSim) -> void:
 	tri.rotation = Vector3(PI, 0, 0)
 	var mt := StandardMaterial3D.new()
 	mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mt.albedo_color = Datos.COLORES[c.jugador % 4]
+	mt.albedo_color = Datos.COLORES[c.jugador % Datos.COLORES.size()]
 	tri.material_override = mt
 	tri.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	marcador.add_child(tri)
@@ -1229,7 +1229,7 @@ func _crear_visual(c: CocheSim) -> void:
 	et.pixel_size = 0.012
 	et.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	et.position = Vector3(0, 0.9, 0)
-	et.modulate = Datos.COLORES[c.jugador % 4].lightened(0.3)
+	et.modulate = Datos.COLORES[c.jugador % Datos.COLORES.size()].lightened(0.3)
 	et.no_depth_test = true
 	marcador.add_child(et)
 	if marcador_capas != 0:

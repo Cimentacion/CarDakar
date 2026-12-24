@@ -41,6 +41,7 @@ var _lan_escucha := false
 var _lan_t := 0.0
 var salas_lan := {}            # código → segundos desde el último aviso
 var disp := ""                 # identificador fijo de este móvil: si vuelve a entrar, el anfitrión quita su entrada vieja
+const MAX_JUGADORES := 6       # en una sala, contando al anfitrión
 const ESPERA_CONEXION := 25000 # ms: un intento de entrada que no conecta en este tiempo se borra (si no, ocupa hueco para siempre)
 
 
@@ -253,14 +254,14 @@ func _senal(d: Dictionary) -> void:
 						if str(conexiones[viejo].get("disp", "")) == dsp:
 							_quitar(viejo)
 				_limpiar_pendientes()
-				if conexiones.size() >= 3:
+				if conexiones.size() >= MAX_JUGADORES - 1:
 					_enviar_senal(src, {"k": "llena"})
 					return
 				var rtc := _nueva_conexion(id, src)
 				conexiones[id]["disp"] = dsp
 				rtc.create_offer()
 			elif k == "llena":
-				estado.emit("La sala está llena (máximo 4)")
+				estado.emit("La sala está llena (máximo %d)" % MAX_JUGADORES)
 			elif k == "sdp":
 				var id2 := 1 if not es_host else int(pl.get("id", 0))
 				if conexiones.has(id2):
