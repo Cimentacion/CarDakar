@@ -15,7 +15,7 @@ source_file="res://texturas/r_${v}_$q.png"
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.88
+compress/lossy_quality=0.8
 compress/normal_map=2
 mipmaps/generate=true
 process/fix_alpha_border=false

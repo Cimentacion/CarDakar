@@ -1,4 +1,5 @@
 from comun import *
+from persona import *
 TURQ=C(106,160,148); AG=C(26,27,28)
 def cab(p):
     x=np.abs(p[...,0]);y=p[...,1];z=p[...,2]
@@ -77,6 +78,22 @@ if __name__=='__main__':
         v.tubo('caja',[(l*.60,1.16,1.10),(l*.70,1.24,1.12),(l*.74,1.33,1.10)],.007,(.7,.7,.7),.85); a=np.array([l*.75,1.38,1.09])
         v.pon('caja',lambda p,a=a:np.maximum(elip(p,tuple(a),(.062,.062,.026)),-(p[...,2]-a[2]+.004)),tuple(a-.08),tuple(a+.08),.008,160,lambda p,n:metal(p,n,(190,192,194),.92),None,.8,ao=.02)
         v.tubo('caja',[(l*.10,1.13,1.30),(l*.12,1.15,1.31),(l*.30,1.42,1.165)],[.006,.006,.004],(.06,.06,.06),.2)
+    # el del taller, con su mono azul y su gorra
+    J=dict(pel=(0,.80,.47),pec=(0,1.075,.455),cue=(0,1.255,.475),mira=(0,-.04,1),ho=[(.180,1.205,.460),(-.180,1.205,.460)],co=[(.275,.995,.580),(-.275,.995,.580)],mu=[(.262,1.005,.800),(-.262,1.005,.800)],ca=[(.085,.785,.52),(-.085,.785,.52)],ro=[(.17,.790,.84),(-.17,.790,.84)],to=[(.17,.475,.93),(-.17,.475,.93)],pie=[(0,-.05,1),(0,-.05,1)],man=[((-.10,-.10,1),(0,-1,0),.75,.08),((.10,-.10,1),(0,-1,0),.75,.08)])
+    ca=Cara(.62,(198,148,118),(96,90,84),barba=.5); h=Persona(J,ca,(0,1.405,.505),(0,0,1),(0,1,.02),1.04,.45); A=Ropa(); AZ=C(46,74,120)
+    def mono(p,f):
+        d=u(h.tronco(p,.016),h.cadera(p,.018),.05)
+        for k in(0,1): d=u(d,h.manga(p,k,1.72,.017),.03); d=u(d,h.pernera(p,k,1.92,.020),.035)
+        return d-(caida(p,.006,24,3)+sum(arrugas(p,J['ho'][k],J['co'][k],(.2,.95),.006,.07,100,k) for k in(0,1)) if f else 0)
+    def p_mono(p,n): q=loc(p,h.bp); c,g=tela(p,n,AZ,5); c,g=mezcla(c,g,(np.abs(q[...,0])<.004)&(q[...,2]>0),C(190,170,90),.7); c,g=mezcla(c,g,(np.abs(caja2(np.abs(q[...,0])-.075,q[...,1]-.0,.040,.038,.006))<.0022)&(q[...,2]>0),AZ*.55); return mezcla(c,g,ss(.60,.75,fbm(p,14,8))*.5,C(30,34,40))
+    def cu(p,f): return cuello_camisa(loc(p,base(J['cue'],(0,-.05,1),(0,1,.05)))+V(0,.006,0),f)
+    def manos(p,f):
+        d=9.
+        for k in(0,1): d=np.minimum(d,u(h.mano(p,k),caps(p,tuple(V(*J['co'][k])*F(.4)+V(*J['mu'][k])*F(.6)),J['mu'][k],.033,.027),.014))
+        return d
+    A.pon(mono,p_mono).pon(cu,lambda p,n:tela(p,n,C(214,206,186),4)).pon(manos,h.piel)
+    v.pon('caja',A.campo(False),(-.46,.44,.28),(.46,1.34,1.10),.0105,3600,A.pinta,A.campo(),.75,ao=.07)
+    h.pon_cabeza(v,'caja',2600,1.5,mas=[(gorra,lambda q,n:pinta_gorra(C(92,84,74),q,n))],centro=False)
     cristal(v,'cristal',cab,'z',(-.58,.58),(1.13,1.61),pb,14)
     for l in (1,-1): cristal(v,'cristal',cab,'x',(.44,.95),(1.10,1.56),vl,8,sentido=l)
     cristal(v,'cristal',cab,'z',(-.36,.36),(1.21,1.51),vt,6,sentido=-1)
