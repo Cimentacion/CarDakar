@@ -55,6 +55,7 @@ const MAPA := {
 	"m:hidrogeno": 384, "m:petrolero": 385, "r:lunar": 386, "r:palas": 387, "r:panal": 388, "superdirecta": 389, "variador": 390, "c:grua": 391,
 	"c:reparto": 392, "c:tienda": 393, "c:topo": 394, "c:triciclo_luna": 395, "c:amazona": 396, "c:bebidas": 397, "c:burbuja": 398, "c:carrito": 399,
 	"c:choque": 400, "c:fumiga": 401, "c:furgochapa": 402, "c:grajo": 403, "c:jaula": 404, "c:ferry": 405, "c:giganta": 406, "c:lancha": 407,
-	"c:patera": 408, "c:torito": 409, "c:burros": 410, "c:cacharro": 411, "c:templo": 412, "c:caseta": 413, "c:castanas": 414, "c:chapero": 415,
-	"c:hinchable": 416, "c:mototaxi": 417, "c:pedales": 418, "c:scooter": 419, "vagon_india": 420,
+	"c:patera": 408, "c:torito": 409, "c:acorazado": 410, "c:altavoces": 411, "c:bote": 412, "c:carroza": 413, "c:cuadriga": 414, "c:cuna": 415,
+	"c:elefante": 416, "c:elefante_acero": 417, "remolque_tijera": 418, "c:burros": 419, "c:cacharro": 420, "c:caseta": 421, "c:castanas": 422, "c:chapero": 423,
+	"c:hinchable": 424, "c:mototaxi": 425, "c:pedales": 426, "c:scooter": 427, "c:templo": 428, "vagon_india": 429,
 }

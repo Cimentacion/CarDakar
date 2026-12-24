@@ -745,6 +745,9 @@ func _lee_antes(tipo: int, jugadores: Array, rivales: Array) -> Array:
 			l.append("res://texturas/%s.png" % q)          # estas van siempre enteras
 	tx = tx.map(func(q): return "res://texturas/" + q)
 	const Real_ := preload("res://scripts/Real.gd")
+	if jugadores.any(func(j): return int((j["cfg"].get("niv", {}) as Dictionary).get("remolque_tijera", 0)) > 0):
+		l.append("res://modelos/r_tijera.res")
+		tx.append_array(["res://texturas/r_tijera_c.png", "res://texturas/r_tijera_n.png"])
 	for q: Dictionary in jugadores.map(func(j): return j["cfg"]) + rivales.map(func(v): return v["coche"]):
 		var c := str(q.get("carroceria", ""))
 		if Real_.FICHA.has(c):
