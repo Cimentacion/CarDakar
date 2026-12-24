@@ -227,6 +227,8 @@ static func _sombreador(codigo: String, textura := "") -> ShaderMaterial:
 
 
 static func _textura(arch: String) -> Texture2D:
+	if Datos.graficos_bajos and not _pedidas.has(arch):
+		return Datos.tex(arch, 600)
 	if _pedidas.has(arch):
 		_pedidas.erase(arch)
 		return ResourceLoader.load_threaded_get(arch)
@@ -283,7 +285,7 @@ static func pinta(m: ArrayMesh) -> void:
 static func pedir() -> void:
 	for p: String in PARTES:
 		ResourceLoader.load_threaded_request("res://modelos/gruta_%s.res" % p)
-	if _mats.is_empty() and _pedidas.is_empty():
+	if _mats.is_empty() and _pedidas.is_empty() and not Datos.graficos_bajos:
 		for t: String in ["g_roca", "g_piso", "g_agata", "g_agua", "g_cae"]:
 			var arch := "res://texturas/%s.png" % t
 			if ResourceLoader.load_threaded_request(arch) == OK:

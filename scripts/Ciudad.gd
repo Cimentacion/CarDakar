@@ -164,6 +164,8 @@ static func camino_de(c: float) -> int:
 static var _pedidas := {}          # texturas que se están leyendo en segundo plano
 
 static func _textura(arch: String) -> Texture2D:
+	if Datos.graficos_bajos and not _pedidas.has(arch):
+		return Datos.tex(arch, 600)
 	if _pedidas.has(arch):
 		_pedidas.erase(arch)
 		var t: Texture2D = ResourceLoader.load_threaded_get(arch)
@@ -249,7 +251,7 @@ const PARTES := ["ext", "cat", "sub"]
 static func pedir() -> void:
 	for p: String in PARTES:
 		ResourceLoader.load_threaded_request("res://modelos/ciudad_%s.res" % p)
-	if _mats.is_empty() and _pedidas.is_empty():
+	if _mats.is_empty() and _pedidas.is_empty() and not Datos.graficos_bajos:
 		for t: String in ["teja", "adoquin", "muralla", "sillar", "marmol", "vidriera", "oro", "boveda", "lava", "casas"]:
 			var arch := "res://texturas/c_%s.png" % t
 			if ResourceLoader.load_threaded_request(arch) == OK:

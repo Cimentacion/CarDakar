@@ -159,7 +159,7 @@ void sky() {
 
 static func _t(nom: String) -> Texture2D:
 	if not _tex.has(nom):
-		_tex[nom] = load("res://texturas/" + nom)
+		_tex[nom] = Datos.tex("res://texturas/" + nom)
 	return _tex[nom]
 
 
@@ -386,9 +386,11 @@ static var _som: Image
 
 static func al_sol(s: float, l: float) -> float:
 	if _som == null:
-		_som = _t("tz_sombra.png").get_image()
+		_som = (load("res://texturas/tz_sombra.png") as Texture2D).get_image()          # entera siempre: se lee píxel a píxel
 		if _som.is_compressed():
 			_som.decompress()
+		_som.clear_mipmaps()
+		_som.convert(Image.FORMAT_R8)
 	var f := int(s / 1000.0)
 	return _som.get_pixel(clampi(int((s - f * 1000.0 + 12.0) * 2.0), 0, 2047), clampi(f * 296 + int((clampf(l, -29.0, 29.0) + 30.0) * 2.0), 0, _som.get_height() - 1)).r
 

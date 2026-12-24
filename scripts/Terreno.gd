@@ -594,7 +594,7 @@ func actualizar(focos: Array, presupuesto := 3) -> void:
 		if fondo_alto:
 			fondo_alto.position = fondo.position
 			fondo_alto.visible = f0.y > 70.0
-			for p: String in ["nubes", "sombra_azul", "sombra_ao", "borde_k", "mojado"]:          # el suelo del horizonte es una copia: que siga al bueno
+			for p: String in ([] if Datos.compatible else ["nubes", "sombra_azul", "sombra_ao", "borde_k", "mojado"]):          # el suelo del horizonte es una copia: que siga al bueno
 				(fondo.material_override as ShaderMaterial).set_shader_parameter(p, (material as ShaderMaterial).get_shader_parameter(p))
 		if not _valles.is_empty():
 			_obras_valle(focos)

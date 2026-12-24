@@ -81,8 +81,8 @@ static func material(nom: String, esc := Vector3.ONE, propia := 0.0) -> ShaderMa
 	if not _mats.has(k):
 		var m := ShaderMaterial.new()
 		m.shader = _shader()
-		m.set_shader_parameter("color", load("res://texturas/r_%s_c.png" % nom))
-		m.set_shader_parameter("relieve", load("res://texturas/r_%s_n.png" % nom))
+		m.set_shader_parameter("color", Datos.tex("res://texturas/r_%s_c.png" % nom))
+		m.set_shader_parameter("relieve", Datos.tex("res://texturas/r_%s_n.png" % nom))
 		m.set_shader_parameter("esc", esc)
 		m.set_shader_parameter("propia", propia)
 		_mats[k] = m

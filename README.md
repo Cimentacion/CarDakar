@@ -1,6 +1,6 @@
 # Polvo y Chatarra (CarDakar)
 
-Rally cutre por el desierto en Godot 4.8: pantalla partida para 1-4 jugadores o online (un jugador por móvil, código de sala), 100 coches por carrera, 60 segundos, mejoras, combustible y garrafas, clima (vendaval, tormenta de arena, tormenta eléctrica) y 96 rivales fijos que compran sus propias mejoras.
+Rally cutre por el desierto en Godot 4.8: pantalla partida para 1-4 jugadores u online hasta 6 (un jugador por móvil, código de sala), 100 coches por carrera, 60 segundos, mejoras, combustible y garrafas, clima (vendaval, tormenta de arena, tormenta eléctrica) y 96 rivales fijos que compran sus propias mejoras.
 
 ## Novedades del rework
 - Coche modular estilo Racing Lagoon: carrocería + bloque de motor con slots (turbos, inyectores, admisión, intercooler…) + piezas por niveles. Todo pesa.
