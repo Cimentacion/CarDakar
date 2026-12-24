@@ -23,7 +23,7 @@ static var _mat_luz: StandardMaterial3D
 ## Mira si el coche quiere y puede disparar. Devuelve el disparo a crear o {}.
 const Son := preload("res://scripts/Audio.gd")
 const SON_CREA := {"clavos": "disparo", "perfora": "disparo", "escopeta": "disparo", "arpon": "gancho", "mina": "herramienta", "aceite": "salpica", "pinchos": "herramienta", "cohete": "misil", "misil": "misil", "proyectil": "canon", "obus": "canon", "bolaza": "canon", "bala": "canon",
-	"bomba": "clic", "vaca": "vaca", "cerdo": "cerdo", "noria": "yunque", "gallina": "gallina", "clueca": "gallina", "botella": "vapor", "sandia": "clic", "harina": "clic", "tarta": "clic", "col": "clic", "te": "vapor", "meteoro": "meteoro", "agujero": "agujero", "charco": "salpica", "pilum": "clic", "caja": "clic", "fardo": "aterriza", "cochecito": "claxon"}
+	"bomba": "clic", "vaca": "vaca", "cerdo": "cerdo", "noria": "yunque", "gallina": "gallina", "clueca": "gallina", "botella": "vapor", "sandia": "clic", "harina": "clic", "tarta": "clic", "col": "clic", "te": "vapor", "meteoro": "meteoro", "agujero": "agujero", "charco": "salpica", "pilum": "clic", "caja": "clic", "fardo": "aterriza", "cochecito": "claxon", "flecha": "clic", "jabalina": "clic", "bocata": "clic", "musicazo": "yunque"}
 
 
 func intentar(c: CocheSim, dt: float) -> Dictionary:
@@ -186,6 +186,56 @@ func _intentar_loca(c: CocheSim, fwd: Vector3) -> Dictionary:
 			d = {"tipo": "pilum", "pos": ini, "vel": hacia}
 			c._son(1500.0 + randf() * 500.0, 0.02, 0.0)
 			c._son(700.0, 0.03, 0.02)
+		"flechas":
+			# desde lo alto del elefante: los dos arqueros por turnos, hacia cualquiera que no esté detrás
+			espera = 0.42
+			var of := _a_la_redonda(c, 70.0, -0.35)
+			var li := 0.45 if c.municion % 2 == 0 else -0.45
+			var inf := c.pos + fwd * 0.7 + c.izquierda() * li + Vector3(0, 4.95, 0)
+			var hf := fwd * (v0 + 46.0) - Vector3(0, 1.0, 0)
+			if of != null:
+				var tq := clampf(of.pos.distance_to(inf) / 60.0, 0.08, 1.3)
+				hf = (of.pos + of.vel * tq + Vector3(0, 0.6 + of.elev, 0) - inf) / tq + Vector3(0, 9.8 * tq * 0.5, 0)
+				c.torre_yaw = wrapf(atan2(hf.x, hf.z) - c.yaw, -PI, PI)
+			d = {"tipo": "flecha", "pos": inf, "vel": hf}
+			c._son(1800.0 + randf() * 400.0, 0.02, 0.0)
+		"jabalinas":
+			espera = 0.62
+			var oj := _objetivo(c, 60.0)
+			var inj := c.pos + fwd * 0.9 - c.izquierda() * 0.35 + Vector3(0, 2.8, 0)
+			var hj := fwd * (v0 + 44.0) + Vector3(0, 1.8, 0)
+			if oj != null:
+				var tq := clampf(oj.pos.distance_to(inj) / maxf(20.0, v0 + 44.0 - oj.vel.dot(fwd)), 0.1, 1.5)
+				hj = (oj.pos + oj.vel * tq + Vector3(0, 0.6, 0) - inj) / tq + Vector3(0, 9.8 * tq * 0.5, 0)
+			d = {"tipo": "jabalina", "pos": inj, "vel": hj}
+			c._son(900.0, 0.03, 0.0)
+		"torretas":
+			# las tres torretas miran a cualquier lado: una andanada corta y a esperar
+			espera = 0.24 if c.municion % 3 != 1 else 1.8
+			var ob2 := _a_la_redonda(c, 85.0, -2.0)
+			var hq := fwd
+			var inq := c.pos + Vector3(0, 1.5, 0)
+			if ob2 != null:
+				hq = (ob2.pos + ob2.vel * (ob2.pos.distance_to(c.pos) / 95.0) + Vector3(0, 0.7 + ob2.elev, 0) - inq).normalized()
+			c.torre_yaw = wrapf(atan2(hq.x, hq.z) - c.yaw, -PI, PI)
+			d = {"tipo": "proyectil", "pos": inq + hq * 3.6, "vel": hq * 95.0}
+			_retroceso(c, Vector3(hq.x, 0, hq.z).normalized(), 0.5)
+		"bocatas":
+			espera = 0.8
+			var om := _objetivo(c, 60.0)
+			var im := c.pos + fwd * (morro + 0.8) + Vector3(0, 2.0, 0)
+			var hm := fwd * (v0 + 28.0) + Vector3(0, 4.6, 0)
+			if om != null:
+				var tq := clampf(om.pos.distance_to(im) / maxf(18.0, v0 + 30.0 - om.vel.dot(fwd)), 0.15, 1.7)
+				hm = (om.pos + om.vel * tq + Vector3(0, 0.6, 0) - im) / tq + Vector3(0, 15.0 * tq * 0.5, 0)
+			d = {"tipo": "bocata", "pos": im, "vel": hm}
+		"musicazo":
+			espera = 3.2
+			d = {"tipo": "musicazo", "pos": c.pos + Vector3(0, 0.5, 0), "vel": Vector3.ZERO}
+			c.golpe = maxf(c.golpe, 0.35)
+			c.golpe_dir = Vector3.ZERO
+			for k in 5:
+				c._son([55.0, 55.0, 82.0, 55.0, 110.0][k], 0.16, k * 0.11)
 		"canon_75":
 			espera = 1.0
 			d = {"tipo": "proyectil", "pos": c.pos + fwd * (morro + 2.8) + Vector3(0, 1.5, 0), "vel": fwd * (v0 + 95.0)}
@@ -321,6 +371,23 @@ func _retroceso(c: CocheSim, fwd: Vector3, k: float) -> void:
 	c.golpe_dir = Vector3.ZERO
 	c._son(62.0, 0.2, 0.0)
 	c._son(44.0, 0.28, 0.04)
+
+
+## El que tenga más a mano, dando preferencia a los de delante. coseno = hasta dónde puede girar (−2 = todo alrededor)
+func _a_la_redonda(c: CocheSim, alcance: float, coseno: float) -> CocheSim:
+	var fwd := c.adelante()
+	var mejor: CocheSim = null
+	var dm := alcance
+	for q: CocheSim in carrera.coches:
+		if q == c or q.volcado_t > 0.0:
+			continue
+		var dq := q.pos - c.pos
+		var l := dq.length()
+		var co := fwd.dot(dq / maxf(l, 0.01))
+		if l > 3.0 and co > coseno and l * (1.4 - 0.4 * co) < dm:
+			dm = l * (1.4 - 0.4 * co)
+			mejor = q
+	return mejor
 
 
 ## Los n coches más cercanos a menos de r metros
@@ -517,7 +584,7 @@ func _suelta_estela(o: Dictionary) -> void:
 func quita_visual(oid: int) -> void:
 	if objetos.has(oid):
 		_suelta_estela(objetos[oid])
-		if objetos[oid]["tipo"] in ["gallina", "tarta", "col", "clueca", "sandia", "caja", "fardo"]:
+		if objetos[oid]["tipo"] in ["gallina", "tarta", "col", "clueca", "sandia", "caja", "fardo", "bocata"]:
 			Locas.reventar(self, objetos[oid]["tipo"], carrera.M(objetos[oid]["pos"]))
 		objetos[oid]["nodo"].queue_free()
 		objetos.erase(oid)
@@ -996,7 +1063,7 @@ func _paso_loca(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 			elif ti > 18.0:
 				quita_visual(oid)
 				return
-		"caja":
+		"caja", "bocata":
 			# da tumbos y revienta contra el primero; si no, al segundo bote
 			v.y -= 15.0 * dt
 			p += v * dt
@@ -1010,7 +1077,7 @@ func _paso_loca(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 			if autoridad:
 				var g := _coche_cerca(p, 2.3, due)
 				if g != null:
-					_aplicar(g, "caja", Vector3(v.x, 0, v.z).normalized() * 6.0, due)
+					_aplicar(g, str(o["tipo"]), Vector3(v.x, 0, v.z).normalized() * 6.0, due)
 					_quitar(oid)
 					return
 				if int(o["n"]) > 2 or ti > 7.0:
@@ -1395,7 +1462,23 @@ func _paso_loca(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 					_aplicar(g, "te", Vector3.ZERO, due)
 				quita_visual(oid)
 				return
-		"pilum":
+		"musicazo":
+			# la onda sale de los altavoces y se lleva a los de alrededor
+			if int(o["fase"]) == 0:
+				o["fase"] = 1
+				for k in 3:
+					carrera.poderes._onda(p + Vector3(0, 0.5 * k, 0), 27.0 - 5.0 * k, 0.6 + 0.12 * k, [Color(1.0, 0.45, 0.2, 0.9), Color(1.0, 0.85, 0.3, 0.8), Color(0.3, 0.9, 0.85, 0.8)][k])
+				if autoridad:
+					for q: CocheSim in carrera.coches:
+						var dq := q.pos - p
+						var l := Vector2(dq.x, dq.z).length()
+						if q.id == due or q.volcado_t > 0.0 or q.atraviesa() or l > 27.0 or l < 0.1 or absf(dq.y) > 6.0:
+							continue
+						_aplicar(q, "musicazo", Vector3(dq.x, 0, dq.z) / l * lerpf(15.0, 6.0, l / 27.0) + Vector3(0, lerpf(8.0, 3.5, l / 27.0), 0), due)
+			if ti > 0.8:
+				quita_visual(oid)
+				return
+		"pilum", "flecha", "jabalina":
 			v.y -= 9.8 * dt
 			p += v * dt
 			nodo.basis = Basis.looking_at(-v.normalized(), Vector3.UP)

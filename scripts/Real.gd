@@ -9,6 +9,7 @@ const Maquinas := preload("res://scripts/Maquinas.gd")
 const Coronela := preload("res://scripts/Coronela.gd")
 const Mercado := preload("res://scripts/Mercado.gd")
 const Astillero := preload("res://scripts/Astillero.gd")
+const Circo := preload("res://scripts/Circo.gd")
 
 static var _res := {}
 static var _mats := {}
@@ -257,6 +258,46 @@ const FICHA := {
 		"ruedas": [Vector3(1.92, 0.5, 1.5), Vector3(-1.92, 0.5, 1.5), Vector3(1.92, 0.5, -1.5), Vector3(-1.92, 0.5, -1.5)], "escapes": [Vector3(-1.0, 5.4, -2.9), Vector3(-0.62, 5.25, -2.9)], "bidones": Vector3(0, 4.9, -2.1),
 		"ruedas_visibles": false, "orugas_propias": true, "tropa": ["zapata"],
 		"piezas": {"rodete": Vector3(0, 1.98, 11.2), "luz_baliza": Vector3(0, 10.85, -1.1)}},
+	"elefante": {"radio": 0.5, "ancho_rueda": 0.4, "techo": 4.6, "capo": 2.6, "alto_real": 5.6, "largo": 5.2, "ancho": 2.0, "cam_alta": 2.0,
+		"ruedas": [Vector3(0.48, 0.5, 0.96), Vector3(-0.48, 0.5, 0.96), Vector3(0.49, 0.5, -1.05), Vector3(-0.49, 0.5, -1.05)], "escapes": [], "bidones": Vector3(0, 3.2, -1.2),
+		"ruedas_visibles": false, "orugas_propias": true,
+		"piezas": {"tropa_0": Vector3(0.4032, 3.3488, 0.1568), "tropa_1": Vector3(-0.4032, 3.3488, 0.112), "tropa_2": Vector3(0.056, 3.3488, -0.5824), "bandera": Vector3(0.6944, 6.5072, -0.896)}},
+	"elefante_acero": {"radio": 0.5, "ancho_rueda": 0.4, "techo": 6.1, "capo": 2.6, "alto_real": 6.3, "largo": 5.2, "ancho": 2.2, "cam_alta": 2.2,
+		"ruedas": [Vector3(0.48, 0.5, 0.96), Vector3(-0.48, 0.5, 0.96), Vector3(0.49, 0.5, -1.05), Vector3(-0.49, 0.5, -1.05)], "escapes": [], "bidones": Vector3(0, 3.2, -1.4),
+		"ruedas_visibles": false, "orugas_propias": true,
+		"piezas": {"tropa_0": Vector3(0.4928, 3.4384, 0.4032), "tropa_1": Vector3(-0.4928, 3.4384, 0.336), "tropa_2": Vector3(0, 3.4384, -0.8288), "penacho": Vector3(0, 3.3152, 1.9264)}},
+	"carroza": {"radio": 0.5, "ancho_rueda": 0.5, "techo": 8.2, "capo": 3.5, "alto_real": 9.2, "largo": 5.6, "ancho": 4.2, "cam_alta": 3.0,
+		"ruedas": [Vector3(1.9, 0.5, 1.42), Vector3(-1.9, 0.5, 1.42), Vector3(1.9, 0.5, -1.42), Vector3(-1.9, 0.5, -1.42)], "escapes": [], "bidones": Vector3(0, 1.6, -2.3),
+		"ruedas_visibles": false, "orugas_propias": true,
+		"piezas": {"toldo_0": Vector3(0, 5.55, 0), "toldo_1": Vector3(0, 6.35, 0), "toldo_2": Vector3(0, 7.02, 0), "toldo_3": Vector3(0, 7.60, 0), "toldo_4": Vector3(0, 8.08, 0), "remate": Vector3(0, 8.20, 0),
+			"rueda_0": Vector3(1.92, 1.30, 1.42), "rueda_1": Vector3(-1.92, 1.30, 1.42), "rueda_2": Vector3(1.92, 1.30, -1.42), "rueda_3": Vector3(-1.92, 1.30, -1.42),
+			"bandera_0": Vector3(1.908, 5.53, 1.908), "bandera_1": Vector3(-1.908, 5.53, 1.908), "bandera_2": Vector3(1.908, 5.53, -1.908), "bandera_3": Vector3(-1.908, 5.53, -1.908)},
+		"copias": {"rueda_0": "ruedon", "rueda_1": "ruedon", "rueda_2": "ruedon", "rueda_3": "ruedon", "bandera_0": "bandera", "bandera_1": "bandera", "bandera_2": "bandera", "bandera_3": "bandera"}},
+	"altavoces": {"radio": 0.64, "ancho_rueda": 0.44, "techo": 5.6, "capo": 3.0, "alto_real": 8.6, "largo": 10.8, "ancho": 2.8, "cam_alta": 2.0,
+		"ruedas": [Vector3(1.16, 0.64, 4.05), Vector3(-1.16, 0.64, 4.05), Vector3(1.16, 0.64, 2.55), Vector3(-1.16, 0.64, 2.55), Vector3(1.16, 0.64, -2.05), Vector3(-1.16, 0.64, -2.05), Vector3(1.16, 0.64, -3.55), Vector3(-1.16, 0.64, -3.55)],
+		"escapes": [Vector3(1.16, 3.95, 2.6), Vector3(-1.16, 3.95, 2.6)], "bidones": Vector3(0, 4.2, -1.4), "rueda_real": "r_altavoces",
+		"piezas": {"dj": Vector3(0, 5.685, -0.89), "bombo_0": Vector3(0.6, 1.94, 2.47), "bombo_1": Vector3(0.6, 3.04, 2.47), "bombo_2": Vector3(-0.6, 3.04, 2.47), "bombo_3": Vector3(-0.6, 1.94, 2.47)},
+		"copias": {"bombo_0": "bombo", "bombo_1": "bombo", "bombo_2": "bombo", "bombo_3": "bombo"}},
+	"cuna": {"radio": 0.4988, "ancho_rueda": 0.3944, "techo": 2.1, "capo": 0.9, "alto_real": 2.4, "largo": 5.3, "ancho": 2.4, "cam_alta": 0.1,
+		"ruedas": [Vector3(0.9976, 0.4988, 1.0672), Vector3(-0.9976, 0.4988, 1.0672), Vector3(1.0672, 0.4988, -1.4848), Vector3(-1.0672, 0.4988, -1.4848)],
+		"escapes": [Vector3(0.58, 0.77, -2.6), Vector3(-0.58, 0.77, -2.6)], "bidones": Vector3(0, 1.0, -2.1), "rueda_real": "r_cuna",
+		"piezas": {"cabeza": Vector3(0.3132, 1.5313, -0.4463), "bandera": Vector3(-0.58, 3.70, -1.044)}},
+	"cuadriga": {"radio": 0.39, "ancho_rueda": 0.13, "techo": 2.7, "capo": 1.5, "alto_real": 2.9, "largo": 1.8, "ancho": 1.4, "cam_alta": 0.3,
+		"ruedas": [Vector3(0.61, 0.39, 0.3), Vector3(-0.61, 0.39, 0.3), Vector3(0.61, 0.39, -0.3), Vector3(-0.61, 0.39, -0.3)], "escapes": [], "bidones": Vector3(0, 0.7, -0.5),
+		"ruedas_visibles": false, "orugas_propias": true,
+		"piezas": {"cabeza": Vector3(0, 2.5285, -0.026), "brazo": Vector3(-0.2314, 2.2685, -0.0806), "jabalina": Vector3(-0.2314, 2.2685, -0.0806), "capa": Vector3(0, 2.314, -0.065),
+			"ruedita_0": Vector3(0.6136, 0.39, 0), "ruedita_1": Vector3(-0.6136, 0.39, 0)},
+		"copias": {"ruedita_0": "ruedita", "ruedita_1": "ruedita"}},
+	"acorazado": {"radio": 0.4, "ancho_rueda": 0.3, "techo": 1.6, "capo": 1.0, "alto_real": 2.1, "largo": 7.4, "ancho": 1.4, "cam_alta": 0.4,
+		"ruedas": [Vector3(0.45, 0.4, 2.2), Vector3(-0.45, 0.4, 2.2), Vector3(0.45, 0.4, -2.4), Vector3(-0.45, 0.4, -2.4)], "escapes": [Vector3(0, 1.38, -1.89)], "bidones": Vector3(0, 0.75, -3.1),
+		"ruedas_visibles": false, "orugas_propias": true,
+		"piezas": {"torso": Vector3(0, 0.3479, -0.5964), "cabeza": Vector3(0, 1.1822, -0.5147), "pala": Vector3(0, 1.0, 0.03), "radar": Vector3(0, 1.562, 0.7526),
+			"torreta_0": Vector3(0, 0.7739, 2.3004), "torreta_1": Vector3(0, 0.9372, 1.5904), "torreta_2": Vector3(0, 0.7881, -2.8684)},
+		"copias": {"torreta_0": "torreta", "torreta_1": "torreta", "torreta_2": "torreta", "brazo_0": "brazo", "brazo_1": "brazo", "ante_0": "ante", "ante_1": "ante"}},
+	"bote": {"radio": 0.4, "ancho_rueda": 0.3, "techo": 1.8, "capo": 1.1, "alto_real": 2.3, "largo": 3.9, "ancho": 1.9, "cam_alta": 0.3,
+		"ruedas": [Vector3(0.6, 0.4, 1.0), Vector3(-0.6, 0.4, 1.0), Vector3(0.6, 0.4, -1.0), Vector3(-0.6, 0.4, -1.0)], "escapes": [], "bidones": Vector3(0, 0.75, -0.2),
+		"ruedas_visibles": false, "orugas_propias": true, "tropa": ["bocata"],
+		"piezas": {"patron": Vector3(0, 0.6968, -1.072), "cabeza": Vector3(0, 1.4657, -1.1984), "brazo": Vector3(0.2747, 1.2042, -1.1989)}},
 }
 
 ## Ruedas de la moto oruga (z, y, radio) por las que pasa la cadena, y cuántas zapatas lleva
@@ -312,14 +353,27 @@ static func partes(tipo: String, r: Array) -> void:
 	var f: Dictionary = FICHA[tipo]
 	var cop: Dictionary = f.get("copias", {})
 	for k: String in cop:
-		r.append({"id": k, "m": malla(tipo, cop[k]), "mat": material(tipo), "t": Transform3D(Basis(), f["piezas"].get(k, Vector3.ZERO))})
+		r.append({"id": k, "m": malla(tipo, cop[k]), "mat": _de(tipo, k), "t": _sitio(tipo, k, f)})
 	for k: String in partes_de(tipo):
 		if k == "rueda" and not f.has("con_rueda") or cop.values().has(k) or (f.get("tropa", []) as Array).has(k):
 			continue
 		r.append({"id": k, "m": malla(tipo, k), "mat": _de(tipo, k), "t": Transform3D(Basis(), f["piezas"].get(k, Vector3.ZERO))})
 
 
+static func _sitio(tipo: String, k: String, f: Dictionary) -> Transform3D:
+	if tipo == "acorazado":
+		var x := Circo.remo(0.9)
+		if x.has(k):
+			return x[k]
+	# la torreta de popa mira para atrás
+	return Transform3D(Basis(Vector3.UP, PI) if tipo == "acorazado" and k == "torreta_2" else Basis(), f["piezas"].get(k, Vector3.ZERO))
+
+
 static func _de(tipo: String, k: String) -> Material:
+	if tipo in Circo.TIPOS:
+		var mc := Circo.material_de(tipo, k, material(tipo), CODIGO)
+		if mc != null:
+			return mc
 	if k == "cristal_claro":
 		return cristal_claro()
 	if k.begins_with("cristal"):
@@ -368,6 +422,9 @@ static func mueve(d: RefCounted, tipo: String, v: float, gas: float, c: CocheSim
 		return
 	if tipo in Astillero.TIPOS:
 		Astillero.mueve(d, tipo, v, giro, c, dt)
+		return
+	if tipo in Circo.TIPOS:
+		Circo.mueve(d, tipo, v, giro, c, dt)
 		return
 	match tipo:
 		"motocarro":

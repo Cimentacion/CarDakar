@@ -8,7 +8,7 @@ const Andante := preload("res://scripts/Andante.gd")
 const Fig := preload("res://scripts/Figuras.gd")
 const Feria := preload("res://scripts/Feria.gd")
 const Real := preload("res://scripts/Real.gd")
-const TIPOS := ["caja", "fardo", "cochecito", "clueca", "sandia", "harina", "verdin", "botella", "cerdo", "noria", "vaca", "gallina", "tarta", "guante", "yunque", "encoge", "agujero", "disco", "rayo", "te", "col", "escobazo", "pilum", "bolaza", "bala", "misil", "meteoro"]
+const TIPOS := ["flecha", "jabalina", "bocata", "musicazo", "caja", "fardo", "cochecito", "clueca", "sandia", "harina", "verdin", "botella", "cerdo", "noria", "vaca", "gallina", "tarta", "guante", "yunque", "encoge", "agujero", "disco", "rayo", "te", "col", "escobazo", "pilum", "bolaza", "bala", "misil", "meteoro"]
 const Bombarda := preload("res://scripts/Bombarda.gd")
 const ARMAS := ["vacas", "gallinas", "tartas", "guante", "yunque", "encoge", "agujero", "disco", "rayo"]
 const NEGRO := Color(0.07, 0.07, 0.08)
@@ -306,6 +306,19 @@ static func visual(tipo: String) -> Node3D:
 		"fardo":
 			n.add_child(_figura("lancha", "fardo", Vector3.ZERO))
 			(n.get_child(0) as Node3D).scale = Vector3.ONE * 1.5          # en la figura: el giro lo lleva el nodo
+		"bocata":
+			n.add_child(_figura("bote", "bocata", Vector3.ZERO))
+			(n.get_child(0) as Node3D).scale = Vector3.ONE * 1.3
+		"musicazo":
+			pass          # la onda la pinta Poderes
+		"flecha":
+			n.add_child(_nodo("flecha", func(s):
+				M.t(s, Vector3(0, 0, -0.6), Vector3(0, 0, 0.6), 0.02, 0.02, Color(0.78, 0.62, 0.4), 6, M.MADERA)
+				M.t(s, Vector3(0, 0, 0.58), Vector3(0, 0, 0.78), 0.05, 0.002, Color(0.75, 0.77, 0.8), 6, M.METAL)
+				M.b(s, Vector3(0, 0, -0.5), Vector3(0.12, 0.012, 0.22), Color(0.85, 0.15, 0.12))
+				M.b(s, Vector3(0, 0, -0.5), Vector3(0.012, 0.12, 0.22), Color(0.95, 0.93, 0.88))))
+		"jabalina":
+			n.add_child(_figura("cuadriga", "jabalina", Vector3(0.377, -0.49, 0.248)))
 		"cochecito":
 			n.add_child(_figura("ferry", "coche", Vector3.ZERO))
 			(n.get_child(0) as Node3D).scale = Vector3.ONE * 2.3          # en la figura: el giro lo lleva el nodo
@@ -483,7 +496,7 @@ static func chispazo(im: ImmediateMesh, p0: Vector3, p1: Vector3, cam: Vector3, 
 static func reventar(padre: Node, tipo: String, p: Vector3) -> void:
 	var g := Efectos.reventon()
 	var pm: ParticleProcessMaterial = g.process_material.duplicate()
-	var c: Color = {"caja": Color(0.78, 0.60, 0.38, 1), "fardo": Color(0.70, 0.56, 0.36, 1), "gallina": Color(1, 1, 1, 1), "clueca": Color(1, 0.96, 0.9, 1), "sandia": Color(0.92, 0.16, 0.16, 1), "refresco": Color(0.95, 0.45, 0.14, 1), "espuma": Color(1, 1, 1, 1), "tarta": Color(1.0, 0.97, 0.88, 1), "col": Color(0.45, 0.8, 0.3, 1), "te": Color(0.95, 0.95, 1.0, 0.7), "vaca": Color(0.8, 0.7, 0.55, 1)}.get(tipo, Color(1, 1, 1, 1))
+	var c: Color = {"bocata": Color(0.88, 0.64, 0.34, 1), "caja": Color(0.78, 0.60, 0.38, 1), "fardo": Color(0.70, 0.56, 0.36, 1), "gallina": Color(1, 1, 1, 1), "clueca": Color(1, 0.96, 0.9, 1), "sandia": Color(0.92, 0.16, 0.16, 1), "refresco": Color(0.95, 0.45, 0.14, 1), "espuma": Color(1, 1, 1, 1), "tarta": Color(1.0, 0.97, 0.88, 1), "col": Color(0.45, 0.8, 0.3, 1), "te": Color(0.95, 0.95, 1.0, 0.7), "vaca": Color(0.8, 0.7, 0.55, 1)}.get(tipo, Color(1, 1, 1, 1))
 	pm.color_ramp = Efectos._rampa(c, Color(c, 0.0))
 	pm.gravity = Vector3(0, -2.0 if tipo in ["gallina", "clueca"] else -9.0, 0)
 	g.process_material = pm

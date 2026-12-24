@@ -253,6 +253,30 @@ const CARROCERIAS := [
 	{"id": "giganta", "nombre": "La Giganta", "precio": 78000, "peso": 30000, "cda": 2.4, "estab": 8.0, "arena": 0.35, "viento": 0.15, "raro": true,
 		"orugas_propias": true, "sin_eje": true, "rodete": true, "caparazon": true, "taxi": true, "dep_l": 480.0, "agarre_x": 1.4, "hp_x": 4.2, "top_x": 0.62, "consumo_x": 0.8, "umbral_k": 6.0,
 		"desc": "La excavadora de la mina: veinte metros de hierro, once de alto y una rueda de cangilones por delante. La pluma busca sola al que lleves delante y el rodete lo recoge y lo tira para atrás. Va sacando mineral por el camino: 300 € por kilómetro. Las balas le rebotan. Rápida no es."},
+	{"id": "elefante", "nombre": "La Torre de Aníbal", "precio": 46000, "peso": 5200, "cda": 1.35, "estab": 4.0, "arena": 0.35, "viento": 0.3, "raro": true,
+		"sin_eje": true, "orugas_propias": true, "animal": true, "pasos": "tambor", "trompa": true, "arma": "flechas", "hp_min": 1650.0, "agarre_x": 1.5, "top_x": 0.95, "umbral_k": 4.0, "pend_k": 0.4,
+		"desc": "Un elefante de guerra con una torre de piedra encima, dos arqueros y un lancero. No gasta gasolina: gasta la VIDA del elefante, que se recupera si levantas el pie. Al que pilla delante le suelta un trompazo y lo manda a la cuneta. Botón ARMA: flechas desde las almenas, que revientan ruedas."},
+	{"id": "elefante_acero", "nombre": "El Elefante de Lata", "precio": 64000, "peso": 7600, "cda": 1.5, "estab": 4.6, "arena": 0.3, "viento": 0.25, "raro": true,
+		"sin_eje": true, "orugas_propias": true, "animal": true, "pasos": "tambor", "trompa": true, "caparazon": true, "arma": "flechas", "hp_min": 2000.0, "agarre_x": 1.5, "top_x": 0.90, "umbral_k": 5.0, "pend_k": 0.4,
+		"desc": "El mismo bicho forrado de plancha de los pies a la trompa, con un castillo de madera techado. Las balas y las bombas le rebotan. Al que tiene delante le mete los colmillos por debajo y se lo echa por encima. Botón ARMA: flechas. Más lento que el otro, pero no hay quien lo pare."},
+	{"id": "carroza", "nombre": "La Carroza de los Mil Toldos", "precio": 56000, "peso": 14000, "cda": 2.0, "estab": 6.0, "arena": 0.35, "viento": 0.4, "raro": true,
+		"sin_eje": true, "orugas_propias": true, "apisona": true, "taxi": true, "dep_l": 380.0, "agarre_x": 1.35, "hp_x": 3.0, "top_x": 0.78, "consumo_x": 0.75, "umbral_k": 7.0,
+		"desc": "Nueve metros de madera tallada, cinco toldos de colores que se mecen en las curvas y todo el pueblo encima. Cobra el viaje: 300 € por kilómetro. Va sobre cuatro ruedas de dos metros y medio, y al que se mete debajo lo plancha."},
+	{"id": "altavoces", "nombre": "La Verbena", "precio": 50000, "peso": 15500, "cda": 1.6, "estab": 4.2, "arena": 0.55, "viento": 0.35, "raro": true,
+		"sin_eje": true, "arma": "musicazo", "dep_l": 400.0, "agarre_x": 1.35, "hp_x": 3.1, "top_x": 0.88, "consumo_x": 0.8, "umbral_k": 4.0,
+		"desc": "Un camión militar de ocho ruedas con ciento y pico altavoces, veinte bocinas de latón y el pinchadiscos en el techo. Botón ARMA: suelta el temazo, y la onda manda por los aires a todo el que esté cerca, por delante y por detrás."},
+	{"id": "cuna", "nombre": "La Cuña", "precio": 31000, "peso": 980, "cda": 0.5, "estab": 2.4, "arena": 0.95, "viento": 0.5, "raro": true,
+		"cuna": true, "dep_l": 45.0, "agarre_x": 1.35, "hp_x": 1.45, "top_x": 1.12, "umbral_k": 2.4,
+		"desc": "Cuatro tubos, un V8 al aire y una rampa de chapa por delante. Al que venga de cara, o al que alcances por detrás, lo levanta y sale volando por encima de ti. Funciona sola: tú apunta y no levantes el pie."},
+	{"id": "cuadriga", "nombre": "El Auriga", "precio": 17500, "peso": 190, "cda": 0.6, "estab": 1.4, "arena": 0.7, "viento": 0.9, "raro": true,
+		"sin_eje": true, "orugas_propias": true, "arma": "jabalinas", "dep_l": 25.0, "agarre_x": 1.45, "giro_x": 1.35, "hp_x": 0.95, "consumo_x": 0.35, "umbral_k": 1.9,
+		"desc": "Un patinete de dos ruedas disfrazado de carro del circo, con su romano, su capa y sus gafas de sol. Se echa hacia delante para correr y hacia atrás para frenar, y gira en un palmo. Botón ARMA: jabalinas, que revientan ruedas."},
+	{"id": "acorazado", "nombre": "El Tremendo", "precio": 37000, "peso": 620, "cda": 0.6, "estab": 4.0, "arena": 0.3, "viento": 0.4, "raro": true,
+		"sin_eje": true, "orugas_propias": true, "barco": true, "flota": true, "arma": "torretas", "dep_l": 30.0, "agarre_x": 1.2, "hp_x": 1.2, "top_x": 1.02, "consumo_x": 0.2, "umbral_k": 6.0,
+		"desc": "El acorazado más pequeño de la flota: una piragua con su puente, su chimenea y tres torretas triples de verdad. Lo lleva un jubilado a remo, así que casi no gasta, y flota. Botón ARMA: tres cañonazos seguidos al que tengas más cerca, esté donde esté."},
+	{"id": "bote", "nombre": "El Bocata", "precio": 12500, "peso": 540, "cda": 0.75, "estab": 3.4, "arena": 0.35, "viento": 0.6, "raro": true,
+		"sin_eje": true, "orugas_propias": true, "barco": true, "flota": true, "arma": "bocatas", "dep_l": 25.0, "agarre_x": 1.2, "hp_x": 1.05, "consumo_x": 0.3, "umbral_k": 5.0,
+		"desc": "Una barquita con el patrón sentado a popa, merendando, y la proa mirando al cielo. No vuelca, flota y gasta poquísimo. Botón ARMA: lanza un bocata de mortadela. El que lo recibe frena, porque está bueno."},
 	{"id": "salchicha", "nombre": "El Salchicha", "precio": 6500, "peso": 1500, "cda": 0.7, "estab": 1.3, "arena": 0.85, "viento": 0.9, "raro": true,
 		"olfato": true, "agarre_x": 1.15, "consumo_x": 0.75,
 		"desc": "Una limusina con forma de perro salchicha. Las orejas vuelan con el viento y mueve el rabo cuando adelanta. Huele a los de delante: a rebufo corre un 25 % más."},
@@ -718,6 +742,8 @@ const NIVELES := [
 	# ---- VAGONES: ganan dinero por llevar gente
 	{"id": "vagon_1830", "sec": "GASOLINA", "nombre": "Vagón diligencia de 1830", "icono": "deposito", "max": 1, "base": 6000, "peso": 1700, "ia": 0.0, "raro": true,
 		"fx": {"cda_x": 1.12, "giro": -0.4, "top_x": 0.97}, "desc": "Tres cajas de diligencia sobre raíles, con sus señores de chistera, los baúles en el techo y el guarda detrás."},
+	{"id": "remolque_tijera", "sec": "GASOLINA", "nombre": "Remolque mirador con turistas", "icono": "deposito", "max": 1, "base": 15500, "peso": 3000, "ia": 0.0, "raro": true,
+		"fx": {"cda_x": 1.16, "giro": -0.5, "top_x": 0.96}, "desc": "Una tijera elevadora con cinco turistas chinos arriba, haciendo fotos a todo lo que se mueve. Parado sube hasta arriba del todo; corriendo se recoge, pero nunca del todo."},
 	{"id": "vagon_1880", "sec": "GASOLINA", "nombre": "Vagón del Oeste de 1880", "icono": "deposito", "max": 1, "base": 13000, "peso": 4200, "ia": 0.0, "raro": true,
 		"fx": {"cda_x": 1.2, "giro": -0.8, "top_x": 0.94}, "desc": "Todo de madera, con balconcillos, faroles, estufa y claraboya."},
 	{"id": "vagon_1930", "sec": "GASOLINA", "nombre": "Vagón de gran lujo de 1930", "icono": "deposito", "max": 1, "base": 22000, "peso": 5600, "ia": 0.0, "raro": true,
@@ -1076,6 +1102,11 @@ const ARMAS := [
 	{"id": "cajas", "nombre": "Cajas del almacén", "icono": "torreta", "municion": 18, "peso": 0, "precio": 0, "propia": true, "desc": "Las del Torito."},
 	{"id": "fardos", "nombre": "Fardos por la popa", "icono": "mina", "municion": 16, "peso": 0, "precio": 0, "propia": true, "desc": "Los de La Goma."},
 	{"id": "embarque", "nombre": "Coches del garaje", "icono": "torreta", "municion": 12, "peso": 0, "precio": 0, "propia": true, "desc": "Los del ferry."},
+	{"id": "flechas", "nombre": "Arqueros de la torre", "icono": "torreta", "municion": 40, "peso": 0, "precio": 0, "propia": true, "desc": "Los del elefante."},
+	{"id": "jabalinas", "nombre": "Jabalinas", "icono": "torreta", "municion": 24, "peso": 0, "precio": 0, "propia": true, "desc": "Las del auriga."},
+	{"id": "torretas", "nombre": "Tres torretas triples", "icono": "torreta", "municion": 24, "peso": 0, "precio": 0, "propia": true, "desc": "Las del Tremendo."},
+	{"id": "bocatas", "nombre": "Bocatas de mortadela", "icono": "torreta", "municion": 18, "peso": 0, "precio": 0, "propia": true, "desc": "Los del patrón."},
+	{"id": "musicazo", "nombre": "El temazo", "icono": "torreta", "municion": 9, "peso": 0, "precio": 0, "propia": true, "desc": "El de La Verbena."},
 	{"id": "latas", "nombre": "Cañón de latas", "icono": "torreta", "municion": 30, "peso": 0, "precio": 0, "propia": true, "desc": "El de Paquita."},
 	{"id": "bombardas", "nombre": "Doce bombardas", "icono": "torreta", "municion": 9, "peso": 0, "precio": 0, "propia": true, "desc": "Las de la Bombarda."},
 	{"id": "andanada", "nombre": "Andanada", "icono": "torreta", "municion": 14, "peso": 0, "precio": 0, "propia": true, "desc": "Los ocho cañones del barco pirata."},
@@ -1093,7 +1124,7 @@ const COLOR_SECCION := {
 const GARRAFAS := [{"litros": 5.0, "precio": 15}, {"litros": 10.0, "precio": 25}, {"litros": 20.0, "precio": 45}]
 const PROB_ARMA := 0.06
 ## Lo recién añadido: en cada chatarrería sale siempre al menos una de estas cosas
-const ESTRENOS := ["torito", "lancha", "ferry", "patera", "giganta", "choque", "carrito", "burbuja", "furgochapa", "grajo", "fumiga", "bebidas", "jaula", "amazona", "reparto", "grua", "topo", "tienda", "triciclo_luna", "motocarro", "bici_abuelo", "monorrueda", "oruga_1938", "dresina", "tranvia_obras", "vedette", "lunar", "panal", "palas", "petrolero", "hidrogeno", "variador", "superdirecta", "camion_cerdos", "furgo_noria", "paso_palio", "ring_sumo", "chiquitin", "moto_oruga", "torre_andante", "escarabajo", "aerotaxi", "rodadiscos", "bolido", "papamovil", "cuatrolatas", "hamburguesa", "barco_pirata", "golfista", "arana", "mafiosos", "remolque_gasolinera", "remolque_misiles", "enganche_seis", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_bala"]          # lo último de lo último: siempre sale una más de estas
+const ESTRENOS := ["elefante", "elefante_acero", "carroza", "altavoces", "cuna", "cuadriga", "acorazado", "bote", "remolque_tijera", "torito", "lancha", "ferry", "patera", "giganta", "choque", "carrito", "burbuja", "furgochapa", "grajo", "fumiga", "bebidas", "jaula", "amazona", "reparto", "grua", "topo", "tienda", "triciclo_luna", "motocarro", "bici_abuelo", "monorrueda", "oruga_1938", "dresina", "tranvia_obras", "vedette", "lunar", "panal", "palas", "petrolero", "hidrogeno", "variador", "superdirecta", "camion_cerdos", "furgo_noria", "paso_palio", "ring_sumo", "chiquitin", "moto_oruga", "torre_andante", "escarabajo", "aerotaxi", "rodadiscos", "bolido", "papamovil", "cuatrolatas", "hamburguesa", "barco_pirata", "golfista", "arana", "mafiosos", "remolque_gasolinera", "remolque_misiles", "enganche_seis", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_bala"]          # lo último de lo último: siempre sale una más de estas
 const NOVEDADES := ["bombarda", "carro_caballos", "testudo", "cernicalo", "trasatlantico", "tren_bruja", "cazacarros", "obus", "torreon", "tanque_tortuga", "tanque_tetera", "cazatormentas", "record_plata", "cronomovil", "salchicha", "jacuzzi",
 	"cafetera_nuclear", "volcan_bolsillo", "corazon_dragon", "sol_enlatado", "remolque_cohete", "remolque_50000", "remolque_trigo", "enganche_doble", "levadura", "sabana", "cambiazo", "martillo", "meteorito", "frio", "vacas", "gallinas", "tartas", "guante", "yunque", "encoge", "agujero", "disco", "rayo"]
 
@@ -1259,11 +1290,11 @@ const TECHO := ["chimenea", "cohete_feria", "butano", "sofa", "nitro_lejia", "ve
 
 
 ## Remolques en el orden en que van enganchados: el cohete, siempre el último
-const REMOLQUES := ["remolque_gasolinera", "remolque_50000", "remolque_10000", "remolque_gasolina", "pack_carbon", "remolque_misiles", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_bala", "remolque_trigo", "remolque_cohete"]
+const REMOLQUES := ["remolque_gasolinera", "remolque_50000", "remolque_10000", "remolque_gasolina", "pack_carbon", "remolque_misiles", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_bala", "remolque_trigo", "remolque_cohete", "remolque_tijera"]
 # del que menos se echa en falta al que más: al montar uno de más se suelta el primero de esta lista
-const REMOLQUES_SOBRAN := ["pack_carbon", "remolque_gasolina", "vagon_1830", "remolque_10000", "remolque_trigo", "vagon_1880", "remolque_misiles", "vagon_1930", "vagon_1960", "vagon_bala", "remolque_50000", "remolque_cohete", "remolque_gasolinera"]
+const REMOLQUES_SOBRAN := ["pack_carbon", "remolque_gasolina", "vagon_1830", "remolque_10000", "remolque_trigo", "vagon_1880", "remolque_misiles", "remolque_tijera", "vagon_1930", "vagon_1960", "vagon_bala", "remolque_50000", "remolque_cohete", "remolque_gasolinera"]
 # viajeros y euros por kilómetro que deja cada vagón
-const PASAJE := {"vagon_1830": [12, 120], "vagon_1880": [32, 240], "vagon_1930": [20, 400], "vagon_1960": [54, 600], "vagon_bala": [84, 850]}
+const PASAJE := {"vagon_1830": [12, 120], "vagon_1880": [32, 240], "vagon_1930": [20, 400], "vagon_1960": [54, 600], "vagon_bala": [84, 850], "remolque_tijera": [5, 300]}
 
 
 ## Lo que deja un vagón (vacío si no lo es)
@@ -1662,7 +1693,7 @@ func stats(cfg: Dictionary) -> Dictionary:
 		"premio_k": float(lx["premio_x"]), "rebufo": float(lx["rebufo"]) + (0.5 if bool(car.get("olfato", false)) else 0.0), "salida": float(lx["salida"]), "regen": float(lx["regen"]),
 		"vuelco_k": float(lx["vuelco_x"]), "aire_giro": float(lx["aire_giro"]), "solar": float(lx["solar"]),
 		"luz": float(lx["luz"]), "luz_gasto": float(lx["luz_gasto"]), "luz_ancha": float(lx["luz_ancha"]),
-		"planeo": float(lx["planeo"]) + float(car.get("planeo", 0.0)), "garra": bool(car.get("garra", false)), "feria": bool(car.get("feria", false)), "de_repuesto": bool(car.get("de_repuesto", false)), "horquilla": bool(car.get("horquilla", false)), "remos": bool(car.get("remos", false)), "rodete": bool(car.get("rodete", false)), "pajaro": str(car["id"]) == "cernicalo", "taladro": bool(car.get("taladro", false)), "choque": float(lx["choque"]), "dano_k": float(lx["dano"]), "calor_k": float(lx["calor"]) * float(mt.get("calor", 1.0)) * (0.4 if animal else 1.0),
+		"planeo": float(lx["planeo"]) + float(car.get("planeo", 0.0)), "garra": bool(car.get("garra", false)), "feria": bool(car.get("feria", false)), "de_repuesto": bool(car.get("de_repuesto", false)), "horquilla": bool(car.get("horquilla", false)), "remos": bool(car.get("remos", false)), "rodete": bool(car.get("rodete", false)), "trompa": bool(car.get("trompa", false)), "apisona": bool(car.get("apisona", false)), "cuna": bool(car.get("cuna", false)), "pajaro": str(car["id"]) == "cernicalo", "taladro": bool(car.get("taladro", false)), "choque": float(lx["choque"]), "dano_k": float(lx["dano"]), "calor_k": float(lx["calor"]) * float(mt.get("calor", 1.0)) * (0.4 if animal else 1.0),
 		"masa": masa / 1000.0,
 		# los caballos no llevan depósito: 100 puntos de vida, y algo más con cada mejora de depósito
 		"deposito": 100.0 + 12.0 * float(niv["deposito"]) if animal else CAPACIDAD[int(niv["deposito"])] + float(lx["dep_l"]) + float(car.get("dep_l", 0.0)),
@@ -1685,7 +1716,7 @@ func stats(cfg: Dictionary) -> Dictionary:
 		"arana": bool(r.get("arana", false)) or bool(car.get("arana", false)),
 		"pend_k": 0.08 if bool(r.get("arana", false)) or bool(car.get("arana", false)) else 0.35 if bool(r.get("trepa", false)) else float(car.get("pend_k", 1.0)), "rampa": float(lx["rampa"]) > 0.0 or bool(car.get("patada", false)) or bool(car.get("taladro", false)),
 		"humo": (0.5 + 1.0 / (1.0 + hp / 40.0)) * float(car.get("humo_x", 1.0)) * float(pot["humo_k"]) * (0.3 if animal or bool(car.get("legion", false)) else 1.0),
-		"pasos": "caballos" if animal else ("tambor" if bool(car.get("cera", false)) else ("legion" if bool(car.get("legion", false)) else str(car.get("pasos", "")))),
+		"pasos": str(car["pasos"]) if car.has("pasos") else "caballos" if animal else ("tambor" if bool(car.get("cera", false)) else ("legion" if bool(car.get("legion", false)) else str(car.get("pasos", "")))),
 		"tono": float(motor(cfg["motor"])["tono"]),
 		"desgaste_k": float(r["desgaste"]) * float(lx["desgaste_x"]) * (0.0 if (bool(car.get("orugas_propias", false)) or bool(car.get("camina", false))) else 1.0), "vel_rueda": float(r["vel"]) / 3.6, "peso_rueda": float(r["peso"]),
 		"riesgo": pot["riesgo"], "mezcla": pot["mezcla"],
