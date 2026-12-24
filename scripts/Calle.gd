@@ -3,7 +3,7 @@ extends RefCounted
 ## coche de chapa, carroza de las campanas y palacio de chatarra. Cómo se mueven (Real.gd) y las ondas que sueltan (Armas.gd).
 
 const Fig := preload("res://scripts/Figuras.gd")
-const TIPOS := ["mototaxi", "castanas", "pedales", "burros", "hinchable", "scooter", "caseta", "chapero", "carroza", "cacharro"]
+const TIPOS := ["mototaxi", "castanas", "pedales", "burros", "hinchable", "scooter", "caseta", "chapero", "templo", "cacharro"]
 ## Lo que se propaga: hasta dónde llega, a qué velocidad, el coseno del cono (−1 = a la redonda) y su color
 const ONDAS := {
 	"campanazo": {"radio": 27.0, "vel": 42.0, "cono": -1.0, "color": Color(1.0, 0.80, 0.25)},
@@ -138,7 +138,7 @@ static func mueve(d: RefCounted, tipo: String, v: float, giro: float, c: CocheSi
 		"chapero":
 			d._pon("cabeza", cab)
 			d._pon("antena", Basis(Vector3.UP, t * 0.9) * Basis(Vector3.RIGHT, 0.6 + 0.05 * sin(t * 13.0) * clampf(va / 20.0, 0.0, 1.0)))
-		"carroza":
+		"templo":
 			d._pon("cab_0", cab)
 			var ti := _tiro(d, c, dt, 1.6)
 			var am := 0.035 + 0.05 * clampf(va / 25.0, 0.0, 1.0) + 0.16 * clampf(ti, 0.0, 1.0) + 0.1 * bota

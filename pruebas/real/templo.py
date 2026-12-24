@@ -48,7 +48,7 @@ def p_rue(p,n):
     r=np.hypot(p[...,1],p[...,2]); x=np.abs(p[...,0]); fi=np.floor((p[...,1]+.165)/.29); q=np.stack([p[...,0],p[...,1]*1.,p[...,2]*.08+fi*1.7],-1); a=fbm(q,18,3,3); c,g=lleno(p,C(140,66,38),.36); c=c*(.55+.7*a)[...,None]*(.85+.10*(fi%3))[...,None]; h=(x>.1)&(np.minimum(np.abs(p[...,2]-.30),np.abs(p[...,2]+.30))<.040)&(r<RR-.05); c,g=mezcla(c,g,h,C(52,48,48),.55); c,g=mezcla(c,g,h&(np.hypot(rep(p[...,1],.16),np.abs(p[...,2])-.30)<.018),C(150,146,140),.8); c,g=mezcla(c,g,r>RR-.018,C(72,68,66),.6); return mezcla(c,g,(r<.16)&(x>.13),C(60,56,54),.6)
 def campana(v,parte,c,e=1.,l=6): torno_malla(v,parte,[(.0,0),(.022*e,-.005*e),(.030*e,-.045*e),(.046*e,-.070*e)],c,l,OR,.75)
 if __name__=='__main__':
-    E=1.36; v=Vehiculo('carroza',E,1536); T=lambda pts,r,c=(.34,.15,.10),g=.35,l=6,pa='caja':v.tubo(pa,pts,r,c,g,l)
+    E=1.36; v=Vehiculo('templo',E,1536); T=lambda pts,r,c=(.34,.15,.10),g=.35,l=6,pa='caja':v.tubo(pa,pts,r,c,g,l)
     v.pon('caja',lambda p:torre(p,False),(-1.44,.92,-1.44),(1.44,3.58,1.44),.026,5600,p_torre,torre,.72,ao=.20); v.pon('caja',chasis,(-1.46,.58,-1.80),(1.46,1.08,1.80),.022,1700,lambda p,n:madera_(p,n,C(134,62,38),3,2),None,.45)
     v.pon('rueda',lambda p:rueda_m(p,False),(-.30,-RR-.03,-RR-.03),(.30,RR+.03,RR+.03),.020,900,p_rue,rueda_m,.75,ao=.12)
     # campanas: tres vueltas, cada una en su parte para que se balanceen

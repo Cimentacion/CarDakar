@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://iyuc7eire2qe"
-path="res://.godot/imported/r_carroza_n.png-1315eabc3e7809fccd314c41ce457ab4.ctex"
+uid="uid://y55s7bptvumv"
+path="res://.godot/imported/r_templo_c.png-f6abb75d2a27c6d1c6dba5022f13acbf.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://texturas/r_carroza_n.png"
-dest_files=["res://.godot/imported/r_carroza_n.png-1315eabc3e7809fccd314c41ce457ab4.ctex"]
+source_file="res://texturas/r_templo_c.png"
+dest_files=["res://.godot/imported/r_templo_c.png-f6abb75d2a27c6d1c6dba5022f13acbf.ctex"]
 
 [params]
 
