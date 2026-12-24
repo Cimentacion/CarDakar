@@ -50,5 +50,7 @@ const MAPA := {
 	"c:mafiosos": 344, "cambiazo": 345, "frio": 346, "levadura": 347, "martillo": 348, "meteorito": 349, "remolque_gasolinera": 350, "remolque_misiles": 351,
 	"sabana": 352, "c:cuatrolatas": 353, "c:papamovil": 354, "enganche_seis": 355, "vagon_1830": 356, "vagon_1880": 357, "vagon_1930": 358, "vagon_1960": 359,
 	"vagon_bala": 360, "c:aerotaxi": 361, "c:bolido": 362, "c:escarabajo": 363, "c:moto_oruga": 364, "c:rodadiscos": 365, "c:torre_andante": 366, "c:camion_cerdos": 367,
-	"c:chiquitin": 368, "c:furgo_noria": 369, "c:paso_palio": 370, "c:ring_sumo": 371, "cerdos": 372, "cuerda": 373, "noria": 374,
+	"c:chiquitin": 368, "c:furgo_noria": 369, "c:paso_palio": 370, "c:ring_sumo": 371, "cerdos": 372, "cuerda": 373, "noria": 374, "c:bici_abuelo": 375,
+	"c:dresina": 376, "c:monorrueda": 377, "c:motocarro": 378, "c:oruga_1938": 379, "c:tranvia_obras": 380, "c:vedette": 381, "doble_embrague": 382, "m:boxer12": 383,
+	"m:hidrogeno": 384, "m:petrolero": 385, "r:lunar": 386, "r:palas": 387, "r:panal": 388, "superdirecta": 389, "variador": 390,
 }

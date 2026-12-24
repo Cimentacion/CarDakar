@@ -130,14 +130,24 @@ func _rueda(id: String) -> Node3D:
 	var mi := MeshInstance3D.new()
 	var tipo := id
 	mi.mesh = ModeloCoche.malla_rueda_tipo(tipo if ModeloCoche.NEUMATICOS.has(tipo) else (vis if vis != "" else "normal"))
-	mi.material_override = ModeloCoche.material_rueda()
+	mi.material_override = null if vis.begins_with("r_") else ModeloCoche.material_rueda()
 	var an: float = {"record": 0.2, "avion": 0.24, "estrechas": 0.2, "balonas": 0.42, "slicks": 0.44, "tractor": 0.4, "balon_playa": 0.5, "carretilla": 0.22, "carruaje": 0.18, "radios_clasicas": 0.34, "tren": 0.24}.get(id, 0.32)
 	mi.scale = Vector3(an, 0.5, 0.5)
 	n.add_child(mi)
 	return n
 
 
+func _real(id: String) -> Node3D:
+	var R = ModeloCoche.Bichos.Dos.Real
+	var mi := MeshInstance3D.new()
+	mi.mesh = R.malla(R.PIEZAS[id][0], R.PIEZAS[id][1])
+	mi.material_override = R.material(R.PIEZAS[id][0])
+	return mi
+
+
 func _nivel(id: String) -> Node3D:
+	if ModeloCoche.Bichos.Dos.Real.PIEZAS.has(id):
+		return _real(id)
 	var s := M.new()
 	if MI.pieza(s, id):
 		return _malla(s)
@@ -200,6 +210,9 @@ func _todo() -> void:
 	for r in Datos.RUEDAS:
 		L.append(["r:" + r["id"], _rueda.bind(r["id"]), 58.0, -14.0])
 	for m in Datos.MOTORES:
+		if ModeloCoche.Bichos.Dos.Real.PIEZAS.has("m:" + str(m["id"])):
+			L.append(["m:" + m["id"], _real.bind("m:" + str(m["id"])), 34.0, -20.0])
+			continue
 		L.append(["m:" + m["id"], func():
 			var s := M.new()
 			E3.dibuja(s, m["id"])

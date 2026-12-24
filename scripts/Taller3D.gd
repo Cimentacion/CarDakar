@@ -536,9 +536,18 @@ func poner_motor(id: String) -> void:
 	if id == _k_motor:
 		return
 	_k_motor = id
-	var s := M.new()
-	Motor3D.dibuja(s, id)
-	_motor.mesh = s.malla()
+	var R = ModeloCoche.Bichos.Dos.Real
+	if not _motor.has_meta("mat"):
+		_motor.set_meta("mat", _motor.material_override)
+	if R.PIEZAS.has("m:" + id):
+		var q: Array = R.PIEZAS["m:" + id]
+		_motor.mesh = R.malla(q[0], q[1])
+		_motor.material_override = R.material(q[0])
+	else:
+		var s := M.new()
+		Motor3D.dibuja(s, id)
+		_motor.mesh = s.malla()
+		_motor.material_override = _motor.get_meta("mat")
 	var t := _motor.mesh.get_aabb().size
 	_motor.scale = Vector3.ONE * clampf(1.15 / maxf(0.5, t.x), 0.8, 1.25)
 	_pop = 1.0

@@ -96,9 +96,10 @@ static func cristal() -> StandardMaterial3D:
 ## La rueda propia del vehículo, llevada a radio y ancho 1 (el juego la estira a lo que mida)
 static func rueda(nom: String) -> ArrayMesh:
 	if not _ruedas.has(nom):
-		var f: Dictionary = FICHA[nom]
-		var e := Vector3(float(f["ancho_rueda"]), float(f["radio"]), float(f["radio"]))
-		var a := malla(nom, "rueda").surface_get_arrays(0)
+		var suelta := not FICHA.has(nom)          # las que se venden: lunar, panal y palas
+		var e := Vector3(0.32, 0.5, 0.5) if suelta else Vector3(float(FICHA[nom]["ancho_rueda"]), float(FICHA[nom]["radio"]), float(FICHA[nom]["radio"]))
+		var de := "ruedas_nuevas" if suelta else nom
+		var a := malla(de, nom if suelta else "rueda").surface_get_arrays(0)
 		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 		for i in v.size():
@@ -108,12 +109,16 @@ static func rueda(nom: String) -> ArrayMesh:
 		a[Mesh.ARRAY_NORMAL] = n
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-		m.surface_set_material(0, material(nom, e))
+		m.surface_set_material(0, material(de, e))
 		_ruedas[nom] = m
 	return _ruedas[nom]
 
 
 # ------------------------------------------------------------------ los vehículos
+
+## Motores y transmisiones sueltos (el taller y los iconos): id → [de qué archivo, qué malla]
+const PIEZAS := {"m:boxer12": ["motores_nuevos", "boxer12"], "m:hidrogeno": ["motores_nuevos", "hidrogeno"], "m:petrolero": ["motores_nuevos", "petrolero"],
+	"doble_embrague": ["cajas_nuevas", "doble_embrague"], "variador": ["cajas_nuevas", "variador"], "superdirecta": ["cajas_nuevas", "superdirecta"]}
 
 ## Medidas ya en metros del juego. piezas = {parte: sitio} de lo que se mueve
 const FICHA := {

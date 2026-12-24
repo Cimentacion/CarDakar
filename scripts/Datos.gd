@@ -232,6 +232,8 @@ const MOTORES := [
 		"tono": 0.5, "precio": 9000, "raro": true, "desc": "Sacado de un carro de combate. 1300 CV, una tonelada de hierro y humo para tapar el sol."},
 	{"id": "w16", "nombre": "W16 cuatriturbo", "hp": 1000.0, "slots": 9, "peso": 300, "consumo": 1.2,
 		"tono": 0.95, "precio": 40000, "aire": 1.5, "desc": "1000 CV. Para pasar de 400 km/h."},
+	{"id": "boxer12", "nombre": "Bóxer 12 refrigerado por aire", "hp": 820.0, "slots": 8, "peso": 215, "consumo": 1.05, "calor": 0.7,
+		"tono": 1.15, "precio": 28000, "aire": 0.5, "desc": "820 CV. Doce cilindros tumbados y una turbina de aire encima: va fresco aunque lo exprimas y pesa poco."},
 	# raros: solo salen en la chatarrería (luego quedan desbloqueados en la tienda)
 	{"id": "micro74", "nombre": "74 cc con micro turbo", "hp": 12.0, "slots": 3, "peso": 16, "consumo": 0.9,
 		"tono": 1.7, "precio": 140, "aire": 0.6, "raro": true, "desc": "De una moto de carreras. Chillón y ligero."},
@@ -243,6 +245,11 @@ const MOTORES := [
 		"tono": 0.65, "precio": 2600, "raro": true, "desc": "Nueve cilindros en estrella. Nueve slots."},
 	{"id": "v12lancha", "nombre": "V12 de lancha", "hp": 800.0, "slots": 10, "peso": 520, "consumo": 1.8,
 		"tono": 0.7, "precio": 9000, "raro": true, "desc": "800 CV y diez slots. Pesa como un piano."},
+	{"id": "petrolero", "nombre": "Cilindro de petrolero", "hp": 1750.0, "slots": 5, "peso": 1700, "consumo": 0.6, "calor": 0.8,
+		"tono": 0.25, "precio": 17500, "raro": true, "desc": "Un solo cilindro del tamaño de un bidón, sacado de un barco. 1750 CV a cuatro explosiones por minuto. Pesa casi dos toneladas, pero gasta poquísimo para lo que empuja."},
+	{"id": "hidrogeno", "nombre": "Pila de hidrógeno", "hp": 1150.0, "slots": 5, "peso": 310, "consumo": 0.45, "calor": 0.4,
+		"tono": 2.3, "precio": 31000, "raro": true, "top_x": 1.05, "electrico": true,
+		"desc": "Dos botellas de hidrógeno, un paquete de placas y un motor eléctrico. 1150 CV sin ruido, casi sin calentarse y con la mitad de gasto. Va con batería."},
 	# devoradores de combustible de récord: punta máxima, control mínimo (hay que comprar mucho para domarlos)
 	{"id": "v24", "nombre": "V24 de récord del salar", "hp": 1600.0, "slots": 6, "peso": 600, "consumo": 2.6,
 		"tono": 0.6, "precio": 14000, "raro": true, "top_x": 1.1, "control": 0.65,
@@ -428,6 +435,15 @@ const NIVELES := [
 	{"id": "cadena_bici", "sec": "TRANSMISIÓN", "nombre": "Transmisión de cadena de bici", "icono": "caja", "max": 1, "base": 25, "peso": -15, "ia": 0.06, "raro": true,
 		"fx": {"hp": -0.1, "consumo": 0.8, "fiab": -0.1},
 		"desc": "Ligera y barata. Pierde potencia y salta la cadena (más riesgo de romper)."},
+	{"id": "doble_embrague", "sec": "TRANSMISIÓN", "nombre": "Doble embrague de 9 marchas", "icono": "caja", "max": 1, "base": 6800, "peso": 22, "ia": 0.03, "raro": false,
+		"excluye": ["variador", "secuencial"], "fx": {"hp": 0.12, "salida": 0.3},
+		"desc": "Mientras una marcha empuja la siguiente ya está metida: +12 % de potencia y otro 30 % en los primeros 4 segundos."},
+	{"id": "variador", "sec": "TRANSMISIÓN", "nombre": "Variador de titanio", "icono": "caja", "max": 1, "base": 9500, "peso": 14, "ia": 0.02, "raro": true,
+		"excluye": ["doble_embrague", "secuencial"], "fx": {"hp": 0.2, "consumo": 0.85, "calor": 1.1},
+		"desc": "Sin marchas: dos poleas que se abren y se cierran para que el motor vaya siempre en su punto. +20 % de potencia y gasta un 15 % menos, aunque se calienta algo más."},
+	{"id": "superdirecta", "sec": "TRANSMISIÓN", "nombre": "Superdirecta planetaria", "icono": "caja", "max": 1, "base": 14000, "peso": 36, "ia": 0.02, "raro": true,
+		"excluye": ["grupo_corto", "reductora"], "fx": {"top_x": 1.18, "consumo": 0.88, "hp": -0.05},
+		"desc": "Un tren de engranajes de avión detrás de la caja: +18 % de punta y menos gasto, a cambio de un poco de tirón."},
 	{"id": "cardan", "sec": "TRANSMISIÓN", "nombre": "Cardán reforzado", "icono": "caja", "max": 1, "base": 150, "peso": 12, "ia": 0.3, "raro": false,
 		"fx": {"blindaje": 0.85, "choque": 1.1},
 		"desc": "Los golpes te rompen menos cosas."},
@@ -910,6 +926,12 @@ const RUEDAS := [
 		"desc": "Rueda enorme detrás y pequeña delante, con tacos de acero: agarre brutal. Sube cuestas casi verticales y paredes que pararían a cualquiera."},
 	{"id": "engranajes", "nombre": "Ruedas engranaje", "duro": 1.3, "arena": 1.6, "desgaste": 0.3, "vel": 280.0, "visual": "engranaje",
 		"peso": 40, "precio": 1500, "desc": "Ruedas de acero con dientes como un engranaje: muerden en arena y piedra y casi no se gastan. Pensadas para el chasis de moto alta."},
+	{"id": "lunar", "nombre": "Ruedas lunares de malla", "duro": 1.05, "arena": 2.0, "desgaste": 0.12, "vel": 280.0, "visual": "r_lunar", "barro": 0.4,
+		"peso": 5, "precio": 5200, "raro": true, "desc": "Alambre trenzado con zapatas de titanio, como las de un vehículo de exploración. No llevan aire, casi no pesan ni se gastan y la arena blanda ni la notan."},
+	{"id": "panal", "nombre": "Ruedas de panal sin aire", "duro": 1.45, "arena": 1.25, "desgaste": 0.3, "vel": 480.0, "visual": "r_panal",
+		"peso": 11, "precio": 7800, "raro": true, "desc": "Por dentro no hay aire, hay un panal de goma que se dobla y vuelve. Agarran en duro como pocas, aguantan 480 km/h y duran el triple."},
+	{"id": "palas", "nombre": "Ruedas de palas", "duro": 0.75, "arena": 2.5, "desgaste": 0.7, "vel": 230.0, "visual": "r_palas", "barro": 0.12,
+		"peso": 24, "precio": 3600, "raro": true, "desc": "Una noria de goma en cada esquina: cavan y escupen arena por detrás. Imbatibles en dunas y en barro; en suelo duro traquetean."},
 	{"id": "tren", "nombre": "Ruedas de tren", "duro": 1.35, "arena": 0.35, "desgaste": 0.08, "vel": 600.0, "visual": "tren", "top_x": 1.15,
 		"peso": 60, "precio": 1800, "raro": true, "desc": "Acero macizo con pestaña: +15 % de punta y no se gastan. En la arena blanda se hunden."},
 	{"id": "arana", "nombre": "Patas de araña", "duro": 2.4, "arena": 2.9, "desgaste": 0.0, "vel": 900.0, "visual": "arana", "arana": true,
@@ -998,7 +1020,7 @@ const COLOR_SECCION := {
 const GARRAFAS := [{"litros": 5.0, "precio": 15}, {"litros": 10.0, "precio": 25}, {"litros": 20.0, "precio": 45}]
 const PROB_ARMA := 0.06
 ## Lo recién añadido: en cada chatarrería sale siempre al menos una de estas cosas
-const ESTRENOS := ["camion_cerdos", "furgo_noria", "paso_palio", "ring_sumo", "chiquitin", "moto_oruga", "torre_andante", "escarabajo", "aerotaxi", "rodadiscos", "bolido", "papamovil", "cuatrolatas", "hamburguesa", "barco_pirata", "golfista", "arana", "mafiosos", "remolque_gasolinera", "remolque_misiles", "enganche_seis", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_bala"]          # lo último de lo último: siempre sale una más de estas
+const ESTRENOS := ["motocarro", "bici_abuelo", "monorrueda", "oruga_1938", "dresina", "tranvia_obras", "vedette", "lunar", "panal", "palas", "petrolero", "hidrogeno", "variador", "superdirecta", "camion_cerdos", "furgo_noria", "paso_palio", "ring_sumo", "chiquitin", "moto_oruga", "torre_andante", "escarabajo", "aerotaxi", "rodadiscos", "bolido", "papamovil", "cuatrolatas", "hamburguesa", "barco_pirata", "golfista", "arana", "mafiosos", "remolque_gasolinera", "remolque_misiles", "enganche_seis", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_bala"]          # lo último de lo último: siempre sale una más de estas
 const NOVEDADES := ["bombarda", "carro_caballos", "testudo", "cernicalo", "trasatlantico", "tren_bruja", "cazacarros", "obus", "torreon", "tanque_tortuga", "tanque_tetera", "cazatormentas", "record_plata", "cronomovil", "salchicha", "jacuzzi",
 	"cafetera_nuclear", "volcan_bolsillo", "corazon_dragon", "sol_enlatado", "remolque_cohete", "remolque_50000", "remolque_trigo", "enganche_doble", "levadura", "sabana", "cambiazo", "martillo", "meteorito", "frio", "vacas", "gallinas", "tartas", "guante", "yunque", "encoge", "agujero", "disco", "rayo"]
 
