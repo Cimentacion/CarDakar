@@ -32,6 +32,9 @@ var mp: WebRTCMultiplayerPeer
 var conexiones := {}    # id -> {"rtc": WebRTCPeerConnection, "pj": String}
 var _latido := 0.0
 var _ws_abierto := false
+var _token := ""              # el mismo para toda la sala: así el servidor deja volver a entrar si se corta
+var _sala_puesta := false     # el servidor ya nos dio el código: no se cambia aunque se corte
+var _vuelve_t := 0.0
 var _join_t := 0.0
 # partidas en la misma wifi: el anfitrión avisa por difusión UDP y los demás escuchan
 const PUERTO_LAN := 47731
@@ -78,6 +81,8 @@ func crear_sala() -> void:
 	if OS.get_environment("PYC_CODIGO") != "":   # TODO-TESTEO
 		codigo = OS.get_environment("PYC_CODIGO")
 	mi_pj = PREFIJO + codigo
+	_token = str(randi())
+	_sala_puesta = false
 	mp = WebRTCMultiplayerPeer.new()
 	mp.create_server()
 	multiplayer.multiplayer_peer = mp
@@ -92,6 +97,7 @@ func unirse(cod: String) -> void:
 	codigo = cod.strip_edges().to_upper()
 	mi_id = randi_range(2, 1 << 30)
 	mi_pj = PREFIJO + "c" + str(mi_id)
+	_token = str(randi())
 	mp = WebRTCMultiplayerPeer.new()
 	mp.create_client(mi_id)
 	multiplayer.multiplayer_peer = mp
@@ -120,8 +126,7 @@ func ids_conectados() -> Array:
 
 func _abrir_ws() -> void:
 	ws = WebSocketPeer.new()
-	var token := str(randi())
-	var url := "%s?key=peerjs&id=%s&token=%s&version=1.5.4" % [servidor, mi_pj, token]
+	var url := "%s?key=peerjs&id=%s&token=%s&version=1.5.4" % [servidor, mi_pj, _token]
 	var err := ws.connect_to_url(url)
 	if err != OK:
 		estado.emit("No se pudo conectar al servidor de salas (%d)" % err)
@@ -193,8 +198,17 @@ func _process(dt: float) -> void:
 				estado.emit("La sala %s no contesta" % codigo)
 	elif st == WebSocketPeer.STATE_CLOSED and _ws_abierto:
 		_ws_abierto = false
-		if ids_conectados().is_empty():
+		_vuelve_t = 3.0
+		if ids_conectados().is_empty() and not es_host:
 			estado.emit("Se cortó la conexión con el servidor de salas")
+
+
+	# el anfitrión sigue atendiendo en el servidor de salas toda la partida: se puede entrar con la carrera empezada
+	if es_host and _sala_puesta and st == WebSocketPeer.STATE_CLOSED:
+		_vuelve_t -= dt
+		if _vuelve_t <= 0.0:
+			_vuelve_t = 8.0
+			_abrir_ws()
 
 
 func _enviar_ws(d: Dictionary) -> void:
@@ -218,14 +232,18 @@ func _senal(d: Dictionary) -> void:
 	match tipo:
 		"OPEN":
 			if es_host:
-				estado.emit("Sala abierta: %s" % codigo)
+				if not _sala_puesta:
+					estado.emit("Sala abierta: %s" % codigo)
+				_sala_puesta = true
 			else:
 				_nueva_conexion(1, PREFIJO + codigo)
 				_enviar_senal(PREFIJO + codigo, {"k": "join", "id": mi_id, "disp": disp})
 				_join_t = 12.0
 				estado.emit("Llamando a la sala %s…" % codigo)
 		"ID-TAKEN":
-			if es_host:
+			if es_host and _sala_puesta:
+				ws.close()          # aún no nos ha soltado: se reintenta en unos segundos
+			elif es_host:
 				crear_sala()
 			else:
 				unirse(codigo)

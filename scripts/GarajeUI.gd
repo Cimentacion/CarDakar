@@ -36,6 +36,7 @@ var listo := false
 var seccion := "MOTOR"
 var sel := 0
 var slot_abierto := -1
+var noms: Array = []            # cómo se llama cada jugador (online)
 var destinos: Array = []        # índices de los otros jugadores humanos (a los que se puede donar)
 var donando := false            # dentro de NEGOCIO: lista de a quién donar / cuánto
 var donar_a := -1
@@ -672,12 +673,17 @@ func _volver_donar() -> void:
 	_seguir_sel = true
 
 
+func _nom(i: int) -> String:
+	var n := str(noms[i]) if i >= 0 and i < noms.size() else ""
+	return n if n != "" else "J%d" % (i + 1)
+
+
 func _items_donar(dinero: int) -> void:
-	_items.append(_item("volver", "Volver", "Elige a quién" if donar_a < 0 else "Donar a J%d" % (donar_a + 1), "", _volver_donar, {"col_icono": Color.WHITE}))
+	_items.append(_item("volver", "Volver", "Elige a quién" if donar_a < 0 else "Donar a %s" % _nom(donar_a), "", _volver_donar, {"col_icono": Color.WHITE}))
 	if donar_a < 0:
 		for d in destinos:
 			var a := int(d)
-			_items.append(_item("s:donar", "Donar a J%d" % (a + 1), "Elige cuánto dinero le mandas", "elegir",
+			_items.append(_item("s:donar", "Donar a %s" % _nom(a), "Elige cuánto dinero le mandas", "elegir",
 				func():
 					donar_a = a
 					sel = 1,
@@ -689,14 +695,14 @@ func _items_donar(dinero: int) -> void:
 	for c in lista:
 		var cant := int(c)
 		_items.append(_item("s:dinero", "Todo lo que tienes" if cant == dinero and not CANTIDADES_DONAR.has(cant) else "%s €" % _miles(cant),
-			"Se lo das a J%d y se te resta a ti" % (donar_a + 1), "%d €" % cant,
+			"Se lo das a %s y se te resta a ti" % _nom(donar_a), "%d €" % cant,
 			func():
 				if int(_ranura()["dinero"]) < cant:
 					_avisar("No te llega la pasta")
 				else:
 					dona.emit(donar_a, cant),
 			{"puede": dinero >= cant, "verbo": "DONAR", "col_icono": Color(1.0, 0.82, 0.25),
-				"desc": "El dinero pasa de tu bolsillo al de J%d. No se puede deshacer." % (donar_a + 1)}))
+				"desc": "El dinero pasa de tu bolsillo al de %s. No se puede deshacer." % _nom(donar_a)}))
 
 
 func _cambiar_seccion(s: String) -> void:
