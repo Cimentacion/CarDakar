@@ -38,7 +38,7 @@ func _ready() -> void:
 	for q in OS.get_environment("SITIO").split(";", false):
 		var w := q.split(":")
 		sitio[w[0]] = Vector3(float(w[1]), float(w[2]), float(w[3]))
-	for nom in OS.get_environment("V").split(","):
+	for nom in OS.get_environment("V").split(",", false):
 		for k: String in Real.partes_de(nom):
 			var mi := MeshInstance3D.new()
 			mi.mesh = Real.malla(nom, k)

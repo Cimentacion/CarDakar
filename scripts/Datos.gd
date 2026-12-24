@@ -194,7 +194,7 @@ const CARROCERIAS := [
 		"desc": "Cabina verde, pantógrafo y una grúa detrás con sus sacos. También se pone la vía él solo. Pesa casi siete toneladas: el que se cruza se aparta. +55 % de fuerza y cobra 300 € por kilómetro."},
 	{"id": "vedette", "nombre": "La Vedette de Las Vegas", "precio": 39000, "peso": 2600, "cda": 1.0, "estab": 3.6, "arena": 0.45, "viento": 0.5, "raro": true,
 		"sin_eje": true, "orugas_propias": true, "distrae": true, "agarre_x": 1.4, "hp_x": 1.5, "consumo_x": 0.7, "umbral_k": 2.0, "dep_l": 90.0,
-		"desc": "Seis metros de vedette con su traje de lentejuelas, su tiara y su abanico de plumas. No lleva ruedas: va bailando, y de vez en cuando suelta una patada. Los rivales que tiene cerca se quedan mirando y dan bandazos."},
+		"desc": "Seis metros de vedette con su body de satén negro, su pajarita y sus orejas de gata. No lleva ruedas: va bailando, y de vez en cuando suelta una patada. Los rivales que tiene cerca se quedan mirando y dan bandazos."},
 	{"id": "reparto", "nombre": "Reparto El Caracol", "precio": 15500, "peso": 980, "cda": 0.86, "estab": 1.2, "arena": 0.9, "viento": 1.1, "raro": true,
 		"arma": "paquetes", "taxi": true, "agarre_x": 1.2, "consumo_x": 0.55, "umbral_k": 1.3,
 		"desc": "Un furgón de reparto japonés de los 80 con su repartidor de gorra. Cobra los portes: 300 € por kilómetro. Botón ARMA: deja un paquete en la carretera, y nadie sabe lo que lleva dentro hasta que lo pisa."},

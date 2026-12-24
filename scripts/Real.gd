@@ -146,7 +146,7 @@ const FICHA := {
 		"ruedas": [Vector3(0, 0.5, 0.75), Vector3(0, 0.5, -0.85)], "escapes": [Vector3(0.311, 0.382, -1.42), Vector3(-0.311, 0.382, -1.42)], "bidones": Vector3(0, 1.3, -1.3),
 		"ruedas_visibles": false, "orugas_propias": true, "en_linea": true,
 		"piezas": {"cabeza": Vector3(0, 2.3383, -0.4556)}, "tropa": ["zapata"]},
-	"vedette": {"radio": 0.6, "ancho_rueda": 0.3, "techo": 5.6, "capo": 3.4, "alto_real": 7.0, "largo": 2.4, "ancho": 2.0, "cam_alta": 2.4,
+	"vedette": {"radio": 0.6, "ancho_rueda": 0.3, "techo": 5.7, "capo": 3.4, "alto_real": 6.2, "largo": 2.4, "ancho": 2.0, "cam_alta": 2.4,
 		"ruedas": [Vector3(0.3, 0.6, 0.5), Vector3(-0.3, 0.6, 0.5), Vector3(0.3, 0.6, -0.5), Vector3(-0.3, 0.6, -0.5)], "escapes": [], "bidones": Vector3(0, 3.6, -0.9),
 		"ruedas_visibles": false, "orugas_propias": true, "piezas": {}},
 	"camion_cerdos": {"radio": 0.5, "ancho_rueda": 0.34, "techo": 3.45, "capo": 1.75, "alto_real": 3.6, "largo": 7.7, "ancho": 2.2, "cam_alta": 0.5,

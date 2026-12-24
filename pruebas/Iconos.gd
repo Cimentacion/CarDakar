@@ -193,6 +193,8 @@ func _foto(clave: String, n: Node3D, yaw := 35.0, pitch := -22.0) -> void:
 			mx = mx.max(p)
 	var c := (mn + mx) * 0.5
 	cam.size = maxf(mx.x - mn.x, mx.y - mn.y) * 1.12
+	if clave == "c:vedette":
+		cam.size *= 1.24          # los brazos los dobla el shader: suben más que su malla
 	cam.global_position = b.x * c.x + b.y * c.y + b.z * 40.0
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
