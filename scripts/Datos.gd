@@ -1397,7 +1397,7 @@ func describir_oferta(o: Dictionary) -> String:
 					else:
 						efectos.append("%s x%.2f" % [nombres[k], vv])
 			if n.has("cacharro"):
-				efectos.append("SE USA EN CARRERA con el botón CACHARRO (tecla V · cruceta del mando) · solo cabe uno")
+				efectos.append("PODER DE CAJA · se suelta con el botón CACHARRO (tecla V · cruceta del mando) · puedes llevar varios" if DE_CAJA.has(ref) else "SE USA EN CARRERA con el botón CACHARRO (tecla V · cruceta del mando) · solo cabe uno")
 			return "VA EN: %s (se guarda y la montas tú) · %+d kg\n%s%s" % [str(n.get("sec", "")), int(n.get("peso", 0)), texto_pasaje(ref) +
 				(" · ".join(efectos) + "\n") if not efectos.is_empty() else "", str(n.get("desc", ""))]
 		"arma":
