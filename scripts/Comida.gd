@@ -102,7 +102,7 @@ static func vende(ca, c: CocheSim, dt: float, toca: bool) -> void:
 		c.ventas += 1
 		var e := int(c.st["vende"])
 		c.billetes += e
-		c.venta_v += e
+		c.venta_v = e
 		c.venta_t = 1.6
 		if not c.remoto:
 			c.suena("cobro", 0.45, 1.25)
@@ -216,8 +216,15 @@ static func pegado(s: RefCounted, que: String) -> void:
 		M.bola(s, Vector3(0.18, 0.12, 0.36), Vector3(0.16, 0.16, 0.12), Color(0.82, 0.08, 0.12), 10)
 		M.t(s, Vector3(-0.62, 0.62, 0.34), Vector3(0.06, -0.24, 0.38), 0.05, 0.05, Color(0.92, 0.2, 0.45), 7)
 	else:
-		for k in 6:
-			var a := k * 1.9
-			M.co(s, Vector3(cos(a) * 0.36, sin(a) * 0.34, 0.32), Vector3(cos(a * 2.0), sin(a * 2.0), 0) * 0.26, Vector3(-sin(a * 2.0), cos(a * 2.0), 0) * 0.09, Vector3(0, 0, 0.03), Color(0.70, 0.38, 0.16) if k % 2 else Color(0.55, 0.28, 0.12), M.LISA)
-		for k in 3:
-			M.bola(s, Vector3(-0.3 + 0.32 * k, 0.05 - 0.2 * (k % 2), 0.38), Vector3(0.10, 0.10, 0.04), Color(0.84, 0.16, 0.10), 8)
+		# un montón revuelto de lonchas, lechuga, tomate y aros de cebolla
+		for k in 5:
+			var a := k * 2.3 + 0.5
+			M.bola(s, Vector3(cos(a) * 0.40, sin(a) * 0.34, 0.24), Vector3(0.20, 0.13, 0.08), Color(0.40, 0.66, 0.22) if k % 2 else Color(0.52, 0.76, 0.30), 9)
+		for k in 9:
+			var a := k * 2.4
+			var r := 0.10 + 0.045 * k
+			var g := k * 1.1 + 0.4
+			M.co(s, Vector3(cos(a) * r, sin(a) * r * 0.9, 0.38 - 0.012 * k), Vector3(cos(g), sin(g), 0) * (0.17 + 0.03 * (k % 3)), Vector3(-sin(g), cos(g), 0) * 0.055, Vector3(0, 0, 0.03), [Color(0.70, 0.38, 0.16), Color(0.52, 0.26, 0.11), Color(0.80, 0.50, 0.24)][k % 3], M.LISA)
+		for q: Vector2 in [Vector2(-0.38, 0.22), Vector2(0.10, -0.40)]:
+			M.t(s, Vector3(q.x, q.y, 0.30), Vector3(q.x, q.y, 0.40), 0.13, 0.13, Color(0.86, 0.18, 0.12), 12, M.LISA, M.LISA)
+			M.t(s, Vector3(q.x, q.y, 0.40), Vector3(q.x, q.y, 0.405), 0.09, 0.09, Color(0.95, 0.45, 0.32), 10, M.LISA, M.LISA)

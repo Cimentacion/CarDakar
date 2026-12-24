@@ -802,7 +802,7 @@ const NIVELES := [
 	{"id": "vagon_1960", "sec": "GASOLINA", "nombre": "Vagón mirador de acero de 1960", "icono": "deposito", "max": 1, "base": 32000, "peso": 5200, "ia": 0.0, "raro": true,
 		"fx": {"cda_x": 1.16, "giro": -0.8, "top_x": 0.95}, "desc": "Acero acanalado y una cúpula de cristal en el techo para ver el desierto desde arriba."},
 	{"id": "remolque_barbacoa", "sec": "GASOLINA", "nombre": "La Barbacoa de Bob", "icono": "deposito", "max": 1, "base": 24000, "peso": 1900, "ia": 0.0, "raro": true,
-		"fx": {"cda_x": 1.12, "giro": -0.4, "top_x": 0.97}, "desc": "Bob no para de dar la vuelta a las hamburguesas ni suelta la suya. Al que pasa cerca le vende una: 35 € para ti, y él frena a comérsela."},
+		"fx": {"cda_x": 1.12, "giro": -0.4, "top_x": 0.97}, "desc": "Bob da la vuelta a las hamburguesas sin soltar la suya. Al que pasa cerca le vende una: 35 € para ti, y él frena."},
 	{"id": "vagon_india", "sec": "GASOLINA", "nombre": "Vagón de la India, hora punta", "icono": "deposito", "max": 1, "base": 16000, "peso": 9800, "ia": 0.0, "raro": true,
 		"fx": {"cda_x": 1.35, "giro": -0.9, "top_x": 0.93}, "desc": "72 plazas y van 400, casi ninguno con billete: no da dinero apenas. Con los golpes salen unos cuantos volando y vuelven a caer en su sitio. Si te quedas sin gasolina, se bajan y empujan."},
 	{"id": "vagon_bala", "sec": "GASOLINA", "nombre": "Vagón de alta velocidad", "icono": "deposito", "max": 1, "base": 45000, "peso": 4800, "ia": 0.0, "raro": true,
