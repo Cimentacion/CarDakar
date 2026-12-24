@@ -228,6 +228,8 @@ static func cuerpo(s: RefCounted, tipo: String, info: Dictionary, vivo: bool) ->
 		M.b(s, Vector3(0, float(f["techo"]) * 0.4, 0), Vector3(0.02, 0.02, 0.02), Color(0.05, 0.05, 0.05))
 	else:
 		Fig.mete(s, "r_" + tipo, Transform3D(), M.CARTON)
+		if tipo == "amazona":
+			Fig.mete(s, "r_coronela", Transform3D(), M.CARTON)          # la jinete va en su propio archivo
 	for k: String in f:
 		if not k in ["piezas", "copias", "tropa", "via", "claro", "con_rueda"]:
 			info[k] = (f[k] as Array).duplicate() if f[k] is Array else f[k]
@@ -235,7 +237,8 @@ static func cuerpo(s: RefCounted, tipo: String, info: Dictionary, vivo: bool) ->
 
 static func partes(tipo: String, r: Array) -> void:
 	if tipo == "amazona":
-		Coronela.partes(r, func(k: String) -> Mesh: return malla("amazona", k), material("amazona"), CODIGO)
+		Coronela.partes(r, func(k: String) -> Mesh: return malla("amazona", k), material("amazona"), CODIGO,
+			func(k: String) -> Mesh: return malla("coronela", k), material("coronela"))
 		return
 	if tipo == "vedette":
 		Vedette.partes(r, func(k: String) -> Mesh: return malla("vedette", k), material("vedette"), CODIGO)

@@ -217,7 +217,8 @@ class Vehiculo:
             te=(np.clip(U_,0,.9999)*tam).astype(int); tx=c_[te[:,1],te[:,0]]*1.; ao=n_[te[:,1],te[:,0],3]; cc=np.where(CO[:,3:]>0,CO,np.concatenate([tx[:,:3]*(.45+.55*ao)[:,None],tx[:,3:]],1)); 
             po_=(poses or {}).get(pa,[None]); po_=po_ if isinstance(po_,list) else [po_]
             if pa=='cristal': continue
-            for w in po_: LE[0].append(P if w is None else w(P)[0] if isinstance(w(P),tuple) else w(P));LE[1].append(N);LE[2].append(cc);LE[3].append(I)
+            for w in po_:          # w puede devolver también cómo giran las normales: (puntos, función)
+                q=P if w is None else w(P); LE[0].append(q[0] if isinstance(q,tuple) else q);LE[1].append(q[1](N) if isinstance(q,tuple) else N);LE[2].append(cc);LE[3].append(I)
         o_=0;I=[]
         for q,i in zip(LE[0],LE[3]): I.append(i+o_);o_+=len(q)
         P=np.concatenate(LE[0]);N=np.concatenate(LE[1]);cc=np.concatenate(LE[2]);I=np.concatenate(I); _,a,b=np.unique(np.round(P/.004).astype(int),axis=0,return_index=True,return_inverse=True); I=b.ravel()[I]; I=I[(I[:,0]!=I[:,1])&(I[:,1]!=I[:,2])&(I[:,2]!=I[:,0])]; P,cc,N=P[a],cc[a],N[a]; v,t=fs.simplify(P.astype(F),I.astype(np.int32),max(0.,1-lejos/len(I)),agg=5); from scipy.spatial import cKDTree; j=cKDTree(P).query(v)[1]

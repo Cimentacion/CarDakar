@@ -33,6 +33,11 @@ uniform vec4 q_hd = vec4(0.0, 0.0, 0.0, 1.0);
 uniform vec4 q_ei = vec4(0.0, 0.0, 0.0, 1.0);
 uniform vec4 q_ed = vec4(0.0, 0.0, 0.0, 1.0);
 uniform vec4 gesto = vec4(0.0, 0.0, 0.5, 0.0);     // modo 3, la cara: párpado de cada ojo, sonrisa, boca abierta (−0.9 cerrada)
+uniform float peinado = 0.0;
+uniform float ceno = 0.0;                    // mala leche: ceño fruncido y dientes apretados
+uniform vec3 iris_a = vec3(0.55, 0.96, 0.74);          // color de los ojos: abajo, en medio y arriba
+uniform vec3 iris_b = vec3(0.07, 0.44, 0.40);
+uniform vec3 iris_c = vec3(0.03, 0.17, 0.22);
 uniform vec4 gesto2 = vec4(0.0);           // hacia dónde mira (x, y) y cuánto sube cada ceja
 varying vec3 cara_p;                      // el punto de la cabeza, en reposo
 uniform vec4 extra = vec4(0.0);             // giro de cada muñeca y cuánto sube cada hombro
@@ -160,6 +165,7 @@ vec3 cara(vec2 p, vec3 a) {
 	float ar = eje + 0.0128 * pow(clamp(1.0 - pow(abs(uc + 0.12 * w), 2.6), 0.0, 1.0), 0.72);
 	float ab = eje - 0.0112 * pow(clamp(1.0 - pow(abs(uc), 2.4), 0.0, 1.0), 0.80) * (1.0 - 0.16 * rie);
 	float cerrado = eje + mix(-0.0062 * w, 0.0050 * w - 0.0030, rie);          // dormido hacia abajo, riendo hacia arriba
+	ar = min(ar, mix(0.05, 0.0062 + 0.0066 * uc, step(0.001, ceno)) + (1.0 - ceno) * 0.012);          // el ceño baja el párpado por dentro
 	ar = mix(ar, cerrado, cie);
 	ab = mix(ab, cerrado, cie);
 	float v = y - c.y;
@@ -170,8 +176,8 @@ vec3 cara(vec2 p, vec3 a) {
 		i.x = (p.x - s * (c.x - 0.0006)) - gesto2.x * 0.0052;
 		float ri = length(i / vec2(0.0092, 0.0118));
 		float fi = f / 0.0092;
-		vec3 ir = mix(lin(vec3(0.55, 0.96, 0.74)), lin(vec3(0.07, 0.44, 0.40)), smoothstep(-0.0090, 0.0040, i.y));
-		ir = mix(ir, lin(vec3(0.03, 0.17, 0.22)), smoothstep(0.0010, 0.0100, i.y));
+		vec3 ir = mix(lin(iris_a), lin(iris_b), smoothstep(-0.0090, 0.0040, i.y));
+		ir = mix(ir, lin(iris_c), smoothstep(0.0010, 0.0100, i.y));
 		ir = mix(ir, lin(vec3(0.03, 0.13, 0.18)), smoothstep(0.80 - fi, 0.92 + fi, ri));
 		ir = mix(ir, lin(vec3(0.02, 0.07, 0.11)), 1.0 - smoothstep(0.92, 1.08, length(i / vec2(0.0036, 0.0052))));
 		ir = mix(ir, lin(vec3(0.80, 1.0, 0.88)), 0.55 * (1.0 - smoothstep(0.7, 1.05, length((i + vec2(0.0, 0.0068)) / vec2(0.0048, 0.0024)))));
@@ -196,8 +202,8 @@ vec3 cara(vec2 p, vec3 a) {
 	a = mix(a, lin(vec3(0.62, 0.40, 0.38)), t * 0.65 * (1.0 - cie));
 	// ---- cejas
 	float ce = clamp((x - 0.0150) / 0.0330, 0.0, 1.0);
-	float yc = 0.0112 + 0.0030 * sin(ce * 2.6) - 0.0016 * ce + 0.0050 * (s > 0.0 ? gesto2.z : gesto2.w);
-	t = linea(abs(y - yc), 0.0012 * (1.0 - 0.70 * ce), f) * smoothstep(0.0140, 0.0160, x) * (1.0 - smoothstep(0.0465, 0.0485, x));
+	float yc = 0.0112 + 0.0030 * sin(ce * 2.6) - 0.0016 * ce - ceno * (0.0085 - 0.0125 * ce) + 0.0050 * (s > 0.0 ? gesto2.z : gesto2.w);
+	t = linea(abs(y - yc), 0.0012 * (1.0 + 0.5 * ceno) * (1.0 - 0.70 * ce), f) * smoothstep(0.0140, 0.0160, x) * (1.0 - smoothstep(0.0465, 0.0485, x));
 	a = mix(a, lin(vec3(0.20, 0.16, 0.25)), t * 0.92);
 	// ---- boca
 	float son = clamp(gesto.z, 0.0, 1.2);
@@ -213,6 +219,9 @@ vec3 cara(vec2 p, vec3 a) {
 	float bocaza = linea(y - bo, 0.0, f) * smoothstep(bajo - f, bajo + f, y) * step(abs(mx), 1.0) * smoothstep(0.02, 0.12, abre);
 	vec3 bc = mix(lin(vec3(0.46, 0.10, 0.16)), lin(vec3(0.93, 0.45, 0.47)), 1.0 - smoothstep(0.85, 1.05, length((p - vec2(0.0, bajo - 0.0002)) / vec2(wm * 0.62, 0.0052 * abre))));
 	bc = mix(bc, lin(vec3(0.99, 0.98, 0.97)), smoothstep(-0.0030 - f, -0.0030 + f, y - bo) * smoothstep(0.02, 0.10, m2));
+	// con el ceño, dientes apretados y colmillo
+	vec3 dd = lin(vec3(0.99, 0.98, 0.97)) * (1.0 - 0.45 * linea(abs(y - (bo + bajo) * 0.5), 0.0002, f));
+	bc = mix(bc, dd, clamp(ceno * 1.4 - 0.2, 0.0, 1.0) * smoothstep(0.03, 0.12, m2));
 	a = mix(a, bc, bocaza);
 	t = max(linea(abs(y - bo), 0.00055 + 0.0003 * mx * mx, f) * step(abs(mx), 1.04), linea(abs(y - bajo), 0.00040, f) * step(abs(mx), 1.0) * smoothstep(0.02, 0.12, abre));
 	a = mix(a, lin(vec3(0.42, 0.15, 0.18)), t * 0.92);
@@ -386,16 +395,17 @@ static func _gestos(r: Dictionary, b: float, com: float, pat: float, car: float,
 const PARTES := ["torso", "cabeza"]
 
 
-static func partes(r: Array, mallas: Callable, mat: ShaderMaterial, codigo: String) -> void:
+## El material de los personajes que se doblan. modo: 1 cuerpo entero, 3 cabeza con cara de anime (también los usa la Coronela)
+static func material_de(mat: ShaderMaterial, codigo: String, modo: int) -> ShaderMaterial:
 	if _sh == null:
 		_sh = Shader.new()
 		_sh.code = codigo.replace("void vertex() {", DOBLA + "void vertex() {\n\tmat3 dob = dobla(VERTEX);\n\tNORMAL = dob * NORMAL;\n\tcara_p = VERTEX / 3.0;\n\tif (modo == 3) { gesticula(VERTEX); }") \
 			.replace("* esc.z);", "* esc.z) * dob;") \
 			.replace("	float me = smoothstep", "	suave = 0.80;
-	if (modo == 1) { so = mix(so, 1.0, 0.85 * smoothstep(0.28, 0.42, a.r)); }          // la piel, limpia
+	if (modo == 1) { so = mix(so, 1.0, 0.85 * smoothstep(0.14, 0.24, a.r - a.b) * step(0.30, a.r)); }          // la piel, limpia
 	if (modo == 3) {
 		// la piel de la cabeza se distingue del pelo por el color
-		float pi = smoothstep(0.30, 0.45, a.r) * (1.0 - smoothstep(0.045, 0.055, cara_p.y));
+		float pi = smoothstep(0.12, 0.24, a.r - a.b) * smoothstep(0.20, 0.30, a.g) * (1.0 - smoothstep(0.045, 0.055, cara_p.y));
 		if (pi > 0.0) {
 			if (cara_p.z > 0.030 && cara_p.y > -0.085) { a = mix(a, cara(cara_p.xy, a), pi); }
 			vec3 nb = normalize(vec3(cara_p.x * 0.75, (cara_p.y + 0.03) * 0.45, 0.075));
@@ -403,20 +413,34 @@ static func partes(r: Array, mallas: Callable, mat: ShaderMaterial, codigo: Stri
 			so = mix(so, 1.0, 0.75 * pi);
 			suave = mix(suave, 1.0, pi);
 		}
+		// los mechones esculpidos, con la misma luz blanda que el pelo suelto (si no, parecen de otro material)
+		float pe = peinado * (1.0 - pi) * smoothstep(0.0, 0.03, a.b - a.r) * smoothstep(0.10, 0.20, a.r) * (1.0 - smoothstep(0.066, 0.072, cara_p.y));
+		if (pe > 0.0) {
+			vec3 nc = normalize(vec3(cara_p.x, 0.020, cara_p.z + 0.030));
+			NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(giro * nc, 0.0)).xyz, 0.62 * pe));
+			so = mix(so, 1.0, 0.7 * pe);
+			suave = mix(suave, 1.0, pe);
+			a = mix(a, a * vec3(0.84, 0.85, 0.90), pe);
+		}
 	}
 	float me = smoothstep") \
 			.replace("	AO = so;", "	AO = so;
 	// satén, no espejo: que el suelo no se refleje como una mancha en la barriga
 	if (modo == 1 && me < 0.5 && cara_p.y > -0.95) { ROUGHNESS = max(ROUGHNESS, 0.44); SPECULAR *= 0.35; }
 ")
+	var suyo: ShaderMaterial = mat.duplicate()
+	suyo.shader = _sh
+	suyo.set_shader_parameter("modo", modo)
+	return suyo
+
+
+static func partes(r: Array, mallas: Callable, mat: ShaderMaterial, codigo: String) -> void:
 	var p := postura(1.5, 0.0, 0.0, 0.0)
 	for k: String in PARTES:
 		var t: Transform3D = p[k]
 		var m: ArrayMesh = mallas.call(k)
 		# cada bailarina, con su material: lleva dentro la postura
-		var suyo: ShaderMaterial = mat.duplicate()
-		suyo.shader = _sh
-		suyo.set_shader_parameter("modo", 1 if k == "torso" else 3)
+		var suyo := material_de(mat, codigo, 1 if k == "torso" else 3)
 		suyo.set_shader_parameter("talle", TALLE)
 		m.custom_aabb = AABB(Vector3(-3.6, -4.2, -3.6), Vector3(7.2, 8.4, 7.2))
 		r.append({"id": k, "m": m, "mat": suyo, "t": Transform3D(t.basis, t.origin * E)})
