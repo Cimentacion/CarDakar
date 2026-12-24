@@ -626,9 +626,14 @@ static func _sencillo(nom: String) -> StandardMaterial3D:
 			m.albedo_color = Color(0.25, 0.62, 0.66)
 		"firme":
 			m.albedo_color = Color(0.42, 0.42, 0.45)
-		"copa", "corteza", "mata":
-			m.albedo_color = Color(1.6, 1.6, 1.6)
+		"copa":          # sin las manchas de luz de las hojas se quedaban negras
+			m.albedo_color = Color(3.4, 3.5, 2.6)
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		"corteza", "mata":
+			m.albedo_color = Color(2.0, 2.0, 1.8)
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		"tierra", "lejana":
+			m.albedo_color = Color(1.5, 1.5, 1.4)
 		"pulido":
 			m.albedo_color = Color(0.30, 0.30, 0.32)
 		"haz", "nube":
