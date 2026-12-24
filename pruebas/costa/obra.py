@@ -33,20 +33,23 @@ def barre(p,pts,sec,cols,cada=None,poste=None,lado=1):
             f=lambda i,k:P[i]+O[i]*sec[k][0]+V(0,sec[k][1],0); n=np.array([O[q]*d[1]-V(0,1,0)*d[0] for q in(i,i+1,i+1,i)])*1.; p.cuad(f(i,j),f(i+1,j),f(i+1,j+1),f(i,j+1),cols[j],n=n)
 def barreras():
     k0=0; TR=40
-    for lado,lim in((1,LIM['izq']),(-1,LIM['der'])):
+    fijo=LIM['fijo']; f0,f1=np.flatnonzero(fijo)[[0,-1]]
+    for lado,lim,dib in((1,LIM['izq'],LIM['dib_i']),(-1,LIM['der'],LIM['dib_d'])):
         for a in range(0,N,TR):
             p=Pieza(); idx=np.arange(a,min(a+TR,N)+1); 
             # tramos seguidos con barrera del mismo tipo
             run=[]; 
             def cierra():
                 if len(run)<2: run.clear(); return
-                z=zi[run[len(run)//2]%N]; pts=[]
+                z=2 if fijo[run[len(run)//2]%N] else zi[run[len(run)//2]%N]; pts=[]
                 for i in run: l=lim[i%N]+lado*(.18 if z not in(7,) else .35); q=PT[i%N]+IZ[i%N]*l; pts.append(V(q[0],np.interp(l,LC,H[i%N]) if not (z==2) else YR[i%N],q[1]))
                 pu=D['PUERTO'][run[0]%N]>.5
                 if z==2:
                     barre(p,pts,[(.0,0),(.0,.35),(-.35,.35),(-.35,0)],[C(214,218,222)]*3,lado=lado)
                     for y in(.75,1.15): barre(p,pts,[(-.10,y-.05),(-.02,y-.05),(-.02,y+.05),(-.10,y+.05),(-.10,y-.05)],[C(250,250,252)]*4,lado=lado)
                     for q in pts[:-1]: p.caja(q[0]-.07,q[0]+.07,q[1],q[1]+1.2,q[2]-.07,q[2]+.07,(236,238,242))
+                    for i,q in((run[0],pts[0]),(run[-1],pts[-1])):          # remate en las dos puntas
+                        if i%N in(f0,f1): p.caja(q[0]-.42,q[0]+.42,q[1]-1.2,q[1]+1.45,q[2]-.42,q[2]+.42,(250,250,252)); p.caja(q[0]-.50,q[0]+.50,q[1]+1.45,q[1]+1.68,q[2]-.50,q[2]+.50,(44,92,190)); p.caja(q[0]-.45,q[0]+.45,q[1]+.62,q[1]+.96,q[2]-.45,q[2]+.45,(44,92,190))
                 elif z==4:
                     if lado>0:
                         for y in(.48,.96): barre(p,pts,[(-.02,y-.17),(.07,y-.11),(.07,y-.04),(0,y),(.07,y+.04),(.07,y+.11),(-.02,y+.17)],[C(206,212,218)*q for q in(.8,1,.86,1.08,1,1.1)],lado=lado); barre(p,pts,[(-.04,y+.17),(-.04,y-.17)],[C(150,156,164)],lado=lado)
@@ -65,8 +68,8 @@ def barreras():
                         for u in(.0,.25,.5,.75): q=pts[i]*(1-u)+pts[i+1]*u; r=.17 if u==0 else .09; p.caja(q[0]-r,q[0]+r,q[1]+.4,q[1]+1.0,q[2]-r,q[2]+r,m*.97,sin='ar')
                 run.clear()
             for i in idx:
-                if abs(lim[i%N])>=74: cierra(); continue
-                if run and zi[run[-1]%N]!=zi[i%N]: run.append(i); cierra()
+                if not dib[i%N]: cierra(); continue
+                if run and (zi[run[-1]%N]!=zi[i%N] or fijo[run[-1]%N]!=fijo[i%N]) and not(fijo[run[-1]%N] and fijo[i%N]): fijo[run[-1]%N] or run.append(i); cierra()
                 run.append(i)
             cierra()
             if p.v: q=PT[(a+TR//2)%N]; saca('barrera',k0,p,V(q[0],0,q[1]),700); k0+=1
@@ -84,6 +87,16 @@ def puente():
             for l in(-8.5,8.5): q=W(s0,l,-2.2); p.torno([(2.4,-9),(2.2,.6),(1.5,1.4),(1.25,q[1]-.6),(2.0,q[1])],10,bl*.94,c=(q[0],0,q[2]))
             q0,q1=W(s0,-9.5,-2.6),W(s0,9.5,-2.6); p.tubo([q0,q1],1.0,8,bl*.95)
         o=W((s0+s1)/2,0); saca('puente',k,p,o,2200)
+    # las dos rampas de acceso: arcén hasta la barandilla y muro de piedra por fuera
+    f0,f1=np.flatnonzero(LIM['fijo'])[[0,-1]]*5.
+    for kk,(ra,rb) in enumerate(((f0,a+.5),(b-.5,f1))):
+        m=int(round((rb-ra)/20)); 
+        for k in range(m):
+            s0,s1=ra+(rb-ra)*k/m,ra+(rb-ra)*(k+1)/m; p=Pieza()
+            for q in range(4):
+                u,v=s0+(s1-s0)*q/4,s0+(s1-s0)*(q+1)/4
+                for lado in(1,-1): no=V(fr(u)[2][0]*lado,0,fr(u)[2][1]*lado); p.cuad(W(u,lado*13.9,.02),W(v,lado*13.9,.02),W(v,lado*11.95,.02),W(u,lado*11.95,.02),bl*.9,n=V(0,1,0)); p.cuad(W(u,lado*13.9,.02),W(v,lado*13.9,.02),W(v,lado*13.9,-.55),W(u,lado*13.9,-.55),bl*.97,n=no); hu=min(alto(u,lado*14.),alto(v,lado*14.))-1.5; hu=max(hu,-3.); A,B=W(u,lado*13.7,-.55),W(v,lado*13.7,-.55); p.cuad(A,B,V(B[0],min(hu,B[1]-.1),B[2]),V(A[0],min(hu,A[1]-.1),A[2]),C(222,214,200),n=no)
+            o=W((s0+s1)/2,0); saca('puente',200+kk*50+k,p,o,1500)
     # firme: se pinta igual que el resto de la carretera
     for k in range(n):
         s0,s1=a+(b-a)*k/n,a+(b-a)*(k+1)/n+.25; v=[];nn=[];u=[];u2=[];c=[];ix=[]; ls=[-14,-12,-6,0,6,12,14]; f0=math.floor(s0/100)*100

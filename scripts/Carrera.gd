@@ -1952,7 +1952,7 @@ func _fisica(dt: float) -> void:
 			avs.sort()
 			printerr("PELOTON t=%.0f min=%d q25=%d med=%d q75=%d max=%d parados=%s" % [tiempo, avs[0], avs[avs.size() / 4], avs[avs.size() / 2], avs[avs.size() * 3 / 4], avs[-1], parados])
 		printerr("LAT yr=%.4f tromp=%.3f gv=%.4f dano=%s l=%.2f dyaw=%.4f vlat=%.2f" % [tz.yaw_rate, tz.trompo, tz.giro_via, tz.ruedas_dano, tz.lateral, wrapf(tz.yaw - terreno.ruta.rumbo(tz.avance), -PI, PI), tz.vel.dot(tz.izquierda())])
-		printerr("TRAZA t=%.1f v=%.1f alto=%.2f elev=%.2f y.y=%.2f volc=%.1f vueltas=%d comb=%.1f/%.0f av=%.0f puesto=%d reb=%.1f coh=%s zona=%d %s" % [tiempo, tz.vf, tz.pos.y - terreno.altura(tz.pos.x, tz.pos.z, tz.pos.y), tz.elev, tz.base.y.y, tz.volcado_t, tz.vueltas_dadas, tz.combustible, tz.st["deposito"], tz.avance, tz.puesto, tz.rebobina_t, tz.cohete_on, tz._suelo_tipo, tz.aviso])
+		printerr("TRAZA y=%.1f t=%.1f v=%.1f alto=%.2f elev=%.2f y.y=%.2f volc=%.1f vueltas=%d comb=%.1f/%.0f av=%.0f puesto=%d reb=%.1f coh=%s zona=%d %s" % [tz.pos.y - (Terreno.Costa.YR[Terreno.Costa.u_i] if terreno.costa and Terreno.Costa.donde(tz.pos.x, tz.pos.z) else 0.0), tiempo, tz.vf, tz.pos.y - terreno.altura(tz.pos.x, tz.pos.z, tz.pos.y), tz.elev, tz.base.y.y, tz.volcado_t, tz.vueltas_dadas, tz.combustible, tz.st["deposito"], tz.avance, tz.puesto, tz.rebobina_t, tz.cohete_on, tz._suelo_tipo, tz.aviso])
 	_orden_t -= dt
 	if _orden_t <= 0.0:
 		_orden_t = 0.25

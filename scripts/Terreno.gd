@@ -289,7 +289,7 @@ func construir() -> void:
 		return
 	if costa:
 		material = Costa.material("suelo") if Costa.cual == 0 else (Costa.Abismo.material("tierra") if Costa.cual == 1 else Costa.Tinta.material("losa"))
-		Costa.montar(self, calidad_baja or OS.has_feature("mobile"))
+		Costa.montar(self, calidad_baja or OS.has_feature("mobile") or OS.get_environment("PYC_MOVIL") != "")
 		for e: PackedFloat32Array in Costa.duros():
 			# postes, palmeras y casetas: contra esto se choca. Cada uno, en todos los trozos que toca
 			for a in [-e[2] - 2.0, e[2] + 2.0]:

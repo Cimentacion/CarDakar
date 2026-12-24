@@ -44,6 +44,8 @@ func _pon() -> void:
 	sol.light_energy = l[6]
 	sol.light_color = l[5]
 	sol.rotation = Vector3(-0.72 if s < 4330.0 else -1.38, 0.9, 0)
+	K.sol_piezas(sol)
+	K.Abismo.bruma(l[1], l[2], sol.shadow_enabled)
 	var mar = K._mats.get("mar")
 	if mar is ShaderMaterial:
 		mar.set_shader_parameter("luz", Vector3(1, 1, 1).lerp(Vector3(0.42, 0.46, 0.48), l[8]))

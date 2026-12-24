@@ -28,4 +28,8 @@ for b,(l,s) in zip(bl,L):
     L2.append((l,s))
 if __name__=='__main__':
     bl=[((('bos',b[0][1]),)+tuple(b[1:])) if b[0][0]=='fuera' and b[1] in('corteza','copa') and b[0][1]>=14 else b for b in bl]          # el bosque, de lejos, se lo come la niebla
+    def junta(b):          # el monte de lejos, en trozos grandes: son pocas caras y cada trozo es un dibujo más para el móvil
+        if b[0][0]!='lejos' or b[1]!='tierra': return b
+        c=(b[2].min(0)+b[2].max(0))/2; return ((('lejos',int(c[0]//1700)*100+int(c[2]//1700)),)+tuple(b[1:]))
+    bl=[junta(b) for b in bl]
     exporta(bl,L2,'fuera',{'fuera':1500,'bos':560,'lejos':9000,'haz':420,'nube':1800},br=BR)

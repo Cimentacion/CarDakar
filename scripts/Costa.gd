@@ -438,6 +438,31 @@ void fragment() {
 	ROUGHNESS = 1.0;
 }
 """
+## En el móvil la luz de las piezas se hace por vértice y de una sola pasada: se ve igual y cuesta la cuarta parte
+const PIEZA_L := """
+shader_type spatial;
+render_mode unshaded, shadows_disabled%s;
+uniform vec3 relleno = vec3(0.42, 0.49, 0.62);
+uniform vec3 sol_dir = vec3(0.4, 0.8, 0.4);
+uniform vec3 sol_luz = vec3(1.0);
+uniform vec4 bruma = vec4(0.0);          // ver Abismo.PIE_L
+uniform float encendido = 0.0;
+varying vec3 tinte;
+varying vec3 lz;
+void vertex() {
+	float f = INSTANCE_CUSTOM.w * 6.2832;
+	vec3 w = MODEL_MATRIX[3].xyz;
+	tinte = mix(vec3(1.0), INSTANCE_CUSTOM.rgb, UV2.x);
+	MOVER
+	vec3 nw = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	lz = sol_luz * smoothstep(-0.15, 0.75, dot(nw, sol_dir)) + relleno + UV.y * (0.35 + encendido);
+}
+void fragment() {
+	FONDO
+	c *= lz;
+	ALBEDO = sqrt(c * (c + 2.0 * bruma.rgb * sqrt(exp(min(length(VERTEX) * bruma.a, 5.0)) - 1.0)));
+}
+"""
 const MECE := """
 	float o = sin(TIME * 1.4 + f + w.x * 0.03) * 0.6 + sin(TIME * 2.9 + f * 2.0 + UV.x * 4.0) * 0.4;
 	VERTEX.xz += UV.x * vec2(0.22, 0.14) * o;
@@ -625,7 +650,46 @@ static func material(nom: String) -> Material:
 	if Datos.compatible:
 		_mats[nom] = _sencillo(nom)
 		return _mats[nom]
+	var m := _hace(nom)
+	if TURNO.has(nom):
+		m.render_priority = TURNO[nom]
+	_mats[nom] = m
+	return m
+
+
+## Quién se pinta antes: lo que tapa, primero; el suelo, el monte y el mar, al final, y así lo escondido no cuesta
+const TURNO := {"torre": 1, "letrero": 1, "cartel": 1, "suelo": 6, "cae": 7, "charca": 7, "mar": 12}
+static var ligero := false
+static var _sol_puesto := Vector3.ZERO
+
+
+## Con las piezas ligeras el sol no llega solo: se les dice de dónde viene y de qué color
+static func sol_piezas(sol: DirectionalLight3D) -> void:
+	if not ligero:
+		return
+	var c := sol.light_color.srgb_to_linear() * sol.light_energy
+	var v := Vector3(c.r, c.g, c.b)
+	if v.distance_squared_to(_sol_puesto) < 0.00005:
+		return
+	_sol_puesto = v
+	for k: String in _mats:
+		if _mats[k] is ShaderMaterial:
+			(_mats[k] as ShaderMaterial).set_shader_parameter("sol_luz", v)
+			if k != "mar":
+				(_mats[k] as ShaderMaterial).set_shader_parameter("sol_dir", sol.global_basis.z if sol.is_inside_tree() else sol.basis.z)
+
+
+static func bruma_piezas(v: Vector4) -> void:
+	for k in ["pieza", "hoja", "gira"]:
+		if ligero and _mats.has(k):
+			(_mats[k] as ShaderMaterial).set_shader_parameter("bruma", v)
+
+
+static func _hace(nom: String) -> ShaderMaterial:
 	var m: ShaderMaterial
+	if ligero and nom in ["pieza", "hoja", "gira"]:
+		var dos := nom == "hoja"
+		return _nuevo((PIEZA_L % (", cull_disabled" if dos else "")).replace("MOVER", GIRA if nom == "gira" else MECE).replace("FONDO", "vec3 c = COLOR.rgb * tinte;"))
 	match nom:
 		"suelo":
 			m = _nuevo(SUELO + LUZ)
@@ -667,7 +731,6 @@ static func material(nom: String) -> Material:
 			m.set_shader_parameter("orilla", ImageTexture.create_from_image(im))
 			m.set_shader_parameter("mn", _mn if cual == 0 else Vector2(float(_res.get_meta("omx")), float(_res.get_meta("omz"))))
 			m.set_shader_parameter("tam", Vector2(im.get_width(), im.get_height()) * 5.0)
-	_mats[nom] = m
 	return m
 
 
@@ -730,6 +793,10 @@ static func cielo() -> ShaderMaterial:
 
 static func montar(raiz: Node3D, baja := false) -> void:
 	plano()
+	if ligero != baja:
+		_mats.clear()
+	ligero = baja
+	_sol_puesto = Vector3.ZERO
 	if cual == 2:
 		Tinta.montar(raiz, baja)
 		_mar(raiz)
@@ -781,6 +848,16 @@ static func _mar(raiz: Node3D) -> void:
 	raiz.add_child(mar)
 
 
+static func _maciza(m: ArrayMesh) -> ArrayMesh:
+	var k := "maciza_%d" % m.get_instance_id()
+	if not _mats.has(k):
+		var o := m.duplicate() as ArrayMesh
+		for i in o.get_surface_count():
+			o.surface_set_material(i, Abismo.material(o.surface_get_name(i) + "_l"))
+		_mats[k] = o
+	return _mats[k]
+
+
 ## Palmeras, sombrillas, torres, pinos…: un MultiMesh por clase y trozo de 100 m, con versión de lejos
 static func _piezas(raiz: Node3D, baja: bool) -> void:
 	var por := {}
@@ -811,7 +888,8 @@ static func _piezas(raiz: Node3D, baja: bool) -> void:
 		var ab := AABB(Vector3(q[8], q[9], q[10]), Vector3(q[11], q[12], q[13]))
 		var cerca := float(q[4]) * (k if float(q[4]) > 215.0 or not baja else 0.52)          # en el móvil lo menudo solo de cerca
 		for v in 2:
-			if v == 1 and int(q[1]) < 0:
+			var macizo: bool = propia and ligero and not Datos.compatible and por[-10 - int(q[0])].surface_get_name(0) == "corteza"
+			if v == 1 and int(q[1]) < 0 and not macizo:
 				continue
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -825,7 +903,14 @@ static func _piezas(raiz: Node3D, baja: bool) -> void:
 			mi.custom_aabb = ab
 			mi.position = Vector3(q[6], 0, q[7])
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			if v == 0:
+			if macizo:          # árboles gigantes: de lejos, con las copas macizas
+				mi.visibility_range_end = cerca
+				if v == 1:
+					mi.visibility_range_begin = Abismo.CORTE_L * 0.8
+					mm.mesh = _maciza(mm.mesh)
+				else:
+					mi.visibility_range_end = Abismo.CORTE_L * 0.8
+			elif v == 0:
 				mi.visibility_range_end = cerca
 			else:
 				mi.visibility_range_begin = cerca
@@ -859,6 +944,7 @@ static func ambiente(env: Environment, sol: DirectionalLight3D, hora: int) -> vo
 	sol.rotation = Vector3(deg_to_rad(float(h["alto"])), RUMBO_SOL, 0)
 	sol.light_color = h["luz"]
 	sol.light_energy = h["e"]
+	_sol_puesto = Vector3.ZERO
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = h["amb"]
 	env.ambient_light_energy = h["ae"]
@@ -876,6 +962,9 @@ static func ambiente(env: Environment, sol: DirectionalLight3D, hora: int) -> vo
 		if _mats[k] is ShaderMaterial:
 			(_mats[k] as ShaderMaterial).set_shader_parameter("relleno", _relleno)
 			(_mats[k] as ShaderMaterial).set_shader_parameter("encendido", 1.0 if hora == 3 else 0.0)
+	sol_piezas(sol)
+	var nb := env.fog_light_color.srgb_to_linear()
+	bruma_piezas(Vector4(sqrt(nb.r), sqrt(nb.g), sqrt(nb.b), env.fog_density) if sol.shadow_enabled else Vector4.ZERO)
 	if Datos.compatible:
 		return
 	var mm: ShaderMaterial = material("mar")

@@ -381,6 +381,44 @@ void fragment() {
 	float fr = pow(1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0), 3.0);
 	c += luzv * fr * 0.35;
 """
+## Lo mismo para el móvil, con la mitad de lecturas: a la velocidad que se pasa no se distingue
+const CORTEZA_L := """
+void fragment() {
+	vec3 c = luzv;
+	if (UV2.x < 0.5) {
+		float t = texture(piel, vec2(UV.x * 0.17, UV.y * 0.075)).a;
+		float t2 = texture(piel, vec2(UV.x * 0.06 + 0.3, UV.y * 0.021)).a;
+		c *= (0.30 + 1.45 * t) * (0.62 + 0.80 * t2);
+	} else if (UV2.x < 1.5) {
+		c *= 0.62 + 0.92 * texture(piel, vec2(UV.x * 0.05, UV.y * 0.55)).g;
+	} else {
+		float x = UV.x / 0.42;
+		c *= (0.35 + 0.65 * smoothstep(0.5, 0.40, abs(fract(x) - 0.5))) * (0.75 + 0.5 * fract(sin(floor(x) * 12.98) * 437.5));
+	}
+	float f1 = 1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
+	c += luzv * f1 * f1 * f1 * 0.35;
+"""
+const COPA_L := """
+void fragment() {
+	float a = texture(ruido, vec2(wp.x + wp.y * 0.63, wp.z - wp.y * 0.71) * 0.028).r;
+	float b = texture(ruido, vec2(wp.y - wp.z * 0.45, wp.x * 0.8 + wp.z * 0.6) * 0.067 + 0.31).r;
+	float h = 0.14 + (a + b) * 0.36;
+	CORTE
+	vec3 c = luzv * (0.22 + 1.75 * smoothstep(0.38, 0.60, h));
+	c += c * vec3(1.0, 1.0, 0.15) * smoothstep(0.52, 0.66, b) * 0.9;
+"""
+## El monte de lejos: relieve ya sombreado, dos manchas de vegetación y la bruma en el alfa
+const LEJANA := """
+void fragment() {
+	float roca = clamp(UV2.x, 0.0, 1.0);
+	float mata = texture(ruido, vec2(wp.x * 0.8 + wp.z * 0.6, wp.z * 0.8 - wp.x * 0.6 + wp.y) * 0.0083).r * 0.6 + texture(ruido, vec2(wp.x * 0.3 - wp.z * 0.95, wp.x * 0.95 + wp.z * 0.3) * 0.0031).r * 0.4;
+	vec3 c = luzv * mix(0.45 + 1.1 * mata, 1.0, roca);
+	if (roca > 0.05) {
+		float tl = dot(texture(pared, vec2(wp.x + wp.z, -wp.y) / 95.0).rgb, vec3(0.333));
+		c = mix(c, c * clamp(tl / 0.40, 0.6, 1.5) * (0.80 + 0.45 * texture(ruido, vec2(wp.y * 0.05, 0.3)).r), roca);
+	}
+	c = mix(c, luzv, solv);
+"""
 ## Copas: bola de hojas con el borde mordido y manchas de luz
 const COPA := """
 void fragment() {
@@ -490,9 +528,46 @@ static func _nuevo(cod: String) -> ShaderMaterial:
 	return m
 
 
+## La pasada del sol se suma ya con el color de pantalla y aclara lo que está entre la niebla: aquí se hace esa misma cuenta de una vez
+const PIE_L := """
+	c = tono(c);
+	ALBEDO = min(sqrt(c * (c + 2.0 * bruma.rgb * sqrt(exp(min(length(VERTEX) * bruma.a, 5.0)) - 1.0))), vec3(1.0));
+}
+"""
+static var _bruma := Vector4(-1, 0, 0, 0)
+
+
+static func bruma(c: Color, densidad: float, con_sombra: bool) -> void:
+	var l := c.srgb_to_linear()
+	var v := Vector4(sqrt(l.r), sqrt(l.g), sqrt(l.b), densidad) if con_sombra else Vector4.ZERO
+	if v.distance_squared_to(_bruma) < 1e-9:
+		return
+	_bruma = v
+	for k: String in _mats:
+		if not k in PISABLE and _mats[k] is ShaderMaterial:
+			(_mats[k] as ShaderMaterial).set_shader_parameter("bruma", v)
+	load("res://scripts/Costa.gd").bruma_piezas(v)
+
+
+## Lo que pisa el coche recibe su sombra; el resto lleva la luz cocida y no tiene por qué pintarse otra vez para el sol
+const PISABLE := ["firme", "tierra", "pulido", "hormigon", "travertino", "marmol", "agua"]
+## Quién se pinta antes: lo que suele tapar, primero, y así lo de detrás no cuesta (0 = coches)
+const TURNO := {"mata": 2, "corteza": 1, "copa": 4, "corteza_l": 3, "copa_l": 5, "firme": 1, "liso": 2, "metal": 2, "bruto": 3, "hormigon": 3, "tierra": 6, "lejana": 9, "cae": 8, "embalse": 10}
+static var ligero := false
+const CORTE_L := 190.0
+
+
 static func material(nom: String) -> Material:
 	if _mats.has(nom):
 		return _mats[nom]
+	var m := _hace(nom)
+	if TURNO.has(nom):
+		m.render_priority = TURNO[nom]
+	_mats[nom] = m
+	return m
+
+
+static func _hace(nom: String) -> Material:
 	var m: Material
 	if Datos.compatible:
 		m = _sencillo(nom)
@@ -505,7 +580,7 @@ static func material(nom: String) -> Material:
 	elif nom == "nube":
 		m = _nuevo(NUBE)
 	else:
-		var cuerpo: String = {"hormigon": HORMIGON, "bruto": BRUTO, "pulido": PULIDO, "gira": METAL, "travertino": PIEDRA, "marmol": MARMOL, "metal": METAL, "firme": FIRME, "agua": AGUA, "cae": CAE, "tierra": TIERRA, "corteza": CORTEZA, "copa": COPA, "liso": LISO, "mata": MATA, "embalse": EMBALSE}.get(nom, HORMIGON)
+		var cuerpo: String = {"hormigon": HORMIGON, "bruto": BRUTO, "pulido": PULIDO, "gira": METAL, "travertino": PIEDRA, "marmol": MARMOL, "metal": METAL, "firme": FIRME, "agua": AGUA, "cae": CAE, "tierra": TIERRA, "corteza": CORTEZA, "copa": COPA, "corteza_l": CORTEZA_L, "copa_l": COPA_L.replace("CORTE", ""), "lejana": LEJANA, "liso": LISO, "mata": MATA, "embalse": EMBALSE}.get(nom, HORMIGON)
 		var cab := CABEZA.replace("ESCALA", "4.0" if nom in ["firme", "pulido", "agua", "cae", "embalse"] else "2.0").replace("EXTRA", "nv = abs(NORMAL.y);" if nom == "hormigon" else ("VERTEX.xz += sin(TIME * 1.3 + wp.xz * 0.4) * 0.05 * max(0.0, VERTEX.y);" if nom == "mata" else ""))
 		if nom == "hormigon":
 			cab = cab.replace("varying float solv;", "varying float solv;\nvarying float nv;")
@@ -514,20 +589,30 @@ static func material(nom: String) -> Material:
 			cab = cab.replace("cull_back", "cull_disabled").replace("void vertex() {", "void vertex() {\n\tfloat az = INSTANCE_CUSTOM.a;\n\tfloat an = TIME * (0.55 + 0.7 * fract(az * 7.0)) * (az > 0.5 ? 1.0 : -1.0) * UV2.y + az * 6.28;\n\tmat2 gi = mat2(vec2(cos(an), sin(an)), vec2(-sin(an), cos(an)));\n\tVERTEX.yz = gi * VERTEX.yz;\n\tNORMAL.yz = gi * NORMAL.yz;")
 		if nom == "firme":
 			cab = cab.replace("varying vec3 wp;", "uniform sampler2D asfalto : source_color, repeat_enable, filter_linear_mipmap;\nvarying vec3 wp;")
-		if nom == "tierra":
+		if ligero and nom == "corteza":
+			cuerpo = CORTEZA_L
+		if ligero and nom == "copa":
+			cuerpo = COPA_L.replace("CORTE", "if (h < 0.62 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0) * 1.3) { discard; }")
+		if ligero:
+			cab = cab.replace("filter_linear_mipmap_anisotropic", "filter_linear_mipmap")
+		if nom == "tierra" or nom == "lejana":
 			cab = cab.replace("varying vec3 wp;", "uniform sampler2D arena : source_color, repeat_enable, filter_linear_mipmap;\nuniform sampler2D pared : source_color, repeat_enable, filter_linear_mipmap;\nvarying vec3 wp;")
 		if nom == "embalse":
 			cab = cab.replace("varying vec3 wp;", "uniform vec3 cielo = vec3(0.150, 0.190, 0.215);\nvarying vec3 wp;")
 		if nom in ["cae", "copa", "mata"]:
 			cab = cab.replace("cull_back", "cull_disabled")
-		m = _nuevo(cab + cuerpo + PIE)
+		var pie := PIE
+		if not nom in PISABLE:
+			cab = cab.replace("diffuse_lambert, specular_disabled", "unshaded, shadows_disabled")
+			pie = PIE_L
+			cab = cab.replace("varying vec3 wp;", "uniform vec4 bruma = vec4(0.0);\nvarying vec3 wp;")
+		m = _nuevo(cab + cuerpo + pie)
 		(m as ShaderMaterial).set_shader_parameter("piel", _t("a_piel.png"))
 		if nom == "firme":
 			(m as ShaderMaterial).set_shader_parameter("asfalto", _t("asfalto.png"))
-		if nom == "tierra":
+		if nom == "tierra" or nom == "lejana":
 			(m as ShaderMaterial).set_shader_parameter("arena", _t("arena.png"))
 			(m as ShaderMaterial).set_shader_parameter("pared", _t("pared.png"))
-	_mats[nom] = m
 	return m
 
 
@@ -553,6 +638,10 @@ static func _sencillo(nom: String) -> StandardMaterial3D:
 
 
 static func montar(raiz: Node3D, baja := false) -> void:
+	if ligero != baja:          # han cambiado los gráficos: los materiales se hacen de nuevo
+		_mats.clear()
+	ligero = baja
+	_bruma.x = -1.0
 	for nom in ["dentro", "fuera"]:
 		var ruta := "res://modelos/abismo_%s.res" % nom
 		if not ResourceLoader.exists(ruta):
@@ -562,13 +651,21 @@ static func montar(raiz: Node3D, baja := false) -> void:
 				continue
 			var m: ArrayMesh = q[2]
 			for i in m.get_surface_count():
-				m.surface_set_material(i, material(m.surface_get_name(i)))
+				var sn := m.surface_get_name(i)
+				m.surface_set_material(i, material("lejana" if q[0] == "lejos" and sn == "tierra" else sn))
 			var mi := MeshInstance3D.new()
 			mi.mesh = m
 			mi.position = q[3]
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mi.visibility_range_end = float(q[4]) * (0.7 if baja and float(q[4]) < 2000.0 else 1.0)
 			raiz.add_child(mi)
+			if baja and q[0] == "bos" and not Datos.compatible:          # de lejos, el mismo bosque con copas macizas: la gráfica se salta lo tapado
+				var lj := mi.duplicate() as MeshInstance3D
+				for i in m.get_surface_count():
+					lj.set_surface_override_material(i, material(m.surface_get_name(i) + "_l"))
+				mi.visibility_range_end = CORTE_L
+				lj.visibility_range_begin = CORTE_L
+				raiz.add_child(lj)
 	var K = load("res://scripts/Costa.gd")
 	var me := float(K._res.get_meta("META"))
 	_rotulo(raiz, K, me - 2.45, 0.0, 18.25, "META", 620, Color(0.02, 0.07, 0.055))
@@ -705,6 +802,8 @@ static func luz_coches(carrera, dt: float) -> void:
 	cl.sol.light_color = cl.sol.light_color.lerp(l[5], 1.0 - exp(-4.0 * dt))
 	var dentro := smoothstep(4320.0, 4400.0, s / n)
 	cl.sol.rotation = Vector3(lerpf(-0.72, -1.38, dentro), 0.9, 0.0)
+	K.sol_piezas(cl.sol)
+	bruma(l[1], l[2], cl.sol.shadow_enabled and not Datos.compatible)
 	var mar: ShaderMaterial = K._mats.get("mar") as ShaderMaterial
 	if mar != null:          # el mar del fondo del valle se ve gris, no de postal
 		var g: float = l[8]
