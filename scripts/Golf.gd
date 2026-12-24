@@ -97,7 +97,7 @@ func _calcula(c: CocheSim, te: Terreno, yaw: float, d: float, n := 34) -> Packed
 		var u := float(i) / n
 		var p := p0 + dir * d * u
 		p.y = lerpf(p0.y, y1 + 0.05, u) + 4.0 * alto * u * (1.0 - u)
-		if te.costa and Terreno.Costa.cual == 1 and Terreno.Costa.donde(p.x, p.z) and Terreno.Costa.techo[Terreno.Costa.u_i] < 900.0:          # bajo techo, raso
+		if te.costa and Terreno.Costa.cual >= 1 and Terreno.Costa.donde(p.x, p.z) and Terreno.Costa.techo[Terreno.Costa.u_i] < 900.0:          # bajo techo, raso
 			p.y = minf(p.y, Terreno.Costa.YR[Terreno.Costa.u_i] + Terreno.Costa.techo[Terreno.Costa.u_i] - 0.5)
 		if u > 0.05 and u < 1.0:
 			var h := te.altura(p.x, p.z)
@@ -125,7 +125,7 @@ func _golpe(c: CocheSim, te: Terreno, yaw: float, d: float, sitio: float) -> Pac
 		if absf(q.y) > Terreno.BORDE - 12.0:
 			yaw = lerp_angle(yaw, base, 0.5)
 			mal = true
-		if te.costa and not mal and Terreno.Costa.cual == 1:          # que la bola no atraviese la roca: hasta la siguiente curva y ya
+		if te.costa and not mal and Terreno.Costa.cual >= 1:          # que la bola no atraviese la roca: hasta la siguiente curva y ya
 			for k in [1, 2, 3]:
 				var g := r[r.size() * k / 4]
 				if not mal and not Terreno.Costa.cabe(g.x, g.z, 0.5):

@@ -72,7 +72,7 @@ func configurar(sem: int, angulo: float) -> void:
 		return
 	if costa:
 		mapa = mapa.duplicate()
-		mapa.merge({"nombre": "Carretera de la costa" if Costa.cual == 0 else "Ruta al abismo", "bruma": Color(0.86, 0.93, 0.98), "erg": Color(0.96, 0.88, 0.70), "fesh": Color(0.96, 0.88, 0.72)}, true)
+		mapa.merge({"nombre": ["Carretera de la costa", "Ruta al abismo", "Tintalba"][Costa.cual], "bruma": Color(0.86, 0.93, 0.98), "erg": Color(0.96, 0.88, 0.70), "fesh": Color(0.96, 0.88, 0.72)}, true)
 		Costa.trazar(ruta, sem)
 		dir = Vector3(ruta.dirs[0].x, 0, ruta.dirs[0].y)
 		lado = Vector3(dir.z, 0, -dir.x)
@@ -288,7 +288,7 @@ func construir() -> void:
 		Neon.montar(self, calidad_baja)
 		return
 	if costa:
-		material = Costa.material("suelo") if Costa.cual == 0 else Costa.Abismo.material("tierra")
+		material = Costa.material("suelo") if Costa.cual == 0 else (Costa.Abismo.material("tierra") if Costa.cual == 1 else Costa.Tinta.material("losa"))
 		Costa.montar(self, calidad_baja or OS.has_feature("mobile"))
 		for e: PackedFloat32Array in Costa.duros():
 			# postes, palmeras y casetas: contra esto se choca. Cada uno, en todos los trozos que toca

@@ -70,8 +70,8 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	terreno.radio = 320.0 if Datos.graficos_bajos else Terreno.RADIO
 	terreno.calidad_baja = Datos.graficos_bajos
 	terreno.neon = tipo_clima == Clima.Tipo.NEON
-	terreno.costa = tipo_clima in [Clima.Tipo.COSTA, Clima.Tipo.RUTA]
-	Terreno.Costa.cual = 1 if tipo_clima == Clima.Tipo.RUTA else 0
+	terreno.costa = tipo_clima in [Clima.Tipo.COSTA, Clima.Tipo.RUTA, Clima.Tipo.CIUDAD]
+	Terreno.Costa.cual = {Clima.Tipo.RUTA: 1, Clima.Tipo.CIUDAD: 2}.get(tipo_clima, 0)
 	add_child(terreno)
 	terreno.configurar(semilla, angulo)
 	terreno.construir()
@@ -236,7 +236,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	_duracion = 90.0 if terreno.neon else (Terreno.Costa.duracion() if terreno.costa else DURACION + Torre.tiempo_extra(terreno.torre))
 	if terreno.costa:          # dos minutos de carrera: gasta bastante menos, que aquí se viene a correr
 		for c: CocheSim in coches:
-			c.gasto_k = 0.32 if Terreno.Costa.cual == 0 else 0.16
+			c.gasto_k = [0.32, 0.16, 0.28][Terreno.Costa.cual]
 		_meta = Terreno.Costa.meta(terreno.ruta)
 	if OS.get_environment("PYC_DURACION") != "":   # TODO-TESTEO: carreras más cortas
 		_duracion = float(OS.get_environment("PYC_DURACION"))
@@ -2457,7 +2457,7 @@ func _rail_costa(dt: float) -> void:
 				continue
 		else:
 			c.varado_t = maxf(0.0, c.varado_t - dt * 2.0)
-		if en_carretera and K.cual == 1:
+		if en_carretera and K.cual >= 1:
 			_bajo_techo_ruta(c, dt)
 		if not en_carretera:
 			# por el medio de la isla no se ataja, ni volando ni en modo fantasma
@@ -3453,6 +3453,9 @@ var _polvo_coches := Color.WHITE
 func _luz_cueva(dt: float) -> void:
 	if _meta < INF:
 		Terreno.Costa.Abismo.luz_coches(self, dt)
+		return
+	if terreno.costa and Terreno.Costa.cual == 2:
+		Terreno.Costa.Tinta.luz_coches(self, dt)
 		return
 	var repartidos := false          # en pantalla partida, unos bajo techo y otros en la calle: manda la luz de fuera
 	var bajo := {}

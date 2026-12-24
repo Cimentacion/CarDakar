@@ -866,7 +866,7 @@ func pulsar(p: Vector2) -> void:
 		_clave_dibujo = ""
 		return
 	if _r_pista.has_point(p):
-		pide_pista.emit((2 if carrera.clima.tipo == Clima.Tipo.RUTA else 3) if carrera.terreno.costa else (0 if carrera.terreno.neon else 1))
+		pide_pista.emit(int({Clima.Tipo.RUTA: 4, Clima.Tipo.CIUDAD: 2}.get(carrera.clima.tipo, 3)) if carrera.terreno.costa else (0 if carrera.terreno.neon else 1))
 		return
 	if _r_limpio.has_point(p):
 		_cfg()["limpio"] = not bool(_cfg().get("limpio", false))
@@ -1211,7 +1211,7 @@ func _pintar() -> void:
 		var nn: bool = carrera.terreno.neon
 		var is_: bool = carrera.terreno.costa
 		var ru: bool = carrera.clima.tipo == Clima.Tipo.RUTA
-		var tp := "CIRCUITO DE NEÓN" if nn else ("RUTA AL ABISMO" if ru else ("LA ISLA" if is_ else "DESIERTO"))
+		var tp := "CIRCUITO DE NEÓN" if nn else ("RUTA AL ABISMO" if ru else "TINTALBA" if carrera.clima.tipo == Clima.Tipo.CIUDAD else ("LA ISLA" if is_ else "DESIERTO"))
 		var wp := _ancho(tp, 14) + 62.0 * e
 		_r_pista = Rect2(x_der - wp - 8.0 * e, rd.position.y + 2.0 * e, wp, rd.size.y - 4.0 * e)
 		_caja(_r_pista, Color(0.2, 0.05, 0.34) if nn else (Color(0.04, 0.26, 0.24) if ru else Color(0.03, 0.24, 0.42) if is_ else Color(0.36, 0.2, 0.07)), Color(0.35, 0.93, 1.0) if nn else (Color(0.4, 0.95, 0.8) if ru else Color(0.35, 0.85, 1.0) if is_ else Color(1.0, 0.7, 0.3)), 6.0, 1.5)

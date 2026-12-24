@@ -9,8 +9,9 @@ const DUR := 120.0
 const CAMPO := 76.0          # donde no hay barrera, hasta aquí se puede uno apartar de la carretera
 const FONDO := -0.8          # los coches no se hunden más que esto en el mar
 
-## Dos recorridos con las mismas tablas: 0 = la isla (cerrada), 1 = la ruta al abismo (de ida, ver Abismo.gd)
+## Tres recorridos con las mismas tablas: 0 = la isla (cerrada), 1 = la ruta al abismo (de ida, ver Abismo.gd), 2 = Tintalba (cerrada, ver Tinta.gd)
 const Abismo := preload("res://scripts/Abismo.gd")
+const Tinta := preload("res://scripts/Tinta.gd")
 static var cual := 0
 static var _cargado := -1
 static var techo := PackedFloat32Array()          # en la ruta: hasta dónde se puede subir, sobre la rasante
@@ -50,7 +51,7 @@ static func plano() -> void:
 		return
 	_cargado = cual
 	_mats.erase("mar")
-	_res = load("res://modelos/%s_datos.res" % ["costa", "abismo"][cual])
+	_res = load("res://modelos/%s_datos.res" % ["costa", "abismo", "tinta"][cual])
 	N = int(_res.get_meta("N"))
 	NC = int(_res.get_meta("NC"))
 	PT = _res.get_meta("PT")
@@ -76,8 +77,9 @@ static func plano() -> void:
 	zin = _res.get_meta("zin")
 	techo = PackedFloat32Array()
 	charcos = {}
-	if cual == 1:
+	if cual >= 1:
 		techo = _res.get_meta("techo")
+	if cual == 1:
 		var ch: PackedFloat32Array = _res.get_meta("charcos")
 		for q in ch.size() / 4:
 			for f in range(ceili(ch[q * 4] * 0.2), floori(ch[q * 4 + 1] * 0.2) + 1):
@@ -99,7 +101,7 @@ static func salida(semilla: int) -> int:
 	var e := OS.get_environment("PYC_COSTA_S")          # TODO-TESTEO
 	if e != "":
 		return int(float(e) / 5.0) % N
-	if cual == 1:
+	if cual >= 1:
 		return int(float(_res.get_meta("SAL")) / 5.0)
 	var sitios := [60.0, 60.0, 60.0, float(marcas["arco"][0]) + 130.0, float(marcas["molinos"][0]) + 235.0]
 	return int(float(sitios[posmod(semilla, sitios.size())]) / 5.0)
@@ -154,11 +156,11 @@ static func fila(r: Ruta, avance: float) -> int:
 
 
 static func avisos() -> Array:
-	return AVISOS if cual == 0 else Abismo.AVISOS
+	return [AVISOS, Abismo.AVISOS, Tinta.AVISOS][cual]
 
 
 static func duracion() -> float:
-	return DUR if cual == 0 else Abismo.DUR
+	return [DUR, Abismo.DUR, Tinta.DUR][cual]
 
 
 ## Metros de carrera hasta la meta (solo la ruta de ida la tiene)
@@ -218,7 +220,7 @@ static func donde(x: float, z: float) -> bool:
 		l = dx * t.y - dz * t.x
 		f = (dx * t.x + dz * t.y) * 0.2 / maxf(0.35, 1.0 - l * CU[i])
 	if f < 0.0:
-		i = i - 1 if i > 0 else (N - 1 if cual == 0 else 0)
+		i = i - 1 if i > 0 else (N - 1 if cual != 1 else 0)
 		f += 1.0
 	u_i = i
 	u_f = clampf(f, 0.0, 1.0)
@@ -239,7 +241,7 @@ static func alto(x: float, z: float) -> float:
 		var c := _col[int(u_l + 110.0)]
 		var t := (u_l - LC[c]) / (LC[c + 1] - LC[c])
 		var a := u_i * NC + c
-		var b := a + NC if u_i < N - 1 else (c if cual == 0 else a)
+		var b := a + NC if u_i < N - 1 else (c if cual != 1 else a)
 		var h0 := H[a] + (H[a + 1] - H[a]) * t
 		return maxf(FONDO, h0 + (H[b] + (H[b + 1] - H[b]) * t - h0) * u_f)
 	var gx := clampf((x - _mn.x) * 0.1, 0.0, _gx - 1.001)
@@ -263,6 +265,8 @@ static func muestra(x: float, z: float) -> Vector4:
 		return Vector4(h, 0.0, 1.28, 0.02)
 	if cual == 1:
 		return Abismo.muestra(h, u_l, zi[u_i], charco())
+	if cual == 2:
+		return Vector4(h, 0.0, 1.2, 0.05)
 	if h < 0.05:
 		return Vector4(h, 0.46, 0.8, 0.2)          # chapoteando
 	match zi[u_i]:
@@ -290,6 +294,11 @@ static func carril(i: int, c: float) -> float:
 		return clampf(c * 0.2, -8.4, 8.4)
 	var l := 1.0 if c >= 0.0 else -1.0
 	return l * of + clampf(c * 0.2, -8.4, 8.4) * clampf(1.0 - of / 14.0, 0.0, 1.0) + clampf(fposmod(c * 7.3, 13.0) - 6.5, -6.5, 6.5) * clampf(of / 14.0, 0.0, 1.0)
+
+
+## Que la cámara no se meta en paredes ni techos (solo donde los hay)
+static func corrige_camara(p: Vector3, f: int) -> Vector3:
+	return Abismo.corrige_camara(p, f) if cual == 1 else Tinta.corrige_camara(p, f)
 
 
 # ------------------------------------------------------------------ pintura
@@ -721,6 +730,10 @@ static func cielo() -> ShaderMaterial:
 
 static func montar(raiz: Node3D, baja := false) -> void:
 	plano()
+	if cual == 2:
+		Tinta.montar(raiz, baja)
+		_mar(raiz)
+		return
 	if cual == 1:
 		Abismo.montar(raiz, baja)
 		_piezas(raiz, baja)

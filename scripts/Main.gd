@@ -615,9 +615,11 @@ func _nueva_carrera(semilla: int, tipo: int, jugadores: Array, demo: bool, rival
 func _elegir_clima(n: int) -> int:
 	if OS.get_environment("PYC_CLIMA") != "":   # TODO-TESTEO
 		return int(OS.get_environment("PYC_CLIMA"))
-	# de cada seis carreras, una es en la isla, otra en el circuito de neón y otra en la ruta al abismo (y desde el taller se puede cambiar)
+	# de cada seis carreras, una es en la isla, otra en el circuito de neón, otra en la ruta al abismo y otra en Tintalba (y desde el taller se puede cambiar)
 	if n % 6 == 1:
 		return Clima.Tipo.RUTA
+	if n % 6 == 4:
+		return Clima.Tipo.CIUDAD
 	if n % 6 == 3:
 		return Clima.Tipo.COSTA
 	if n % 6 == 5:
@@ -625,14 +627,14 @@ func _elegir_clima(n: int) -> int:
 	return _clima_desierto(n)
 
 
-## Botón del taller: desierto (0), la isla (1), el circuito de neón (2) o la ruta al abismo (3) para la carrera que viene
+## Botón del taller: desierto (0), la isla (1), el circuito de neón (2), la ruta al abismo (3) o Tintalba (4) para la carrera que viene
 func _cambiar_pista(cual: int) -> void:
 	if estado != Estado.GARAJE or _preparando or carrera == null:
 		return
 	if modo == "cliente":
 		_avisar_garajes("La pista la elige quien ha creado la partida")
 		return
-	var tipo: int = [_clima_desierto(1), Clima.Tipo.COSTA, Clima.Tipo.NEON, Clima.Tipo.RUTA][cual]
+	var tipo: int = [_clima_desierto(1), Clima.Tipo.COSTA, Clima.Tipo.NEON, Clima.Tipo.RUTA, Clima.Tipo.CIUDAD][cual]
 	Datos.guardar()
 	if modo == "host":
 		_host_empezar(tipo)
@@ -762,7 +764,7 @@ func _preparar_local(tipo_forzado: int) -> void:
 	estado = Estado.CARGANDO
 	menu.visible = false
 	resultados.visible = false
-	cargando.text = {Clima.Tipo.NEON: "Encendiendo el neón…", Clima.Tipo.COSTA: "Rumbo a la isla…", Clima.Tipo.RUTA: "Bajando al abismo…"}.get(tipo_forzado, "Generando desierto…")
+	cargando.text = {Clima.Tipo.NEON: "Encendiendo el neón…", Clima.Tipo.COSTA: "Rumbo a la isla…", Clima.Tipo.RUTA: "Bajando al abismo…", Clima.Tipo.CIUDAD: "Mojando el pincel…"}.get(tipo_forzado, "Generando desierto…")
 	cargando.visible = true
 	tactil.modo = "oculto"
 	await get_tree().process_frame
@@ -1695,8 +1697,8 @@ func _camara_golf(v: Dictionary, c: CocheSim, cam: Camera3D, dt: float) -> bool:
 	v["gk"] = minf(1.0, float(v["gk"]) + dt * 2.0)
 	v["cam_pos"] = (v["cam_pos"] as Vector3).lerp(sitio, 1.0 - exp(-lerpf(3.0, 9.0, float(v["gk"])) * dt))
 	v["rap"] = lerpf(float(v.get("rap", 0.0)), 0.0, 1.0 - exp(-4.0 * dt))
-	if carrera.terreno.costa and Terreno.Costa.cual == 1:
-		v["cam_pos"] = Terreno.Costa.Abismo.corrige_camara(v["cam_pos"], Terreno.Costa.fila(carrera.terreno.ruta, c.avance))
+	if carrera.terreno.costa and Terreno.Costa.cual >= 1:
+		v["cam_pos"] = Terreno.Costa.corrige_camara(v["cam_pos"], Terreno.Costa.fila(carrera.terreno.ruta, c.avance))
 	cam.global_position = v["cam_pos"]
 	var d := (mira - cam.global_position).normalized()
 	v["gd"] = (v["gd"] as Vector3).lerp(d, 1.0 - exp(-lerpf(4.0, 11.0, float(v["gk"])) * dt)).normalized()
@@ -1850,8 +1852,8 @@ func _orbita(v: Dictionary, c: CocheSim, cam: Camera3D, dt: float) -> void:
 	rel = Basis(lado, -o.y) * rel
 	var pos := eje + rel
 	if not carrera.terreno.neon:
-		if carrera.terreno.costa and Terreno.Costa.cual == 1:
-			pos = Terreno.Costa.Abismo.corrige_camara(pos, Terreno.Costa.fila(carrera.terreno.ruta, c.avance))
+		if carrera.terreno.costa and Terreno.Costa.cual >= 1:
+			pos = Terreno.Costa.corrige_camara(pos, Terreno.Costa.fila(carrera.terreno.ruta, c.avance))
 		else:
 			var tr := carrera.terreno.tramos.tramo_en(c.avance)
 			if not tr.is_empty() and int(tr["tipo"]) in Tramos.ENTEROS:
@@ -1950,8 +1952,8 @@ func _camaras(dt: float) -> void:
 			cp2 = G.corrige_camara(tr_c, cp2)
 			# y que no salga por el techo
 			cp2.y = minf(cp2.y, carrera.terreno.altura(cp2.x, cp2.z, cp2.y) + float(G.techo(c.avance - float(tr_c["M"]))) - 0.8)
-		if carrera.terreno.costa and Terreno.Costa.cual == 1:
-			cp2 = Terreno.Costa.Abismo.corrige_camara(cp2, Terreno.Costa.fila(carrera.terreno.ruta, c.avance))
+		if carrera.terreno.costa and Terreno.Costa.cual >= 1:
+			cp2 = Terreno.Costa.corrige_camara(cp2, Terreno.Costa.fila(carrera.terreno.ruta, c.avance))
 		if not por_riel:
 			cp2.y = maxf(cp2.y, carrera.terreno.altura(cp2.x, cp2.z, cp2.y) + 1.4)
 		v["cam_pos"] = cp2
