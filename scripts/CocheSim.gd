@@ -2204,7 +2204,7 @@ func suena(id: String, vol := 1.0, tono := 1.0) -> void:
 ## Qué suena al usar cada cacharro y al recibir cada cosa
 const SON_CACH := {"tostadora": "muelle", "microondas": "campana", "roomba": "robo", "vater": "salpica", "tendedero": "paraca", "piano": "yunque", "levadura": "gigante", "sabana": "fantasma", "cambiazo": "cambiazo",
 	"meteorito": "aviso_misil", "frio": "hielo", "extintor": "vapor", "vacas": "vaca", "gallinas": "gallina", "tartas": "splat", "guante": "muelle", "yunque": "clic", "encoge": "encoge", "agujero": "agujero", "disco": "campana", "rayo": "rayo", "martillo": "clic"}
-const SON_RECIBE := {"cerdo": "cerdo", "noria": "choque", "sumo": "aterriza", "bendito": "coro", "robo_gas": "robo", "robo_rueda": "robo", "botin_gas": "cobro", "botin_rueda": "herramienta", "misil": "choque", "temblor": "aterriza", "hielo": "hielo", "balas": "chispa", "bolazo": "golpe3", "te": "salpica", "escupe": "agujero", "carrito": "golpe2", "abuelo": "golf", "metralla": "golpe2", "vaca": "vaca", "gallina": "gallina",
+const SON_RECIBE := {"cerdo": "cerdo", "noria": "choque", "sumo": "aterriza", "grua": "gancho", "taladro": "choque", "bendito": "coro", "robo_gas": "robo", "robo_rueda": "robo", "botin_gas": "cobro", "botin_rueda": "herramienta", "misil": "choque", "temblor": "aterriza", "hielo": "hielo", "balas": "chispa", "bolazo": "golpe3", "te": "salpica", "escupe": "agujero", "carrito": "golpe2", "abuelo": "golf", "metralla": "golpe2", "vaca": "vaca", "gallina": "gallina",
 	"tarta": "splat", "col": "splat", "piano": "yunque", "yunque": "yunque", "guante": "golpe3", "encoge": "encoge", "calambre": "rayo", "charco": "salpica", "tostada": "splat", "clavos": "reventon", "perfora": "reventon", "escopeta": "reventon", "pinchos": "reventon",
 	"arpon": "gancho", "aceite": "derrapa", "bomba": "explosion3", "mina": "explosion3", "disco": "campana", "apagon": "encoge", "humo": "vapor", "escobazo": "golpe1"}
 
@@ -2355,6 +2355,14 @@ func recibir(efecto: String, extra := Vector3.ZERO) -> void:
 		"sumo":
 			lanzar(extra, Vector3(randf_range(-2.0, 2.0), randf_range(-1.5, 1.5), randf_range(-2.0, 2.0)), "¡PISOTÓN DE SUMO!")
 			danar(0.5)
+		"grua":
+			lanzar(extra, Vector3(randf_range(-2.0, 2.0), randf_range(-2.0, 2.0), randf_range(-1.5, 1.5)), "¡TE HA PILLADO LA GRÚA!")
+			danar(0.4)
+		"taladro":
+			lanzar(extra, Vector3(randf_range(-1.5, 1.5), randf_range(-2.5, 2.5), randf_range(-3.0, 3.0)), "¡TALADRADO!")
+			danar(0.9)
+			if not bool(st.get("sin_ruedas", false)):
+				ruedas_dano[randi() % ruedas_dano.size()] = 1.0
 		"respeto":
 			vel.x *= 0.80
 			vel.z *= 0.80

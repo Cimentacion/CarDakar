@@ -5,6 +5,7 @@ extends RefCounted
 const Fig := preload("res://scripts/Figuras.gd")
 const M := preload("res://scripts/Malla.gd")
 const Vedette := preload("res://scripts/Vedette.gd")
+const Maquinas := preload("res://scripts/Maquinas.gd")
 
 static var _res := {}
 static var _mats := {}
@@ -33,6 +34,7 @@ uniform sampler2D color : source_color, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D relieve : hint_default_white, filter_linear_mipmap, repeat_disable;
 uniform vec3 esc = vec3(1.0);          // si la malla va estirada (ruedas), por cuánto se dividió
 uniform float noche = 0.0;
+uniform float propia = 0.0;          // luz propia: lo que está alumbrado por dentro
 varying mat3 giro;           // en el vértice, que es donde MODEL_MATRIX trae también el sitio de cada copia de un MultiMesh
 void vertex() {
 	mat3 m = mat3(MODEL_MATRIX);
@@ -60,6 +62,7 @@ void fragment() {
 	SPECULAR = mix(0.25, 0.5, nm);
 	AO = so;
 	AO_LIGHT_AFFECT = 0.35;
+	EMISSION = ALBEDO * propia;
 }
 """
 
@@ -72,14 +75,15 @@ static func _shader() -> Shader:
 	return _sh
 
 
-static func material(nom: String, esc := Vector3.ONE) -> ShaderMaterial:
-	var k := nom + str(esc)
+static func material(nom: String, esc := Vector3.ONE, propia := 0.0) -> ShaderMaterial:
+	var k := nom + str(esc) + str(propia)
 	if not _mats.has(k):
 		var m := ShaderMaterial.new()
 		m.shader = _shader()
 		m.set_shader_parameter("color", load("res://texturas/r_%s_c.png" % nom))
 		m.set_shader_parameter("relieve", load("res://texturas/r_%s_n.png" % nom))
 		m.set_shader_parameter("esc", esc)
+		m.set_shader_parameter("propia", propia)
 		_mats[k] = m
 	return _mats[k]
 
@@ -155,6 +159,30 @@ const FICHA := {
 		"ruedas": [Vector3(0.827, 0.35, 1.431), Vector3(-0.827, 0.35, 1.431), Vector3(0.827, 0.35, -2.279), Vector3(-0.827, 0.35, -2.279)],
 		"escapes": [], "bidones": Vector3(-0.5, 1.2, -1.9), "rueda_fija": "r_tranvia_obras",
 		"piezas": {"cabeza": Vector3(0.318, 2.1147, 1.802), "panto": Vector3(0, 3.212, 1.219)}, "via": 0.827, "sobre_via": 0.10},
+	"reparto": {"radio": 0.3726, "ancho_rueda": 0.207, "techo": 2.70, "capo": 1.2, "alto_real": 2.8, "largo": 4.75, "ancho": 1.98, "cam_alta": 0.3,
+		"ruedas": [Vector3(0.828, 0.3726, 1.4214), Vector3(-0.828, 0.3726, 1.4214), Vector3(0.828, 0.3726, -1.4076), Vector3(-0.828, 0.3726, -1.4076)],
+		"escapes": [Vector3(0.50, 0.37, -2.42)], "bidones": Vector3(0, 2.75, -1.0), "rueda_real": "r_reparto",
+		"piezas": {"cabeza": Vector3(-0.4278, 2.1321, 0.2208)}},
+	"grua": {"radio": 0.5, "ancho_rueda": 0.6, "techo": 2.9, "capo": 1.5, "alto_real": 4.6, "largo": 5.6, "ancho": 3.4, "cam_alta": 1.5,
+		"ruedas": [Vector3(1.3, 0.5, 1.5), Vector3(-1.3, 0.5, 1.5), Vector3(1.3, 0.5, -1.5), Vector3(-1.3, 0.5, -1.5)], "escapes": [Vector3(-0.93, 3.15, 0.55)], "bidones": Vector3(0, 2.7, -1.4),
+		"ruedas_visibles": false, "orugas_propias": true, "tropa": ["zapata"],
+		"piezas": {"torre": Vector3(0, 1.3688, 0), "cristal": Vector3(0, 1.3688, 0), "gancho": Vector3(-0.116, 5.8464, 3.8048),
+			"dedo_0": Vector3(-0.116, 3.329, 4.048), "dedo_1": Vector3(0.095, 3.329, 3.683), "dedo_2": Vector3(-0.327, 3.329, 3.683)},
+		"copias": {"dedo_0": "dedo", "dedo_1": "dedo", "dedo_2": "dedo"}},
+	"topo": {"radio": 0.5, "ancho_rueda": 0.7, "techo": 4.3, "capo": 1.4, "alto_real": 4.5, "largo": 7.6, "ancho": 3.7, "cam_alta": 1.3,
+		"ruedas": [Vector3(1.4, 0.5, 1.6), Vector3(-1.4, 0.5, 1.6), Vector3(1.4, 0.5, -1.6), Vector3(-1.4, 0.5, -1.6)], "escapes": [Vector3(0.82, 3.6, -2.30), Vector3(0.55, 3.6, -2.30)], "bidones": Vector3(0, 2.95, -1.8),
+		"ruedas_visibles": false, "orugas_propias": true, "tropa": ["zapata"],
+		"piezas": {"broca": Vector3(0, 2.4168, 1.6188), "corona": Vector3(0, 2.4168, 1.6188), "cab0": Vector3(1.7046, 3.6081, 0.2599), "cab1": Vector3(-1.6831, 3.6081, -1.3412)}},
+	"tienda": {"radio": 0.5, "ancho_rueda": 0.6, "techo": 3.95, "capo": 1.6, "alto_real": 4.6, "largo": 5.3, "ancho": 3.6, "cam_alta": 1.2,
+		"ruedas": [Vector3(1.18, 0.5, 1.4), Vector3(-1.18, 0.5, 1.4), Vector3(1.18, 0.5, -1.4), Vector3(-1.18, 0.5, -1.4)], "escapes": [Vector3(0.5, 0.95, -2.35)], "bidones": Vector3(0, 4.0, -1.9),
+		"ruedas_visibles": false, "orugas_propias": true, "tropa": ["zapata"], "claro": {"dentro": 0.55, "cabeza": 0.35},
+		"piezas": {"canon": Vector3(0, 2.472, 2.304), "cabeza": Vector3(-0.24, 2.862, -1.53)}},
+	"triciclo_luna": {"radio": 0.408, "ancho_rueda": 0.1768, "techo": 3.4, "capo": 1.5, "alto_real": 3.5, "largo": 4.1, "ancho": 2.05, "cam_alta": 0.7,
+		"ruedas": [Vector3(0, 0.408, 1.768), Vector3(0, 0.408, 1.768), Vector3(0.918, 0.408, -0.979), Vector3(-0.918, 0.408, -0.979)],
+		"escapes": [Vector3(0.49, 0.45, -1.95)], "bidones": Vector3(0, 1.4, 0.0), "rueda_real": "r_triciclo_luna",
+		"piezas": {"delante": Vector3(0, 0.374, 1.768), "luna": Vector3(0, 1.088, -0.9248), "cabeza": Vector3(0, 1.9788, 0.578), "ojo_i": Vector3(0.35632, 2.4344, -1.8632), "ojo_d": Vector3(-0.35632, 2.4344, -1.8632),
+			"parpado_i": Vector3(0.35632, 2.4344, -1.8632), "parpado_d": Vector3(-0.35632, 2.4344, -1.8632), "estrella_i": Vector3(0.68, 1.3328, -1.632), "estrella_d": Vector3(-0.68, 1.3328, -1.632)},
+		"copias": {"ojo_i": "ojo", "ojo_d": "ojo", "parpado_i": "parpado", "parpado_d": "parpado", "estrella_i": "estrella", "estrella_d": "estrella"}},
 }
 
 ## Ruedas de la moto oruga (z, y, radio) por las que pasa la cadena, y cuántas zapatas lleva
@@ -193,7 +221,7 @@ static func cuerpo(s: RefCounted, tipo: String, info: Dictionary, vivo: bool) ->
 	else:
 		Fig.mete(s, "r_" + tipo, Transform3D(), M.CARTON)
 	for k: String in f:
-		if not k in ["piezas", "copias", "tropa", "via"]:
+		if not k in ["piezas", "copias", "tropa", "via", "claro"]:
 			info[k] = (f[k] as Array).duplicate() if f[k] is Array else f[k]
 
 
@@ -208,13 +236,25 @@ static func partes(tipo: String, r: Array) -> void:
 	for k: String in partes_de(tipo):
 		if k == "rueda" or cop.values().has(k) or (f.get("tropa", []) as Array).has(k):
 			continue
-		r.append({"id": k, "m": malla(tipo, k), "mat": cristal() if k.begins_with("cristal") else material(tipo), "t": Transform3D(Basis(), f["piezas"].get(k, Vector3.ZERO))})
+		r.append({"id": k, "m": malla(tipo, k), "mat": _de(tipo, k), "t": Transform3D(Basis(), f["piezas"].get(k, Vector3.ZERO))})
+
+
+static func _de(tipo: String, k: String) -> Material:
+	if k.begins_with("cristal"):
+		return cristal()
+	if k.begins_with("luz"):
+		return Maquinas.luz()
+	if tipo == "triciclo_luna" and k == "luna":
+		return Maquinas.material_luna(material(tipo), CODIGO)          # una por coche: cada luna pone su cara
+	return material(tipo, Vector3.ONE, float((FICHA[tipo].get("claro", {}) as Dictionary).get(k, 0.0)))
 
 
 static func empezar(d: RefCounted, tipo: String) -> void:
 	if FICHA[tipo].has("via"):
 		d.via = Via.new()
 		d.via.montar(d.nodo, float(FICHA[tipo]["via"]), float(FICHA[tipo]["largo"]))
+	if Maquinas.TRENES.has(tipo):
+		Maquinas.montar_orugas(d, tipo, malla(tipo, "zapata"), material(tipo))
 	match tipo:
 		"camion_cerdos":
 			d.extra = Piara.new()
@@ -236,6 +276,17 @@ static func mueve(d: RefCounted, tipo: String, v: float, gas: float, c: CocheSim
 		"motocarro":
 			d._incl = lerpf(d._incl, giro, minf(1.0, dt * 9.0))
 			d._pon("delante", Basis(Vector3.UP, -d._incl * 0.45))
+		"reparto":
+			d._incl = lerpf(d._incl, giro, minf(1.0, dt * 5.0))
+			d._pon("cabeza", Basis(Vector3.UP, -d._incl * 0.6 + 0.18 * sin(d._t * 0.7)) * Basis(Vector3.RIGHT, 0.03 * sin(d._t * 2.1)))
+		"grua":
+			Maquinas.grua(d, v, giro, c, dt)
+		"topo":
+			Maquinas.topo(d, v, giro, c, gas, dt)
+		"tienda":
+			Maquinas.tienda(d, v, giro, c, dt)
+		"triciclo_luna":
+			Maquinas.luna(d, v, giro, c, dt)
 		"bici_abuelo":
 			_bici(d, v, giro, dt)
 		"camion_cerdos":

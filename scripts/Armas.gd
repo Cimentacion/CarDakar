@@ -9,6 +9,7 @@ signal golpe(coche_id: int, efecto: String, extra: Vector3)
 const M := preload("res://scripts/Malla.gd")
 const Piezas := preload("res://scripts/Piezas.gd")
 const Locas := preload("res://scripts/Locas.gd")
+const SORPRESAS := ["guante", "tarta", "mina", "encoge", "gallina", "guante", "disco"]          # lo que puede llevar un paquete
 const PORTAS := [1.75, 0.65, -0.45, -1.55]          # los cañones del barco pirata
 var _log := OS.get_environment("PYC_USA") != ""   # TODO-TESTEO
 var carrera
@@ -48,6 +49,10 @@ func intentar(c: CocheSim, dt: float) -> Dictionary:
 			c.municion -= 1
 			var p := c.pos - fwd * 3.2
 			return {"tipo": "mina", "pos": p, "vel": Vector3.ZERO, "dueno": c.id}
+		"paquetes":
+			_cd[c.id] = 0.7
+			c.municion -= 1
+			return {"tipo": "paquete", "pos": c.pos - fwd * (c.semi + c.radio_c + 0.8), "vel": Vector3.ZERO, "dueno": c.id}
 		"aceite":
 			_cd[c.id] = 0.8
 			c.municion -= 1
@@ -210,6 +215,26 @@ func _intentar_loca(c: CocheSim, fwd: Vector3) -> Dictionary:
 			c.torre_yaw = wrapf(atan2(hacia.x, hacia.z) - c.yaw, -PI, PI)
 			d = {"tipo": "proyectil", "pos": ini + hacia * (3.0 if torre else 4.4), "vel": hacia * 95.0}
 			_retroceso(c, Vector3(hacia.x, 0, hacia.z).normalized(), 2.2)
+		"latas":
+			# el cañón asoma por la fachada: apunta solo, pero nada más que hacia delante
+			espera = 0.42 if c.municion % 3 != 1 else 1.7
+			var ob: CocheSim = null
+			var db := 78.0
+			for q: CocheSim in carrera.coches:
+				if q == c or q.volcado_t > 0.0:
+					continue
+				var dq := q.pos - c.pos
+				var l := dq.length()
+				if l > 6.0 and l < db and fwd.dot(dq / l) > 0.83:
+					db = l
+					ob = q
+			var hac := fwd
+			var ori2 := c.pos + Vector3(0, 2.45, 0) + fwd * 2.3
+			if ob != null:
+				hac = (ob.pos + ob.vel * (db / 100.0) + Vector3(0, 0.7 + ob.elev, 0) - ori2).normalized()
+			c.torre_yaw = wrapf(atan2(hac.x, hac.z) - c.yaw, -PI, PI)
+			d = {"tipo": "proyectil", "pos": ori2 + hac * 3.4, "vel": hac * 100.0, "prenda": 77}
+			_retroceso(c, Vector3(hac.x, 0, hac.z).normalized(), 0.9)
 		"canon_155":
 			espera = 2.0
 			# por elevación: calcula dónde va a estar el de delante cuando caiga
@@ -548,7 +573,7 @@ func crear(d: Dictionary) -> void:
 		if autoridad:
 			evento.emit({"t": "arma_fx", "op": "crear", "d": d})
 		return
-	var nodo := _visual_casa(d["tipo"], int(d.get("prenda", 0))) if d["tipo"] in DE_CASA else (Locas.visual(d["tipo"]) if d["tipo"] in Locas.TIPOS else _visual(d["tipo"]))
+	var nodo := _visual_casa(d["tipo"], int(d.get("prenda", 0))) if d["tipo"] in DE_CASA else (Locas.visual(d["tipo"]) if d["tipo"] in Locas.TIPOS else _visual(d["tipo"], int(d.get("prenda", 0))))
 	add_child(nodo)
 	nodo.global_position = d["pos"]
 	if SON_CREA.has(d["tipo"]):
@@ -652,6 +677,12 @@ func paso(dt: float) -> void:
 					var c2 := _coche_cerca(o["pos"], 2.6, -1)
 					if c2 != null:
 						_explotar(oid, o["pos"], 3.0, "mina")
+			"paquete":
+				o["pos"].y = t.altura(o["pos"].x, o["pos"].z, o["pos"].y) + 0.42
+				o["nodo"].global_position = o["pos"] + Vector3(0, maxf(0.0, 0.5 - o["t"]) * 1.6 + 0.05 * absf(sin(o["t"] * 5.0)), 0)
+				o["nodo"].rotation.y = float(oid) * 1.7
+				if autoridad and (o["t"] > 28.0 or (o["t"] > 0.7 and _coche_cerca(o["pos"], 2.7, -1) != null)):
+					_explotar(oid, o["pos"], 3.4, SORPRESAS[absi(int(oid)) % SORPRESAS.size()])
 			"aceite":
 				o["pos"].y = t.altura(o["pos"].x, o["pos"].z, o["pos"].y) + 0.04
 				o["nodo"].global_position = o["pos"]
@@ -1311,7 +1342,7 @@ func _visual_casa(tipo: String, prenda: int) -> Node3D:
 	return n
 
 
-func _visual(tipo: String) -> Node3D:
+func _visual(tipo: String, prenda := 0) -> Node3D:
 	var n := Node3D.new()
 	var mi := MeshInstance3D.new()
 	var mat := StandardMaterial3D.new()
@@ -1373,9 +1404,59 @@ func _visual(tipo: String) -> Node3D:
 			mi.mesh = cp
 			mi.rotation = Vector3(PI * 0.5, 0, 0)
 			mat.albedo_color = Color(0.3, 0.3, 0.26)
+			if prenda == 77:          # la lata de tomate
+				var la := CylinderMesh.new()
+				la.top_radius = 0.24
+				la.bottom_radius = 0.24
+				la.height = 0.55
+				la.radial_segments = 14
+				mi.mesh = la
+				mat.albedo_color = Color(0.82, 0.14, 0.1)
+				mat.metallic = 0.3
+				mat.roughness = 0.35
+				var ar := MeshInstance3D.new()
+				var ca := CylinderMesh.new()
+				ca.top_radius = 0.25
+				ca.bottom_radius = 0.25
+				ca.height = 0.60
+				ca.radial_segments = 14
+				ar.mesh = ca
+				ar.scale = Vector3(0.97, 1.0, 0.97)
+				var ma := StandardMaterial3D.new()
+				ma.albedo_color = Color(0.8, 0.8, 0.82)
+				ma.metallic = 0.8
+				ma.roughness = 0.3
+				ar.material_override = ma
+				ar.rotation = mi.rotation
+				n.add_child(ar)
 			var tz := Locas.Andante.llama(0.16 if tipo == "proyectil" else 0.24, 4.5 if tipo == "proyectil" else 3.0)
 			tz.rotation = Vector3(-PI * 0.5, 0, 0)
 			n.add_child(tz)
+		"paquete":
+			var caja := BoxMesh.new()
+			caja.size = Vector3(0.95, 0.78, 0.85)
+			mi.mesh = caja
+			mat.albedo_color = Color(0.72, 0.53, 0.33)
+			mat.roughness = 0.95
+			for q in [Vector3(0.18, 0.79, 0.86), Vector3(0.96, 0.79, 0.10)]:
+				var cinta := MeshInstance3D.new()
+				var bc := BoxMesh.new()
+				bc.size = q
+				cinta.mesh = bc
+				var mc := StandardMaterial3D.new()
+				mc.albedo_color = Color(0.86, 0.28, 0.2)
+				cinta.material_override = mc
+				n.add_child(cinta)
+			for l in [1.0, -1.0]:
+				var le := Label3D.new()
+				le.text = "?"
+				le.font_size = 96
+				le.pixel_size = 0.0062
+				le.modulate = Color(0.16, 0.1, 0.06)
+				le.outline_size = 0
+				le.position = Vector3(0.24, 0, l * 0.432)
+				le.rotation.y = 0.0 if l > 0.0 else PI
+				n.add_child(le)
 		"cohete":
 			var b2 := BoxMesh.new()
 			b2.size = Vector3(0.25, 0.25, 1.1)

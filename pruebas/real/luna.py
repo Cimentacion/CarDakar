@@ -20,13 +20,13 @@ def chasis(p,f=True):
     # caja de carga: bañera con las esquinas redondas
     b=ext(poli(z,y,[(.02,.46),(.06,.92),(-1.34,.92),(-1.38,.80),(-1.34,.46)],.05),p[...,0],.62,.07); b=res(b,caja(p,(0,.98,-.64),(.565,.26,.645),.06),.01); 
     if f:
-        b=np.where(x>.55,surco(b,caja2(z+.64,y-.69,.52,.135,.05),.010,.012),b); b=np.where(z<-1.30,surco(b,caja2(p[...,0],y-.68,.42,.12,.04),.010,.012),b); b=bulto(b,y-.905,.022,.014)
-        for zz in np.arange(-1.24,.05,.155): b=u(b,elip(e,(.625,.835,zz),(.012,.012,.012)),.003)
+        b=np.where(x>.55,surco(b,caja2(z+.64,y-.775,.52,.095,.04),.010,.012),b); b=np.where(z<-1.30,surco(b,caja2(p[...,0],y-.68,.42,.12,.04),.010,.012),b); b=bulto(b,y-.905,.022,.014)
+        for zz in np.arange(-1.24,.05,.155): b=u(b,elip(e,(.625,.512,zz),(.012,.012,.012)),.003)
     d=np.minimum(d,b); r=np.hypot(z-ZT,y-RT); g=np.maximum(np.maximum(np.abs(r-.375+.10*np.clip(x-.66,0,.2)**1.5)-.012,.30-y),np.abs(x-.675)-.115); g=np.minimum(g,np.maximum(np.maximum(np.abs(x-.79)-.010,np.abs(r-.355)-.028),.30-y)); d=u(d,g,.01); d=np.minimum(d,cil(e,(0,RT,ZT),(XT,RT,ZT),.035)); d=np.minimum(d,elip(p,(0,RT,ZT),(.12,.10,.12))); d=np.minimum(d,caja(p,(0,.42,-.66),(.46,.05,.66),.02)); d=np.minimum(d,cil(p,(.36,.33,-.10),(.36,.33,-1.42),.030,.006)); d=np.minimum(d,cil(p,(.36,.33,-.45),(.36,.33,-1.02),.062,.02))
     d=np.minimum(d,caja(e,(.40,.30,.52),(.16,.014,.17),.006)); return np.minimum(d,cil(p,(0,.52,1.10),(0,.94,.965),.040,.01))
 def pinta_cha(p,n):
-    x=np.abs(p[...,0]);y=p[...,1];z=p[...,2]; c,g=lleno(p,VI,.30); c,g=mezcla(c,g,(y>.885)&(z<.08),VI*.62,.3); c,g=mezcla(c,g,(np.abs(caja2(z+.64,y-.69,.52,.135,.05)-.020)<.006)&(x>.60),ORO,.4); rx=np.where(p[...,0]>0,-(z+.64),(z+.64)); BL='/usr/share/fonts/truetype/google-fonts/ofl/archivoblack/ArchivoBlack-Regular.ttf'; k=(x>.60)&(y>.50); c,g=mezcla(c,g,k*rotulo(rx,y,'MUDANZAS',.105,.10,.745,fuente=BL),ORO,.42); c,g=mezcla(c,g,k*rotulo(rx,y,'LUNARES',.105,.10,.625,fuente=BL),ORO,.42)
-    a,b=rx+.40,y-.69; lu=np.maximum(np.hypot(a,b)-.095,-(np.hypot(a-.045,b-.020)-.080)); c,g=mezcla(c,g,k*ss(.003,-.002,lu),ORO,.42); t=(z<-1.33); BLc=-p[...,0]; c,g=mezcla(c,g,t*(np.abs(caja2(p[...,0],y-.68,.42,.12,.04)-.018)<.006),ORO,.4); c,g=mezcla(c,g,t*rotulo(BLc,y,'CON CUIDADO',.080,0.,.72,fuente=BL),ORO,.42); c,g=mezcla(c,g,t*rotulo(BLc,y,'QUE ES LA DE VERDAD',.046,0.,.615,fuente=BL),ORO,.42)
+    x=np.abs(p[...,0]);y=p[...,1];z=p[...,2]; c,g=lleno(p,VI,.30); c,g=mezcla(c,g,(y>.885)&(z<.08),VI*.62,.3); c,g=mezcla(c,g,(np.abs(caja2(z+.64,y-.775,.52,.095,.04)-.016)<.005)&(x>.60)&(x<.645),ORO,.4); rx=np.where(p[...,0]>0,-(z+.64),(z+.64)); BL='/usr/share/fonts/truetype/google-fonts/ofl/archivoblack/ArchivoBlack-Regular.ttf'; k=(x>.60)&(x<.645)&(y>.50); c,g=mezcla(c,g,k*rotulo(rx,y,'MUDANZAS LUNARES',.064,.075,.775,fuente=BL),ORO,.42)
+    a,b=rx+.435,y-.775; lu=np.maximum(np.hypot(a,b)-.062,-(np.hypot(a-.030,b-.014)-.052)); c,g=mezcla(c,g,k*ss(.003,-.002,lu),ORO,.42); t=(z<-1.33); BLc=-p[...,0]; c,g=mezcla(c,g,t*(np.abs(caja2(p[...,0],y-.68,.42,.12,.04)-.018)<.006),ORO,.4); c,g=mezcla(c,g,t*rotulo(BLc,y,'CON CUIDADO',.080,0.,.72,fuente=BL),ORO,.42); c,g=mezcla(c,g,t*rotulo(BLc,y,'QUE ES LA DE VERDAD',.046,0.,.615,fuente=BL),ORO,.42)
     c,g=mezcla(c,g,(y<.445)&((x<.44)),C(70,64,76),.4); c,g=mezcla(c,g,(np.hypot(x-.36,y-.33)<.07)&(z<-.08),C(170,164,168),.7); c,g=mezcla(c,g,ss(.62,.76,fbm(p,9,7))*.45*(y<.62),C(66,48,56),.05); c,g=mezcla(c,g,(y>.39)&(y<.45)&(z>.05)&(z<.98)&(x<.25)&(n[...,1]>.6),C(60,54,62),.1); return aguada(c,p,n,.9,2),g
 def asiento(p,f=True): d=u(caja(p,(0,.705,.30),(.215,.050,.235),.045),caja(gira(p,'x',.16,(0,.72,.06)),(0,.86,.045),(.20,.16,.040),.038),.03); return surco(d,np.where(p[...,2]>.09,rep(p[...,0],.085),rep(p[...,0],.085)),.012,.007) if f else d
 def lona(p,f=True):
@@ -41,24 +41,24 @@ def delante(p,f=True):
 def pinta_del(p,n):
     c,g=lleno(p,VI,.30); y,z=p[...,1],p[...,2]; c,g=mezcla(c,g,(y>.80)|(np.abs(p[...,0])<.045)&(y>.42)&(z<-.10),C(188,182,186),.75); c,g=mezcla(c,g,(np.abs(p[...,0])>.265)&(y>.79)&(z<-.32),C(74,50,44),.15); a,b,k=faro(p,(0,.60,.06),(0,-.06,1),.115,.17); i=np.argmin(np.stack([a,b,k]),0); m=np.minimum(np.minimum(a,b),k)<.004; l,_=pinta_faro(p,(0,.60,.06),(0,-.06,1),.115); c=np.where((m&(i==0))[...,None],VI*.9,c); c=np.where((m&(i==1))[...,None],ORO,c); c=np.where((m&(i==2))[...,None],l*V(1.05,1.0,.80),c); g=np.where(m,np.choose(i,[.35,.7,.49]),g); q=(np.abs(p[...,0]+.18)<.09)&(y>.84)&(z>-.33)&(y>.85)&(np.abs(y-.92)<.07)&(p[...,0]<-.09); c,g=mezcla(c,g,q,np.where((z<-.235)[...,None],C(60,46,52),ORO),.6); return aguada(np.clip(c,0,1),p,n,.8,3),g
 # ------------------------------------------------ la luna. ejes de la cara: q = (−x, y−.84, −z), mira a +z (o sea, hacia atrás del triciclo)
-R=.86; EO,EY,EZ,ER=.275,.175,.690,.172
+R=.86; EO,EY,EZ,ER=.262,.150,.690,.186
 def Q(p): return np.stack([-p[...,0],p[...,1]-.84,-p[...,2]],-1)
 CRA=[(-.62,.45,.42,.12),(.70,.42,.30,.10),(-.30,.80,.10,.13),(.35,.70,-.35,.17),(-.72,-.05,-.40,.18),(.80,-.15,-.22,.14),(.05,.30,-.82,.22),(-.35,-.35,-.72,.13),(.45,-.40,-.62,.16),(.62,-.52,.30,.08),(-.68,-.46,.24,.09),(.02,.84,.18,.07),(-.50,.50,-.52,.10),(.10,-.20,-.86,.08)]
-def ys(x): return -.265+.95*x*x          # labio de arriba
+def ys(x): return -.255+1.25*x*x          # labio de arriba
 def boca(x,y):
     """<0 dentro de la boca abierta (reposo: risa grande)"""
-    w=np.clip(1-(x/.335)**2,0,1); a=ys(x)-.022; b=ys(x)-.022-.235*w**.75; return np.where(np.abs(x)<.335,np.maximum(y-a,b-y)*.62,np.hypot(np.abs(x)-.335,y-ys(.335)))
+    w=np.clip(1-(x/.262)**2,0,1); a=ys(x)-.012; b=ys(x)-.012-.205*w**.70; return np.where(np.abs(x)<.262,np.maximum(y-a,b-y)*.62,np.hypot(np.abs(x)-.262,y-ys(.262)))
 def carne(q,f=True):
     e=esp(q); x,y,z=e[...,0],e[...,1],e[...,2]; d=bola(q,(0,0,0),R); fr=ss(.25,.5,z)
     for a,b,c_,r in CRA:
-        v=V(a,b,c_); v=v/np.linalg.norm(v); d=res(d,bola(q,tuple(v*F(R+r*.55)),r*1.02),.035); h=lon(q-v*F(R)); d=d-.012*np.exp(-((h-r*.92)/(r*.22))**2)
-    d=u(d,elip(e,(.40,-.125,.665),(.175,.135,.150)),.09); d=u(d,elip(q,(0,-.50,.66),(.190,.130,.145)),.09); d=u(d,elip(e,(.270,.400,.690),(.185,.070,.080)),.06)          # mofletes, barbilla, arco de la ceja
-    d=res(d,bola(e,(EO,EY,EZ+.02),ER*1.10),.045); n=u(cadena(q,[(0,.20,.800,.055),(0,.02,.885,.085)],.03),elip(q,(0,-.045,.905),(.105,.092,.100)),.05); n=u(n,elip(e,(.090,-.065,.855),(.050,.046,.060)),.03); d=u(d,n,.05); d=res(d,elip(e,(.047,-.118,.905),(.024,.022,.035)),.015)
-    m=boca(q[...,0],y); la=np.maximum(np.abs(np.hypot(m,(z-it(np.abs(x),[0,.2,.34,.5],[.835,.795,.715,.60]))))-.036,-9); la=np.where(z>.3,la,9.); d=u(d,la,.022); d=res(d,np.maximum(m+.006,.50-z),.012) if True else d
-    if f: d=np.where(z>.5,d+.010*ss(.022,.002,np.abs(np.hypot(x-.33,y+.10)-.205))*ss(-.02,-.12,y)*(x>.33),d)
+        v=V(a,b,c_); v=v/np.linalg.norm(v); d=res(d,bola(q,tuple(v*F(R+r*.55)),r*1.02),.035); h=lon(q-v*F(R)); d=d-.010*np.exp(-((h-r*.95)/(r*.20))**2)
+    d=u(d,elip(e,(.395,-.130,.665),(.165,.130,.150)),.09); d=u(d,elip(q,(0,-.52,.64),(.150,.095,.125)),.10); d=u(d,elip(e,(.262,.395,.690),(.170,.055,.065)),.07)          # mofletes, barbilla, arco de la ceja
+    d=res(d,bola(e,(EO,EY,EZ+.02),ER*1.10),.045); n=elip(q,(0,-.052,.885),(.088,.074,.088)); d=u(d,n,.045)
+    m=boca(q[...,0],y); la=np.abs(np.hypot(m,(z-it(np.abs(x),[0,.2,.34,.5],[.850,.815,.745,.62]))))-.017; la=np.where(z>.3,la,9.); d=u(d,la,.030); d=res(d,np.maximum(m+.004,.52-z),.014)
+    if f: d=np.where(z>.5,d+.007*ss(.030,.002,np.abs(np.hypot(x-.330,(y+.055)*1.05)-.105))*ss(-.09,-.13,y)*(x>.24),d)
     return d
-def dientes(q): x,y,z=q[...,0],q[...,1],q[...,2]; fz=it(np.abs(x),[0,.2,.34],[.790,.745,.660]); d=np.maximum(np.maximum(y-ys(x)+.012,ys(x)-.062-.030*np.clip(1-(x/.30)**2,0,1)-y),np.abs(z-fz+.030)-.030); d=np.maximum(d,np.abs(x)-.290); return surco(d,rep(x,.098),.006,.006)
-def lengua(q): return u(elip(q,(-.055,-.475,.60),(.105,.075,.150)),elip(q,(.055,-.475,.60),(.105,.075,.150)),.03)
+def dientes(q): x,y,z=q[...,0],q[...,1],q[...,2]; fz=it(np.abs(x),[0,.2,.34],[.800,.760,.690]); return np.maximum(np.maximum(np.maximum(y-ys(x)+.006,ys(x)-.034-.034*np.clip(1-(x/.23)**2,0,1)-y),np.abs(z-fz+.030)-.030),np.abs(x)-.215)
+def lengua(q): return u(elip(q,(-.045,-.440,.62),(.090,.062,.140)),elip(q,(.045,-.440,.62),(.090,.062,.140)),.03)
 def correas(p): q=Q(p); d=9.; 
 def luna(p,f=True):
     q=Q(p); d=np.minimum(carne(q,f),np.minimum(dientes(q),lengua(q))); r=lon(q); 
@@ -67,10 +67,10 @@ def luna(p,f=True):
 def pinta_luna(p,n):
     q=Q(p); e=esp(q); x,y,z=e[...,0],e[...,1],e[...,2]; m=n*V(-1,1,-1); a=fbm(q,2.4,3); c,g=lleno(p,LUN,.16); c,g=mezcla(c,g,ss(.40,.70,a)*.45,C(232,206,150)); c,g=mezcla(c,g,ss(.55,.75,fbm(q,7,5))*.25,C(214,190,160))
     for u_,v_,w_,r in CRA: h=lon(q-V(u_,v_,w_)/np.linalg.norm([u_,v_,w_]).astype(F)*F(R)); c,g=mezcla(c,g,ss(r*.95,r*.70,h)*.55,C(196,176,170)); c,g=mezcla(c,g,np.exp(-((h-r*.97)/(r*.10))**2)*.35,C(140,112,120))
-    fr=z>.35; c,g=mezcla(c,g,np.exp(-(((x-.43)/.12)**2+((y+.12)/.10)**2))*fr*.75,C(244,140,116)); c,g=mezcla(c,g,np.exp(-((q[...,0]/.10)**2+((y+.05)/.09)**2))*(z>.85)*.45,C(244,150,120))
+    fr=z>.35; c,g=mezcla(c,g,ss(1.15,.55,np.hypot((x-.440)/.125,(y+.115)/.095))*fr*.70,C(246,142,120)); c,g=mezcla(c,g,np.exp(-((q[...,0]/.085)**2+((y+.05)/.075)**2))*(z>.86)*.50,C(246,160,126)); c,g=mezcla(c,g,np.exp(-(((q[...,0]+.022)/.022)**2+((y+.018)/.016)**2))*(z>.9)*.7,C(255,250,236),.3)
     # nariz con brillo, ojera pintada, cejas
-    h=np.hypot(x-EO,(y-EY)*1.0); c,g=mezcla(c,g,(np.abs(h-ER*1.16)<.030)*fr*ss(-.02,.10,y-EY+.05)*.55,C(150,120,190)); yc=.415+.045*np.sin(np.clip((x-.12)/.32,0,1)*math.pi)-.05*np.clip((x-.12)/.32,0,1); ce=np.abs(y-yc)-.034*np.clip(1-np.abs((x-.28)/.17)**3,0,1); c,g=mezcla(c,g,ss(.004,-.004,ce)*((x>.11)&(x<.45))*fr,C(150,104,60)*(.75+.5*ruido(q*V(1,.3,1),60,2))[...,None],.12)
-    bo=boca(q[...,0],y); de=dientes(q)<.004; le=lengua(q)<.004; prof=z<it(np.abs(q[...,0]),[0,.2,.34,.5],[.835,.795,.715,.60])-.045; c,g=mezcla(c,g,fr*ss(.050,.030,np.abs(bo-.012))*ss(-.004,.004,bo+.010)*~de*~le,C(214,92,96),.40); inn=fr&(bo<-.004)&prof; c,g=mezcla(c,g,inn,C(92,24,44),.2); c,g=mezcla(c,g,fr*de*(y>-.45)*(np.abs(q[...,0])<.30),C(250,246,230)*(1-.35*ss(.010,.0,np.abs(rep(q[...,0],.098))))[...,None],.42); c,g=mezcla(c,g,fr*le,C(236,108,120),.40)
+    h=np.hypot(x-EO,(y-EY)*1.0); c,g=mezcla(c,g,(np.abs(h-ER*1.16)<.030)*fr*ss(.0,.14,y-EY)*.40,C(176,150,204)); yc=.440+.060*np.sin(np.clip((x-.13)/.28,0,1)*math.pi)-.02*np.clip((x-.13)/.28,0,1); ce=np.abs(y-yc)-.022*np.clip(1-np.abs((x-.27)/.14)**3,0,1); c,g=mezcla(c,g,ss(.004,-.004,ce)*((x>.13)&(x<.41))*fr,C(150,104,60)*(.75+.5*ruido(q*V(1,.3,1),60,2))[...,None],.12)
+    bo=boca(q[...,0],y); de=dientes(q)<.004; le=lengua(q)<.004; prof=z<it(np.abs(q[...,0]),[0,.2,.34,.5],[.850,.815,.745,.62])-.040; c,g=mezcla(c,g,fr*ss(.026,.012,np.abs(bo-.002))*~de*~le*.80,C(226,120,104),.34); inn=fr&(bo<-.004)&prof; c,g=mezcla(c,g,inn,C(92,24,44),.2); c,g=mezcla(c,g,fr*de*(y>-.45)*(np.abs(q[...,0])<.30),C(250,246,230)*1.,.42); c,g=mezcla(c,g,fr*le,C(236,108,120),.40)
     r=lon(q); co=(r>R+.004)&((np.abs(z+.02)<.042)|(np.abs(z+.42)<.042))&(y>-.62); c,g=mezcla(c,g,co,C(176,60,52)*(.85+.3*(np.sin((np.arctan2(q[...,0],y))*160)>0))[...,None],.12)
     c=aguada(c,p,n,.95,11); so=ss(.30,.62,-q[...,0]*.75-z*.35+fbm(q,3,8)*.5-.25)*.0; return c,g
 def ojo(p,f=True): return bola(p,(0,0,0),ER)
@@ -123,4 +123,4 @@ if __name__=='__main__':
     def bigote(q,f=True): e=esp(q); d=cadena(e,[(.004,-.040,.106,.012),(.030,-.046,.098,.0145),(.056,-.040,.082,.010),(.074,-.024,.070,.004)],.006); return d-(.0022*np.sin(e[...,0]*500+e[...,1]*300) if f else 0)
     h.pon_cabeza(v,'cabeza',5200,1.35,mas=[(gorro,p_gorro),(gafas,p_gafas),(bigote,lambda q,n:lleno(q,C(222,214,204),.1))],lo=(-.15,-.185,-.42),hi=(.15,.27,.17))
     o=lambda c:(lambda q:q+np.array(c)*E); LU=(0,.80,-.68); eye=lambda s:(s*EO,.80+.84+EY,-.68-EZ); print('luna',np.array(LU)*E,'ojo',np.array(eye(1))*E,'cabeza',np.array((0,1.455,.425))*E)
-    v.guarda(lejos=4200,poses={'delante':o((0,RF,ZF)),'rueda':[o((0,RT,ZF)),o((XT+.09,RT,ZT)),o((-XT-.09,RT,ZT))],'luna':o(LU),'ojo':[o(eye(1)),o(eye(-1))],'parpado':[(lambda q,s=s:q@np.array([[1,0,0],[0,math.cos(.75),-math.sin(.75)],[0,math.sin(.75),math.cos(.75)]]).T+np.array(eye(s))*E) for s in(1,-1)],'estrella':[o((.50,.98,-1.20)),o((-.50,.98,-1.20))],'cabeza':o((0,1.455,.425))})
+    v.guarda(lejos=4200,poses={'delante':o((0,RF,ZF)),'rueda':[o((0,RT,ZF)),o((XT+.09,RT,ZT)),o((-XT-.09,RT,ZT))],'luna':o(LU),'ojo':[o(eye(1)),o(eye(-1))],'parpado':[(lambda q,s=s:q@np.array([[1,0,0],[0,math.cos(.75),-math.sin(.75)],[0,math.sin(.75),math.cos(.75)]])+np.array(eye(s))*E) for s in(1,-1)],'estrella':[o((.50,.98,-1.20)),o((-.50,.98,-1.20))],'cabeza':o((0,1.455,.425))})

@@ -5,6 +5,7 @@ extends RefCounted
 const Papa := preload("res://scripts/Papa.gd")
 const Viejo := preload("res://scripts/Viejo.gd")
 const Sumo := preload("res://scripts/Sumo.gd")
+const Maquinas := preload("res://scripts/Maquinas.gd")
 const ALCANCE_SUMO := 24.0
 const ALCANCE_RESPETO := 20.0
 const ALCANCE_PAPA := 32.0
@@ -29,6 +30,10 @@ func paso(ca, dt: float) -> void:
 			_mapaches(ca, c, dt, toca)
 		if bool(c.st.get("sumo", false)):
 			_sumo(ca, c, dt)
+		if bool(c.st.get("garra", false)):
+			_garra(ca, c, dt, toca)
+		if bool(c.st.get("taladro", false)):
+			_taladro(ca, c, dt, toca)
 		if bool(c.st.get("respeto", false)):
 			_respeto(ca, c, dt, toca)
 		if c.noria_t > 0.0:
@@ -110,6 +115,61 @@ func _sumo(ca, c: CocheSim, dt: float) -> void:
 		var l := d.length()
 		if l < ALCANCE_SUMO and l > 0.1:
 			ca.armas._aplicar(o, "sumo", d / l * lerpf(10.0, 4.0, l / ALCANCE_SUMO) + Vector3(0, lerpf(7.5, 3.5, l / ALCANCE_SUMO), 0), c.id)
+
+
+## La grúa: engancha al que se arrima y lo tira para atrás
+func _garra(ca, c: CocheSim, dt: float, toca: bool) -> void:
+	c.robo_t += dt
+	c.robo_cd = maxf(0.0, c.robo_cd - dt)
+	if c.volcado_t > 0.0 or ca.estado != "corriendo":
+		return
+	if c.robo_o != null and c.robo_t >= Maquinas.GARRA_COGE and c.robo_t - dt < Maquinas.GARRA_COGE:
+		var v: CocheSim = c.robo_o
+		if v.pos.distance_squared_to(c.pos) < 16.0 * 16.0:
+			if ca.armas.autoridad:
+				ca.armas._aplicar(v, "grua", c.adelante() * -15.0 + Vector3(0, 9.0, 0), c.id)
+			if ca._cerca_camara(c.pos, 90.0):
+				ca.Son.en("gancho", ca.M(v.pos), 0.9, 0.7, 120.0)
+	if c.robo_cd > 0.0 or not toca:
+		return
+	var mejor: CocheSim = null
+	var dm := 11.5
+	for o: CocheSim in ca.coches:
+		if not _vale(ca, c, o) or not o.en_suelo:
+			continue
+		var d: Vector3 = o.pos - c.pos
+		if absf(d.y) > 4.0:
+			continue
+		# mejor los de delante: a los de atrás ya los ha adelantado
+		var l := d.length() * (1.0 if d.dot(c.adelante()) > -2.0 else 1.9)
+		if l < dm:
+			dm = l
+			mejor = o
+	if mejor == null:
+		return
+	c.robo_o = mejor
+	c.robo_t = 0.0
+	c.robo_cd = 4.2
+
+
+## La tuneladora: al que pilla la broca le revienta una rueda y lo aparta
+func _taladro(ca, c: CocheSim, dt: float, toca: bool) -> void:
+	c.respeto_cd = maxf(0.0, c.respeto_cd - dt)
+	if c.respeto_cd > 0.0 or not toca or not ca.armas.autoridad or c.volcado_t > 0.0 or ca.estado != "corriendo" or absf(c.vf) < 3.0:
+		return
+	var pu: Vector3 = c.pos + c.adelante() * (c.semi + c.radio_c + 0.6)
+	for o: CocheSim in ca.coches:
+		if not _vale(ca, c, o) or not o.en_suelo:
+			continue
+		var d: Vector3 = o.pos - pu
+		if absf(d.y) > 3.0:
+			continue
+		d.y = 0.0
+		if d.length() < 2.3 + o.radio_c:
+			var la := signf(d.dot(c.izquierda()) + 0.01)
+			ca.armas._aplicar(o, "taladro", c.izquierda() * la * 9.0 + c.adelante() * maxf(0.0, c.vf) * 0.25 + Vector3(0, 6.0, 0), c.id)
+			c.respeto_cd = 0.5
+			c.golpe = maxf(c.golpe, 0.2)
 
 
 ## La procesión: el que pasa cerca corriendo, frena
