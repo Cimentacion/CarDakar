@@ -210,6 +210,9 @@ const CARROCERIAS := [
 	{"id": "triciclo_luna", "nombre": "Mudanzas Lunares", "precio": 34000, "peso": 620, "cda": 0.8, "estab": 1.5, "arena": 0.85, "viento": 1.0, "raro": true,
 		"planeo": 0.55, "distrae": true, "agarre_x": 1.25, "hp_x": 1.35, "consumo_x": 0.55, "umbral_k": 1.7, "dep_l": 70.0,
 		"desc": "Un señor en pijama lleva la luna de mudanza en su triciclo. Ella va detrás amarrada, contentísima: canta, parpadea y se ríe de los que la siguen, que se despistan mirándola. Con la luna a bordo todo pesa menos: los saltos duran el doble."},
+	{"id": "amazona", "nombre": "La Coronela", "precio": 40000, "peso": 640, "cda": 0.55, "estab": 1.5, "arena": 0.3, "viento": 0.6, "raro": true,
+		"sin_eje": true, "orugas_propias": true, "animal": true, "arma": "revolver", "hp_min": 420.0, "agarre_x": 1.45, "top_x": 1.1, "umbral_k": 1.9, "pend_k": 0.4,
+		"desc": "Una coronela de caballería con muy malas pulgas, de pie en los estribos sobre un caballo negro desbocado. No gasta gasolina: gasta la VIDA del caballo, que se recupera si levantas el pie. Botón ARMA: vacía el revólver, seis tiros seguidos al que tenga más a mano, esté delante o al lado, y recarga."},
 	{"id": "salchicha", "nombre": "El Salchicha", "precio": 6500, "peso": 1500, "cda": 0.7, "estab": 1.3, "arena": 0.85, "viento": 0.9, "raro": true,
 		"olfato": true, "agarre_x": 1.15, "consumo_x": 0.75,
 		"desc": "Una limusina con forma de perro salchicha. Las orejas vuelan con el viento y mueve el rabo cuando adelanta. Huele a los de delante: a rebufo corre un 25 % más."},
@@ -1024,6 +1027,7 @@ const ARMAS := [
 	{"id": "cerdos", "nombre": "Suelta de cerdos", "icono": "torreta", "municion": 10, "peso": 0, "precio": 0, "propia": true, "desc": "Los del camión de cerdos."},
 	{"id": "noria", "nombre": "Noria rodante", "icono": "torreta", "municion": 8, "peso": 0, "precio": 0, "propia": true, "desc": "La de la furgoneta."},
 	{"id": "paquetes", "nombre": "Paquetes sorpresa", "icono": "mina", "municion": 14, "peso": 0, "precio": 0, "propia": true, "desc": "Los de El Caracol."},
+	{"id": "revolver", "nombre": "Revólver de seis tiros", "icono": "torreta", "municion": 48, "peso": 0, "precio": 0, "propia": true, "desc": "El de la Coronela."},
 	{"id": "latas", "nombre": "Cañón de latas", "icono": "torreta", "municion": 30, "peso": 0, "precio": 0, "propia": true, "desc": "El de Paquita."},
 	{"id": "bombardas", "nombre": "Doce bombardas", "icono": "torreta", "municion": 9, "peso": 0, "precio": 0, "propia": true, "desc": "Las de la Bombarda."},
 	{"id": "andanada", "nombre": "Andanada", "icono": "torreta", "municion": 14, "peso": 0, "precio": 0, "propia": true, "desc": "Los ocho cañones del barco pirata."},
@@ -1041,7 +1045,7 @@ const COLOR_SECCION := {
 const GARRAFAS := [{"litros": 5.0, "precio": 15}, {"litros": 10.0, "precio": 25}, {"litros": 20.0, "precio": 45}]
 const PROB_ARMA := 0.06
 ## Lo recién añadido: en cada chatarrería sale siempre al menos una de estas cosas
-const ESTRENOS := ["reparto", "grua", "topo", "tienda", "triciclo_luna", "motocarro", "bici_abuelo", "monorrueda", "oruga_1938", "dresina", "tranvia_obras", "vedette", "lunar", "panal", "palas", "petrolero", "hidrogeno", "variador", "superdirecta", "camion_cerdos", "furgo_noria", "paso_palio", "ring_sumo", "chiquitin", "moto_oruga", "torre_andante", "escarabajo", "aerotaxi", "rodadiscos", "bolido", "papamovil", "cuatrolatas", "hamburguesa", "barco_pirata", "golfista", "arana", "mafiosos", "remolque_gasolinera", "remolque_misiles", "enganche_seis", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_bala"]          # lo último de lo último: siempre sale una más de estas
+const ESTRENOS := ["amazona", "reparto", "grua", "topo", "tienda", "triciclo_luna", "motocarro", "bici_abuelo", "monorrueda", "oruga_1938", "dresina", "tranvia_obras", "vedette", "lunar", "panal", "palas", "petrolero", "hidrogeno", "variador", "superdirecta", "camion_cerdos", "furgo_noria", "paso_palio", "ring_sumo", "chiquitin", "moto_oruga", "torre_andante", "escarabajo", "aerotaxi", "rodadiscos", "bolido", "papamovil", "cuatrolatas", "hamburguesa", "barco_pirata", "golfista", "arana", "mafiosos", "remolque_gasolinera", "remolque_misiles", "enganche_seis", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_bala"]          # lo último de lo último: siempre sale una más de estas
 const NOVEDADES := ["bombarda", "carro_caballos", "testudo", "cernicalo", "trasatlantico", "tren_bruja", "cazacarros", "obus", "torreon", "tanque_tortuga", "tanque_tetera", "cazatormentas", "record_plata", "cronomovil", "salchicha", "jacuzzi",
 	"cafetera_nuclear", "volcan_bolsillo", "corazon_dragon", "sol_enlatado", "remolque_cohete", "remolque_50000", "remolque_trigo", "enganche_doble", "levadura", "sabana", "cambiazo", "martillo", "meteorito", "frio", "vacas", "gallinas", "tartas", "guante", "yunque", "encoge", "agujero", "disco", "rayo"]
 

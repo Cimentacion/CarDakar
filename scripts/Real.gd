@@ -6,6 +6,7 @@ const Fig := preload("res://scripts/Figuras.gd")
 const M := preload("res://scripts/Malla.gd")
 const Vedette := preload("res://scripts/Vedette.gd")
 const Maquinas := preload("res://scripts/Maquinas.gd")
+const Coronela := preload("res://scripts/Coronela.gd")
 
 static var _res := {}
 static var _mats := {}
@@ -163,6 +164,9 @@ const FICHA := {
 		"ruedas": [Vector3(0, 0.45, 0.2), Vector3(0, 0.45, -0.2)], "escapes": [Vector3(-0.269, 1.312, -0.76)], "bidones": Vector3(0, 1.9, -0.8),
 		"ruedas_visibles": false, "orugas_propias": true, "en_linea": true,
 		"piezas": {"rueda": Vector3(0, 0.45, 0), "caja": Vector3.ZERO, "cuello": Vector3(0, 1.4, 0.525), "cabeza": Vector3(0, 2.606, 0.015)}, "con_rueda": true},
+	"amazona": {"radio": 0.5, "ancho_rueda": 0.3, "techo": 1.95, "capo": 1.8, "alto_real": 3.5, "largo": 3.2, "ancho": 1.0, "cam_alta": 0.7,
+		"ruedas": [Vector3(0.17, 0.5, 0.55), Vector3(-0.17, 0.5, 0.55), Vector3(0.17, 0.5, -0.75), Vector3(-0.17, 0.5, -0.75)], "escapes": [], "bidones": Vector3(0, 1.9, -0.8),
+		"ruedas_visibles": false, "orugas_propias": true, "piezas": {}},
 	"reparto": {"radio": 0.3726, "ancho_rueda": 0.207, "techo": 2.70, "capo": 1.2, "alto_real": 2.8, "largo": 4.75, "ancho": 1.98, "cam_alta": 0.3,
 		"ruedas": [Vector3(0.828, 0.3726, 1.4214), Vector3(-0.828, 0.3726, 1.4214), Vector3(0.828, 0.3726, -1.4076), Vector3(-0.828, 0.3726, -1.4076)],
 		"escapes": [Vector3(0.50, 0.37, -2.42)], "bidones": Vector3(0, 2.75, -1.0), "rueda_real": "r_reparto",
@@ -230,6 +234,9 @@ static func cuerpo(s: RefCounted, tipo: String, info: Dictionary, vivo: bool) ->
 
 
 static func partes(tipo: String, r: Array) -> void:
+	if tipo == "amazona":
+		Coronela.partes(r, func(k: String) -> Mesh: return malla("amazona", k), material("amazona"), CODIGO)
+		return
 	if tipo == "vedette":
 		Vedette.partes(r, func(k: String) -> Mesh: return malla("vedette", k), material("vedette"), CODIGO)
 		return
@@ -280,6 +287,8 @@ static func mueve(d: RefCounted, tipo: String, v: float, gas: float, c: CocheSim
 		"motocarro":
 			d._incl = lerpf(d._incl, giro, minf(1.0, dt * 9.0))
 			d._pon("delante", Basis(Vector3.UP, -d._incl * 0.45))
+		"amazona":
+			Coronela.mueve(d, v, giro, gas, c, dt)
 		"avestruz":
 			Maquinas.avestruz(d, v, giro, c, dt)
 		"reparto":

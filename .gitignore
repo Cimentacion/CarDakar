@@ -1,3 +1,4 @@
 .godot/
 *.apk
 *.exe
+pruebas/**/__pycache__/

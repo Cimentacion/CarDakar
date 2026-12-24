@@ -146,6 +146,7 @@ var cola_rotas: Array = []    # recién rotas: las recoge Carrera para pintarlas
 var trastos: Array = []       # los tres trastos que pueden salir volando
 var _vida := {}
 var _cfg_copia := false
+var _ay_t := 0.0
 var _rotura_ms := 0
 
 # cacharros de casa (botón CACHARRO)
@@ -370,6 +371,8 @@ func sitio_camara() -> float:
 		return -4.3
 	if en_linea and e < 0.6:          # motos y bicis: más cerca, que si no no se ven
 		return e - 2.3
+	if str(cfg.get("carroceria", "")) == "amazona":
+		return -1.9
 	var nr := 0 if rem == null else rem.todos().size() as int
 	return minf(e, 14.0 if nr < 2 else 19.0 + (nr - 2) * 2.4)
 
@@ -976,7 +979,9 @@ func danar(fuerza: float, dir := Vector3.ZERO, deposito_k := 1.0) -> void:
 		i = (0 if delante else 2) + (0 if izq else 1)
 	fuerza *= float(st.get("blindaje", 1.0))
 	if bool(st.get("animal", false)):
-		combustible = maxf(0.0, combustible - fuerza * 7.0)          # cada golpe les duele
+		if _ay_t <= 0.0:          # cada golpe les duele, pero uno detrás de otro no los remata
+			combustible = maxf(0.0, combustible - minf(fuerza * 7.0, float(st["deposito"]) * 0.09))
+			_ay_t = 0.7
 	if not bool(st.get("sin_ruedas", false)) and randf() < clampf(0.15 + fuerza * 0.3, 0.0, 0.9):
 		ruedas_dano[i] = minf(1.0, float(ruedas_dano[i]) + fuerza * randf_range(0.25, 0.6))
 	if randf() < clampf(fuerza * 0.16 * deposito_k * float(st.get("fuga_k", 1.0)), 0.0, 0.6):
@@ -1190,6 +1195,7 @@ var desmayo_t := 0.0
 func _vida_animal(dt: float) -> void:
 	var cap: float = st["deposito"]
 	fuga = 0.0
+	_ay_t -= dt
 	if desmayo_t > 0.0:
 		desmayo_t -= dt
 		motor_on = false

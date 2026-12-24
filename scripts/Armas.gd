@@ -215,6 +215,31 @@ func _intentar_loca(c: CocheSim, fwd: Vector3) -> Dictionary:
 			c.torre_yaw = wrapf(atan2(hacia.x, hacia.z) - c.yaw, -PI, PI)
 			d = {"tipo": "proyectil", "pos": ini + hacia * (3.0 if torre else 4.4), "vel": hacia * 95.0}
 			_retroceso(c, Vector3(hacia.x, 0, hacia.z).normalized(), 2.2)
+		"revolver":
+			# seis tiros seguidos y a recargar. Vale cualquiera que no esté justo detrás
+			espera = 0.26 if c.municion % 6 != 1 else 1.9
+			var ot: CocheSim = null
+			var dt2 := 60.0
+			for q: CocheSim in carrera.coches:
+				if q == c or q.volcado_t > 0.0:
+					continue
+				var dq := q.pos - c.pos
+				var l := dq.length()
+				var co := fwd.dot(dq / maxf(l, 0.01))
+				if l > 2.0 and co > -0.45 and l * (1.5 - 0.5 * co) < dt2:
+					dt2 = l * (1.5 - 0.5 * co)
+					ot = q
+			var hr := fwd
+			var or2 := c.pos + Vector3(0, 2.6, 0)
+			if ot != null:
+				hr = (ot.pos + ot.vel * (ot.pos.distance_to(c.pos) / 150.0) + Vector3(0, 0.8 + ot.elev, 0) - or2).normalized()
+			c.torre_yaw = wrapf(atan2(hr.x, hr.z) - c.yaw, -PI, PI)
+			d = {"tipo": "perfora", "pos": or2 + hr * 1.3, "vel": hr * 150.0}
+			c._son(1900.0, 0.03, 0.0)
+			c._son(140.0, 0.09, 0.0)
+			if espera > 1.0:
+				for k in 6:
+					c._son(2600.0 + 80.0 * k, 0.02, 0.5 + k * 0.17)
 		"latas":
 			# el cañón asoma por la fachada: apunta solo, pero nada más que hacia delante
 			espera = 0.42 if c.municion % 3 != 1 else 1.7
