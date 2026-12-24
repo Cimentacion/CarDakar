@@ -82,7 +82,7 @@ def gente(v):
         bola_malla(v,'caja',(x-.025*s_,y+.99*h,z-.025*c_),.108,[(.16,.11,.08),(.42,.28,.14),(.10,.09,.09),(.80,.66,.38)][int(r.integers(4))],6,3,.1,1) if i%4 else torno_malla(v,'caja',[(.20,.98*h),(.10,1.0*h),(.09,1.09*h),(.0,1.10*h)],(x,y,z),7,(.90,.80,.54),.1)
         if i%5==2: v.tubo('caja',[(x+.12*c_,y+.72*h,z-.12*s_),(x+.20*c_,y+.92*h,z-.20*s_),(x+.16*c_,y+1.16*h,z-.16*s_)],.028,pi,.1,4)
 if __name__=='__main__':
-    v=Vehiculo('ferry',1.,2048); f0=lambda f:(lambda p:f(p,False)); T=lambda pts,r,c=(.92,.92,.92),g=.4,l=5,pa='caja':v.tubo(pa,pts,r,c,g,l)
+    v=Vehiculo('ferry',1.,1664); f0=lambda f:(lambda p:f(p,False)); T=lambda pts,r,c=(.92,.92,.92),g=.4,l=5,pa='caja':v.tubo(pa,pts,r,c,g,l)
     # el morro se parte: de z=5.35 para delante sube
     ZC=5.30; ab=lambda p:np.maximum(casco(p,False),p[...,2]-ZC); abf=lambda p:np.maximum(casco(p),p[...,2]-ZC); mo=lambda p:np.maximum(casco(p,False),ZC+.02-p[...,2]); mof=lambda p:np.maximum(casco(p),ZC+.02-p[...,2])
     hueco=lambda p:np.maximum(caja(p,(0,1.42,5.0),(1.30,.90,1.9),.05),(np.abs(p[...,0])-wz(p[...,2],p[...,1])+.13)*.9)

@@ -79,7 +79,7 @@ def gafas_nat(q,fino=True): e=esp(q); d=elip(e,(.032,.074,.082),(.022,.017,.014)
 def panuelo(q,fino=True): x,y,z=q[...,0],q[...,1],q[...,2]; d=elip(q,(0,.034,-.014),(.088,.100,.109)); d=np.maximum(d,.050-y+.35*np.minimum(z,.0)); return np.minimum(d,elip(q,(.0,.015,-.128),(.030,.020,.018)))
 def capitan(q,fino=True): x,y,z=q[...,0],q[...,1],q[...,2]; d=np.maximum(elip(q,(0,.065,-.010),(.091,.090,.112)),.052-y); d=u(d,elip(gira(q,'x',.12,(0,.12,0)),(0,.128,.004),(.122,.034,.138)),.012); vi=np.maximum(np.maximum(np.hypot(x/1.1,z-.055)-.092,np.abs(y-.054+.35*np.maximum(z-.08,0))-.004),.075-z); return np.minimum(d,vi)
 if __name__=='__main__':
-    E=1.45; v=Vehiculo('patera',E,2048); f0=lambda f:(lambda p:f(p,False)); T=lambda pts,r,c=(.72,.72,.74),g=.5,l=6:v.tubo('caja',pts,r,c,g,l)
+    E=1.45; v=Vehiculo('patera',E,1664); f0=lambda f:(lambda p:f(p,False)); T=lambda pts,r,c=(.72,.72,.74),g=.5,l=6:v.tubo('caja',pts,r,c,g,l)
     v.pon('caja',f0(casco),(-1.30,.02,-4.50),(1.30,1.66,4.80),.024,5200,p_casco,casco,.62,ao=.16)
     v.pon('caja',bancos,(-1.25,.36,-4.1),(1.25,1.06,4.36),.016,1500,lambda p,n:madera(p,n,C(176,128,80),5,0),None,.5,ao=.10)
     J,cab=pose()

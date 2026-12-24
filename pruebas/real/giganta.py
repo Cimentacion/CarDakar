@@ -60,7 +60,7 @@ def cinta(p,f=True):
 PA=np.array([0,3.35,1.9]); PB=np.array([0,2.35,10.6])
 def lin(z): return PA[1]+.42+(PB[1]-PA[1])*(z-PA[2])/(PB[2]-PA[2])
 if __name__=='__main__':
-    v=Vehiculo('giganta',1.,2048); f0=lambda f:(lambda p:f(p,False)); T=lambda pa,pts,r,c=OS,g=.35,l=4:v.tubo(pa,pts,r,c,g,l,False)
+    v=Vehiculo('giganta',1.,1536); f0=lambda f:(lambda p:f(p,False)); T=lambda pa,pts,r,c=OS,g=.35,l=4:v.tubo(pa,pts,r,c,g,l,False)
     v.pon('caja',f0(base_),(-2.40,.80,-1.95),(2.40,2.06,2.65),.036,2600,p_mina(AZ,2),base_,.42,ao=.25)
     v.pon('caja',f0(bast),(-2.35,.05,-2.05),(2.35,1.0,2.05),.026,3000,pinta_acero,bast,.32,ao=.12)
     zapata_malla(v,TR)
