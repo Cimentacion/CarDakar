@@ -6,7 +6,7 @@ const M := preload("res://scripts/Malla.gd")
 const NEGRO := Color(0.06, 0.06, 0.07)
 const ORO := Color(1.0, 0.76, 0.24)
 const MA := M.MADERA
-const TIPOS := ["hamburguesa", "barco_pirata", "golfista", "mafiosos", "papamovil", "cuatrolatas", "moto_oruga", "torre_andante", "escarabajo", "aerotaxi", "rodadiscos", "bolido", "camion_cerdos", "furgo_noria", "paso_palio", "ring_sumo", "chiquitin"]
+const TIPOS := ["hamburguesa", "barco_pirata", "golfista", "mafiosos", "papamovil", "cuatrolatas", "moto_oruga", "torre_andante", "escarabajo", "aerotaxi", "rodadiscos", "bolido", "camion_cerdos", "furgo_noria", "paso_palio", "ring_sumo", "chiquitin", "motocarro", "bici_abuelo", "monorrueda", "oruga_1938", "dresina", "tranvia_obras", "vedette"]
 const Mafia := preload("res://scripts/Mafia.gd")
 const Marcha := preload("res://scripts/Marcha.gd")
 const Futuro := preload("res://scripts/Futuro.gd")
@@ -17,6 +17,7 @@ const Sumo := preload("res://scripts/Sumo.gd")
 const Juguete := preload("res://scripts/Juguete.gd")
 const Viejo := preload("res://scripts/Viejo.gd")
 const Golfista := preload("res://scripts/Golfista.gd")
+const Real := preload("res://scripts/Real.gd")
 
 
 ## Cuerpo de revolución vertical [y, radio] con radio que varía por el ángulo (rug = función del ángulo y la altura → factor)
@@ -783,7 +784,10 @@ static func _bandera(s: RefCounted) -> void:
 
 # ------------------------------------------------------------------ montaje
 
-static func cuerpo(s: RefCounted, tipo: String, info: Dictionary) -> void:
+static func cuerpo(s: RefCounted, tipo: String, info: Dictionary, vivo := false) -> void:
+	if Real.FICHA.has(tipo):
+		Real.cuerpo(s, tipo, info, vivo)
+		return
 	match tipo:
 		"hamburguesa":
 			_hamburguesa(s, info)
@@ -822,6 +826,9 @@ static func cuerpo(s: RefCounted, tipo: String, info: Dictionary) -> void:
 
 
 static func partes(tipo: String, pon: Callable, r: Array) -> void:
+	if Real.FICHA.has(tipo):
+		Real.partes(tipo, r)
+		return
 	match tipo:
 		"hamburguesa":
 			pon.call("corona", Transform3D(Basis(), Vector3(0, H_CORONA, 0)), _corona)
@@ -864,6 +871,9 @@ static func _sitio_diablo(k: int, t: float) -> Transform3D:
 
 ## d = Andante: lleva p (piezas), reposo, _t, _k, _giro y pone postura con _pon
 static func mueve(d: RefCounted, tipo: String, v: float, gas: float, c: CocheSim, dt: float) -> void:
+	if Real.FICHA.has(tipo):
+		Real.mueve(d, tipo, v, gas, c, dt)
+		return
 	var va := absf(v)
 	var t: float = d._t
 	match tipo:
@@ -934,6 +944,9 @@ static func mueve(d: RefCounted, tipo: String, v: float, gas: float, c: CocheSim
 
 ## Lo que se monta una vez al sacar el coche: gente en MultiMesh, bombillas, velas, letreros
 static func empezar(d: RefCounted, tipo: String) -> void:
+	if Real.FICHA.has(tipo):
+		Real.empezar(d, tipo)
+		return
 	match tipo:
 		"camion_cerdos":
 			Feria.empezar(d, "cerdos")

@@ -436,6 +436,8 @@ static func malla_neumatico(id: String, lados := 16) -> ArrayMesh:
 static func malla_rueda_tipo(tipo: String, lados := 16) -> ArrayMesh:
 	if tipo == "normal" or tipo == "":
 		return malla_neumatico("mixtas", lados)
+	if tipo.begins_with("r_"):
+		return Bichos.Dos.Real.rueda(tipo.substr(2)) if lados >= 14 else malla_neumatico("mixtas", lados)
 	if NEUMATICOS.has(tipo):
 		return malla_neumatico(tipo, lados)
 	if _ruedas_tipo.has(tipo):
@@ -824,6 +826,8 @@ static func _cuerpo(s: RefCounted, cfg: Dictionary, detalle: bool) -> Dictionary
 		cfg["ruedas"] = "serie"
 	if DE_CAMION.has(tipo) and visual in ["serie", "mixtas", "recauchutadas", "taco", "all_terrain"]:
 		visual = "camion"
+	elif info.has("rueda_real") and rd == "serie":
+		visual = info["rueda_real"]
 	info["rueda_tipo"] = visual
 	var niv: Dictionary = cfg.get("niv", {})
 	var monster := int(niv.get("monster", 0)) > 0
@@ -1731,6 +1735,8 @@ static func construir(cfg: Dictionary, col_jugador := Color(-1, 0, 0)) -> Node3D
 		rueda.mesh = malla_rueda_tipo(str(info.get("rueda_tipo", "normal")))
 		var rk: float = r * (float(info["r_ruedas"][ruedas.size()]) if info.has("r_ruedas") else 1.0)
 		rueda.scale = Vector3(float(info["ancho_rueda"]), rk, rk)
+		if str(info.get("rueda_tipo", "")).begins_with("r_") and p.x < -0.01:
+			rueda.rotation.y = PI          # la cara buena, hacia fuera
 		pivote.add_child(rueda)
 		ruedas.append(pivote)
 	raiz.set_meta("ruedas", ruedas)

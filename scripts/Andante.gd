@@ -47,6 +47,8 @@ var mm: MultiMesh              # cabezas de cerdo, cestas de la noria
 var tropas                     # luchadores, costaleros, nazarenos
 var extra: Node3D
 var tropa: RefCounted          # Carruaje o Legion: lo suyo va aparte
+var terreno: Terreno           # solo en carrera (en el taller es null)
+var via: RefCounted            # los que ponen su propia vía
 
 
 func empezar(n: Node3D, carro: String) -> void:
@@ -152,6 +154,7 @@ static func arde(f: MeshInstance3D, k: float) -> void:
 ## En carrera: nodo.transform ya trae la postura del coche
 func paso(c: CocheSim, t: Terreno, dt: float) -> void:
 	dt = minf(dt, 0.05)
+	terreno = t
 	_t += dt
 	if tropa != null:
 		tropa.paso(c.vf, c.gas if c.motor_on else 0.0, c, dt)

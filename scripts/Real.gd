@@ -1,0 +1,384 @@
+extends RefCounted
+## Vehículos realistas esculpidos en pruebas/real/*.py: cada uno trae sus mallas (modelos/r_<v>.res), su color con el brillo
+## (texturas/r_<v>_c.png) y su relieve con la sombra de los rincones (texturas/r_<v>_n.png). Diseños propios.
+
+const Fig := preload("res://scripts/Figuras.gd")
+const M := preload("res://scripts/Malla.gd")
+
+static var _res := {}
+static var _mats := {}
+static var _sh: Shader
+static var _cristal: StandardMaterial3D
+static var _ruedas := {}
+
+
+static func malla(nom: String, parte: String) -> ArrayMesh:
+	if not _res.has(nom):
+		_res[nom] = (load("res://modelos/r_%s.res" % nom) as Resource).get_meta("mallas")
+	return (_res[nom] as Dictionary)[parte]
+
+
+static func partes_de(nom: String) -> Array:
+	malla(nom, "cristal") if false else null
+	if not _res.has(nom):
+		_res[nom] = (load("res://modelos/r_%s.res" % nom) as Resource).get_meta("mallas")
+	return (_res[nom] as Dictionary).keys()
+
+
+static func _shader() -> Shader:
+	if _sh == null:
+		_sh = Shader.new()
+		_sh.code = """
+shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D color : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D relieve : hint_default_white, filter_linear_mipmap, repeat_disable;
+uniform vec3 esc = vec3(1.0);          // si la malla va estirada (ruedas), por cuánto se dividió
+uniform float noche = 0.0;
+void fragment() {
+	vec4 t = texture(color, UV);
+	vec4 r = texture(relieve, UV);
+	vec3 a = t.rgb;
+	float g = t.a;
+	float so = r.a;
+	if (COLOR.a > 0.01) {
+		a = pow(COLOR.rgb, vec3(2.2));
+		g = (COLOR.a - 0.02) / 0.98;
+		so = 1.0;
+	} else {
+		vec3 n = (r.rgb * 2.0 - 1.0) * esc;
+		mat3 m = mat3(MODEL_MATRIX);
+		n /= vec3(dot(m[0], m[0]), dot(m[1], m[1]), dot(m[2], m[2]));
+		NORMAL = normalize((VIEW_MATRIX * vec4(m * n, 0.0)).xyz);
+	}
+	float me = smoothstep(0.49, 0.56, g);
+	float nm = clamp(g / 0.49, 0.0, 1.0);
+	ALBEDO = a * mix(0.45, 1.0, so);
+	METALLIC = me * 0.9;
+	ROUGHNESS = mix(mix(0.96, 0.16, pow(nm, 0.8)), mix(0.55, 0.14, clamp((g - 0.52) / 0.45, 0.0, 1.0)), me);
+	SPECULAR = mix(0.25, 0.5, nm);
+	AO = so;
+	AO_LIGHT_AFFECT = 0.35;
+}
+"""
+		_sh = Datos.cache_shader(_sh)
+	return _sh
+
+
+static func material(nom: String, esc := Vector3.ONE) -> ShaderMaterial:
+	var k := nom + str(esc)
+	if not _mats.has(k):
+		var m := ShaderMaterial.new()
+		m.shader = _shader()
+		m.set_shader_parameter("color", load("res://texturas/r_%s_c.png" % nom))
+		m.set_shader_parameter("relieve", load("res://texturas/r_%s_n.png" % nom))
+		m.set_shader_parameter("esc", esc)
+		_mats[k] = m
+	return _mats[k]
+
+
+static func cristal() -> StandardMaterial3D:
+	if _cristal == null:
+		_cristal = StandardMaterial3D.new()
+		_cristal.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_cristal.albedo_color = Color(0.20, 0.27, 0.27, 0.34)
+		_cristal.roughness = 0.05
+		_cristal.metallic_specular = 0.9
+		_cristal.metallic = 0.25
+		_cristal.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return _cristal
+
+
+## La rueda propia del vehículo, llevada a radio y ancho 1 (el juego la estira a lo que mida)
+static func rueda(nom: String) -> ArrayMesh:
+	if not _ruedas.has(nom):
+		var f: Dictionary = FICHA[nom]
+		var e := Vector3(float(f["ancho_rueda"]), float(f["radio"]), float(f["radio"]))
+		var a := malla(nom, "rueda").surface_get_arrays(0)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		for i in v.size():
+			v[i] /= e
+			n[i] = (n[i] * e).normalized()
+		a[Mesh.ARRAY_VERTEX] = v
+		a[Mesh.ARRAY_NORMAL] = n
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		m.surface_set_material(0, material(nom, e))
+		_ruedas[nom] = m
+	return _ruedas[nom]
+
+
+# ------------------------------------------------------------------ los vehículos
+
+## Medidas ya en metros del juego. piezas = {parte: sitio} de lo que se mueve
+const FICHA := {
+	"motocarro": {"radio": 0.412, "ancho_rueda": 0.192, "techo": 2.40, "capo": 1.6, "alto_real": 2.45, "largo": 4.45, "ancho": 1.90, "cam_alta": 0.2,
+		"ruedas": [Vector3(0, 0.412, 1.534), Vector3(0, 0.412, 1.534), Vector3(0.838, 0.412, -1.136), Vector3(-0.838, 0.412, -1.136)],
+		"escapes": [Vector3(-0.454, 0.37, -2.30)], "bidones": Vector3(0, 1.95, -1.0), "rueda_real": "r_motocarro",
+		"piezas": {"delante": Vector3(0, 0.412, 1.534)}},
+	"bici_abuelo": {"radio": 0.4858, "ancho_rueda": 0.07, "techo": 2.62, "capo": 1.7, "alto_real": 2.7, "largo": 2.55, "ancho": 1.0, "cam_alta": -0.1,
+		"ruedas": [Vector3(0, 0.4858, 0.754), Vector3(0, 0.4858, -0.711)], "escapes": [], "bidones": Vector3(0, 1.0, -1.0), "rueda_fija": "r_bici_abuelo",
+		"piezas": {"delante": Vector3(0, 0.4858, 0.754), "platos": Vector3(0, 0.3988, -0.0725), "cabeza": Vector3(0, 2.4143, 0.0798), "carita": Vector3(0.0653, 1.711, -0.638)},
+		"copias": {"muslo_i": "muslo", "muslo_d": "muslo", "pierna_i": "pierna", "pierna_d": "pierna", "pedal_i": "pedal", "pedal_d": "pedal"}},
+	"monorrueda": {"radio": 1.2308, "ancho_rueda": 0.13, "techo": 2.44, "capo": 1.6, "alto_real": 2.5, "largo": 2.5, "ancho": 1.0, "cam_alta": 0.0,
+		"ruedas": [Vector3(0, 1.2308, 0.22), Vector3(0, 1.2308, -0.22)], "escapes": [Vector3(-0.027, 0.476, -0.78)], "bidones": Vector3(0, 1.0, -0.9),
+		"ruedas_visibles": false, "orugas_propias": true, "en_linea": true,
+		"piezas": {"aro": Vector3(0, 1.2376, 0), "dentro": Vector3(0, 1.2376, 0), "cabeza": Vector3(0, 1.768, -0.2924)}},
+	"oruga_1938": {"radio": 0.5, "ancho_rueda": 0.40, "techo": 1.45, "capo": 1.38, "alto_real": 2.5, "largo": 3.5, "ancho": 0.95, "cam_alta": 0.1,
+		"ruedas": [Vector3(0, 0.5, 0.75), Vector3(0, 0.5, -0.85)], "escapes": [Vector3(0.311, 0.382, -1.42), Vector3(-0.311, 0.382, -1.42)], "bidones": Vector3(0, 1.3, -1.3),
+		"ruedas_visibles": false, "orugas_propias": true, "en_linea": true,
+		"piezas": {"cabeza": Vector3(0, 2.3383, -0.4556)}, "tropa": ["zapata"]},
+	"dresina": {"radio": 0.2924, "ancho_rueda": 0.17, "techo": 2.52, "capo": 1.6, "alto_real": 2.9, "largo": 3.3, "ancho": 2.1, "cam_alta": 0.3,
+		"ruedas": [Vector3(0.979, 0.2924, 0.789), Vector3(-0.979, 0.2924, 0.789), Vector3(0.979, 0.2924, -0.789), Vector3(-0.979, 0.2924, -0.789)],
+		"escapes": [Vector3(-0.408, 0.37, -1.55)], "bidones": Vector3(0, 2.55, -0.8), "rueda_fija": "r_dresina",
+		"piezas": {"cabeza": Vector3(-0.6256, 2.0468, 0.646)}, "via": 0.979, "sobre_via": 0.10},
+	"tranvia_obras": {"radio": 0.35, "ancho_rueda": 0.17, "techo": 3.2, "capo": 1.8, "alto_real": 4.6, "largo": 6.9, "ancho": 2.35, "cam_alta": 0.9,
+		"ruedas": [Vector3(0.827, 0.35, 1.431), Vector3(-0.827, 0.35, 1.431), Vector3(0.827, 0.35, -2.279), Vector3(-0.827, 0.35, -2.279)],
+		"escapes": [], "bidones": Vector3(-0.5, 1.2, -1.9), "rueda_fija": "r_tranvia_obras",
+		"piezas": {"cabeza": Vector3(0.318, 2.1147, 1.802), "panto": Vector3(0, 3.212, 1.219)}, "via": 0.827, "sobre_via": 0.10},
+}
+
+## Ruedas de la moto oruga (z, y, radio) por las que pasa la cadena, y cuántas zapatas lleva
+const ORU := [[0.80, 0.50, 0.40], [0.40, 0.155, 0.125], [-0.10, 0.155, 0.125], [-0.62, 0.155, 0.125], [-0.93, 0.375, 0.270]]
+const ZAPATAS := 34
+const EO := 1.34
+static var _camino := PackedVector2Array()
+static var _camino_l := 0.0
+
+
+static func camino() -> PackedVector2Array:
+	if _camino.is_empty():
+		var pp := PackedVector2Array()
+		for q: Array in ORU:
+			for k in 60:
+				pp.push_back(Vector2(float(q[0]), float(q[1])) * EO + Vector2.from_angle(TAU * k / 60.0) * float(q[2]) * EO)
+		var h := Geometry2D.convex_hull(pp)          # cerrada: el último es el primero, y va en contra de las agujas
+		var l := PackedFloat32Array([0.0])
+		for k in range(1, h.size()):
+			l.push_back(l[k - 1] + h[k].distance_to(h[k - 1]))
+		_camino_l = l[l.size() - 1]
+		var j := 0
+		for k in 256:
+			var s := _camino_l * k / 256.0
+			while l[j + 1] < s:
+				j += 1
+			_camino.push_back(h[j].lerp(h[j + 1], (s - l[j]) / maxf(0.0001, l[j + 1] - l[j])))
+	return _camino
+
+
+static func cuerpo(s: RefCounted, tipo: String, info: Dictionary, vivo: bool) -> void:
+	var f: Dictionary = FICHA[tipo]
+	if vivo:
+		# la malla de verdad va aparte (partes); aquí queda un taquito escondido para colgar lo que se compre
+		M.b(s, Vector3(0, float(f["techo"]) * 0.4, 0), Vector3(0.02, 0.02, 0.02), Color(0.05, 0.05, 0.05))
+	else:
+		Fig.mete(s, "r_" + tipo, Transform3D(), M.CARTON)
+	for k: String in f:
+		if not k in ["piezas", "copias", "tropa", "via"]:
+			info[k] = (f[k] as Array).duplicate() if f[k] is Array else f[k]
+
+
+static func partes(tipo: String, r: Array) -> void:
+	var f: Dictionary = FICHA[tipo]
+	var cop: Dictionary = f.get("copias", {})
+	for k: String in cop:
+		r.append({"id": k, "m": malla(tipo, cop[k]), "mat": material(tipo), "t": Transform3D(Basis(), f["piezas"].get(k, Vector3.ZERO))})
+	for k: String in partes_de(tipo):
+		if k == "rueda" or cop.values().has(k) or (f.get("tropa", []) as Array).has(k):
+			continue
+		r.append({"id": k, "m": malla(tipo, k), "mat": cristal() if k.begins_with("cristal") else material(tipo), "t": Transform3D(Basis(), f["piezas"].get(k, Vector3.ZERO))})
+
+
+static func empezar(d: RefCounted, tipo: String) -> void:
+	if FICHA[tipo].has("via"):
+		d.via = Via.new()
+		d.via.montar(d.nodo, float(FICHA[tipo]["via"]), float(FICHA[tipo]["largo"]))
+	match tipo:
+		"oruga_1938":
+			d.mm = Fig.tropa(d.cuerpo, malla(tipo, "zapata"), ZAPATAS, AABB(Vector3(-0.3, 0, -1.8), Vector3(0.6, 1.4, 3.6)))
+			(d.cuerpo.get_child(-1) as MultiMeshInstance3D).material_override = material(tipo)
+			for k in ZAPATAS:
+				d.mm.set_instance_color(k, Color(1, 1, 1, 1))
+			_cadena(d)
+
+
+static func mueve(d: RefCounted, tipo: String, v: float, gas: float, c: CocheSim, dt: float) -> void:
+	var giro: float = c.giro if c != null else 0.35 * sin(d._t * 0.7)
+	if d.via != null:
+		d.via.paso(c, d.terreno)
+	match tipo:
+		"motocarro":
+			d._incl = lerpf(d._incl, giro, minf(1.0, dt * 9.0))
+			d._pon("delante", Basis(Vector3.UP, -d._incl * 0.45))
+		"bici_abuelo":
+			_bici(d, v, giro, dt)
+		"monorrueda":
+			_monorrueda(d, v, giro, c, dt)
+		"dresina":
+			d._incl = lerpf(d._incl, giro, minf(1.0, dt * 5.0))
+			d._pon("cabeza", Basis(Vector3.UP, -d._incl * 0.6 + 0.25 * sin(d._t * 0.6)) * Basis(Vector3.RIGHT, 0.03 * sin(d._t * 2.3)))
+		"tranvia_obras":
+			d._incl = lerpf(d._incl, giro, minf(1.0, dt * 5.0))
+			d._pon("cabeza", Basis(Vector3.UP, -d._incl * 0.6 + 0.15 * sin(d._t * 0.5)))
+			# el pantógrafo sube y baja buscando un cable que no existe
+			var alza := 1.0 + 0.05 * sin(d._t * 2.7) + clampf(absf(v) * 0.004, 0.0, 0.10) * sin(d._t * 9.0)
+			d._pon("panto", Basis.from_scale(Vector3(1, alza, 2.0 - alza)))
+		"oruga_1938":
+			d._giro += v * dt
+			_cadena(d)
+			d._incl = lerpf(d._incl, giro, minf(1.0, dt * 6.0))
+			d._pon("cabeza", Basis(Vector3.UP, -d._incl * 0.5 + 0.12 * sin(d._t * 0.8)) * Basis(Vector3.RIGHT, 0.03 * sin(d._t * 2.1)))
+
+
+static func _cadena(d: RefCounted) -> void:
+	var h := camino()
+	var n := h.size()
+	for k in ZAPATAS:
+		# la hilera de abajo se queda quieta en el suelo: va hacia atrás tanto como avanza la moto
+		var u := fposmod((float(k) / ZAPATAS - d._giro / _camino_l) * n, float(n))
+		var i := int(u)
+		var a := h[i % n].lerp(h[(i + 1) % n], u - i)
+		var t := (h[(i + 4) % n] - h[(i + n - 4) % n]).normalized()          # (z, y)
+		var z := Vector3(0, t.y, t.x)
+		var y := Vector3(0, -t.x, t.y)
+		if y.dot(Vector3(0, a.y - 0.6, a.x + 0.07)) < 0.0:
+			y = -y
+		d.mm.set_instance_transform(k, Transform3D(Basis(y.cross(z), y, z), Vector3(0, a.y, a.x)))
+
+
+# ------------------------------------------------------------------ la monorrueda
+
+## Todo lo de dentro cuelga del centro del aro: al acelerar se va hacia atrás, al frenar hacia delante, y si clavas los frenos da la vuelta entera
+static func _monorrueda(d: RefCounted, v: float, giro: float, c: CocheSim, dt: float) -> void:
+	var ac: float = clampf((v - d._vf) / maxf(dt, 0.001), -60.0, 60.0)
+	d._vf = v
+	d._giro = fposmod(d._giro + v * dt / 1.2308, TAU)
+	d._pon("aro", Basis(Vector3.RIGHT, d._giro))
+	if d._k <= 0.0 and v > 14.0 and ac < -26.0:
+		d._k = 1.0                   # ¡vuelta de campana dentro de la rueda!
+	d._k = maxf(0.0, d._k - dt * 1.25)
+	var u: float = 1.0 - d._k
+	var vuelta := TAU * smoothstep(0.0, 1.0, u) if d._k > 0.0 else 0.0
+	d._incl = lerpf(d._incl, clampf(-ac * 0.030, -0.30, 0.42), minf(1.0, dt * 3.5))
+	var t: float = d._t
+	var b := Basis(Vector3.RIGHT, d._incl + vuelta + 0.012 * sin(t * 13.0) * clampf(absf(v) * 0.05, 0.1, 1.0))
+	d._pon("dentro", b)
+	var r: Transform3D = d.reposo["cabeza"]
+	var o: Vector3 = (d.reposo["dentro"] as Transform3D).origin
+	(d.p["cabeza"] as Node3D).transform = Transform3D(b * Basis(Vector3.UP, -giro * 0.45 + 0.06 * sin(t * 0.7)), o + b * (r.origin - o))
+
+
+# ------------------------------------------------------------------ la bici: el abuelo pedalea y el nieto va agarrado
+
+static func _bici(d: RefCounted, v: float, giro: float, dt: float) -> void:
+	const E := 1.45
+	const PED := Vector3(0, 0.275, -0.05)
+	d._incl = lerpf(d._incl, giro, minf(1.0, dt * 8.0))
+	var va := absf(v)
+	# por mucho que corra, las piernas no pasan de un pedaleo creíble
+	d._giro = fposmod(d._giro + signf(v) * minf(va * 1.1, 11.0 + va * 0.08) * dt, TAU)
+	d._pon("delante", Basis(Vector3.UP, -d._incl * 0.35))
+	d._pon("platos", Basis(Vector3.RIGHT, d._giro))
+	for l in ["i", "d"]:
+		var s := 1.0 if l == "i" else -1.0
+		var a: float = d._giro + (0.0 if s > 0.0 else PI)
+		# la biela sale hacia −y a la izquierda; al girar sobre x, −y pasa a −z
+		var pie := PED + Vector3(s * 0.112, -cos(a) * 0.165, -sin(a) * 0.165)
+		(d.p["pedal_" + l] as Node3D).transform = Transform3D(Basis(), pie * E)
+		var tob := pie + Vector3(0, 0.088, -0.055)
+		var cad := Vector3(s * 0.090, 0.985, -0.175)
+		var q := Fig.brazo(cad, tob, 0.415, 0.415, Vector3(s * 0.10, 0.1, 1.0))
+		var pi: Transform3D = q[1]
+		var de := Vector3(0, 0.12 * sin(a), 0)
+		(d.p["muslo_" + l] as Node3D).transform = Transform3D((q[0] as Transform3D).basis, (q[0] as Transform3D).origin * E)
+		(d.p["pierna_" + l] as Node3D).transform = Transform3D(pi.basis, (pi.origin + de * 0.0) * E)
+	var t: float = d._t
+	d._pon("cabeza", Basis(Vector3.UP, -d._incl * 0.35 + 0.05 * sin(t * 0.9)) * Basis(Vector3.RIGHT, 0.03 * sin(t * 1.7) + 0.02 * sin(d._giro * 2.0)))
+	# el crío mira a un lado y a otro por detrás de la espalda
+	d._pon("carita", Basis(Vector3.UP, 0.25 * sin(t * 0.55) - d._incl * 0.2) * Basis(Vector3.RIGHT, 0.04 * sin(t * 2.3)))
+
+
+# ------------------------------------------------------------------ los de vías ponen la suya por delante y la recogen por detrás
+
+class Via:
+	const PASO := 0.62
+	var mm: MultiMesh
+	var nodo: MultiMeshInstance3D
+	var n := 0
+	var largo := 0.0
+	var medio := 0.0
+	var pp: Array = []             # [sitio, lo que lleva puesta (0..1)]
+	var pri := 0
+	var ult := Vector3.INF
+
+	func montar(padre: Node3D, x: float, l: float) -> void:
+		largo = l
+		medio = x
+		n = int(ceil((l + 5.0) / PASO))
+		var s := M.new()
+		for q: float in [-1.0, 1.0]:
+			# carril: patín, alma y cabeza
+			M.b(s, Vector3(q * x, -0.055, 0), Vector3(0.13, 0.02, PASO + 0.02), Color(0.36, 0.26, 0.20), 0, 0, 0, false, M.METAL)
+			M.b(s, Vector3(q * x, -0.032, 0), Vector3(0.025, 0.05, PASO + 0.02), Color(0.36, 0.26, 0.20), 0, 0, 0, false, M.METAL)
+			M.b(s, Vector3(q * x, -0.002, 0), Vector3(0.07, 0.03, PASO + 0.02), Color(0.78, 0.76, 0.74), 0, 0, 0, false, M.METAL)
+			M.b(s, Vector3(q * x, -0.05, 0), Vector3(0.24, 0.03, 0.13), Color(0.30, 0.22, 0.18), 0, 0, 0, false, M.METAL)
+		M.b(s, Vector3(0, -0.105, 0), Vector3(x * 2.0 + 0.62, 0.09, 0.22), Color(0.42, 0.31, 0.22), 0, 0, 0, false, M.MADERA)
+		mm = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = s.malla()
+		mm.instance_count = n
+		nodo = MultiMeshInstance3D.new()
+		nodo.multimesh = mm
+		nodo.material_override = load("res://scripts/ModeloCoche.gd").material_mapa()
+		nodo.top_level = true
+		nodo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		padre.add_child(nodo)
+		for k in n:
+			mm.set_instance_color(k, Color.WHITE)
+			mm.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3.ZERO))
+
+	func paso(c: CocheSim, t: Terreno) -> void:
+		if c == null or t == null:
+			# en el taller, quieta debajo del coche
+			nodo.top_level = false
+			nodo.custom_aabb = AABB(Vector3(-2, -1, -8), Vector3(4, 2, 16))
+			for k in n:
+				mm.set_instance_transform(k, Transform3D(Basis(), Vector3(0, 0, (k - (n - 1) * 0.5) * PASO)))
+			return
+		nodo.top_level = true
+		nodo.global_transform = Transform3D(Basis(), c.pos)
+		nodo.custom_aabb = AABB(Vector3(-12, -8, -12), Vector3(24, 16, 24))
+		var ad := c.adelante()
+		var de := c.pos + ad * (largo * 0.5 + 1.9)
+		if ult == Vector3.INF or ult.distance_to(de) > 6.0:
+			# recién salido, o lo han mandado a otra parte: vía entera de golpe
+			pp.clear()
+			for k in n:
+				pp.append(c.pos + ad * (largo * 0.5 + 1.9 - (n - 1 - k) * PASO))
+			ult = de
+		while true:
+			var q := de - ult
+			q.y = 0.0
+			if q.length() < PASO or q.dot(ad) <= 0.0:
+				break
+			ult += q.normalized() * PASO
+			ult.y = c.pos.y
+			pp.append(ult)
+			pp.pop_front()
+		var suelto := clampf(1.0 - c.elev * 2.0, 0.0, 1.0) if c.pegado() else 0.0
+		for k in n:
+			var p: Vector3 = pp[k]
+			var a: Vector3 = pp[maxi(k - 1, 0)]
+			var b: Vector3 = pp[mini(k + 1, n - 1)]
+			var y := t.altura(p.x, p.z, c.pos.y + 0.6)
+			var f := Vector3(b.x - a.x, 0, b.z - a.z)
+			f = f.normalized() if f.length_squared() > 0.0001 else ad
+			var up := t.normal(p.x, p.z, c.pos.y + 0.6)
+			var x := up.cross(f).normalized()
+			# las de las puntas aparecen y se recogen
+			var e := minf(clampf((n - 0.5 - k) / 2.0, 0.0, 1.0), clampf((k + 0.5) / 2.0, 0.0, 1.0)) * suelto
+			if absf(y - c.pos.y) > 4.0:
+				e = 0.0
+			mm.set_instance_transform(k, Transform3D(Basis(x, up, x.cross(up)).scaled(Vector3.ONE * maxf(0.001, e)), Vector3(p.x, y + 0.115 * e, p.z) - c.pos))

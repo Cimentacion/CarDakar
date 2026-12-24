@@ -10,9 +10,9 @@ const ACERO := Color(0.6, 0.61, 0.64)
 const AZUL_LUZ := Color(0.35, 0.8, 1.0, 0.75)
 const AMBAR := Color(1.0, 0.66, 0.15, 0.75)
 const TIPOS := ["transformer", "cernicalo", "trasatlantico", "tren_bruja", "tanque_tortuga", "tanque_tetera", "cazatormentas", "record_plata",
-	"cronomovil", "salchicha", "cazacarros", "obus", "torreon", "jacuzzi", "carro_caballos", "testudo", "bombarda", "hamburguesa", "barco_pirata", "golfista", "mafiosos", "papamovil", "cuatrolatas", "moto_oruga", "torre_andante", "escarabajo", "aerotaxi", "rodadiscos", "bolido", "camion_cerdos", "furgo_noria", "paso_palio", "ring_sumo", "chiquitin"]
+	"cronomovil", "salchicha", "cazacarros", "obus", "torreon", "jacuzzi", "carro_caballos", "testudo", "bombarda", "hamburguesa", "barco_pirata", "golfista", "mafiosos", "papamovil", "cuatrolatas", "moto_oruga", "torre_andante", "escarabajo", "aerotaxi", "rodadiscos", "bolido", "camion_cerdos", "furgo_noria", "paso_palio", "ring_sumo", "chiquitin", "motocarro", "bici_abuelo", "monorrueda", "oruga_1938", "dresina", "tranvia_obras", "vedette"]
 const CON_PARTES := ["transformer", "cernicalo", "trasatlantico", "tren_bruja", "tanque_tortuga", "tanque_tetera", "cazatormentas",
-	"cronomovil", "salchicha", "cazacarros", "obus", "torreon", "jacuzzi", "carro_caballos", "testudo", "bombarda", "hamburguesa", "barco_pirata", "golfista", "mafiosos", "papamovil", "cuatrolatas", "moto_oruga", "torre_andante", "escarabajo", "aerotaxi", "rodadiscos", "bolido", "camion_cerdos", "furgo_noria", "paso_palio", "ring_sumo", "chiquitin"]
+	"cronomovil", "salchicha", "cazacarros", "obus", "torreon", "jacuzzi", "carro_caballos", "testudo", "bombarda", "hamburguesa", "barco_pirata", "golfista", "mafiosos", "papamovil", "cuatrolatas", "moto_oruga", "torre_andante", "escarabajo", "aerotaxi", "rodadiscos", "bolido", "camion_cerdos", "furgo_noria", "paso_palio", "ring_sumo", "chiquitin", "motocarro", "bici_abuelo", "monorrueda", "oruga_1938", "dresina", "tranvia_obras", "vedette"]
 const Dos := preload("res://scripts/Bichos2.gd")
 const Carruaje := preload("res://scripts/Carruaje.gd")
 const Legion := preload("res://scripts/Legion.gd")
@@ -132,7 +132,7 @@ static func cuerpo(s: RefCounted, tipo: String, info: Dictionary, vivo: bool) ->
 		"testudo":
 			Legion.cuerpo(s, info)
 		_:
-			Dos.cuerpo(s, tipo, info)
+			Dos.cuerpo(s, tipo, info, vivo)
 	if not vivo:
 		for p: Dictionary in partes(tipo, s.simple):
 			if p.has("s"):

@@ -1,0 +1,4 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://pruebas/real/Ver.gd" id="1"]
+[node name="Ver" type="Node3D"]
+script = ExtResource("1")

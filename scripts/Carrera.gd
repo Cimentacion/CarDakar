@@ -931,7 +931,7 @@ func _medir(c: CocheSim, info: Dictionary) -> void:
 	if zs.size() >= 2 and zs[0] > 0.1 and zs[-1] < -0.1:
 		c.ejes = PackedFloat32Array(zs)
 		c.batalla = zs[0] - zs[-1]
-	c.en_linea = (info.get("ruedas", []) as Array).size() == 2 and bool(info.get("ruedas_visibles", true))
+	c.en_linea = bool(info.get("en_linea", false)) or ((info.get("ruedas", []) as Array).size() == 2 and bool(info.get("ruedas_visibles", true)))
 	c.alto_total = float(info.get("techo", 1.6))
 	c.cam_alta = float(info.get("cam_alta", 0.0))
 	c.alto_capo = minf(float(info.get("capo", float(info.get("techo", 1.5)) * 0.62)), 2.6) + 0.05
@@ -3701,7 +3701,7 @@ func _process_real(dt: float) -> void:
 			for k in ms_r.size():
 				(v["remolques"][k] as Node3D).transform = ms_r[k].transformacion()
 		var post := c.transformacion() * sus.paso(c, dt, rec)
-		nodo.transform = post
+		nodo.transform = post.translated_local(Vector3(0, float(info["sobre_via"]), 0)) if info.has("sobre_via") and c.pegado() else post
 		if v.has("vida"):
 			v["vida"].paso(c, terreno, dt)
 		if v.has("golf") and c.golf != null:
@@ -3728,7 +3728,7 @@ func _process_real(dt: float) -> void:
 				_mover_muelles(v, bases, sus.ruedas, info)
 		for k in ruedas.size():
 			var piv: Node3D = ruedas[k]
-			piv.rotation = Vector3(v["giro_ruedas"], -c.giro * 0.45 if k < 2 else 0.0, 0)
+			piv.rotation = Vector3(v["giro_ruedas"], -c.giro * 0.45 if k < (1 if c.en_linea else 2) else 0.0, 0)
 			piv.position = (bases[k] as Vector3) + Vector3(0, sus.ruedas[k], 0)
 			# rueda reventada: la goma se aplasta y el coche cojea de ese lado
 			var plana := k < 4 and c.estado_rueda(k) >= 1.0
