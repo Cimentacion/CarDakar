@@ -58,6 +58,8 @@ func _fila(n: int) -> Array:
 			var w: float = minf(Neon.ancho(s), 40.0) - 3.0
 			var x := clampf(cen * w * 0.5 + k * minf(HUECO, w * 0.45), -w, w)
 			p = Vector3(x, 0.0, s)
+		elif t.tumba != null:
+			p = t.punto(s, cen * 3.0 + k * minf(HUECO, 6.0))
 		elif t.costa:
 			var i: int = Terreno.Costa.fila(t.ruta, s)
 			var of: float = Terreno.Costa.OFF[i]
@@ -68,7 +70,7 @@ func _fila(n: int) -> Array:
 			var en_torre: bool = not t.torre.is_empty() and s > float(t.torre["a0"]) and s < float(t.torre["a1"])
 			p = t.punto(s, k * 3.4 if en_torre else cen * 5.0 + k * HUECO)
 		r.append([p, b])
-	if not t.neon and not t.costa:
+	if not t.neon and not t.costa and t.tumba == null:
 		# solo donde el suelo sea de fiar: ni en un barranco ni pegadas a una pared
 		var y0: float = r[1][0].y
 		for q: Array in r:
@@ -76,7 +78,7 @@ func _fila(n: int) -> Array:
 			if absf(p.y - y0) > 1.8 or t.normal(p.x, p.z, p.y).y < 0.86 or t.choca_hito(p.x, p.z):
 				r = []
 				break
-	if t.costa and Terreno.Costa.meta(t.ruta) < s + 40.0:
+	if t.costa and Terreno.Costa.meta(t.ruta) < s + 40.0 or t.tumba != null and t.tumba.meta() < s + 150.0:
 		r = []
 	if OS.get_environment("PYC_TRAZA") != "":   # TODO-TESTEO
 		printerr("CAJA fila %d s=%.0f %s" % [n, s, str(r[1][0]) if not r.is_empty() else "no cabe"])

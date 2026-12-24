@@ -949,10 +949,13 @@ func sale_mecanico() -> void:
 	_cfg_copia = true
 	cfg["carroceria"] = "avestruz"
 	var en_neon := bool(st.get("neon", false))
+	var en_tumba := bool(st.get("tumba", false))
 	var comb := combustible
 	st = Datos.stats(cfg)
 	if en_neon:
 		para_neon()
+	if en_tumba:
+		para_tumba()
 	combustible = clampf(comb, float(st["deposito"]) * 0.6, float(st["deposito"]))
 	sin_gomas = bool(st.get("sin_ruedas", false))
 	arana = bool(st.get("arana", false))
@@ -1088,9 +1091,12 @@ func perder(id: String) -> void:
 		_cfg_copia = true
 	Roturas.quitar(cfg, id)
 	var en_neon := bool(st.get("neon", false))
+	var en_tumba := bool(st.get("tumba", false))
 	st = Datos.stats(cfg)
 	if en_neon:
 		para_neon()
+	if en_tumba:
+		para_tumba()
 	if cacharro == id:
 		cacharro = ""
 		cach_usos = 0
@@ -2302,6 +2308,32 @@ func boing() -> void:
 
 ## Efectos de las armas y de los cacharros
 const REBOTAN := ["clavos", "perfora", "escopeta", "arpon", "tostada", "mina", "bomba", "col", "vaca", "piano", "gallina"]
+
+## Bajo la cúpula el techo no espera a nadie: hasta un ciclomotor pasa de 120 (y el que corre, corre más)
+func para_tumba() -> void:
+	if bool(st.get("tumba", false)):
+		return
+	st["tumba"] = true
+	var t0 := float(st["top_caja"])
+	var tope := maxf(t0, 33.0 + 0.45 * t0)
+	var kg := float(st["masa_kg"])
+	var p0 := float(st["hp"]) * 634.0 / maxf(80.0, kg)          # W/kg
+	var p := maxf(p0, 85.0 + 0.55 * p0)
+	st["hp"] = p * kg / 634.0
+	if tope > t0:
+		st["top_caja"] = tope
+		st["top"] = maxf(tope, float(st["top"]))
+		st["top_kmh"] = float(st["top"]) * 3.6
+	st["cda"] = minf(float(st["cda"]), 0.5 * p * kg / (0.6 * tope * tope * tope))
+	st["grip_duro"] = clampf(float(st["grip_duro"]) * 1.12, 1.15, 3.0)
+	st["grip_arena"] = maxf(float(st["grip_arena"]), float(st["grip_duro"]) * 0.95)
+	st["umbral_vuelco"] = maxf(17.0, float(st["umbral_vuelco"]) * 1.5)
+	st["giro_resp"] = maxf(3.5, float(st["giro_resp"]))
+	st["vel_rueda"] = maxf(float(st["vel_rueda"]), tope * 1.45)          # siempre girando: que las ruedas aguanten
+	st["desgaste_k"] = float(st["desgaste_k"]) * 0.4
+	# un depósito da para la carrera entera
+	st["consumo"] = minf(float(st["consumo"]) * 0.24, float(st["deposito"]) / 260.0 / sqrt(maxf(0.3, (kg + Datos.peso_combustible(float(st["deposito"]), float(st.get("kg_litro", 0.75)))) / 1000.0)))
+
 
 ## En el circuito manda la pista: imanes en vez de arena, y hasta el más lento pasa de 400 km/h (pero el que corre, corre más)
 func para_neon() -> void:

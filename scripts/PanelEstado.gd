@@ -118,6 +118,10 @@ func _draw() -> void:
 
 ## Hoja de roadbook con los 3 próximos giros
 func _roadbook(o: Vector2) -> void:
+	if carrera.terreno.tumba != null:
+		carrera.terreno.tumba.pinta(self, coche, o, e, _mono)
+		Billete.pinta(self, ThemeDB.fallback_font, o + Vector2(284.0 * e, 2.0 * e), e, coche)
+		return
 	var w := 270.0 * e
 	var fila := 62.0 * e
 	var curvas: Array = carrera.terreno.ruta.curvas
@@ -204,8 +208,10 @@ func _tripmaster(esq: Vector2) -> void:
 	_lcd(pu, Vector2(x + 14.0 * e, yb), 32, AMBAR)
 	_lcd("/100", Vector2(x + 16.0 * e + _ancho(_mono, pu, 32), yb), 14, AMBAR)
 	var rest := carrera.restante()
+	if carrera.terreno.tumba != null and carrera.terreno.tumba.fin < 0.0:          # aquí no manda el reloj: enseña lo que llevas
+		rest = carrera.tiempo
 	var tt := "%d:%02d" % [int(rest) / 60, int(rest) % 60]
-	var ct := _parpadeo(ROJO) if rest < 10.0 else AMBAR
+	var ct := _parpadeo(ROJO) if rest < 10.0 and carrera.restante() < 10.0 else AMBAR
 	_lcd(tt, Vector2(r.position.x, yb), 32, ct, w - 14.0 * e, HORIZONTAL_ALIGNMENT_RIGHT)
 	_lcd("T", Vector2(r.position.x, yb), 12, AMBAR, w - 20.0 * e - _ancho(_mono, tt, 32), HORIZONTAL_ALIGNMENT_RIGHT)
 	# clima y viento, pequeño, debajo

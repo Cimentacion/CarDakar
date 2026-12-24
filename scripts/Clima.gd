@@ -3,8 +3,8 @@ extends Node3D
 ## Tiempo de la carrera: cielo, niebla, viento con rachas, remolinos de arena y rayos.
 ## También aplica sus efectos a los coches (los levanta por los aires).
 
-enum Tipo {DESPEJADO, VENDAVAL, ARENA, TORMENTA, NOCHE, NEON, COSTA, RUTA, CIUDAD}
-const NOMBRES := ["Despejado", "Vendaval", "Tormenta de arena", "Tormenta eléctrica", "Noche", "Circuito de neón", "La isla", "Ruta al abismo", "Tintalba"]
+enum Tipo {DESPEJADO, VENDAVAL, ARENA, TORMENTA, NOCHE, NEON, COSTA, RUTA, CIUDAD, TUMBA}
+const NOMBRES := ["Despejado", "Vendaval", "Tormenta de arena", "Tormenta eléctrica", "Noche", "Circuito de neón", "La isla", "Ruta al abismo", "Tintalba", "La tumba"]
 # hora del día (con cielo despejado o vendaval): cambia el sol, el cielo y el largo de las sombras
 const HORAS := ["mañana", "mediodía", "tarde", "atardecer"]
 const CONSEJOS := ["Sol y calor. Ideal para correr.",
@@ -15,7 +15,8 @@ const CONSEJOS := ["Sol y calor. Ideal para correr.",
 	"Pista flotante sobre Ciudad Voltio. Pisa las flechas naranjas y pasa por la banda verde y rosa para recargar.",
 	"Carretera de costa alrededor de la isla: playa, ciudad, puente, desierto, montaña, bosque, flores y pueblo.",
 	"Solo de ida: playa, bosque de árboles gigantes, presa, fábrica y piscinas bajo tierra. El primero que llega al fondo, gana.",
-	"Tintalba, la ciudad dibujada: puerto, cuesta del trole, arcos, plaza, mirador, viaducto y bajada de las brujas. Ojo a los saltos de la cuesta."]
+	"Tintalba, la ciudad dibujada: puerto, cuesta del trole, arcos, plaza, mirador, viaducto y bajada de las brujas. Ojo a los saltos de la cuesta.",
+	"Una cúpula enterrada. A cada vuelta se hunde el techo por fuera: métete hacia dentro. Tras la quinta, ¡a la torre del centro!"]
 
 var tipo := Tipo.DESPEJADO
 var hora := -1
@@ -269,6 +270,28 @@ func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 			amplitud_racha = 0.0
 			fuerza_sombra = 0.75
 			color_sombra = Color(0.02, 0.01, 0.06)
+		Tipo.TUMBA:
+			_cielo(Color(0.03, 0.02, 0.015), Color(0.06, 0.04, 0.025), Color(1.0, 0.80, 0.56), 0.85, Color(0.20, 0.13, 0.08), 0.0011,
+				Color(0.04, 0.03, 0.02), Color(0.06, 0.04, 0.03), 0.0)
+			entorno.background_mode = Environment.BG_COLOR          # por donde se cae el techo: tierra oscura
+			entorno.background_color = Color(0.07, 0.045, 0.03)
+			entorno.fog_light_color = Color(0.20, 0.13, 0.08)
+			entorno.fog_density = 0.0011
+			_densidad_base = 0.0011
+			sol.rotation = Vector3(deg_to_rad(-62.0), 0.7, 0)
+			sol.shadow_enabled = false
+			entorno.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+			entorno.ambient_light_color = Color(0.92, 0.74, 0.58)
+			entorno.ambient_light_energy = 0.62
+			entorno.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+			entorno.tonemap_exposure = 1.0
+			entorno.adjustment_enabled = false
+			_amb_base = [entorno.ambient_light_source, entorno.ambient_light_color, entorno.ambient_light_energy]
+			fuerza_base = 0.0
+			amplitud_racha = 0.0
+			fuerza_sombra = 0.8
+			color_sombra = Color(0.03, 0.018, 0.012)
+			fuerza_faros = 0.3
 		Tipo.COSTA, Tipo.RUTA, Tipo.CIUDAD:
 			_cielo(Color(0.05, 0.3, 0.8), Color(0.76, 0.91, 0.98), Color(1.0, 0.96, 0.89), 1.3, Color(0.66, 0.83, 0.96), 0.00026,
 				Color(0.25, 0.6, 0.96), Color(1.0, 0.96, 0.86), 0.0)
