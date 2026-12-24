@@ -1767,6 +1767,35 @@ func _camara_neon(v: Dictionary, c: CocheSim, cam: Camera3D, dt: float) -> void:
 
 ## Lo que se ha arrastrado con el dedo (o con el ratón) desde el fotograma anterior: gira la cámara de la vista donde empezó
 func _mira_dedos() -> void:
+	if estado == Estado.CARRERA and OS.get_environment("PYC_DEDO") != "":   # TODO-TESTEO: "seg:x:y:x2:y2;…" pone un dedo de verdad en la pantalla, lo arrastra medio segundo y lo suelta
+		var tam := Vector2(DisplayServer.window_get_size())
+		var td: Array = OS.get_environment("PYC_DEDO").split(";")
+		for i in td.size():
+			var z: PackedStringArray = td[i].split(":")
+			var f0 := clampf((carrera.tiempo - float(z[0])) / 0.5, 0.0, 1.0)
+			var antes: float = _dedos_prueba.get(i, -1.0)
+			if carrera.tiempo < float(z[0]) or antes >= 1.0:
+				continue
+			var p0 := Vector2(float(z[1]), float(z[2])) * tam
+			var p1 := Vector2(float(z[3]), float(z[4])) * tam
+			if antes < 0.0:
+				var e := InputEventScreenTouch.new()
+				e.index = 5 + i
+				e.position = p0
+				e.pressed = true
+				Input.parse_input_event(e)
+				antes = 0.0
+			var d := InputEventScreenDrag.new()
+			d.index = 5 + i
+			d.position = p0.lerp(p1, f0)
+			d.relative = (p1 - p0) * (f0 - antes)
+			Input.parse_input_event(d)
+			if f0 >= 1.0:
+				var e := InputEventScreenTouch.new()
+				e.index = 5 + i
+				e.position = p1
+				Input.parse_input_event(e)
+			_dedos_prueba[i] = f0
 	for v in vistas:
 		v["dedo"] = false
 	if estado != Estado.CARRERA:
@@ -1790,6 +1819,7 @@ func _mira_dedos() -> void:
 
 
 var _raton_giro: Array = []
+var _dedos_prueba := {}   # TODO-TESTEO
 
 
 ## Gira la cámara alrededor del coche lo que haya pedido el dedo. Al soltar, si sigues en marcha, vuelve sola detrás

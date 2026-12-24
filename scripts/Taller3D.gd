@@ -549,7 +549,7 @@ func poner_motor(id: String) -> void:
 		_motor.mesh = s.malla()
 		_motor.material_override = _motor.get_meta("mat")
 	var t := _motor.mesh.get_aabb().size
-	_motor.scale = Vector3.ONE * clampf(1.15 / maxf(0.5, t.x), 0.8, 1.25)
+	_motor.scale = Vector3.ONE * minf(clampf(1.15 / maxf(0.5, t.x), 0.8, 1.25), 0.84 / maxf(0.4, t.y) if R.PIEZAS.has("m:" + id) else 9.0)
 	_pop = 1.0
 
 

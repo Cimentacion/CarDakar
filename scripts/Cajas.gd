@@ -38,7 +38,7 @@ func montar(car: Node3D, jugadores: Array) -> void:
 		mi.custom_aabb = AABB(Vector3(-1e5, -1e4, -1e5), Vector3(2e5, 2e4, 2e5))
 		mi.layers = int(car.capas_vista.get(c, 1))
 		add_child(mi)
-		gente.append({"c": c, "pool": pool, "mm": mm, "nodo": mi, "cogidas": {}, "ap": c.pos})
+		gente.append({"c": c, "pool": pool, "mm": mm, "nodo": mi, "cogidas": {}, "ap": c.pos, "pausa": 0.0})
 
 
 ## Dónde van las tres cajas de una fila: siempre en el mismo sitio para la misma carrera
@@ -60,7 +60,10 @@ func _fila(n: int) -> Array:
 			p = Vector3(x, 0.0, s)
 		elif t.costa:
 			var i: int = Terreno.Costa.fila(t.ruta, s)
-			p = t.punto(s, Terreno.Costa.carril(i, clampf(cen * 0.30 + k * 0.42, -0.72, 0.72)))
+			var of: float = Terreno.Costa.OFF[i]
+			# donde la carretera se parte en dos, la fila entera va por uno de los lados
+			var x = clampf(cen * 3.6 + k * HUECO, -8.6, 8.6) if of < 0.5 else (1.0 if cen >= 0.0 else -1.0) * of + k * minf(HUECO, 3.6)
+			p = t.punto(s, x)
 		else:
 			var en_torre: bool = not t.torre.is_empty() and s > float(t.torre["a0"]) and s < float(t.torre["a1"])
 			p = t.punto(s, k * 3.4 if en_torre else cen * 5.0 + k * HUECO)
@@ -92,6 +95,7 @@ func paso(dt: float) -> void:
 		var n0 := maxi(0, int(floor((av - PRIMERA - 20.0) / CADA)))
 		var antes: Vector3 = g["ap"]
 		g["ap"] = c.pos
+		g["pausa"] = float(g["pausa"]) - dt       # una caja por fila: un coche ancho no se lleva las tres de golpe
 		var i := 0
 		for n in range(n0, n0 + VE):
 			var f := _fila(n)
@@ -105,11 +109,12 @@ func paso(dt: float) -> void:
 				var alt := 2.05 + 0.25 * sin(_t * 2.1 + ph)
 				# ¿la ha tocado? (se mira todo lo recorrido desde el fotograma anterior: a 500 km/h se saltaría la caja)
 				var toca := false
-				if carrera.corriendo_ya() and c.volcado_t <= 0.0:
+				if carrera.corriendo_ya() and c.volcado_t <= 0.0 and float(g["pausa"]) <= 0.0:
 					var q := Geometry3D.get_closest_point_to_segment(p, antes, c.pos) if antes.distance_to(c.pos) < 40.0 else c.pos
 					toca = Vector2(q.x - p.x, q.z - p.z).length() < maxf(1.0, c.radio_c) + LADO * 0.75 and absf(q.y - p.y) < 3.0 + c.alto_total * 0.3
 				if toca and c.coger_poder(pool):
 					cog[n * 3 + k] = true
+					g["pausa"] = 0.8
 					if OS.get_environment("PYC_TRAZA") != "":   # TODO-TESTEO
 						printerr("CAJA cogida %d → %s" % [n * 3 + k, str(c.poderes)])
 					_revienta(p + Vector3(0, alt, 0), (g["nodo"] as VisualInstance3D).layers)
