@@ -62,7 +62,7 @@ if __name__=='__main__':
     v.pon('caja',f0(bajos),(-1.64,.36,-2.0),(1.64,1.20,2.12),.023,2800,pinta_bajos,bajos,.55,ao=.12)
     for s in(1,-1): lo,hi=(.80,1.60) if s>0 else (-1.60,-.80); v.pon('caja',f0(TR.ruedas),(lo,.0,-2.54),(hi,1.0,2.54),.020,3000,lambda p,n,s=s:pinta_acero(p,n,5+s),TR.ruedas,.45,ao=.10)
     v.pon('caja',f0(TR.bastidor),(-1.60,.30,-2.05),(1.60,.76,2.05),.021,800,lambda p,n:vieja(p,n,GR,31,.8,.7,.3,0,1),None,.38)
-    v.pon('zapata',f0(TR.zapata),(-.40,-.07,-.15),(.40,.09,.15),.011,240,lambda p,n:pinta_acero(p,n,3),TR.zapata,.7,ao=.03)
+    zapata_malla(v,TR)
     v.pon('caja',f0(cuerpo),(-1.26,1.10,-2.58),(1.26,3.76,1.42),.022,10500,pinta_cuerpo,cuerpo,.95,dentro=lambda p:(cab_d(p)<-.02)&(p[...,1]>2.70),ao=.12)
     v.pon('caja',piso,(-1.80,1.18,-2.20),(1.80,2.66,1.0),.0125,4200,pinta_piso,None,.42) if False else v.pon('caja',f0(piso),(-1.80,1.18,-2.20),(1.80,2.66,1.0),.0135,2400,pinta_piso,piso,.55,ao=.05)
     v.pon('broca',f0(broca),(-.96,-.96,-.12),(.96,.96,LB+.03),.019,3600,pinta_bro,broca,.95,ao=.10)

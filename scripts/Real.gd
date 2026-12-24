@@ -175,7 +175,7 @@ const FICHA := {
 		"piezas": {"broca": Vector3(0, 2.4168, 1.6188), "corona": Vector3(0, 2.4168, 1.6188), "cab0": Vector3(1.7046, 3.6081, 0.2599), "cab1": Vector3(-1.6831, 3.6081, -1.3412)}},
 	"tienda": {"radio": 0.5, "ancho_rueda": 0.6, "techo": 3.95, "capo": 1.6, "alto_real": 4.6, "largo": 5.3, "ancho": 3.6, "cam_alta": 1.2,
 		"ruedas": [Vector3(1.18, 0.5, 1.4), Vector3(-1.18, 0.5, 1.4), Vector3(1.18, 0.5, -1.4), Vector3(-1.18, 0.5, -1.4)], "escapes": [Vector3(0.5, 0.95, -2.35)], "bidones": Vector3(0, 4.0, -1.9),
-		"ruedas_visibles": false, "orugas_propias": true, "tropa": ["zapata"], "claro": {"dentro": 0.55, "cabeza": 0.35},
+		"ruedas_visibles": false, "orugas_propias": true, "tropa": ["zapata"], "claro": {"dentro": 0.55, "cabeza": 0.35, "toldo": 0.28},
 		"piezas": {"canon": Vector3(0, 2.472, 2.304), "cabeza": Vector3(-0.24, 2.862, -1.53)}},
 	"triciclo_luna": {"radio": 0.408, "ancho_rueda": 0.1768, "techo": 3.4, "capo": 1.5, "alto_real": 3.5, "largo": 4.1, "ancho": 2.05, "cam_alta": 0.7,
 		"ruedas": [Vector3(0, 0.408, 1.768), Vector3(0, 0.408, 1.768), Vector3(0.918, 0.408, -0.979), Vector3(-0.918, 0.408, -0.979)],

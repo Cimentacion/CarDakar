@@ -81,7 +81,7 @@ if __name__=='__main__':
     v.pon('base',f0(base),(-1.52,.36,-2.10),(1.52,1.20,2.16),.022,3400,pinta_base,base,.62,ao=.12)
     v.pon('base',f0(TR.ruedas),(.74,.0,-2.42),(1.46,.95,2.42),.019,3400,lambda p,n:pinta_acero(p,n,5),TR.ruedas,.5,ao=.10); v.pon('base',f0(TR.ruedas),(-1.46,.0,-2.42),(-.74,.95,2.42),.019,3400,lambda p,n:pinta_acero(p,n,8),TR.ruedas,.5,ao=.10)
     v.pon('base',f0(TR.bastidor),(-1.46,.28,-1.95),(1.46,.72,1.95),.020,900,lambda p,n:vieja(p,n,GRI,31,.8,.7,.3,0,1),None,.4)
-    v.pon('zapata',f0(TR.zapata),(-.34,-.07,-.14),(.34,.09,.14),.0105,240,lambda p,n:pinta_acero(p,n,3),TR.zapata,.75,ao=.03)
+    zapata_malla(v,TR)
     v.pon('torre',f0(torre),(-1.08,-.08,-2.02),(1.10,1.86,1.92),.0195,8200,pinta_torre,torre,1.0,dentro=lambda p:cab_d(p)<-.02,ao=.12)
     v.pon('torre',f0(pluma_),(-.42,1.36,-1.40),(.22,4.42,3.60),.0195,4200,pinta_plu,pluma_,.80,ao=.10)
     v.pon('torre',f0(cilindros),(-.46,1.14,-.06),(.26,3.56,.78),.0135,2200,pinta_cil,cilindros,.7,ao=.05)

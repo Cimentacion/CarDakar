@@ -206,7 +206,7 @@ func _todo() -> void:
 	var L: Array = []
 	for i in Datos.CARROCERIAS.size():
 		var id: String = Datos.CARROCERIAS[i]["id"]
-		L.append(["c:" + id, _coche.bind(id, i), 38.0 if id != "golfista" else -48.0, -16.0])
+		L.append(["c:" + id, _coche.bind(id, i), {"golfista": -48.0, "triciclo_luna": 148.0}.get(id, 38.0), -16.0])
 	for r in Datos.RUEDAS:
 		L.append(["r:" + r["id"], _rueda.bind(r["id"]), 58.0, -14.0])
 	for m in Datos.MOTORES:

@@ -22,6 +22,20 @@ class Tren:
         x,y,z=np.abs(p[...,0]),p[...,1],p[...,2]; h=s.L/s.N/2; w=s.W/2; d=caja(p,(0,.014,0),(w,.012,h*.94),.005); d=u(d,caja(p,(0,.042,-h*.45),(w*.98,.024,h*.13),.006),.006); d=np.minimum(d,caja(p,(0,.030,h*.45),(w*.98,.012,h*.12),.005)); d=np.minimum(d,caja(esp(p),(w*.20,-.022,0),(.030,.030,h*1.02),.010)); 
         if f: d=u(d,np.sqrt((x-w*.42)**2+(z-h*.02)**2+((y-.026)*1.4)**2)-.016,.003); d=u(d,np.sqrt((x-w*.72)**2+(z-h*.02)**2+((y-.026)*1.4)**2)-.016,.003)
         return d
+def caja_malla(v,parte,c,h,col,br,quita=()):
+    """caja lisa de seis caras (12 triángulos) con color por vértice"""
+    P=[];N=[];T=[]
+    for ax in range(3):
+        for s_ in(1,-1):
+            if (ax,s_) in quita: continue
+            n=np.zeros(3);n[ax]=s_; a=np.zeros(3);a[(ax+1)%3]=1; b=np.cross(n,a); o=np.array(c)+n*np.array(h); i=len(P)
+            for x,y in((-1,-1),(1,-1),(1,1),(-1,1)): P.append(o+(a*x+b*y)*np.array(h)); N.append(n)
+            T+=[[i,i+1,i+2],[i,i+2,i+3]]
+    v.malla(parte,P,N,v._orienta(P,N,T),col,br)
+def zapata_malla(v,tr):
+    h=tr.L/tr.N/2; w=tr.W/2; A=(.43,.375,.32); B=(.68,.63,.57)
+    caja_malla(v,'zapata',(0,.012,0),(w,.013,h*.95),A,.56); caja_malla(v,'zapata',(0,.050,-h*.55),(w*.985,.027,h*.15),B,.68,((1,-1),)); caja_malla(v,'zapata',(0,.034,h*.42),(w*.985,.012,h*.12),A,.56,((1,-1),))
+    for s in(1,-1): caja_malla(v,'zapata',(s*w*.22,-.024,0),(.030,.028,h*.80),(.33,.28,.25),.54,((1,1),)); caja_malla(v,'zapata',(s*w*.62,.032,-h*.05),(.022,.010,.022),B,.66,((1,-1),))
 def pinta_acero(p,n,s=3): c,g=metal(p,n,(128,118,106),.60,s,.8); a=fbm(p,6,s+2); c,g=mezcla(c,g,ss(.42,.62,a)*.75,C(98,70,46),.12); return mezcla(c,g,ss(.55,.72,fbm(p,15,s+5))*.6,C(72,58,44),.05)
 def vieja(p,n,col,s=0,suc=.6,oxi=.5,br=.36,yb=0.,ya=2.):
     """pintura de máquina machacada: desconchones con su borde claro, óxido y churretes largos"""
