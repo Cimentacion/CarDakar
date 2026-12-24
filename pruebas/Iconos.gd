@@ -238,7 +238,7 @@ func _todo() -> void:
 			return _malla(s), 34.0, -20.0])
 	for g in [Datos.PIEZAS, Datos.NIVELES, Datos.QUITABLES, Datos.ARMAS]:
 		for p in g:
-			L.append([str(p["id"]), _nivel.bind(p["id"]), 145.0 if p["id"] in ["vater", "ventilador"] else 35.0, -22.0])
+			L.append([str(p["id"]), _nivel.bind(p["id"]), 145.0 if p["id"] in ["vater", "ventilador"] else (218.0 if p["id"] == "remolque_barbacoa" else 35.0), -22.0])
 	for id in ["dinero", "donar", "listo", "volver", "quitar", "slot", "reparar", "tecnico", "truco", "pintura", "pintura2", "patron", "garrafa", "mezcla",
 			"patrocinio", "prima", "kilometraje", "apuestas", "contactos", "surtido", "repuesto", "chatarra"]:
 		L.append(["s:" + id, func():
@@ -247,6 +247,9 @@ func _todo() -> void:
 			return _malla(s), 22.0, -16.0])
 	for id in ["rebobinar", "trago", "latigo", "cuerda"]:
 		L.append([id, _nivel.bind(id), 20.0, -14.0])
+	for id in ["pizza_luna", "batido_luna", "loncha_luna"]:
+		L.append([id, _nivel.bind(id), 0.0, 0.0])
+	L.append(["piel", _nivel.bind("piel"), 30.0, -24.0])
 	var vistos := {}
 	for q in L:
 		if vistos.has(q[0]) or (not solo.is_empty() and not solo.has(q[0])):

@@ -205,19 +205,19 @@ static func pegado(s: RefCounted, que: String) -> void:
 	for k in 9:
 		var a := k * TAU / 9.0
 		var r := 0.62 + 0.30 * fposmod(k * 0.37, 1.0)
-		M.t(s, Vector3.ZERO, Vector3(cos(a) * r, sin(a) * r, 0), 0.30, 0.10, col, 8, M.LISA)
-		M.bola(s, Vector3(cos(a) * r, sin(a) * r, 0), Vector3(0.14, 0.14, 0.06), col, 8)
-	M.bola(s, Vector3.ZERO, Vector3(0.62, 0.58, 0.20), col, 14)
+		M.t(s, Vector3.ZERO, Vector3(cos(a) * r, sin(a) * r, 0), 0.24, 0.12, col, 10, M.LISA)
+		M.bola(s, Vector3(cos(a) * r, sin(a) * r, 0), Vector3(0.17, 0.17, 0.13), col, 10)
+	M.bola(s, Vector3.ZERO, Vector3(0.68, 0.62, 0.34), col, 18)
 	for k in 4:
 		var x := -0.45 + 0.3 * k
 		M.t(s, Vector3(x, -0.3, 0.02), Vector3(x, -1.0 - 0.25 * (k % 2), 0.02), 0.10, 0.05, col, 7, M.LISA)
 		M.bola(s, Vector3(x, -1.0 - 0.25 * (k % 2), 0.02), Vector3(0.075, 0.10, 0.05), col, 7)
 	if que == "batido_luna":
-		M.bola(s, Vector3(0.18, 0.12, 0.22), Vector3(0.16, 0.16, 0.12), Color(0.82, 0.08, 0.12), 10)
-		M.t(s, Vector3(-0.5, 0.5, 0.2), Vector3(0.1, -0.2, 0.24), 0.05, 0.05, Color(0.92, 0.2, 0.45), 7)
+		M.bola(s, Vector3(0.18, 0.12, 0.36), Vector3(0.16, 0.16, 0.12), Color(0.82, 0.08, 0.12), 10)
+		M.t(s, Vector3(-0.62, 0.62, 0.34), Vector3(0.06, -0.24, 0.38), 0.05, 0.05, Color(0.92, 0.2, 0.45), 7)
 	else:
 		for k in 6:
 			var a := k * 1.9
-			M.co(s, Vector3(cos(a) * 0.36, sin(a) * 0.34, 0.20), Vector3(cos(a * 2.0), sin(a * 2.0), 0) * 0.26, Vector3(-sin(a * 2.0), cos(a * 2.0), 0) * 0.09, Vector3(0, 0, 0.03), Color(0.70, 0.38, 0.16) if k % 2 else Color(0.55, 0.28, 0.12), M.LISA)
+			M.co(s, Vector3(cos(a) * 0.36, sin(a) * 0.34, 0.32), Vector3(cos(a * 2.0), sin(a * 2.0), 0) * 0.26, Vector3(-sin(a * 2.0), cos(a * 2.0), 0) * 0.09, Vector3(0, 0, 0.03), Color(0.70, 0.38, 0.16) if k % 2 else Color(0.55, 0.28, 0.12), M.LISA)
 		for k in 3:
-			M.bola(s, Vector3(-0.3 + 0.32 * k, 0.05 - 0.2 * (k % 2), 0.26), Vector3(0.10, 0.10, 0.04), Color(0.84, 0.16, 0.10), 8)
+			M.bola(s, Vector3(-0.3 + 0.32 * k, 0.05 - 0.2 * (k % 2), 0.38), Vector3(0.10, 0.10, 0.04), Color(0.84, 0.16, 0.10), 8)

@@ -57,5 +57,7 @@ const MAPA := {
 	"c:choque": 400, "c:fumiga": 401, "c:furgochapa": 402, "c:grajo": 403, "c:jaula": 404, "c:ferry": 405, "c:giganta": 406, "c:lancha": 407,
 	"c:patera": 408, "c:torito": 409, "c:acorazado": 410, "c:altavoces": 411, "c:bote": 412, "c:carroza": 413, "c:cuadriga": 414, "c:cuna": 415,
 	"c:elefante": 416, "c:elefante_acero": 417, "remolque_tijera": 418, "c:burros": 419, "c:cacharro": 420, "c:caseta": 421, "c:castanas": 422, "c:chapero": 423,
-	"c:hinchable": 424, "c:mototaxi": 425, "c:pedales": 426, "c:scooter": 427, "c:templo": 428, "vagon_india": 429,
+	"c:hinchable": 424, "c:mototaxi": 425, "c:pedales": 426, "c:scooter": 427, "c:templo": 428, "vagon_india": 429, "batido_luna": 430, "c:batidos": 431,
+	"c:garbanzo": 432, "c:heladero": 433, "c:pizzero": 434, "c:platano": 435, "c:teteria": 436, "kebab": 437, "loncha_luna": 438, "piel": 439,
+	"pizza_luna": 440, "remolque_barbacoa": 441,
 }
