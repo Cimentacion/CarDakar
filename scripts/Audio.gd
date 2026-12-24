@@ -177,7 +177,7 @@ func _que_musica() -> String:
 			for c: CocheSim in carrera.jugadores_coches:
 				if not c.remoto:
 					return "costa" if Terreno.Costa.fila(carrera.terreno.ruta, c.avance) < 612 else "abismo"
-		return "costa"
+		return "tinta" if carrera.clima.tipo == Clima.Tipo.CIUDAD else "costa"
 	for c: CocheSim in carrera.jugadores_coches:
 		if not c.remoto:
 			var tr: Dictionary = carrera.terreno.tramos.tramo_en(c.avance + 25.0)

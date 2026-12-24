@@ -228,5 +228,5 @@ for a in range(0,X.shape[0]-1,16):
         n,m=y.shape; P=np.stack([X[sl],y,Z[sl]],-1).reshape(-1,3); i=np.arange(n-1)[:,None]*m+np.arange(m-1); I=np.stack([i,i+1,i+m+1,i,i+m+1,i+m],-1).reshape(-1,3); t=P[I]; ok=t[...,1].max(1)>-1; I=I[ok]; t=t[ok]; fn=np.cross(t[:,1]-t[:,0],t[:,2]-t[:,0]); mal=fn[:,1]>0; I[mal]=I[mal][:,[0,2,1]]
         A.tri(('tierra',a*10+b//16),'hierba',P,NN[sl].reshape(-1,3),P[:,[0,2]]/14.,np.tile(LUZ,(len(P),1)),np.concatenate([C_[sl].reshape(-1,3),np.ones((len(P),1))],1),I)
 if __name__=='__main__':
-    A.exporta('ciudad',{'casas':560,'suelo':1400,'trastos':230,'cable':300,'barcas':420,'viaducto':1500,'plaza':1600,'ladera':1700,'tierra':5000,'faro':3000}); T=hornea(LI,LD); cv2.imwrite('/tmp/tinta/sombra.png',(T*255).astype(np.uint8)); pickle.dump(dict(LIM=LIM,TECHO=TECHO,ARC=ARC,PONE=PONE),open('/tmp/tinta/ciudad.pkl','wb'))
+    A.exporta('ciudad',{'casas':560,'suelo':1400,'trastos':230,'cable':190,'barcas':420,'viaducto':1500,'plaza':1600,'ladera':1700,'tierra':5000,'faro':3000}); T=hornea(LI,LD); cv2.imwrite('/tmp/tinta/sombra.png',(T*255).astype(np.uint8)); pickle.dump(dict(LIM=LIM,TECHO=TECHO,ARC=ARC,PONE=PONE),open('/tmp/tinta/ciudad.pkl','wb'))
     print('sombra',T.shape,T.mean())

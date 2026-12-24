@@ -310,7 +310,41 @@ def abismo():
     mz=P['b'].b*.92+P['c'].b*.6+P['h'].b*.5+rever(P['fer'].b,1.8,.35)*.62+compri(P['bajo'].b,.3,3)*.72+rever(eco(P['camp'].b,s*3,.5,.42),3.2,.5)*.72+rever(P['coro'].b,3.6,.6)*.75+rever(P['pad'].b,2.6,.4)*.55+rever(P['met'].b,2.2,.4)*.84+rever(eco(P['lead'].b,s*3,.3,.2),2.,.35)*.8+rever(P['gtr'].b,.9,.2)*.62
     return remata(mz,nb*B)
 
-T={'abismo':abismo,'neon':neon,'desierto':desierto,'taller':taller,'piedra':piedra,'valle':valle,'costa':costa}
+def tinta():
+    # Tintalba: vals de acordeón de los de verbena, con guitarra de acompañar, contrabajo, silbido y campanitas. 188 negras, re menor y re mayor
+    bpm=188; s=60/bpm/4; B=12*s; nb=84; P={k:Pista(nb*B+4) for k in 'gtr con ac ac2 cam sil per cue'.split()}
+    Dm,Gm,A7,Bb,F,E7=('d2',"a3 d4 f4"),('g2',"bb3 d4 g4"),('a2',"g3 c#4 e4"),('bb1',"bb3 d4 f4"),('f2',"a3 c4 f4"),('e2',"g#3 d4 e4"); D,Fs,B7,Em,G,Gmm=('d2',"a3 d4 f#4"),('f#2',"a3 c#4 f#4"),('b2',"a3 d#4 f#4"),('e2',"g3 b3 e4"),('g2',"b3 d4 g4"),('g2',"bb3 d4 g4")
+    hA=[Dm,Dm,Gm,Gm,A7,A7,Dm,Dm,Bb,F,Gm,Dm,E7,A7,Dm,A7]; hB=[D,D,Fs,B7,Em,A7,D,D,G,Gmm,D,B7,E7,A7,D,A7]
+    forma=[('I',Dm),('I',Dm),('I',A7),('I',A7)]+[('A',q) for q in hA]+[('A2',q) for q in hA]+[('B',q) for q in hB]+[('A3',q) for q in hA]+[('B2',q) for q in hB]; cnt={}
+    for i,(sec,(r,ch)) in enumerate(forma):
+        j=cnt.get(sec,0); cnt[sec]=j+1; t0=i*B; r=nota(r); ch=ac(ch); q=r+7 if j%2 else r; q=q-12 if q>50 else q
+        P['con'].pon(bajo_sin(q,3.2*s),t0,.95); (j%4==3) and P['con'].pon(bajo_sin(q+(2 if j%8==3 else -1),1.8*s),t0+8*s,.6)
+        P['gtr'].pon(acustica([r+12],3*s),t0,.40,-.3)
+        for a,v in((4,.62),(8,.54)): P['gtr'].pon(acustica(ch,1.25*s,a==8),t0+a*s,v,-.3)
+        for a,v in((4,.20),(8,.24)): P['per'].pon(caja(1),t0+a*s,v,.15)
+        for a in(0,4,8,10): P['per'].pon(pandero(0),t0+a*s,[.10,.16,.14,.08][[0,4,8,10].index(a)],.4)
+        if sec!='I': P['per'].pon(bombo(),t0,.30)
+        if sec in('B','B2'): P['cue'].pon(cuerdas([m+12 for m in ch],B*.97,.12,.2),t0,.34)
+        if j%16==15 or sec=='I' and j==3:
+            for a in(4,6,8,9,10,11): P['per'].pon(caja(),t0+a*s,.16+.03*a/2,.1)
+        if j==0 and sec!='I': P['per'].pon(plato(0),t0,.30)
+    def canta(txt,c,f,pi,v,p=0.,oc=0,cor=.92):
+        for a,du,ms in mel_(txt): P[pi].pon(f([m+oc for m in ms],du*s*cor),c*B+a*s,v,p)
+    def mel_(txt):
+        r=[];t=0
+        for co in txt.split('|'):
+            for q in co.split(): n,d=q.split(':'); d=float(d); (n!='-') and r.append((t,d,[nota(x) for x in n.split('+')])); t+=d
+        return r
+    A="a4:2 d5:2 f5:2 e5:2 d5:2 c#5:2 | d5:4 a4:4 f4:4 | g4:2 bb4:2 d5:2 g5:2 f5:2 e5:2 | d5:4 bb4:4 g4:4 | a4:2 c#5:2 e5:2 g5:2 bb5:2 a5:2 | g5:4 e5:4 c#5:4 | d5:2 e5:2 f5:2 a5:2 g5:2 e5:2 | f5:8 d5:4 | bb5:6 a5:2 g5:2 f5:2 | a5:6 g5:2 f5:2 c5:2 | g5:6 f5:2 e5:2 d5:2 | f5:4 d5:4 a4:4 | g#4:2 b4:2 d5:2 e5:2 f5:2 d5:2 | c#5:2 e5:2 g5:2 bb5:2 a5:2 g5:2 | f5:2 e5:2 d5:2 a4:2 f4:2 e4:2 | d4:4 -:4 a4:4"
+    A3="d5:1 e5:1 f5:2 a5:2 d6:2 c#6:2 d6:2 | a5:4 f5:2 e5:2 d5:4 | g5:1 a5:1 bb5:2 d6:2 g6:2 f6:2 e6:2 | d6:4 bb5:2 a5:2 g5:4 | a5:2 bb5:1 a5:1 g5:2 e5:2 c#5:2 e5:2 | g5:2 a5:1 g5:1 e5:2 c#5:2 a4:4 | d5:2 f5:2 a5:2 d6:2 e6:2 f6:2 | e6:4 d6:4 a5:4 | bb5:2 d6:2 f6:6 e6:1 d6:1 | c6:2 a5:2 f5:6 g5:1 a5:1 | bb5:2 g5:2 d6:6 c6:1 bb5:1 | a5:4 f5:4 d5:4 | e5:2 g#5:2 b5:2 d6:2 c6:2 b5:2 | c#6:2 a5:2 g5:2 e5:2 c#5:2 e5:2 | d5:2 a5:2 f5:2 d5:2 a4:2 c#5:2 | d5:4 -:8"
+    Bm="f#5:8 a5:4 | d6:8 c#6:4 | c#6:6 b5:2 a5:4 | b5:8 f#5:4 | g5:8 b5:4 | e6:6 d6:2 c#6:4 | d6:4 a5:4 f#5:4 | a5:12 | b5:8 d6:4 | bb5:6 a5:2 g5:4 | a5:8 f#5:4 | d#5:4 f#5:4 a5:4 | g#5:6 f#5:2 e5:4 | g5:4 c#6:4 e6:4 | d6:12 | -:12"
+    B3="f#5+d5:8 a5+f#5:4 | d6+a5:8 c#6+a5:4 | c#6+a5:6 b5+g5:2 a5+f#5:4 | b5+f#5:8 f#5+d#5:4 | g5+e5:8 b5+g5:4 | e6+c#6:6 d6+b5:2 c#6+a5:4 | d6+a5:4 a5+f#5:4 f#5+d5:4 | a5+f#5:12 | b5+g5:8 d6+b5:4 | bb5+g5:6 a5+f5:2 g5+d5:4 | a5+f#5:8 f#5+d5:4 | d#5+b4:4 f#5+d#5:4 a5+f#5:4 | g#5+e5:6 f#5+d5:2 e5+b4:4 | g5+e5:4 c#6+g5:4 e6+c#6:4 | d6+a5+f#5:12 | -:12"
+    AC=lambda ms,d:acordeon(ms,d); CA=lambda ms,d:sum(campana(m,1.2,.6) for m in ms); SI=lambda ms,d:silbido(ms[0],d)
+    canta(A,4,AC,'ac',.70,.12); canta(A,20,AC,'ac',.70,.12); canta(A,20,CA,'cam',.42,.35,12); canta(Bm,36,SI,'sil',.50,-.1); canta(B3,36,AC,'ac2',.24,.3,-12); canta(A3,52,AC,'ac',.70,.12); canta(B3,68,AC,'ac',.60,.12); canta(Bm,68,CA,'cam',.36,.35,12); canta(Bm,68,SI,'sil',.30,-.2)
+    mz=rever(P['gtr'].b,1.2,.22)*1.05+compri(P['con'].b,.3,3)*.85+rever(P['ac'].b,1.8,.30)*1.0+rever(P['ac2'].b,1.8,.35)*.8+rever(P['cam'].b,2.4,.45)*.7+rever(P['sil'].b,2.4,.45)*.9+rever(P['per'].b,1.1,.2)*.8+rever(P['cue'].b,2.4,.45)*.6
+    return remata(mz,nb*B)
+
+T={'abismo':abismo,'neon':neon,'desierto':desierto,'taller':taller,'piedra':piedra,'valle':valle,'costa':costa,'tinta':tinta}
 if __name__=='__main__':
     for k in (sys.argv[1:] or T):
         y=T[k](); guarda('m_'+k,y,4); np.save('/tmp/aud/%s.npy'%k,y.astype(np.float32))

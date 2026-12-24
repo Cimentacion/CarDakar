@@ -126,7 +126,7 @@ void vertex() {
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 v = p - CAMERA_POSITION_WORLD;
 	vec3 l = normalize(cross(NORMAL, v) + vec3(0.0001));
-	VERTEX += l * UV.x * max(UV.y, length(v) * 0.00045);
+	VERTEX += l * UV.x * max(UV.y, length(v) * 0.00062);
 }
 void fragment() {
 	ALBEDO = vec3(0.030, 0.022, 0.018);
@@ -303,7 +303,7 @@ static func montar(raiz: Node3D, baja := false) -> void:
 		mi.mesh = m
 		mi.position = q[3]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.visibility_range_end = float(q[4]) * (0.68 if baja and float(q[4]) < 1000.0 else 1.0)
+		mi.visibility_range_end = float(q[4]) * (0.68 if baja and float(q[4]) < 1000.0 else (0.62 if baja and q[0] == "ladera" else 1.0))
 		raiz.add_child(mi)
 	if Datos.compatible:          # sin shaders propios no hay láminas que miren a la cámara
 		return

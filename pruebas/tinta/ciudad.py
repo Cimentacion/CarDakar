@@ -87,7 +87,7 @@ def casa(s0,s1,sg,L,y_vec=(0,0),pis=None,com=.6,gr='casas',tipo=None,fo=11.,abaj
     if luz is not None: c.u2=lambda u,v:luz
     nb=max(1,int(round((w-2*q)/3.05))); bw=(w-2*q)/nb; fl=fl or R.uniform(3.55,3.95); hb=hb or R.uniform(4.1,4.5); pis=int(pis or R.integers(3,6)); est=est or R.choice(['normal','normal','normal','balcones','azulejo','galeria','sillar','sobrio'],p=[.2,.2,.1,.18,.10,.08,.07,.07])
     x0_,x1_=(-.6 if y_vec[0]>-90 else .3),(w+.6 if y_vec[1]>-90 else w-.3); ht_=min([hb+fl*(pis-1)-.3]+[q_-y0-1.4 for q_ in y_vec if q_>-90])
-    if pts is None and max(y_vec)>-90: A.quad(G,'casa',[c.p(x0_,-3.,-.35),c.p(x1_,-3.,-.35),c.p(x1_,ht_,-.35),c.p(x0_,ht_,-.35)],[(tir('pared')[0]+.01,tir('pared')[3]-.01)]*4,c.u2(0,0),(.16,.13,.11,0.),c.N)          # tapa la rendija con la casa de al lado
+    if pts is None and max(y_vec)>-90: A.quad(G,'casa',[c.p(x0_,-3.,-.35),c.p(x1_,-3.,-.35),c.p(x1_,ht_,-.35),c.p(x0_,ht_,-.35)],[(tir('pared')[0]+.01,tir('pared')[3]-.01)]*4,c.u2(0,0),(*(c.t*.62),0.),c.N)          # tapa la rendija con la casa de al lado
     # zócalo hasta el suelo
     zb=float(min(yr(s0),yr(s1)))-y0-.6-(abajo if False else 0); A.quad(G,'muro',[c.p(0,zb),c.p(w,zb),c.p(w,0),c.p(0,0)],[(s0/6.4,-zb/6.4),(s0/6.4+w/6.4,-zb/6.4),(s0/6.4+w/6.4,0),(s0/6.4,0)],[c.u2(0,zb),c.u2(w,zb),c.u2(w,0),c.u2(0,0)],(.95,.92,.86,1.),c.N)
     H=hb+fl*(pis-1); qs=tir('sillar') if R.random()<.6 or est=='sillar' else tir('liso')
