@@ -7,6 +7,7 @@ const Andante := preload("res://scripts/Andante.gd")
 
 const Fig := preload("res://scripts/Figuras.gd")
 const Feria := preload("res://scripts/Feria.gd")
+const Real := preload("res://scripts/Real.gd")
 const TIPOS := ["cerdo", "noria", "vaca", "gallina", "tarta", "guante", "yunque", "encoge", "agujero", "disco", "rayo", "te", "col", "escobazo", "pilum", "bolaza", "bala", "misil", "meteoro"]
 const Bombarda := preload("res://scripts/Bombarda.gd")
 const ARMAS := ["vacas", "gallinas", "tartas", "guante", "yunque", "encoge", "agujero", "disco", "rayo"]
@@ -280,10 +281,10 @@ static func visual(tipo: String) -> Node3D:
 			n.add_child(_nodo("vaca", func(s): Hitos._vaca(s, Vector3(0, -0.95, 0), 0.0, Color(0.13, 0.12, 0.12), false)))
 			(n.get_child(0) as Node3D).scale = Vector3.ONE * 1.35
 		"cerdo":
-			for q in [["cerdo_cuerpo", Vector3.ZERO, Fig.material()], ["cerdo_cabeza", Vector3(0, 0.62, 0.42), Fig.fino("cerdo")]]:
+			for q in [["cuerpo", Vector3.ZERO], ["cabeza", Vector3(0, 0.62, 0.42)]]:
 				var mc := MeshInstance3D.new()
-				mc.mesh = Fig.malla(q[0])
-				mc.material_override = q[2]
+				mc.mesh = Real.malla("cerdo", q[0])
+				mc.material_override = Real.material("cerdo")
 				mc.position = q[1]
 				n.add_child(mc)
 			n.scale = Vector3.ONE * 1.35

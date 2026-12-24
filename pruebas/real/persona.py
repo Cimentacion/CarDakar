@@ -64,4 +64,4 @@ def obrero(v,parte,cab_parte,J,cab,col=(196,150,122),mira=(0,0,1),chal=C(236,96,
         return d
     [A.pon(f,q) for f,q in((cam,lambda p,n:tela(p,n,C(92,112,134),5)),(cha,pcha),(pan_,lambda p,n:tela(p,n,pan,6)),(bot,lambda p,n:cuero(p,n,(76,54,36),3)),(pie_,h.piel))]
     P=np.array([c for k in('ho','co','mu','ca','ro','to') for c in J[k]]+[J['pel'],J['pec'],J['cue']]); v.pon(parte,A.campo(False),tuple(P.min(0)-.17),tuple(P.max(0)+V(.17,.12,.20)),.0105,caras,A.pinta,A.campo(),peso,ao=.07)
-    h.pon_cabeza(v,cab_parte,3000,peso*1.9,mas=[(sombrero,pinta_som or (lambda q,n:lleno(q,C(238,236,226),.42)))]); return h
+    h.pon_cabeza(v,cab_parte,3000,peso*1.9,mas=[(sombrero,pinta_som or (lambda q,n:lleno(q,C(238,236,226),.42)))],centro=cab_parte!=parte); return h

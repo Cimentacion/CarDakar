@@ -4,6 +4,7 @@ extends RefCounted
 
 const Fig := preload("res://scripts/Figuras.gd")
 const M := preload("res://scripts/Malla.gd")
+const Vedette := preload("res://scripts/Vedette.gd")
 
 static var _res := {}
 static var _mats := {}
@@ -35,6 +36,11 @@ uniform sampler2D color : source_color, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D relieve : hint_default_white, filter_linear_mipmap, repeat_disable;
 uniform vec3 esc = vec3(1.0);          // si la malla va estirada (ruedas), por cuánto se dividió
 uniform float noche = 0.0;
+varying mat3 giro;           // en el vértice, que es donde MODEL_MATRIX trae también el sitio de cada copia de un MultiMesh
+void vertex() {
+	mat3 m = mat3(MODEL_MATRIX);
+	giro = mat3(m[0] / dot(m[0], m[0]) * esc.x, m[1] / dot(m[1], m[1]) * esc.y, m[2] / dot(m[2], m[2]) * esc.z);
+}
 void fragment() {
 	vec4 t = texture(color, UV);
 	vec4 r = texture(relieve, UV);
@@ -46,10 +52,8 @@ void fragment() {
 		g = (COLOR.a - 0.02) / 0.98;
 		so = 1.0;
 	} else {
-		vec3 n = (r.rgb * 2.0 - 1.0) * esc;
-		mat3 m = mat3(MODEL_MATRIX);
-		n /= vec3(dot(m[0], m[0]), dot(m[1], m[1]), dot(m[2], m[2]));
-		NORMAL = normalize((VIEW_MATRIX * vec4(m * n, 0.0)).xyz);
+		a *= COLOR.rgb;
+		NORMAL = normalize((VIEW_MATRIX * vec4(giro * (r.rgb * 2.0 - 1.0), 0.0)).xyz);
 	}
 	float me = smoothstep(0.49, 0.56, g);
 	float nm = clamp(g / 0.49, 0.0, 1.0);
@@ -129,6 +133,12 @@ const FICHA := {
 		"ruedas": [Vector3(0, 0.5, 0.75), Vector3(0, 0.5, -0.85)], "escapes": [Vector3(0.311, 0.382, -1.42), Vector3(-0.311, 0.382, -1.42)], "bidones": Vector3(0, 1.3, -1.3),
 		"ruedas_visibles": false, "orugas_propias": true, "en_linea": true,
 		"piezas": {"cabeza": Vector3(0, 2.3383, -0.4556)}, "tropa": ["zapata"]},
+	"vedette": {"radio": 0.6, "ancho_rueda": 0.3, "techo": 5.6, "capo": 3.4, "alto_real": 7.0, "largo": 2.4, "ancho": 2.0, "cam_alta": 2.4,
+		"ruedas": [Vector3(0.3, 0.6, 0.5), Vector3(-0.3, 0.6, 0.5), Vector3(0.3, 0.6, -0.5), Vector3(-0.3, 0.6, -0.5)], "escapes": [], "bidones": Vector3(0, 3.6, -0.9),
+		"ruedas_visibles": false, "orugas_propias": true, "piezas": {}},
+	"camion_cerdos": {"radio": 0.5, "ancho_rueda": 0.34, "techo": 3.45, "capo": 1.75, "alto_real": 3.6, "largo": 7.7, "ancho": 2.2, "cam_alta": 0.5,
+		"ruedas": [Vector3(0.93, 0.5, 3.0), Vector3(-0.93, 0.5, 3.0), Vector3(0.88, 0.5, -1.55), Vector3(-0.88, 0.5, -1.55), Vector3(0.88, 0.5, -2.68), Vector3(-0.88, 0.5, -2.68)],
+		"escapes": [Vector3(-0.98, 3.5, 1.33)], "bidones": Vector3(0, 3.6, -0.6), "piezas": {}},
 	"dresina": {"radio": 0.2924, "ancho_rueda": 0.17, "techo": 2.52, "capo": 1.6, "alto_real": 2.9, "largo": 3.3, "ancho": 2.1, "cam_alta": 0.3,
 		"ruedas": [Vector3(0.979, 0.2924, 0.789), Vector3(-0.979, 0.2924, 0.789), Vector3(0.979, 0.2924, -0.789), Vector3(-0.979, 0.2924, -0.789)],
 		"escapes": [Vector3(-0.408, 0.37, -1.55)], "bidones": Vector3(0, 2.55, -0.8), "rueda_fija": "r_dresina",
@@ -180,6 +190,9 @@ static func cuerpo(s: RefCounted, tipo: String, info: Dictionary, vivo: bool) ->
 
 
 static func partes(tipo: String, r: Array) -> void:
+	if tipo == "vedette":
+		Vedette.partes(r, func(k: String) -> Mesh: return malla("vedette", k), material("vedette"))
+		return
 	var f: Dictionary = FICHA[tipo]
 	var cop: Dictionary = f.get("copias", {})
 	for k: String in cop:
@@ -195,6 +208,10 @@ static func empezar(d: RefCounted, tipo: String) -> void:
 		d.via = Via.new()
 		d.via.montar(d.nodo, float(FICHA[tipo]["via"]), float(FICHA[tipo]["largo"]))
 	match tipo:
+		"camion_cerdos":
+			d.extra = Piara.new()
+			d.nodo.add_child(d.extra)
+			d.extra.montar()
 		"oruga_1938":
 			d.mm = Fig.tropa(d.cuerpo, malla(tipo, "zapata"), ZAPATAS, AABB(Vector3(-0.3, 0, -1.8), Vector3(0.6, 1.4, 3.6)))
 			(d.cuerpo.get_child(-1) as MultiMeshInstance3D).material_override = material(tipo)
@@ -213,6 +230,10 @@ static func mueve(d: RefCounted, tipo: String, v: float, gas: float, c: CocheSim
 			d._pon("delante", Basis(Vector3.UP, -d._incl * 0.45))
 		"bici_abuelo":
 			_bici(d, v, giro, dt)
+		"camion_cerdos":
+			d.extra.paso(v, c, d._t, float(d.info.get("sube", 0.0)))
+		"vedette":
+			Vedette.mueve(d, v, giro, dt)
 		"monorrueda":
 			_monorrueda(d, v, giro, c, dt)
 		"dresina":
@@ -382,3 +403,52 @@ class Via:
 			if absf(y - c.pos.y) > 4.0:
 				e = 0.0
 			mm.set_instance_transform(k, Transform3D(Basis(x, up, x.cross(up)).scaled(Vector3.ONE * maxf(0.001, e)), Vector3(p.x, y + 0.115 * e, p.z) - c.pos))
+
+
+# ------------------------------------------------------------------ los diez cerdos del camión
+
+class Piara extends Node3D:
+	const PISOS := [1.00, 2.12]
+	const J0 := 1.29
+	const TRAMO := 0.964
+	const JX := 1.10
+	## [piso, tramo, lado]: a un lado y a otro, al tresbolillo (los mismos huecos que hay en la chapa: pruebas/real/camion.py)
+	const CERDOS := [[0, 0, 1.0], [0, 1, -1.0], [0, 2, 1.0], [0, 3, -1.0], [0, 4, 1.0], [1, 0, -1.0], [1, 1, 1.0], [1, 2, -1.0], [1, 3, 1.0], [1, 4, -1.0]]
+	const RAZA := [0, 1, 0, 0, 1, 1, 0, 1, 0, 1]          # blanco o duroc
+	const CUAL := [0, 0, 1, 2, 1, 2, 3, 3, 4, 4]          # qué número hace entre los de su raza
+	var cab: Array = []
+
+	func nuca(k: int) -> Vector3:
+		var q: Array = CERDOS[k]
+		return Vector3(float(q[2]) * (JX - 0.32), float(PISOS[q[0]]) + 0.645, J0 - TRAMO * (float(q[1]) + 0.5))
+
+	func montar() -> void:
+		var caja := AABB(Vector3(-1.8, 0.5, -4), Vector3(3.6, 3.2, 6))
+		var R = load("res://scripts/Real.gd")
+		for q: Array in [["cabeza", 5], ["cabeza2", 5], ["cuerpo", 10]]:
+			var mm := Fig.tropa(self, R.malla("cerdo", q[0]), int(q[1]), caja)
+			(get_child(-1) as MultiMeshInstance3D).material_override = R.material("cerdo")
+			cab.append(mm)
+		for k in 10:
+			var n := nuca(k)
+			var l := float(CERDOS[k][2])
+			var duroc: bool = RAZA[k] == 1
+			cab[2].set_instance_transform(k, Transform3D(Basis(Vector3.UP, l * PI * 0.5), Vector3(n.x - l * 0.42, float(PISOS[CERDOS[k][0]]) + 0.0, n.z)))
+			var j := 0.90 + 0.05 * ((k * 7) % 3)
+			cab[2].set_instance_color(k, Color(j * 0.66, j * 0.50, j * 0.40) if duroc else Color(j, j, j))
+			cab[RAZA[k]].set_instance_color(CUAL[k], Color(j, j * (0.95 + 0.025 * (k % 3)), j * (0.93 + 0.03 * (k % 3))))
+
+	func paso(v: float, c: CocheSim, t: float, y: float) -> void:
+		position.y = y
+		var pas := clampf(absf(v) / 20.0, 0.0, 1.0)
+		var susto := clampf((c.golpe if c != null else 0.0) * 2.0, 0.0, 1.0)
+		for k in 10:
+			var l: float = CERDOS[k][2]
+			var o := nuca(k)
+			# asoman el morro, miran a los lados, olisquean y de vez en cuando se meten para dentro
+			var fuera := 0.17 + 0.09 * sin(t * 0.7 + k * 2.3) + 0.05 * sin(t * 1.9 + k)
+			fuera = lerpf(fuera, -0.10, susto)
+			var gira := 0.34 * sin(t * 0.55 + k * 1.7) + l * 0.30 * pas          # con la carrera, la cara al viento
+			var alza := -0.08 + 0.12 * sin(t * 1.3 + k * 2.9) + 0.04 * sin(t * 11.0 + k) * maxf(0.0, sin(t * 0.8 + k * 4.0))
+			o += Vector3(l * fuera, 0.012 * sin(t * 6.0 + k * 1.3) * (1.0 + 2.0 * pas), 0)
+			cab[RAZA[k]].set_instance_transform(CUAL[k], Transform3D(Basis(Vector3.UP, l * PI * 0.5 - gira) * Basis(Vector3.RIGHT, alza) * Basis(Vector3(0, 0, 1), 0.10 * sin(t * 0.9 + k)), o))
