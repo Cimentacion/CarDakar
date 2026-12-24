@@ -59,6 +59,16 @@ var l_lobby: Label
 var b_empezar: Button
 var _ver_mem := OS.get_environment("PYC_MEM") != ""
 var _ver_mem_t := 0.0
+const Amigos := preload("res://scripts/Amigos.gd")
+const Audio_ := preload("res://scripts/Audio.gd")
+var amigos: Amigos
+var espera: Array = []         # anfitrión: los que han entrado con la carrera en marcha; corren en la siguiente
+var _espera_info := {}         # cliente: lo que cuenta el anfitrión mientras espero
+var _espera_t := 0.0
+var _noms_sala: Array = []
+var _prep_gen := 0
+var _contado := ""             # lo último que se les contó a los amigos
+var _publica := false
 var orden: Array = []          # ids de red por orden de jugador (anfitrión = 1)
 var info_red := {}             # id -> {"mejoras", "garrafas", "listo"}
 var mi_indice := 0
@@ -71,7 +81,6 @@ var _esperando := false
 # actualizaciones
 var b_actualizar: Button
 var menu_ui: MenuUI
-var _invitar_al_abrir := false
 var _n_coches_red := 100
 var _mi_codigo := ""
 var _ultimo_online := ""
@@ -93,6 +102,7 @@ const Torre := preload("res://scripts/Torre.gd")
 
 func _ready() -> void:
 	randomize()
+	get_tree().quit_on_go_back = false
 	# rendimiento: si un fotograma va lento, la física no se pone a recuperar pasos sin fin (eso hunde aún más los fps)
 	Engine.max_physics_steps_per_frame = 3
 	if OS.has_feature("mobile"):
@@ -113,6 +123,9 @@ func _ready() -> void:
 	add_child(tactil)
 	audio = preload("res://scripts/Audio.gd").new()
 	add_child(audio)
+	amigos = Amigos.new()
+	add_child(amigos)
+	amigos.yo = _que_hago
 	_crear_ui()
 	Red.estado.connect(func(t): l_online.text = t; _texto_lobby())
 	Datos.cargar_ajustes()
@@ -271,11 +284,26 @@ func _crear_ui() -> void:
 			if not unidos.has(dev) and unidos.size() < 4:
 				unidos.append(dev)
 		_empezar_partida())
-	menu_ui.crear_sala.connect(_online_crear)
+	menu_ui.amigos = amigos
+	menu_ui.crear_sala.connect(func(publica: bool): _online_crear(publica))
 	menu_ui.unirse.connect(func(c): _online_unirse(c))
-	menu_ui.invitar.connect(func():
-		_invitar_al_abrir = true
-		_online_crear())
+	menu_ui.publicar.connect(func(si: bool):
+		_publica = si
+		amigos.publicar(si and modo == "host")
+		_contar_sala())
+	menu_ui.empezar_sala.connect(_host_empezar)
+	menu_ui.salir_sala.connect(func():
+		Red.cerrar()
+		_ir_menu())
+	menu_ui.compartir.connect(_compartir)
+	menu_ui.hacer_amigo.connect(_amigo_en_sala)
+	amigos.aviso.connect(func(t: String): menu_ui.avisar(t))
+	amigos.invitado.connect(func(n: String, c: String):
+		if Red.activo and Red.codigo == c:
+			return
+		menu_ui.invita = {"nom": n, "sala": c, "t": 90.0}
+		Audio_.ui("compra", 0.7))
+	amigos.empezar()
 	menu_ui.cambiar_graficos.connect(func():
 		# ALTOS → BAJOS → COMPATIBLE (para móviles que lo ven todo gris) → ALTOS
 		if Datos.compatible:
@@ -351,12 +379,12 @@ func _crear_ui() -> void:
 	b_inv_wa.add_theme_stylebox_override("normal", _caja(Color(0.16, 0.55, 0.28)))
 	b_inv_wa.add_theme_stylebox_override("hover", _caja(Color(0.2, 0.65, 0.34)))
 	b_inv_wa.add_theme_stylebox_override("pressed", _caja(Color(0.1, 0.4, 0.2)))
-	b_inv_wa.pressed.connect(func(): _compartir_invitacion(true))
+	b_inv_wa.pressed.connect(func(): _compartir("sala", true))
 	lobby.add_child(b_inv_wa)
 	b_inv_copiar = Button.new()
 	b_inv_copiar.text = "COPIAR INVITACIÓN"
 	b_inv_copiar.add_theme_font_size_override("font_size", 20)
-	b_inv_copiar.pressed.connect(func(): _compartir_invitacion(false))
+	b_inv_copiar.pressed.connect(func(): _compartir("sala", false))
 	lobby.add_child(b_inv_copiar)
 	b_salir = Button.new()
 	b_salir.text = "Salir"
@@ -576,6 +604,13 @@ func _actualizar() -> void:
 
 func _ir_menu() -> void:
 	Datos.fase("")
+	_prep_gen += 1
+	_preparando = false
+	espera = []
+	_espera_info = {}
+	_publica = false
+	amigos.publicar(false)
+	menu_ui.ir("inicio")
 	estado = Estado.MENU
 	modo = "local"
 	unidos.clear()
@@ -943,26 +978,26 @@ func _pulsar_taller() -> void:
 
 # ------------------------------------------------------------------ modo online
 
-func _online_crear() -> void:
+func _online_crear(publica := false) -> void:
 	if not Red.disponible():
 		return
 	modo = "host"
 	mi_indice = 0
 	orden = [1]
+	espera = []
 	info_red = {1: {"listo": false}}
 	_sala_n = 0
 	_sala_viejos = []
 	Red.crear_sala()
 	_mi_codigo = Red.codigo
+	_publica = publica
+	amigos.publicar(publica)
 	_abrir_lobby()
-	if _invitar_al_abrir:
-		_invitar_al_abrir = false
-		_compartir_invitacion(true)
 
 
 func _online_unirse(cod: String) -> void:
 	if not Red.disponible() or cod.strip_edges().length() < 4:
-		l_online.text = "Escribe el código de 4 letras"
+		menu_ui.avisar("Escribe el código de 4 letras")
 		return
 	# ya estás entrando en esa misma sala: no se vuelve a pedir (si no, el anfitrión te ve dos veces)
 	if Red.activo and not Red.es_host and Red.codigo == cod.strip_edges().to_upper() and modo == "cliente":
@@ -970,6 +1005,8 @@ func _online_unirse(cod: String) -> void:
 		return
 	modo = "cliente"
 	orden = []
+	_noms_sala = []
+	_espera_info = {}
 	Red.unirse(cod)
 	_abrir_lobby()
 
@@ -977,8 +1014,8 @@ func _online_unirse(cod: String) -> void:
 func _abrir_lobby() -> void:
 	estado = Estado.LOBBY
 	Datos.fase("SALA (%s)" % ("anfitrión" if modo == "host" else "uniéndose"))
-	menu.visible = false
-	lobby.visible = true
+	menu.visible = true
+	menu_ui.ir("sala")
 	tactil.modo = "oculto"
 	_texto_lobby()
 
@@ -986,29 +1023,91 @@ func _abrir_lobby() -> void:
 func _texto_lobby() -> void:
 	if _prueba_online != "" and modo == "host":   # TODO-TESTEO
 		printerr("LOBBY orden=", orden)
-	if not lobby or not lobby.visible:
+	if menu_ui == null or estado != Estado.LOBBY:
 		return
-	var t := ""
+	var jug: Array = []
+	for i in orden.size():
+		var id := int(orden[i])
+		jug.append({"nom": _nombre_de(i), "tu": id == Red.mi_id, "anf": id == 1, "vieja": i in _sala_viejos, "id": id})
+	menu_ui.sala = {"codigo": Red.codigo, "host": modo == "host", "publica": _publica and modo == "host", "jug": jug, "max": Red.MAX_JUGADORES, "coches": _sala_n,
+		"puede": (orden.size() >= 2 or _prueba_online != "") and not (orden.size() > 4 and not _sala_viejos.is_empty()), "txt": l_online.text, "espera": _espera_info}
+
+
+## Nombre del jugador i de la sala
+func _nombre_de(i: int) -> String:
+	if i < orden.size() and int(orden[i]) == Red.mi_id:
+		return amigos.nombre
+	var n := ""
+	if modo == "host" and i < orden.size():
+		n = str(info_red.get(orden[i], {}).get("nom", ""))
+	elif i < _noms_sala.size():
+		n = str(_noms_sala[i])
+	n = Amigos.limpio(n)
+	return n if n != "" else "J%d" % (i + 1)
+
+
+func _nombres() -> Array:
+	var l: Array = []
+	for i in orden.size():
+		l.append(_nombre_de(i))
+	return l
+
+
+## Lo que estoy haciendo, para los amigos y para quien busca partidas
+func _que_hago() -> Dictionary:
+	var est: String = {Estado.MENU: "EN EL MENÚ", Estado.LOBBY: "EN LA SALA", Estado.CARGANDO: "EN EL TALLER", Estado.GARAJE: "EN EL TALLER", Estado.CARRERA: "EN CARRERA", Estado.RESULTADOS: "RESULTADOS"}.get(estado, "")
+	var d := {"est": est, "v": VERSION, "sala": "", "coches": _sala_n if _sala_n > 0 else Datos.n_coches()}
+	if not Red.activo or modo == "local":
+		return d
+	d["sala"] = Red.codigo
+	d["nom"] = _nombre_de(0) if not orden.is_empty() else ""
+	d["n"] = maxi(_vivos(), int(_espera_info.get("n", 1)))
+	d["max"] = Red.MAX_JUGADORES
+	if carrera != null and is_instance_valid(carrera) and carrera.clima != null and estado != Estado.LOBBY:
+		d["mapa"] = str(Clima.NOMBRES[carrera.clima.tipo])
+		if estado == Estado.CARRERA:
+			d["queda"] = int(carrera.restante())
+	return d
+
+
+## Gente que hay de verdad en la sala, contando a los que esperan
+func _vivos() -> int:
+	var n := espera.size() if modo == "host" else 0
+	for id in orden:
+		if not info_red.get(id, {}).get("fuera", false):
+			n += 1
+	return n
+
+
+## Anfitrión, con la partida en marcha: los nuevos entran en la carrera siguiente. Si estamos en el taller, se prepara otra ya con ellos.
+func _atender_espera(dt: float) -> void:
+	if modo != "host" or espera.is_empty() or estado == Estado.LOBBY:
+		return
+	_espera_t -= dt
+	if _espera_t > 0.0:
+		return
+	_espera_t = 2.5
+	if estado in [Estado.GARAJE, Estado.RESULTADOS] and not _preparando and carrera != null and (estado == Estado.GARAJE or _prep_lista):
+		for id in espera:
+			if info_red.has(id) and info_red[id].has("cfg"):
+				_host_empezar(carrera.clima.tipo)
+				return
+	var d := _que_hago()
+	d.erase("sala")
+	d["t"] = "espera"
+	d["noms"] = _nombres()
+	for id in espera:
+		Red.enviar(d, id)
+
+
+## Pedir amistad a alguien de la sala (va por la propia sala, sin enseñar códigos a los demás)
+func _amigo_en_sala(id: int, nom: String) -> void:
+	var d: Dictionary = {"t": "amistad", "para": id, "d": amigos.pedir_en_sala(nom)}
 	if modo == "host":
-		t += "SALA  %s\n" % Red.codigo
-		t += "Invita a tus amigos: les llega el código por WhatsApp\n\n"
+		Red.enviar(d, id)
 	else:
-		t += "SALA  %s\n\n" % Red.codigo
-	for i in Red.MAX_JUGADORES:
-		if i < orden.size():
-			t += "J%d  %s%s\n" % [i + 1, "(tú)" if orden[i] == Red.mi_id else ("anfitrión" if orden[i] == 1 else "conectado"),
-				"  · otra versión: que actualice" if i in _sala_viejos else ""]
-		else:
-			t += "J%d  · libre ·\n" % (i + 1)
-	if orden.size() > 1 and _sala_n > 0 and _sala_n < 100:
-		t += "Carrera de %d coches, para el móvil más justo\n" % _sala_n
-	t += l_online.text
-	l_lobby.text = t
-	b_empezar.visible = modo == "host"
-	b_inv_wa.visible = modo == "host" and Red.codigo != ""
-	b_inv_copiar.visible = b_inv_wa.visible
-	# las versiones viejas solo saben de 4 jugadores
-	b_empezar.disabled = (orden.size() < 2 and _prueba_online == "") or (orden.size() > 4 and not _sala_viejos.is_empty())
+		Red.enviar(d, 1)
+	menu_ui.avisar("Petición enviada a %s" % nom)
 
 
 var _sala_n := 0               # coches que habrá: manda el móvil más justo de la sala
@@ -1026,24 +1125,31 @@ func _coches_sala() -> int:
 
 ## Anfitrión: cómo queda la sala, para que lo vean todos
 func _contar_sala() -> void:
+	if modo != "host" or estado != Estado.LOBBY:
+		return
 	_sala_n = _coches_sala()
 	_sala_viejos = []
 	for i in orden.size():
 		var inf: Dictionary = info_red.get(orden[i], {})
 		if orden[i] != Red.mi_id and inf.has("v") and int(inf["v"]) != VERSION:
 			_sala_viejos.append(i)
-	Red.enviar({"t": "lobby", "orden": orden, "n": _sala_n, "viejos": _sala_viejos})
+	Red.enviar({"t": "lobby", "orden": orden, "n": _sala_n, "viejos": _sala_viejos, "noms": _nombres()})
 	_texto_lobby()
 
 
 func _mis_datos() -> Dictionary:
-	return {"cfg": Datos.ranuras[0]["coche"], "n": Datos.n_coches(), "v": VERSION}
+	return {"cfg": Datos.ranuras[0]["coche"], "n": Datos.n_coches(), "v": VERSION, "nom": amigos.nombre}
 
 
 func _on_red_conectado(id: int) -> void:
 	if modo == "host":
-		if estado != Estado.LOBBY or orden.size() >= Red.MAX_JUGADORES:
+		if _vivos() >= Red.MAX_JUGADORES:
 			Red.enviar({"t": "ocupada"}, id)
+			return
+		if estado != Estado.LOBBY:          # con la partida en marcha: espera a la siguiente
+			espera.append(id)
+			info_red[id] = {"listo": false}
+			_espera_t = 1.0
 			return
 		orden.append(id)
 		info_red[id] = {"listo": false}
@@ -1056,7 +1162,10 @@ func _on_red_conectado(id: int) -> void:
 
 func _on_red_desconectado(id: int) -> void:
 	if modo == "host":
-		if estado == Estado.LOBBY:
+		if espera.has(id):
+			espera.erase(id)
+			info_red.erase(id)
+		elif estado == Estado.LOBBY:
 			orden.erase(id)
 			info_red.erase(id)
 			_contar_sala()
@@ -1066,7 +1175,7 @@ func _on_red_desconectado(id: int) -> void:
 	elif modo == "cliente" and id == 1:
 		Red.cerrar()
 		_ir_menu()
-		l_online.text = "Se cortó la conexión con el anfitrión"
+		menu_ui.avisar("Se cortó la conexión con el anfitrión")
 
 
 func _on_red_mensaje(de: int, d: Dictionary) -> void:
@@ -1077,17 +1186,32 @@ func _on_red_mensaje(de: int, d: Dictionary) -> void:
 				info_red[de]["cfg"] = Datos.normalizar(d["cfg"])
 				info_red[de]["n"] = int(d.get("n", 100))
 				info_red[de]["v"] = int(d.get("v", 0))
+				info_red[de]["nom"] = Amigos.limpio(str(d.get("nom", "")))
 				_contar_sala()
 		"lobby":
+			if modo != "cliente" or estado != Estado.LOBBY:
+				return
+			_espera_info = {}
+			_noms_sala = d.get("noms", [])
 			orden = d["orden"]
 			mi_indice = orden.find(Red.mi_id)
 			_sala_n = int(d.get("n", 0))
 			_sala_viejos = d.get("viejos", [])
 			_texto_lobby()
+		"espera":
+			if modo == "cliente" and estado == Estado.LOBBY:
+				_espera_info = d
+				_texto_lobby()
+		"amistad":
+			if modo == "host" and int(d.get("para", 0)) != Red.mi_id:
+				if int(d["para"]) in orden:
+					Red.enviar(d, int(d["para"]))
+			elif d.get("d") is Dictionary:
+				amigos.solicitud(d["d"])
 		"ocupada":
 			Red.cerrar()
 			_ir_menu()
-			l_online.text = "Esa sala ya está jugando o está llena"
+			menu_ui.avisar("Esa sala está llena")
 		"preparar":
 			if modo == "cliente":
 				_on_preparar(d)
@@ -1168,10 +1292,21 @@ func _host_empezar(tipo_forzado := -1) -> void:
 	if modo != "host":
 		return
 	info_red[1] = {"listo": false, "cfg": Datos.ranuras[0]["coche"]}
+	# los que se fueron dejan el sitio y entran los que estaban esperando
+	if estado != Estado.LOBBY:
+		for id in orden.duplicate():
+			if info_red.get(id, {}).get("fuera", false):
+				orden.erase(id)
+				info_red.erase(id)
+		orden = orden.duplicate()
+		for id in espera.duplicate():
+			if orden.size() < Red.MAX_JUGADORES and info_red.get(id, {}).has("cfg"):
+				orden.append(id)
+				espera.erase(id)
 	var coches: Array = []
 	for id in orden:
 		var inf: Dictionary = info_red.get(id, {})
-		coches.append({"cfg": inf.get("cfg", Datos.coche_nuevo())})
+		coches.append({"cfg": inf.get("cfg", Datos.coche_nuevo()), "nom": _nombre_de(coches.size())})
 	var d := {"t": "preparar", "semilla": (int(OS.get_environment("PYC_SEMILLA")) if OS.get_environment("PYC_SEMILLA") != "" else randi()), "tipo": tipo_forzado if tipo_forzado >= 0 else _elegir_clima(Datos.carrera_num), "orden": orden,
 		"coches": coches, "rivales": Datos.rivales, "num": Datos.carrera_num + 1, "mercado": Datos.mercado,
 		"chatarra": Datos.chatarra, "n": _coches_sala()}
@@ -1183,6 +1318,9 @@ func _on_preparar(d: Dictionary) -> void:
 	printerr("RED preparar recibido modo=%s jugadores=%d rivales=%d" % [modo, (d["orden"] as Array).size(), (d.get("rivales", []) as Array).size()])
 	var de_fondo := estado == Estado.RESULTADOS and resultados.visible
 	_preparando = true
+	_prep_gen += 1
+	var gen := _prep_gen
+	_espera_info = {}
 	lobby.visible = false
 	menu.visible = false
 	if not de_fondo:
@@ -1191,6 +1329,7 @@ func _on_preparar(d: Dictionary) -> void:
 		cargando.text = "Generando desierto…"
 		cargando.visible = true
 	tactil.modo = "oculto"
+	_noms_sala = (d["coches"] as Array).map(func(co): return co.get("nom", ""))
 	orden = d["orden"]
 	_n_coches_red = int(d.get("n", 100))
 	mi_indice = orden.find(Red.mi_id)
@@ -1198,13 +1337,15 @@ func _on_preparar(d: Dictionary) -> void:
 	mercado_vista = d["mercado"]
 	await get_tree().process_frame
 	await get_tree().process_frame
+	if gen != _prep_gen or not Red.activo:          # ha llegado otra más nueva (o nos hemos ido): esta ya no vale
+		return
 	var jugadores: Array = []
 	for i in orden.size():
 		var propio: bool = i == mi_indice
 		var co: Dictionary = d["coches"][i]
 		jugadores.append({
 			"cfg": Datos.ranuras[0]["coche"] if propio else Datos.normalizar(co["cfg"]),
-			"nombre": "J%d" % (i + 1),
+			"nombre": Amigos.limpio(str(co.get("nom", ""))) if Amigos.limpio(str(co.get("nom", ""))) != "" else "J%d" % (i + 1),
 			"dispositivo": ("bot" if _prueba_online != "" else "todos") if propio else "",
 			"remoto": not propio, "persistir": propio})
 	if modo == "cliente":
@@ -1327,7 +1468,7 @@ func _responder_donacion(a: int, id: String, bien: bool) -> void:
 func _recibir_dinero(de_i: int, cant: int) -> void:
 	Datos.ranuras[0]["dinero"] = int(Datos.ranuras[0]["dinero"]) + cant
 	Datos.guardar()
-	var txt := "¡J%d te ha dado %d €!" % [de_i + 1, cant]
+	var txt := "¡%s te ha dado %d €!" % [_nombre_de(de_i), cant]
 	if _prueba_online != "":   # TODO-TESTEO
 		printerr("DONACION recibida: ", txt)
 	if estado == Estado.GARAJE:
@@ -1345,11 +1486,11 @@ func _cerrar_donacion(id: String, bien: bool) -> void:
 		return
 	var dn: Dictionary = _donaciones[id]
 	_donaciones.erase(id)
-	var txt := "J%d ha recibido tus %d €" % [int(dn["a"]) + 1, int(dn["n"])]
+	var txt := "%s ha recibido tus %d €" % [_nombre_de(int(dn["a"])), int(dn["n"])]
 	if not bien:
 		Datos.ranuras[0]["dinero"] = int(Datos.ranuras[0]["dinero"]) + int(dn["n"])
 		Datos.guardar()
-		txt = "No le ha llegado a J%d: te devuelvo %d €" % [int(dn["a"]) + 1, int(dn["n"])]
+		txt = "No le ha llegado a %s: te devuelvo %d €" % [_nombre_de(int(dn["a"])), int(dn["n"])]
 	if _prueba_online != "":   # TODO-TESTEO
 		printerr("DONACION cerrada: ", txt)
 	if estado == Estado.GARAJE:
@@ -1481,6 +1622,8 @@ func _crear_vistas(indices: Array, n: int) -> void:
 			for k in carrera.jugadores_coches.size():
 				if k != idx:
 					garaje.destinos.append(k)
+			if modo != "local":
+				garaje.noms = _nombres()
 		hud.coche = coche
 		sv.add_child(hud)
 		if garaje:
@@ -1556,7 +1699,7 @@ func _mover_escaparate(dt: float) -> void:
 		escaparate.poner(Datos.ranuras[0]["coche"])
 	match estado:
 		Estado.MENU:
-			escaparate.hueco_rel = Rect2(0.4, 0.14, 0.3, 0.68)
+			escaparate.hueco_rel = Rect2(0.37, 0.16, 0.34, 0.64)
 		Estado.LOBBY:
 			escaparate.hueco_rel = Rect2(0.62, 0.16, 0.36, 0.66)
 		_:
@@ -1565,6 +1708,11 @@ func _mover_escaparate(dt: float) -> void:
 
 func _process(dt: float) -> void:
 	_lan_menu(dt)
+	_atender_espera(dt)
+	var hago := "%d %s %d %d" % [estado, Red.codigo if Red.activo else "", orden.size() + espera.size(), carrera.clima.tipo if carrera != null and carrera.clima != null else -1]
+	if hago != _contado:
+		_contado = hago
+		amigos.contar()
 	_donaciones_pendientes(dt)
 	if OS.get_environment("PYC_PERF") != "" and estado == Estado.CARRERA:   # TODO-TESTEO
 		_perf_t += dt
@@ -1656,7 +1804,7 @@ func _process(dt: float) -> void:
 
 
 func _menu_entrada() -> void:
-	if campo_codigo.has_focus():
+	if menu_ui.pagina != "inicio" or menu_ui.escribiendo():
 		return
 	for dev in Entrada.DISPOSITIVOS:
 		if Entrada.pulsado(dev, "aceptar"):
@@ -2208,22 +2356,26 @@ const URL_JUEGO := "https://github.com/Cimentacion/CarDakar/releases/latest"
 
 
 ## Copia la invitación (con el código de sala) y, si se pide, abre WhatsApp para mandarla
-func _compartir_invitacion(whatsapp: bool) -> void:
-	if Red.codigo == "":
+## que = "sala" (el código de esta sala) o "amigo" (mi código de amigo)
+func _compartir(que: String, whatsapp: bool) -> void:
+	var txt := ""
+	if que == "amigo":
+		txt = "¡Agrégame en Polvo y Chatarra!\nCódigo de amigo: %s\nCopia este mensaje y abre el juego: te sale el botón para añadirme.\nDescarga el juego: %s" % [Amigos.bonito(amigos.cod), URL_JUEGO]
+	elif Red.codigo == "":
 		return
-	var txt := "¡Échate una carrera conmigo en Polvo y Chatarra!\nCódigo de sala: %s\nAbre el juego y toca UNIRSE (si copias este mensaje antes, el código se pone solo).\nDescarga el juego: %s" % [Red.codigo, URL_JUEGO]
+	else:
+		txt = "¡Échate una carrera conmigo en Polvo y Chatarra!\nCódigo de sala: %s\nCopia este mensaje y abre el juego: te sale el botón para entrar.\nDescarga el juego: %s" % [Red.codigo, URL_JUEGO]
 	DisplayServer.clipboard_set(txt)
 	if whatsapp:
 		OS.shell_open("https://wa.me/?text=" + txt.uri_encode())
 	else:
-		l_online.text = "Invitación copiada: pégala en cualquier chat"
-		_texto_lobby()
+		menu_ui.avisar("Copiado: pégalo en cualquier chat")
 
 
 ## Si en el portapapeles hay una invitación de un amigo, el menú ofrece unirse con un toque
 ## Alguien ha creado sala en la misma wifi: en el menú se entra sola en 3 s (tocar cualquier cosa lo cancela)
 func _on_sala_lan(cod: String) -> void:
-	if estado != Estado.MENU or modo != "local" or _lan_rechazadas.has(cod):
+	if estado != Estado.MENU or modo != "local" or _lan_rechazadas.has(cod) or menu_ui.pagina != "inicio" or not menu_ui.invita.is_empty():
 		return
 	_lan_auto = {"codigo": cod, "t": 3.0}
 
@@ -2241,7 +2393,7 @@ func _lan_menu(dt: float) -> void:
 		else:
 			_lan_auto["t"] = float(_lan_auto["t"]) - dt
 			menu_ui.invitacion = cod
-			menu_ui.inv_texto = "partida en tu wifi · entras en %d s (toca otra cosa para quedarte)" % ceili(float(_lan_auto["t"]))
+			menu_ui.inv_texto = "Entras en %d s · toca otra cosa para quedarte" % ceili(float(_lan_auto["t"]))
 			if float(_lan_auto["t"]) <= 0.0:
 				_lan_auto = {}
 				_lan_rechazadas.append(cod)
@@ -2249,10 +2401,11 @@ func _lan_menu(dt: float) -> void:
 				_online_unirse(cod)
 			return
 	# sin cuenta atrás: si sigue habiendo una sala en la wifi, el botón queda para entrar con un toque
-	if not Red.salas_lan.is_empty() and (menu_ui.invitacion == "" or menu_ui.inv_texto != ""):
-		menu_ui.invitacion = str(Red.salas_lan.keys()[0])
-		menu_ui.inv_texto = "hay una partida en tu wifi: toca para entrar"
-	elif Red.salas_lan.is_empty() and menu_ui.inv_texto != "":
+	var cerca: Array = Red.salas_lan.keys().filter(func(c): return not menu_ui.wifi_vista.has(c))
+	if not cerca.is_empty() and (menu_ui.invitacion == "" or menu_ui.inv_texto != ""):
+		menu_ui.invitacion = str(cerca[0])
+		menu_ui.inv_texto = "Toca para entrar"
+	elif cerca.is_empty() and menu_ui.inv_texto != "":
 		menu_ui.invitacion = ""
 		menu_ui.inv_texto = ""
 
@@ -2266,7 +2419,7 @@ func _lan_cancelar(ev: InputEvent) -> void:
 		_lan_rechazadas.append(cod)
 		_lan_auto = {}
 		if menu_ui:
-			menu_ui.inv_texto = "hay una partida en tu wifi: toca para entrar"
+			menu_ui.inv_texto = "Toca para entrar"
 
 
 func _mirar_invitacion() -> void:
@@ -2274,9 +2427,16 @@ func _mirar_invitacion() -> void:
 		return
 	var cb := DisplayServer.clipboard_get()
 	menu_ui.invitacion = ""
+	menu_ui.amigo_copiado = ""
 	if not cb.contains("Polvo y Chatarra"):
 		return
 	var re := RegEx.new()
+	re.compile("amigo:\\s*([A-Z]{4}-?[A-Z]{4})")
+	var ma := re.search(cb)
+	if ma != null:
+		var ca := Amigos.codigo(ma.get_string(1))
+		if ca != amigos.cod and amigos._busca_amigo(ca).is_empty():
+			menu_ui.amigo_copiado = ca
 	re.compile("sala:\\s*([A-Z]{4})")
 	var m := re.search(cb)
 	if m != null and m.get_string(1) != _mi_codigo:
@@ -2288,8 +2448,13 @@ func _notification(what: int) -> void:
 		Datos.fase_pausa(true)
 	elif what == NOTIFICATION_APPLICATION_RESUMED:
 		Datos.fase_pausa(false)
-	elif what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_WM_GO_BACK_REQUEST:
+	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
 		Datos.fase("")
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:          # botón atrás de Android: vuelve de página antes que salir
+		if menu_ui != null and estado in [Estado.MENU, Estado.LOBBY] and menu_ui.atras():
+			return
+		Datos.fase("")
+		get_tree().quit()
 	if what == NOTIFICATION_APPLICATION_FOCUS_IN and estado == Estado.MENU:
 		_mirar_invitacion()
 		if menu_ui and menu_ui.update_estado != "nueva":
