@@ -159,6 +159,10 @@ const FICHA := {
 		"ruedas": [Vector3(0.827, 0.35, 1.431), Vector3(-0.827, 0.35, 1.431), Vector3(0.827, 0.35, -2.279), Vector3(-0.827, 0.35, -2.279)],
 		"escapes": [], "bidones": Vector3(-0.5, 1.2, -1.9), "rueda_fija": "r_tranvia_obras",
 		"piezas": {"cabeza": Vector3(0.318, 2.1147, 1.802), "panto": Vector3(0, 3.212, 1.219)}, "via": 0.827, "sobre_via": 0.10},
+	"avestruz": {"radio": 0.45, "ancho_rueda": 0.17, "techo": 1.6, "capo": 1.4, "alto_real": 2.9, "largo": 2.6, "ancho": 1.0, "cam_alta": 0.3,
+		"ruedas": [Vector3(0, 0.45, 0.2), Vector3(0, 0.45, -0.2)], "escapes": [Vector3(-0.269, 1.312, -0.76)], "bidones": Vector3(0, 1.9, -0.8),
+		"ruedas_visibles": false, "orugas_propias": true, "en_linea": true,
+		"piezas": {"rueda": Vector3(0, 0.45, 0), "caja": Vector3.ZERO, "cuello": Vector3(0, 1.4, 0.525), "cabeza": Vector3(0, 2.606, 0.015)}, "con_rueda": true},
 	"reparto": {"radio": 0.3726, "ancho_rueda": 0.207, "techo": 2.70, "capo": 1.2, "alto_real": 2.8, "largo": 4.75, "ancho": 1.98, "cam_alta": 0.3,
 		"ruedas": [Vector3(0.828, 0.3726, 1.4214), Vector3(-0.828, 0.3726, 1.4214), Vector3(0.828, 0.3726, -1.4076), Vector3(-0.828, 0.3726, -1.4076)],
 		"escapes": [Vector3(0.50, 0.37, -2.42)], "bidones": Vector3(0, 2.75, -1.0), "rueda_real": "r_reparto",
@@ -221,7 +225,7 @@ static func cuerpo(s: RefCounted, tipo: String, info: Dictionary, vivo: bool) ->
 	else:
 		Fig.mete(s, "r_" + tipo, Transform3D(), M.CARTON)
 	for k: String in f:
-		if not k in ["piezas", "copias", "tropa", "via", "claro"]:
+		if not k in ["piezas", "copias", "tropa", "via", "claro", "con_rueda"]:
 			info[k] = (f[k] as Array).duplicate() if f[k] is Array else f[k]
 
 
@@ -234,7 +238,7 @@ static func partes(tipo: String, r: Array) -> void:
 	for k: String in cop:
 		r.append({"id": k, "m": malla(tipo, cop[k]), "mat": material(tipo), "t": Transform3D(Basis(), f["piezas"].get(k, Vector3.ZERO))})
 	for k: String in partes_de(tipo):
-		if k == "rueda" or cop.values().has(k) or (f.get("tropa", []) as Array).has(k):
+		if k == "rueda" and not f.has("con_rueda") or cop.values().has(k) or (f.get("tropa", []) as Array).has(k):
 			continue
 		r.append({"id": k, "m": malla(tipo, k), "mat": _de(tipo, k), "t": Transform3D(Basis(), f["piezas"].get(k, Vector3.ZERO))})
 
@@ -276,6 +280,8 @@ static func mueve(d: RefCounted, tipo: String, v: float, gas: float, c: CocheSim
 		"motocarro":
 			d._incl = lerpf(d._incl, giro, minf(1.0, dt * 9.0))
 			d._pon("delante", Basis(Vector3.UP, -d._incl * 0.45))
+		"avestruz":
+			Maquinas.avestruz(d, v, giro, c, dt)
 		"reparto":
 			d._incl = lerpf(d._incl, giro, minf(1.0, dt * 5.0))
 			d._pon("cabeza", Basis(Vector3.UP, -d._incl * 0.6 + 0.18 * sin(d._t * 0.7)) * Basis(Vector3.RIGHT, 0.03 * sin(d._t * 2.1)))

@@ -664,6 +664,44 @@ func ver_escobazo(c: CocheSim, p: Vector3) -> void:
 
 
 ## Chispazo azul al saltar en el tiempo
+## El Cernícalo revienta: tres pepinazos, las alas y la cabeza volando cada una por su lado, y de la bola de fuego sale Paco en su moto
+func revienta_pajaro(c: CocheSim) -> void:
+	if str(c.cfg.get("carroceria", "")) != "cernicalo":
+		return
+	var alto := 3.0 + c.elev
+	for k in 4:
+		armas.boom_visual(-1, c.pos + Vector3(randf_range(-2.2, 2.2), alto + randf_range(-1.5, 3.0), randf_range(-1.5, 1.5)), k < 3)
+	var v = visuales[c.jugador] if c.es_jugador and c.jugador < visuales.size() else null
+	if v != null and (v as Dictionary).has("vida") and v["vida"] != null:
+		for n: String in v["vida"].p:
+			var o := v["vida"].p[n] as MeshInstance3D
+			if o == null or o.mesh == null:
+				continue
+			_trozo_pajaro(o)
+	c.sale_mecanico()
+	_crear_visual(c)
+	_echar_chispas(c.pos + Vector3(0, alto, 0))
+
+
+func _trozo_pajaro(o: MeshInstance3D) -> void:
+	var m := MeshInstance3D.new()
+	m.mesh = o.mesh
+	m.material_override = o.material_override
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+	var t0 := o.global_transform
+	m.global_transform = t0
+	var fuera := (t0.origin - (o.get_parent() as Node3D).global_position)
+	fuera.y = 0.0
+	var vel := fuera.normalized() * randf_range(5.0, 13.0) + Vector3(randf_range(-3, 3), randf_range(8.0, 17.0), randf_range(-3, 3))
+	var eje := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)).normalized()
+	var gira := randf_range(3.0, 8.0)
+	var tw := create_tween()
+	tw.tween_method(func(t: float) -> void:
+		m.global_transform = Transform3D(Basis(eje, gira * t) * t0.basis.scaled(Vector3.ONE * (1.0 - smoothstep(2.2, 3.0, t) * 0.98)), t0.origin + vel * t + Vector3(0, -9.0 * t * t, 0)), 0.0, 3.0, 3.0)
+	tw.tween_callback(m.queue_free)
+
+
 func ver_rebobina(c: CocheSim) -> void:
 	_echar_chispas(c.pos + Vector3(0, 0.8, 0))
 	armas.boom_visual(-1, c.pos + Vector3(0, 0.6, 0), false)
@@ -912,6 +950,9 @@ func _avisos_de(c: CocheSim) -> Array:
 		var bm: Transform3D = vm["misiles"].boca(km) if vm.has("misiles") and not terreno.neon else Transform3D(Basis(Vector3.UP, c.yaw), c.pos + Vector3(0, 3, 0))
 		var obs := _para_misiles(c)
 		l.append({"tipo": "misil", "pos": bm.origin, "vel": c.vel * 0.7 + bm.basis.z * 34.0 + Vector3(0, 9.0, 0), "dueno": c.id, "prenda": km, "obj": int(obs[km % obs.size()]) if not obs.is_empty() else -1})
+	if c.pajaro_ev:
+		c.pajaro_ev = false
+		l.append({"tipo": "pajaro", "pos": c.pos, "vel": Vector3.ZERO, "dueno": c.id})
 	if c.rebobina_ev:
 		c.rebobina_ev = false
 		l.append({"tipo": "rebobina", "pos": c.pos, "vel": Vector3.ZERO, "dueno": c.id})
@@ -1733,6 +1774,8 @@ func _fisica(dt: float) -> void:
 					pide_disparo.emit(av)
 					if av["tipo"] == "rebobina":
 						ver_rebobina(c)
+					elif av["tipo"] == "pajaro":
+						revienta_pajaro(c)
 			if c.para_ev:
 				c.para_ev = false
 				abrir_paracaidas(c)
@@ -1848,6 +1891,12 @@ func _fisica(dt: float) -> void:
 			_perf_n = 0
 
 	for tr in _test_rompe:   # TODO-TESTEO: PYC_ROMPE="id:segundo,…" arranca piezas del primer jugador ("rueda0"… quita una rueda)
+		if str(tr).begins_with("pajaro:"):
+			if int(tiempo * 30.0) == int(float(str(tr).split(":")[1]) * 30.0):
+				jugadores_coches[0].danar(1.6)
+				jugadores_coches[0].pupa = 9.0
+				jugadores_coches[0].danar(1.0)
+			continue
 		var q := str(tr).split(":")
 		if absf(tiempo - float(q[1])) < dt * 0.6 and corriendo:
 			var cj: CocheSim = jugadores_coches[0]

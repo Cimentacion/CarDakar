@@ -77,7 +77,11 @@ const CARROCERIAS := [
 		"desc": "Un robot de 10 metros hecho de camiones que va andando paso a paso y aparta los coches a patadas. No gasta ruedas ni se atasca, y si le pones un remolque se lo echa a la espalda. Lento y tragón."},
 	{"id": "cernicalo", "nombre": "Robot volador Cernícalo (9 m)", "precio": 70000, "peso": 6000, "cda": 0.75, "estab": 3.0, "arena": 0.1, "viento": 0.5, "raro": true,
 		"camina": true, "sin_eje": true, "vuela": 3.0, "dep_l": 265.0, "hp_x": 2.4, "top_x": 0.95, "consumo_x": 1.25, "umbral_k": 2.0, "pend_k": 0.0,
-		"desc": "Un robot con cabeza de halcón y seis cohetes en las alas. Va siempre por el aire: las dunas, la arena blanda y el barro le dan igual. Se bebe el depósito."},
+		"desc": "Un robot con cabeza de halcón y seis cohetes en las alas. Va siempre por el aire: las dunas, la arena blanda y el barro le dan igual. Se bebe el depósito. Si lo cosen a tiros revienta… y de dentro sale quien lo llevaba."},
+	# no se vende: es lo que sale del Cernícalo cuando lo revientan
+	{"id": "avestruz", "nombre": "La Avestruza de Paco", "precio": 0, "peso": 210, "cda": 0.55, "estab": 1.0, "arena": 0.75, "viento": 1.1, "raro": true, "muy_raro": true, "prob": 0.0, "oculta": true,
+		"sin_eje": true, "orugas_propias": true, "agarre_x": 1.3, "hp_x": 0.55, "consumo_x": 0.4, "umbral_k": 1.5, "dep_l": 60.0,
+		"desc": "Lo que lleva dentro el Cernícalo: Paco, su mono lleno de grasa y una moto de una rueda hecha con una bombona, un tubo de aspiradora y un cono."},
 	{"id": "trasatlantico", "nombre": "Trasatlántico Chatarritánic", "precio": 45000, "peso": 26000, "cda": 2.2, "estab": 9.0, "arena": 0.3, "viento": 0.1, "raro": true,
 		"orugas_propias": true, "sin_eje": true, "barco": true, "dep_l": 715.0, "hp_x": 3.8, "top_x": 0.7, "consumo_x": 0.9, "umbral_k": 9.0,
 		"desc": "17 metros de barco navegando por la arena, con cuatro chimeneas echando humo a lo bestia. No lleva ruedas, no vuelca jamás y no despega del suelo. Lo que pilla, lo aparta."},
@@ -1606,7 +1610,7 @@ func stats(cfg: Dictionary) -> Dictionary:
 		"premio_k": float(lx["premio_x"]), "rebufo": float(lx["rebufo"]) + (0.5 if bool(car.get("olfato", false)) else 0.0), "salida": float(lx["salida"]), "regen": float(lx["regen"]),
 		"vuelco_k": float(lx["vuelco_x"]), "aire_giro": float(lx["aire_giro"]), "solar": float(lx["solar"]),
 		"luz": float(lx["luz"]), "luz_gasto": float(lx["luz_gasto"]), "luz_ancha": float(lx["luz_ancha"]),
-		"planeo": float(lx["planeo"]) + float(car.get("planeo", 0.0)), "garra": bool(car.get("garra", false)), "taladro": bool(car.get("taladro", false)), "choque": float(lx["choque"]), "dano_k": float(lx["dano"]), "calor_k": float(lx["calor"]) * float(mt.get("calor", 1.0)) * (0.4 if animal else 1.0),
+		"planeo": float(lx["planeo"]) + float(car.get("planeo", 0.0)), "garra": bool(car.get("garra", false)), "pajaro": str(car["id"]) == "cernicalo", "taladro": bool(car.get("taladro", false)), "choque": float(lx["choque"]), "dano_k": float(lx["dano"]), "calor_k": float(lx["calor"]) * float(mt.get("calor", 1.0)) * (0.4 if animal else 1.0),
 		"masa": masa / 1000.0,
 		# los caballos no llevan depósito: 100 puntos de vida, y algo más con cada mejora de depósito
 		"deposito": 100.0 + 12.0 * float(niv["deposito"]) if animal else CAPACIDAD[int(niv["deposito"])] + float(lx["dep_l"]) + float(car.get("dep_l", 0.0)),
@@ -2170,7 +2174,7 @@ func generar_chatarra() -> void:
 		if r2.get("muy_raro", false):
 			muy_raros.append(["ruedas", r2, int(r2["precio"])])
 	for c2 in CARROCERIAS:
-		if c2.get("muy_raro", false):
+		if c2.get("muy_raro", false) and not c2.get("oculta", false):
 			muy_raros.append(["carroceria", c2, int(c2["precio"])])
 	for m2 in MOTORES:
 		if m2.get("muy_raro", false):

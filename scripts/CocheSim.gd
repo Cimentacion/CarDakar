@@ -293,6 +293,8 @@ func configurar(c: Dictionary) -> void:
 	cohete_ev = false
 	rebobina_t = 0.0
 	rebobina_ev = false
+	pupa = 0.0
+	pajaro_ev = false
 	golf = Golf.new() if bool(st.get("golf", false)) else null
 	_hist.clear()
 	encoge_t = 0.0
@@ -922,9 +924,49 @@ func grados() -> float:
 
 ## Golpe de un choque, un aterrizaje o un arma: puede dañar una rueda (la del lado del golpe)
 ## y/o agujerear el depósito. dir = hacia dónde está el golpe visto desde el coche.
+const AGUANTE_PAJARO := 5.0
+var pupa := 0.0                # lo que lleva encajado el Cernícalo; a los AGUANTE_PAJARO revienta y sale el mecánico
+var pajaro_ev := false
+
+
+## El robot ha reventado: a partir de aquí se sigue con lo que llevaba dentro
+func sale_mecanico() -> void:
+	cfg = cfg.duplicate(true)
+	_cfg_copia = true
+	cfg["carroceria"] = "avestruz"
+	var en_neon := bool(st.get("neon", false))
+	var comb := combustible
+	st = Datos.stats(cfg)
+	if en_neon:
+		para_neon()
+	combustible = clampf(comb, float(st["deposito"]) * 0.6, float(st["deposito"]))
+	sin_gomas = bool(st.get("sin_ruedas", false))
+	arana = bool(st.get("arana", false))
+	ladera_k = 9.0 if arana else 0.0
+	elev = 0.0
+	pupa = 0.0
+	fuga = 0.0
+	ruedas_dano = [0.0, 0.0, 0.0, 0.0]
+	ruedas_fuera = [false, false, false, false]
+	trastos = Roturas.trastos(cfg) if es_jugador else []
+	blindado_t = maxf(blindado_t, 3.0)
+	if not remoto:
+		volcado_t = 0.0
+		vel.y = 0.0
+		lanzar(Vector3(0, 9.0, 0) + adelante() * 4.0, Vector3.ZERO, "¡AÚN QUEDA PACO!")
+
+
 func danar(fuerza: float, dir := Vector3.ZERO, deposito_k := 1.0) -> void:
 	if fuerza <= 0.0 or remoto or blindado_t > 0.0:
 		return
+	if es_jugador and bool(st.get("pajaro", false)):
+		var antes := pupa
+		pupa += minf(fuerza, 1.6)
+		if pupa >= AGUANTE_PAJARO:
+			pajaro_ev = true
+			return
+		if antes < AGUANTE_PAJARO * 0.6 and pupa >= AGUANTE_PAJARO * 0.6:
+			avisar("¡EL ROBOT NO AGUANTA MÁS!", 1.6)
 	if fuerza > 0.12:
 		multa(fuerza)
 	var i := randi() % 4

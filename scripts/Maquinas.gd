@@ -307,3 +307,28 @@ static func luna(d: RefCounted, v: float, giro: float, c: CocheSim, dt: float) -
 		var ap := 1.0 - 0.16 * smoothstep(0.35, 0.0, u) + float(st[0]) * 0.5
 		var re: Transform3D = d.reposo["estrella_" + n]
 		(d.p["estrella_" + n] as Node3D).transform = Transform3D(Basis(Vector3(0, 0, 1), 0.16 * sin(t * 3.1 + k * 1.4)) * Basis(Vector3.UP, s * 0.25) * Basis.from_scale(Vector3(1.0 / sqrt(ap), ap, 1.0 / sqrt(ap))), re.origin + Vector3(0, 0.10 * u, 0))
+
+
+# ------------------------------------------------------------------ la moto avestruz: toda la moto cabecea sobre su única rueda
+
+static func avestruz(d: RefCounted, v: float, giro: float, c: CocheSim, dt: float) -> void:
+	var t: float = d._t
+	var ac := clampf((v - d._vf) / maxf(dt, 0.001), -40.0, 40.0)
+	d._vf = v
+	d._giro = fposmod(d._giro + v * dt / 0.45, TAU)
+	d._pon("rueda", Basis(Vector3.RIGHT, d._giro))
+	d._incl = lerpf(d._incl, clampf(-ac * 0.022, -0.30, 0.40), minf(1.0, dt * 4.0))
+	var va := absf(v)
+	# parada, busca el equilibrio a trompicones; en marcha, brinca con el motor
+	var quieta := 1.0 - clampf(va * 0.15, 0.0, 1.0)
+	var b := Basis(Vector3.RIGHT, d._incl + 0.10 * quieta * sin(t * 2.7) + 0.008 * sin(t * 31.0)) * Basis(Vector3(0, 0, 1), 0.07 * quieta * sin(t * 1.9))
+	var eje := Vector3(0, 0.45, 0)
+	var sube := Vector3(0, 0.025 * absf(sin(t * (5.0 + minf(va, 30.0) * 0.25))), 0)
+	(d.p["caja"] as Node3D).transform = Transform3D(b, eje - b * eje + sube)
+	var o: Vector3 = (d.reposo["cuello"] as Transform3D).origin
+	# picotea al ritmo, como las palomas
+	var f := t * (4.0 + minf(va, 40.0) * 0.16)
+	var cu := Basis(Vector3.UP, -giro * 0.35 + 0.18 * sin(t * 0.8)) * Basis(Vector3.RIGHT, 0.13 * sin(f) + 0.05 * sin(f * 2.0) - d._incl * 0.5)
+	(d.p["cuello"] as Node3D).transform = Transform3D(b * cu, eje + b * (o - eje) + sube)
+	var h: Vector3 = (d.reposo["cabeza"] as Transform3D).origin
+	(d.p["cabeza"] as Node3D).transform = Transform3D(b * Basis(Vector3.UP, -giro * 0.4 + 0.15 * sin(t * 0.6)) * Basis(Vector3.RIGHT, 0.04 * sin(t * 2.4)), eje + b * (h - eje) + sube)
