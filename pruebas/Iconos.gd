@@ -160,6 +160,10 @@ func _nivel(id: String) -> Node3D:
 	else:
 		cfg["niv"][id] = 4
 		ModeloCoche._extras(s, cfg, info)
+	if info.has("figuras_remolque"):
+		var rv: Node3D = load("res://scripts/RemolqueVivo.gd").new()
+		rv.montar(id, 0.0, ModeloCoche.material_rueda())
+		return rv
 	if s.vacia():
 		return null
 	return _malla(s)
@@ -191,6 +195,14 @@ func _foto(clave: String, n: Node3D, yaw := 35.0, pitch := -22.0) -> void:
 			var p := Vector2(q.dot(b.x), q.dot(b.y))
 			mn = mn.min(p)
 			mx = mx.max(p)
+	for mm: MultiMeshInstance3D in n.find_children("*", "MultiMeshInstance3D", true, false):
+		var ab := mm.multimesh.mesh.get_aabb()
+		for k in mm.multimesh.instance_count:
+			for e in 8:
+				var q := mm.global_transform * (mm.multimesh.get_instance_transform(k) * ab.get_endpoint(e))
+				var p := Vector2(q.dot(b.x), q.dot(b.y))
+				mn = mn.min(p)
+				mx = mx.max(p)
 	var c := (mn + mx) * 0.5
 	cam.size = maxf(mx.x - mn.x, mx.y - mn.y) * 1.12
 	if clave == "c:vedette":

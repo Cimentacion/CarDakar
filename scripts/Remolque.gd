@@ -61,6 +61,10 @@ func soltar_postura() -> void:
 		m._listo = false
 
 
+## Los que llevan textura y gente suelta: en el taller se enseñan montados (RemolqueVivo.gd), no como malla de colores
+const CON_TEXTURA := ["vagon_india"]
+
+
 ## Malla del remolque con el origen en el suelo bajo su eje
 ## (vivo = sin lo que se mueve, que lo pone RemolqueVivo.gd)
 static func malla(k: String, vivo := false) -> ArrayMesh:

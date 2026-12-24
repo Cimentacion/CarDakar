@@ -442,9 +442,14 @@ func poner(cfg: Dictionary) -> void:
 		if bool(Datos.carroceria(cid).get("camina", false)):
 			# los remolques, a la espalda
 			for kr in idrs.size():
-				var mm := MeshInstance3D.new()
-				mm.mesh = Remolque.malla(idrs[kr])
-				mm.material_override = (coche.get_child(1) as MeshInstance3D).material_override
+				var mm: Node3D
+				if Remolque.CON_TEXTURA.has(idrs[kr]):
+					mm = load("res://scripts/RemolqueVivo.gd").new()
+					mm.montar(idrs[kr], float(Remolque.Z_MALLA[idrs[kr]]), null)
+				else:
+					mm = MeshInstance3D.new()
+					(mm as MeshInstance3D).mesh = Remolque.malla(idrs[kr])
+					(mm as MeshInstance3D).material_override = (coche.get_child(1) as MeshInstance3D).material_override
 				coche.add_child(mm)
 				_vida.mochilas.append([mm, Remolque.a_la_espalda(idrs[kr], cid, "" if kr == 0 else str(idrs[kr - 1]))])
 		_vida.taller(0.001)
@@ -663,6 +668,8 @@ func _process(dt: float) -> void:
 	if kr < 0:
 		radio = minf(radio, maxf(float(info.get("largo", 4.0)) * 0.5 + 1.6, 3.0))
 	var alto := caja.end.y
+	if kr >= 0:
+		alto = maxf(alto, float((Remolque.TIPOS[_id_foco] as Dictionary).get("alto", 0.0)) + 0.4)
 	_agrandar(maxf(1.0, maxf(radio / 3.3, alto / 5.2)), dt)
 	var tanh := tan(deg_to_rad(cam.fov) * 0.5)
 	var fh := hueco.size.y / size.y

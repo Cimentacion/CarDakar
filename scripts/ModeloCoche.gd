@@ -1725,6 +1725,11 @@ static func construir(cfg: Dictionary, col_jugador := Color(-1, 0, 0)) -> Node3D
 		pt.name = "Patas"
 		raiz.add_child(pt)
 		raiz.set_meta("patas", pt)
+	for fr: Array in info.get("figuras_remolque", []):
+		var rv: Node3D = load("res://scripts/RemolqueVivo.gd").new()
+		rv.montar(str(fr[0]), float(fr[1]), material_rueda())
+		rv.name = "Remolque_" + str(fr[0])
+		raiz.add_child(rv)
 	var r: float = info["radio"]
 	var ruedas: Array = []
 	for p in (info["ruedas"] if info.get("ruedas_visibles", true) else []):

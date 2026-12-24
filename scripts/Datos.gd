@@ -755,7 +755,7 @@ const NIVELES := [
 	{"id": "vagon_1960", "sec": "GASOLINA", "nombre": "Vagón mirador de acero de 1960", "icono": "deposito", "max": 1, "base": 32000, "peso": 5200, "ia": 0.0, "raro": true,
 		"fx": {"cda_x": 1.16, "giro": -0.8, "top_x": 0.95}, "desc": "Acero acanalado y una cúpula de cristal en el techo para ver el desierto desde arriba."},
 	{"id": "vagon_india", "sec": "GASOLINA", "nombre": "Vagón de la India, hora punta", "icono": "deposito", "max": 1, "base": 16000, "peso": 9800, "ia": 0.0, "raro": true,
-		"fx": {"cda_x": 1.35, "giro": -0.9, "top_x": 0.93}, "desc": "Pone 72 plazas y van 400: en el techo, en las ventanas, colgados de las puertas y en los topes, todos saludando. Casi ninguno ha pagado billete, así que no da dinero apenas. Si te dan un golpe salen unos cuantos por los aires y vuelven a caer en su sitio. Y si te quedas sin gasolina, se bajan los que hagan falta y empujan."},
+		"fx": {"cda_x": 1.35, "giro": -0.9, "top_x": 0.93}, "desc": "72 plazas y van 400, casi ninguno con billete: no da dinero apenas. Con los golpes salen unos cuantos volando y vuelven a caer en su sitio. Si te quedas sin gasolina, se bajan y empujan."},
 	{"id": "vagon_bala", "sec": "GASOLINA", "nombre": "Vagón de alta velocidad", "icono": "deposito", "max": 1, "base": 45000, "peso": 4800, "ia": 0.0, "raro": true,
 		"fx": {"cda_x": 1.04, "giro": -0.7, "top_x": 0.99}, "desc": "El coche de cola de un tren moderno, con su morro afilado y la franja del color de tu coche. Casi no frena el aire y es el que más gente lleva."},
 	{"id": "remolcador", "sec": "CARROCERÍA", "nombre": "Parachoques remolcador", "icono": "bajos", "max": 1, "base": 650, "peso": 70, "ia": 0.05, "raro": true,

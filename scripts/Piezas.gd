@@ -258,6 +258,14 @@ static func _pieza(s: RefCounted, id: String, cfg: Dictionary, info: Dictionary)
 			var fila: Array = Datos.remolques(cfg)
 			if cfg.get("_sin_remolque", false):
 				_remolque(s, id, info, base, "coche")
+			elif load("res://scripts/Remolque.gd").CON_TEXTURA.has(id):
+				var RT: GDScript = load("res://scripts/Remolque.gd")
+				var zf := -float(info["largo"]) * 0.5
+				for q in maxi(0, fila.find(id)):
+					zf += RT.zaga(fila[q]) - float(RT.Z_MALLA[fila[q]])
+				if not info.has("figuras_remolque"):
+					info["figuras_remolque"] = []
+				(info["figuras_remolque"] as Array).append([id, zf])
 			elif fila.find(id) >= 1:
 				# cada uno se engancha a la zaga del de delante
 				var Rem: GDScript = load("res://scripts/Remolque.gd")

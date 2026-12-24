@@ -47,7 +47,12 @@ func montar() -> void:
 
 func _tropa(parte: String, n: int, caja: AABB, mat: Material) -> MultiMesh:
 	var m := Fig.tropa(self, Real.malla(N, parte), n, caja)
-	(get_child(-1) as MultiMeshInstance3D).material_override = mat
+	var mi := get_child(-1) as MultiMeshInstance3D
+	mi.material_override = mat
+	if parte.begins_with("br_") or Datos.graficos_bajos:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if parte != "eje":
+		mi.visibility_range_end = 95.0 if Datos.graficos_bajos else 170.0          # de lejos no se distinguen
 	return m
 
 
