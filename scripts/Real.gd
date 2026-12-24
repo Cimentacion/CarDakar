@@ -26,10 +26,7 @@ static func partes_de(nom: String) -> Array:
 	return (_res[nom] as Dictionary).keys()
 
 
-static func _shader() -> Shader:
-	if _sh == null:
-		_sh = Shader.new()
-		_sh.code = """
+const CODIGO := """
 shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D color : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -65,6 +62,12 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.35;
 }
 """
+
+
+static func _shader() -> Shader:
+	if _sh == null:
+		_sh = Shader.new()
+		_sh.code = CODIGO
 		_sh = Datos.cache_shader(_sh)
 	return _sh
 
@@ -196,7 +199,7 @@ static func cuerpo(s: RefCounted, tipo: String, info: Dictionary, vivo: bool) ->
 
 static func partes(tipo: String, r: Array) -> void:
 	if tipo == "vedette":
-		Vedette.partes(r, func(k: String) -> Mesh: return malla("vedette", k), material("vedette"))
+		Vedette.partes(r, func(k: String) -> Mesh: return malla("vedette", k), material("vedette"), CODIGO)
 		return
 	var f: Dictionary = FICHA[tipo]
 	var cop: Dictionary = f.get("copias", {})

@@ -32,7 +32,14 @@ func _init() -> void:
 				a[Mesh.ARRAY_TEX_UV] = u
 			a[Mesh.ARRAY_INDEX] = b.slice(p + nv * 48, p + nv * 48 + int(q["ni"]) * 4).to_int32_array()
 			var m := ArrayMesh.new()
-			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+			var hue := "/tmp/real/%s_%s.hue" % [nom, k]
+			if FileAccess.file_exists(hue):          # mallas que se doblan: 4 huesos y 4 pesos por punto
+				var h := FileAccess.get_file_as_bytes(hue)
+				a[Mesh.ARRAY_CUSTOM0] = h.slice(0, nv * 4)
+				a[Mesh.ARRAY_CUSTOM1] = h.slice(nv * 4, nv * 8)
+				m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
+			else:
+				m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 			if k == "_lejos":
 				ResourceSaver.save(m, "res://modelos/fig_r_%s.res" % nom, ResourceSaver.FLAG_COMPRESS)
 			else:

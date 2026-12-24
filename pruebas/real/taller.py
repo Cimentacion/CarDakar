@@ -160,7 +160,7 @@ class Vehiculo:
     @staticmethod
     def _orienta(v,n,t):
         v=np.array(v,float);n=np.array(n,float);t=np.array(t,int); k=np.cross(v[t[:,1]]-v[t[:,0]],v[t[:,2]]-v[t[:,0]]); mal=(k*n[t].mean(1)).sum(1)>0; t[mal]=t[mal][:,[0,2,1]]; return t
-    def guarda(s,lejos=1600,solo=None,poses=None):
+    def guarda(s,lejos=1600,solo=None,poses=None,huesos=None):
         """poses: parte → función que lleva sus puntos a donde está en reposo (para la malla de lejos)"""
         t0=time.time(); os.makedirs('/tmp/real',exist_ok=True); tam=s.tam; at=xatlas.Atlas(); O=[]
         ob=[]
@@ -210,6 +210,7 @@ class Vehiculo:
                 if q[0]!=pa: continue
                 P.append(q[1]*s.E);N.append(q[2]);U_.append(np.tile([.0,.0],(len(q[1]),1)));CO.append(np.concatenate([q[4],.02+.98*q[5][:,None]],1));I.append(q[3]+o_);o_+=len(q[1])
             P,N,U_,CO,I=[np.concatenate(q) for q in(P,N,U_,CO,I)]; cab[pa]=dict(nv=len(P),ni=I.size,pos=pos)
+            if huesos and pa in huesos: i_,w_=huesos[pa](P/s.E); open(f'/tmp/real/{s.nom}_{pa}.hue','wb').write(i_.astype(np.uint8).tobytes()+np.round(w_*255).astype(np.uint8).tobytes())          # qué huesos tiran de cada punto
             for a in(P,N,U_,CO): b=a.astype(F).tobytes(); fo.write(b); pos+=len(b)
             b=I.astype(np.int32).tobytes(); fo.write(b); pos+=len(b)
             # lejos: color por vértice

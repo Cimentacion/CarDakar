@@ -11,7 +11,13 @@ const LP := 0.430
 const PIE := 0.128             # del tobillo al suelo, subida en sus tacones
 const PLUMAS := 14
 
+## Huesos del cuerpo (el orden, el de HU en vedette.py) y dónde está cada uno en la postura en que se esculpió: brazos en cruz y piernas rectas
+const HUESOS := ["cadera", "torso", "cabeza", "brazo_i", "brazo_d", "codo_i", "codo_d", "ante_i", "ante_d", "muslo_i", "muslo_d", "pierna_i", "pierna_d"]
+const ABRE := 0.139626          # 8 grados
+
 static var _mat_p: ShaderMaterial
+static var _sh_c: Shader
+static var _reposo: Array = []
 static var _malla_p: Array = []
 
 ## Brazos: dónde va cada mano (desde el hombro, ya en su lado: x hacia fuera) y hacia dónde sale el codo
@@ -24,6 +30,85 @@ const BRAZOS := [
 ]
 ## Coreografía: [brazo izquierdo, brazo derecho] cada cuatro tiempos
 const BAILE := [[0, 0], [1, 0], [2, 2], [0, 1], [3, 3], [4, 2], [1, 1], [2, 4]]
+
+
+static func reposo() -> Array:
+	if _reposo.is_empty():
+		for k: String in HUESOS:
+			var s := 1.0 if k.ends_with("_i") else -1.0
+			var di := Vector3(s * cos(ABRE), -sin(ABRE), 0)
+			var ho := Vector3(s * 0.158, 1.475, -0.014)
+			match k.split("_")[0]:
+				"cadera": _reposo.append(Transform3D(Basis(), Vector3(0, 0.985, 0)))
+				"torso": _reposo.append(Transform3D(Basis(), Vector3(0, 1.09, 0)))
+				"cabeza": _reposo.append(Transform3D(Basis(), Vector3(0, 1.72, 0.012)))
+				"brazo": _reposo.append(Transform3D(Fig.hueso(-di), ho))
+				"codo", "ante": _reposo.append(Transform3D(Fig.hueso(-di), ho + di * LB))
+				"muslo": _reposo.append(Transform3D(Basis(), Vector3(s * 0.082, 0.965, 0)))
+				"pierna": _reposo.append(Transform3D(Basis(), Vector3(s * 0.082, 0.52, 0)))
+		for i in _reposo.size():
+			_reposo[i] = (_reposo[i] as Transform3D).affine_inverse()
+	return _reposo
+
+
+## El cuerpo es una sola malla: cada punto va con sus huesos (cuaterniones dobles, para que ni codos ni rodillas se chafen al doblarse)
+static func material_cuerpo(base: ShaderMaterial, codigo: String) -> ShaderMaterial:
+	if _sh_c == null:
+		_sh_c = Shader.new()
+		var i := codigo.find("void vertex() {")
+		var j := codigo.find("void fragment() {")
+		_sh_c.code = codigo.substr(0, i) + """
+uniform vec4 hq[13];
+uniform vec4 hd[13];
+void vertex() {
+	ivec4 h = ivec4(CUSTOM0 * 255.0 + 0.5);
+	vec4 w = CUSTOM1;
+	vec4 q0 = hq[h.x];
+	vec4 q = q0 * w.x;
+	vec4 d = hd[h.x] * w.x;
+	float s = dot(q0, hq[h.y]) < 0.0 ? -w.y : w.y;
+	q += hq[h.y] * s;
+	d += hd[h.y] * s;
+	s = dot(q0, hq[h.z]) < 0.0 ? -w.z : w.z;
+	q += hq[h.z] * s;
+	d += hd[h.z] * s;
+	s = dot(q0, hq[h.w]) < 0.0 ? -w.w : w.w;
+	q += hq[h.w] * s;
+	d += hd[h.w] * s;
+	float l = 1.0 / length(q);
+	q *= l;
+	d *= l;
+	VERTEX = VERTEX + 2.0 * cross(q.xyz, cross(q.xyz, VERTEX) + q.w * VERTEX) + 2.0 * (q.w * d.xyz - d.w * q.xyz + cross(q.xyz, d.xyz));
+	NORMAL = NORMAL + 2.0 * cross(q.xyz, cross(q.xyz, NORMAL) + q.w * NORMAL);
+	mat3 r = mat3(
+		vec3(1.0 - 2.0 * (q.y * q.y + q.z * q.z), 2.0 * (q.x * q.y + q.w * q.z), 2.0 * (q.x * q.z - q.w * q.y)),
+		vec3(2.0 * (q.x * q.y - q.w * q.z), 1.0 - 2.0 * (q.x * q.x + q.z * q.z), 2.0 * (q.y * q.z + q.w * q.x)),
+		vec3(2.0 * (q.x * q.z + q.w * q.y), 2.0 * (q.y * q.z - q.w * q.x), 1.0 - 2.0 * (q.x * q.x + q.y * q.y)));
+	mat3 m = mat3(MODEL_MATRIX);
+	giro = mat3(m[0] / dot(m[0], m[0]), m[1] / dot(m[1], m[1]), m[2] / dot(m[2], m[2])) * r;
+}
+""" + codigo.substr(j)
+		_sh_c = Datos.cache_shader(_sh_c)
+	var m := ShaderMaterial.new()
+	m.shader = _sh_c
+	for k in ["color", "relieve"]:
+		m.set_shader_parameter(k, base.get_shader_parameter(k))
+	return m
+
+
+static func doblar(m: ShaderMaterial, p: Dictionary) -> void:
+	var q := PackedVector4Array()
+	var d := PackedVector4Array()
+	var re := reposo()
+	for i in HUESOS.size():
+		var t: Transform3D = (p[HUESOS[i]] as Transform3D) * (re[i] as Transform3D)
+		var g := t.basis.orthonormalized().get_rotation_quaternion()
+		var o := t.origin * E * 0.5
+		q.append(Vector4(g.x, g.y, g.z, g.w))
+		# parte dual: media traslación por el giro
+		d.append(Vector4(o.x * g.w + o.y * g.z - o.z * g.y, o.y * g.w + o.z * g.x - o.x * g.z, o.z * g.w + o.x * g.y - o.y * g.x, -(o.x * g.x + o.y * g.y + o.z * g.z)))
+	m.set_shader_parameter("hq", q)
+	m.set_shader_parameter("hd", d)
 
 
 static func material_pluma() -> ShaderMaterial:
@@ -168,6 +253,7 @@ static func postura(b: float, an: float, giro: float, t: float) -> Dictionary:
 		r["brazo_" + n] = x[0]
 		var an_: Transform3D = x[1]
 		# la palma mira hacia fuera y la muñeca se dobla con el compás
+		r["codo_" + n] = an_
 		r["ante_" + n] = Transform3D(an_.basis * Basis(Vector3.UP, s * (0.5 + 0.4 * sin(f + k)) + (0.0 if k == 0 else 0.0)), an_.origin)
 		var pie: Array = pies[k]
 		var ca := ce + bc * Vector3(s * 0.082, -0.020, 0.0)
@@ -177,11 +263,14 @@ static func postura(b: float, an: float, giro: float, t: float) -> Dictionary:
 	return r
 
 
-static func partes(r: Array, mallas: Callable, mat: Material) -> void:
+static func partes(r: Array, mallas: Callable, mat: ShaderMaterial, codigo: String) -> void:
 	var p := postura(1.5, 0.0, 0.0, 0.0)
-	for k: String in p:
+	var mc := material_cuerpo(mat, codigo)
+	doblar(mc, p)
+	r.append({"id": "cuerpo_v", "m": mallas.call("cuerpo"), "mat": mc, "t": Transform3D()})
+	for k: String in ["cadera", "cabeza"]:
 		var t: Transform3D = p[k]
-		r.append({"id": k, "m": mallas.call(k.split("_")[0]), "mat": mat, "t": Transform3D(t.basis, t.origin * E)})
+		r.append({"id": k, "m": mallas.call(k), "mat": mat, "t": Transform3D(t.basis, t.origin * E)})
 	r.append({"id": "plumas", "m": plumas()[0], "mat": material_pluma(), "t": Transform3D(p["cadera"].basis, p["cadera"].origin * E)})
 	r.append({"id": "plumero", "m": plumas()[1], "mat": material_pluma(), "t": Transform3D(p["cabeza"].basis, p["cabeza"].origin * E)})
 
@@ -193,7 +282,12 @@ static func mueve(d: RefCounted, v: float, giro: float, dt: float) -> void:
 	d._k = lerpf(d._k, clampf(va / 7.0, 0.0, 1.0), minf(1.0, dt * 3.0))
 	d._incl = lerpf(d._incl, giro, minf(1.0, dt * 5.0))
 	var p := postura(d._giro + 1000.0 * 16.0, d._k, d._incl, d._t)
-	for k: String in p:
+	var cu: MeshInstance3D = d.p["cuerpo_v"]
+	if not cu.has_meta("listo"):
+		cu.set_meta("listo", true)
+		cu.custom_aabb = AABB(Vector3(-3.2, -0.6, -3.2), Vector3(6.4, 7.6, 6.4))
+	doblar(cu.material_override, p)
+	for k: String in ["cadera", "cabeza"]:
 		var t: Transform3D = p[k]
 		(d.p[k] as Node3D).transform = Transform3D(t.basis, t.origin * E)
 	(d.p["plumas"] as Node3D).transform = Transform3D((p["cadera"] as Transform3D).basis.slerp((p["torso"] as Transform3D).basis, 0.5), (p["cadera"] as Transform3D).origin * E)
