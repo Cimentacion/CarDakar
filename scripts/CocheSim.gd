@@ -362,7 +362,7 @@ func sitio_camara() -> float:
 	var e := maxf(0.0, semi + radio_c - 2.4) * 0.9 + maxf(0.0, alto_total - 2.6) * 0.75
 	if rem != null:
 		for m in rem.todos():
-			e += {"remolque_10000": 8.5, "remolque_50000": 11.5, "remolque_trigo": 9.5, "remolque_cohete": 6.0, "remolque_gasolinera": 12.0, "remolque_misiles": 5.0, "vagon_1830": 5.0, "vagon_1880": 8.5, "vagon_1930": 9.0, "vagon_1960": 9.5, "vagon_bala": 9.5}.get(m.id, 2.6)
+			e += {"remolque_10000": 8.5, "remolque_50000": 11.5, "remolque_trigo": 9.5, "remolque_cohete": 6.0, "remolque_gasolinera": 12.0, "remolque_misiles": 5.0, "vagon_1830": 5.0, "vagon_1880": 8.5, "vagon_1930": 9.0, "vagon_india": 11.5, "vagon_1960": 9.5, "vagon_bala": 9.5}.get(m.id, 2.6)
 	if cola_larga > 0.0:
 		e += cola_larga * 0.75
 	if talla.x > 1.05:
@@ -1244,6 +1244,13 @@ func _vida_animal(dt: float) -> void:
 			_son(900.0 - 70.0 * k, 0.07, k * 0.07)
 
 
+var empujan := false          # sin gasolina y con el vagón de la India: se bajan a empujar
+
+
+func de_pie_ruedas() -> bool:
+	return base.y.y > 0.5
+
+
 func _combustible(dt: float) -> void:
 	repostando = false
 	if bool(st.get("animal", false)):
@@ -1265,6 +1272,14 @@ func _combustible(dt: float) -> void:
 		fuga_t -= dt
 		if fuga_t <= 0.0:
 			fuga = 0.0
+	empujan = false
+	if combustible <= 0.05 and not motor_on and en_suelo and de_pie_ruedas() and gas > 0.15 and int((cfg.get("niv", {}) as Dictionary).get("vagon_india", 0)) > 0:
+		# los del vagón se bajan y empujan: a paso de carrera, pero llegas
+		empujan = true
+		if vf < 15.0:
+			vel += adelante() * minf(7.0, 15.0 - vf) * dt * gas
+		if aviso_t <= 0.0:
+			avisar("¡TODOS A EMPUJAR!", 1.4)
 	if motor_on:
 		if str(st.get("energia", "")) != "vapor":
 			combustible -= (0.012 + float(st["consumo"]) * gas) * sqrt(masa_kg() / 1000.0) * dt * gasto_k

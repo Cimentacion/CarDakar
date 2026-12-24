@@ -5,7 +5,7 @@ extends RefCounted
 
 const M := preload("res://scripts/Malla.gd")
 const Fig := preload("res://scripts/Figuras.gd")
-const IDS := ["vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_bala"]
+const IDS := ["vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_bala", "vagon_india"]
 const HIE := Color(0.2, 0.2, 0.22)
 const NEGRO := Color(0.07, 0.07, 0.08)
 const ORO := Color(0.98, 0.78, 0.3)
@@ -250,6 +250,10 @@ static func malla(s: RefCounted, id: String, zt: float, base: float, vivo := fal
 			_plata(s, zt, base)
 		"vagon_bala":
 			_bala(s, zt, base)
+		"vagon_india":
+			if not vivo:
+				Fig.mete(s, "r_vagon_india", Transform3D(Basis(), Vector3(0, 0, zt)), M.CARTON)
+			return
 	if vivo:
 		return
 	for e: Array in EJES[id]:

@@ -18,11 +18,12 @@ const TIPOS := {
 	"vagon_1830": {"d": 5.2, "largo": 5.7, "ancho": 1.9, "alto": 2.9, "centro": 1.5, "kg": 1700.0},
 	"vagon_1880": {"d": 8.9, "largo": 9.8, "ancho": 2.5, "alto": 3.5, "centro": 2.95, "kg": 4200.0},
 	"vagon_1930": {"d": 9.6, "largo": 10.9, "ancho": 2.55, "alto": 3.4, "centro": 3.25, "kg": 5600.0},
+	"vagon_india": {"d": 9.6, "largo": 11.2, "ancho": 2.8, "alto": 4.4, "centro": 3.25, "kg": 9800.0},
 	"vagon_1960": {"d": 10.0, "largo": 11.4, "ancho": 2.65, "alto": 3.9, "centro": 3.4, "kg": 5200.0},
 	"vagon_bala": {"d": 10.2, "largo": 12.8, "ancho": 2.75, "alto": 3.1, "centro": 2.75, "kg": 4800.0}}
 # de la bola del coche al origen de cada malla
 const Z_MALLA := {"remolque_gasolinera": 12.0, "remolque_misiles": 5.12, "pack_carbon": 2.1, "remolque_gasolina": 2.3, "remolque_10000": 8.92, "remolque_50000": 12.0, "remolque_trigo": 9.5, "remolque_cohete": 5.7,
-	"vagon_1830": 5.3, "vagon_1880": 8.98, "vagon_1930": 9.7, "vagon_1960": 10.1, "vagon_bala": 10.3}
+	"vagon_1830": 5.3, "vagon_1880": 8.98, "vagon_1930": 9.7, "vagon_india": 9.7, "vagon_1960": 10.1, "vagon_bala": 10.3}
 const TOBERA := Vector3(0, 1.5, -2.75)      # boca del cohete, en la malla del remolque
 
 static var _mallas := {}

@@ -13,7 +13,7 @@ const CHAPA := ["paragolpes", "capo", "puertas", "cristales", "aleron"]
 const AGUANTE := {"paragolpes": 1.0, "capo": 1.4, "puertas": 1.3, "cristales": 0.9, "aleron": 1.2}
 const DELANTE := ["pala", "pala_excavadora", "remolcador", "rodillo", "defensa", "cabrestante", "gancho", "ventilador", "cuernos", "faros_rally", "pinchos"]
 # estas van soldadas (o el coche no anda sin ellas)
-const FIJAS := ["monster", "blindado", "pack_carbon", "pack_vapor", "pack_electrico", "remolque_gasolinera", "remolque_misiles", "remolque_gasolina", "remolque_10000", "remolque_50000", "remolque_trigo", "enganche_doble", "enganche_seis", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_bala", "remolque_cohete", "canon_propulsor", "nitro_lejia", "placa_dinamo"]
+const FIJAS := ["monster", "blindado", "pack_carbon", "pack_vapor", "pack_electrico", "remolque_gasolinera", "remolque_misiles", "remolque_gasolina", "remolque_10000", "remolque_50000", "remolque_trigo", "enganche_doble", "enganche_seis", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_india", "vagon_bala", "remolque_cohete", "canon_propulsor", "nitro_lejia", "placa_dinamo"]
 
 
 static func trastos(cfg: Dictionary) -> Array:

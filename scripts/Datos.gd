@@ -724,6 +724,8 @@ const NIVELES := [
 		"fx": {"cda_x": 1.18, "giro": -0.8, "top_x": 0.94}, "desc": "Azul noche y crema, con mesas de mantel, cortinas de terciopelo y una lamparita en cada ventanilla. Poca gente, pero paga muy bien."},
 	{"id": "vagon_1960", "sec": "GASOLINA", "nombre": "Vagón mirador de acero de 1960", "icono": "deposito", "max": 1, "base": 32000, "peso": 5200, "ia": 0.0, "raro": true,
 		"fx": {"cda_x": 1.16, "giro": -0.8, "top_x": 0.95}, "desc": "Acero acanalado y una cúpula de cristal en el techo para ver el desierto desde arriba."},
+	{"id": "vagon_india", "sec": "GASOLINA", "nombre": "Vagón de la India, hora punta", "icono": "deposito", "max": 1, "base": 16000, "peso": 9800, "ia": 0.0, "raro": true,
+		"fx": {"cda_x": 1.35, "giro": -0.9, "top_x": 0.93}, "desc": "Pone 72 plazas y van 400: en el techo, en las ventanas, colgados de las puertas y en los topes, todos saludando. Casi ninguno ha pagado billete, así que no da dinero apenas. Si te dan un golpe salen unos cuantos por los aires y vuelven a caer en su sitio. Y si te quedas sin gasolina, se bajan los que hagan falta y empujan."},
 	{"id": "vagon_bala", "sec": "GASOLINA", "nombre": "Vagón de alta velocidad", "icono": "deposito", "max": 1, "base": 45000, "peso": 4800, "ia": 0.0, "raro": true,
 		"fx": {"cda_x": 1.04, "giro": -0.7, "top_x": 0.99}, "desc": "El coche de cola de un tren moderno, con su morro afilado y la franja del color de tu coche. Casi no frena el aire y es el que más gente lleva."},
 	{"id": "remolcador", "sec": "CARROCERÍA", "nombre": "Parachoques remolcador", "icono": "bajos", "max": 1, "base": 650, "peso": 70, "ia": 0.05, "raro": true,
@@ -1093,7 +1095,7 @@ const COLOR_SECCION := {
 const GARRAFAS := [{"litros": 5.0, "precio": 15}, {"litros": 10.0, "precio": 25}, {"litros": 20.0, "precio": 45}]
 const PROB_ARMA := 0.06
 ## Lo recién añadido: en cada chatarrería sale siempre al menos una de estas cosas
-const ESTRENOS := ["torito", "lancha", "ferry", "patera", "giganta", "choque", "carrito", "burbuja", "furgochapa", "grajo", "fumiga", "bebidas", "jaula", "amazona", "reparto", "grua", "topo", "tienda", "triciclo_luna", "motocarro", "bici_abuelo", "monorrueda", "oruga_1938", "dresina", "tranvia_obras", "vedette", "lunar", "panal", "palas", "petrolero", "hidrogeno", "variador", "superdirecta", "camion_cerdos", "furgo_noria", "paso_palio", "ring_sumo", "chiquitin", "moto_oruga", "torre_andante", "escarabajo", "aerotaxi", "rodadiscos", "bolido", "papamovil", "cuatrolatas", "hamburguesa", "barco_pirata", "golfista", "arana", "mafiosos", "remolque_gasolinera", "remolque_misiles", "enganche_seis", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_bala"]          # lo último de lo último: siempre sale una más de estas
+const ESTRENOS := ["torito", "lancha", "ferry", "patera", "giganta", "choque", "carrito", "burbuja", "furgochapa", "grajo", "fumiga", "bebidas", "jaula", "amazona", "reparto", "grua", "topo", "tienda", "triciclo_luna", "motocarro", "bici_abuelo", "monorrueda", "oruga_1938", "dresina", "tranvia_obras", "vedette", "lunar", "panal", "palas", "petrolero", "hidrogeno", "variador", "superdirecta", "camion_cerdos", "furgo_noria", "paso_palio", "ring_sumo", "chiquitin", "moto_oruga", "torre_andante", "escarabajo", "aerotaxi", "rodadiscos", "bolido", "papamovil", "cuatrolatas", "hamburguesa", "barco_pirata", "golfista", "arana", "mafiosos", "remolque_gasolinera", "remolque_misiles", "enganche_seis", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_india", "vagon_bala"]          # lo último de lo último: siempre sale una más de estas
 const NOVEDADES := ["bombarda", "carro_caballos", "testudo", "cernicalo", "trasatlantico", "tren_bruja", "cazacarros", "obus", "torreon", "tanque_tortuga", "tanque_tetera", "cazatormentas", "record_plata", "cronomovil", "salchicha", "jacuzzi",
 	"cafetera_nuclear", "volcan_bolsillo", "corazon_dragon", "sol_enlatado", "remolque_cohete", "remolque_50000", "remolque_trigo", "enganche_doble", "levadura", "sabana", "cambiazo", "martillo", "meteorito", "frio", "vacas", "gallinas", "tartas", "guante", "yunque", "encoge", "agujero", "disco", "rayo"]
 
@@ -1259,11 +1261,11 @@ const TECHO := ["chimenea", "cohete_feria", "butano", "sofa", "nitro_lejia", "ve
 
 
 ## Remolques en el orden en que van enganchados: el cohete, siempre el último
-const REMOLQUES := ["remolque_gasolinera", "remolque_50000", "remolque_10000", "remolque_gasolina", "pack_carbon", "remolque_misiles", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_bala", "remolque_trigo", "remolque_cohete"]
+const REMOLQUES := ["remolque_gasolinera", "remolque_50000", "remolque_10000", "remolque_gasolina", "pack_carbon", "remolque_misiles", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_india", "vagon_bala", "remolque_trigo", "remolque_cohete"]
 # del que menos se echa en falta al que más: al montar uno de más se suelta el primero de esta lista
-const REMOLQUES_SOBRAN := ["pack_carbon", "remolque_gasolina", "vagon_1830", "remolque_10000", "remolque_trigo", "vagon_1880", "remolque_misiles", "vagon_1930", "vagon_1960", "vagon_bala", "remolque_50000", "remolque_cohete", "remolque_gasolinera"]
+const REMOLQUES_SOBRAN := ["pack_carbon", "remolque_gasolina", "vagon_1830", "remolque_10000", "remolque_trigo", "vagon_1880", "remolque_misiles", "vagon_1930", "vagon_1960", "vagon_india", "vagon_bala", "remolque_50000", "remolque_cohete", "remolque_gasolinera"]
 # viajeros y euros por kilómetro que deja cada vagón
-const PASAJE := {"vagon_1830": [12, 120], "vagon_1880": [32, 240], "vagon_1930": [20, 400], "vagon_1960": [54, 600], "vagon_bala": [84, 850]}
+const PASAJE := {"vagon_india": [400, 30], "vagon_1830": [12, 120], "vagon_1880": [32, 240], "vagon_1930": [20, 400], "vagon_1960": [54, 600], "vagon_bala": [84, 850]}
 
 
 ## Lo que deja un vagón (vacío si no lo es)

@@ -23,6 +23,7 @@ var _radar: MeshInstance3D
 var _inc := 0.12
 var _tiro := 99.0
 var _lad := 0.0
+var _india: Node3D            # el vagón de la India lleva su propio guion
 var _ejes: MultiMesh          # vagones: los ejes que ruedan y los viajeros, por figura
 var _giro_e := 0.0
 var _gente := {}              # figura → [MultiMesh, asientos]
@@ -55,6 +56,12 @@ func _pon(m: Mesh, mat: Material) -> MeshInstance3D:
 func montar(k: String, z_malla: float, mat: Material) -> void:
 	id = k
 	zt = z_malla
+	if id == "vagon_india":
+		_india = load("res://scripts/India.gd").new()
+		_india.position.z = zt
+		add_child(_india)
+		_india.montar()
+		return
 	if Vag.es(id):
 		_monta_vagon(mat)
 		return
@@ -113,7 +120,9 @@ func _process(dt: float) -> void:
 		return
 	dt = minf(dt, 0.05)
 	_t += dt
-	if _ejes != null:
+	if _india != null:
+		_india.paso(coche, dt)
+	elif _ejes != null:
 		_viaja(dt)
 	elif id == "remolque_gasolinera":
 		_echa(dt)

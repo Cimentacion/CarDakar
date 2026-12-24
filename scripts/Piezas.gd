@@ -17,7 +17,7 @@ const MADERA := Color(0.9, 0.85, 0.8)
 const VISIBLES := ["pala_excavadora", "placa_dinamo", "cabrestante", "alas_propulsor", "canon_propulsor", "gancho", "alas_avion", "kit_avioneta", "pack_electrico",
 	"monster", "chimenea", "turbo_gigante", "cohete_feria", "helice", "butano", "pala", "alas", "sofa", "nitro_lejia", "cuernos",
 	"vela", "altavoces", "jacuzzi", "reaccion", "pinchos", "trampolin", "cabra", "lavadora", "muelle_gigante", "defensa", "faros_rally", "blindado",
-	"pack_carbon", "pack_vapor", "remolque_gasolinera", "remolque_misiles", "remolque_gasolina", "remolque_10000", "remolque_50000", "remolque_trigo", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_bala", "enganche_doble", "enganche_seis", "remolcador", "bola_demolicion", "ventilador", "ancla", "globo", "antena", "gatito",
+	"pack_carbon", "pack_vapor", "remolque_gasolinera", "remolque_misiles", "remolque_gasolina", "remolque_10000", "remolque_50000", "remolque_trigo", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_india", "vagon_bala", "enganche_doble", "enganche_seis", "remolcador", "bola_demolicion", "ventilador", "ancla", "globo", "antena", "gatito",
 	"organo", "rodillo", "dinosaurio", "confeti", "rueda_gigante", "nevera", "escoba", "radar_rally",
 	"tostadora", "olla", "microondas", "roomba", "vater", "tendedero", "piano", "extintor", "batidora", "colchon_casa", "tabla_planchar", "despertador", "aspiradora",
 	"paracaidas", "paracaidas_techo", "estela_luz", "remolque_cohete"]
@@ -254,7 +254,7 @@ static func _pieza(s: RefCounted, id: String, cfg: Dictionary, info: Dictionary)
 				M.t(s, Vector3(lado * 0.4, y, z0 - 0.45), Vector3(lado * 0.62, y, z0 - 0.45), 0.08, 0.08, HIERRO, 10)
 			info["boca_canon"] = Vector3(0, y, z0 - 2.7)
 			(info["escapes"] as Array).append(Vector3(0, y, z0 - 2.7))
-		"pack_carbon", "remolque_gasolina", "remolque_10000", "remolque_50000", "remolque_trigo", "remolque_cohete", "remolque_gasolinera", "remolque_misiles", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_bala":
+		"pack_carbon", "remolque_gasolina", "remolque_10000", "remolque_50000", "remolque_trigo", "remolque_cohete", "remolque_gasolinera", "remolque_misiles", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_india", "vagon_bala":
 			var fila: Array = Datos.remolques(cfg)
 			if cfg.get("_sin_remolque", false):
 				_remolque(s, id, info, base, "coche")
