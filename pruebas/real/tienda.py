@@ -1,7 +1,7 @@
 """Ultramarinos Paquita: la tienda de barrio abierta 24 horas, subida a unas orugas y con un cañón de latas de tomate (diseño propio)"""
 from orugas import *
 DV='/usr/share/fonts/truetype/google-fonts/ofl/anton/Anton-Regular.ttf'; BL='/usr/share/fonts/truetype/google-fonts/ofl/archivoblack/ArchivoBlack-Regular.ttf'
-CAL=C(232,226,208); AZ=C(24,60,132); AMA=C(250,196,40); VER=C(28,104,74)
+CAL=C(206,198,176); AZ=C(24,60,132); AMA=C(250,196,40); VER=C(28,104,74)
 RU=[(1.62,.70,.36),(1.08,.27,.235),(.36,.27,.235),(-.36,.27,.235),(-1.08,.27,.235),(-1.62,.70,.36)]
 TR=Tren(RU,.98,.60,34)
 Y0,Y1=1.18,3.16; W=1.16; Z0,Z1=-1.98,1.98
@@ -28,8 +28,8 @@ def pinta_tienda(p,n):
     x=np.abs(p[...,0]);y=p[...,1];z=p[...,2]; la=x>W-.05; den=(caja(p,(0,2.14,0),(W-.08,.92,Z1-.10),.01)<0)&~(x>W-.075); q=np.where(la,z,p[...,0]); c,g=chapa(p,n,CAL,.40,.02,.12,5,1.4,3.0); c=c*(.94+.10*fbm(p,30,2))[...,None]
     i=np.floor(q/.125+.5); j=np.floor((y-Y0)/.115+.5); t=((i+j)%2)>.5; az=np.where(t[...,None],VER,C(240,238,226)); o=np.hypot(rep(q,.125),rep(y-Y0,.115)); az=np.where(((np.abs(o-.036)<.007))[...,None],np.where(t[...,None],C(240,238,226),VER),az); k=(y<1.525); s=fbm(p,7,9); az=az*(.85+.2*s)[...,None]; c=np.where(k[...,None],az,c); g=np.where(k,.47,g); c,g=mezcla(c,g,(np.abs(y-1.535)<.018),C(120,118,112),.35)
     ma=((np.abs(frente(z,y)+.010)<.030)|(frente(z,y)<.0))&(x>W-.08); c,g=mezcla(c,g,ma,C(58,60,62),.58); c,g=mezcla(c,g,den,C(236,232,220),.30); c,g=mezcla(c,g,den&(y<1.27)&((np.floor(p[...,0]/.22)+np.floor(z/.22))%2>.5),C(96,92,88),.40)
-    tr=(z<-Z1+.05); pu=caja2(p[...,0]+.42,y-1.93,.33,.66,.02)<0; w=vieja(p,n,C(104,116,120),8,.5,.4,.40,1.2,2.6); c=np.where((tr&pu)[...,None],w[0],c); g=np.where(tr&pu,w[1],g); c,g=mezcla(c,g,tr*rotulo(-p[...,0],y,'SOLO',.075,.42,2.16,fuente=DV),C(220,30,24),.3); c,g=mezcla(c,g,tr*rotulo(-p[...,0],y,'PERSONAL',.075,.42,2.06,fuente=DV),C(220,30,24),.3); c,g=mezcla(c,g,tr*rotulo(-p[...,0],y,'PAQUITA',.30,0.,2.87,fuente=DV),VER,.3)
-    r=np.hypot(p[...,0]-VC[0],y-VC[1]); c,g=mezcla(c,g,(z>Z1-.05)&(r<.585)&(r>.50),C(196,52,36),.42); c,g=mezcla(c,g,(z>Z1-.05)*rotulo(p[...,0],y,'¡TODO A CAÑONAZOS!',.125,0.,2.80,fuente=DV),C(196,40,30),.3); ch=ss(.60,.80,fbm(p*V(9,.7,9),1.,9))*ss(3.2,2.4,y)*.35*~den; return mezcla(c,g,ch,C(120,104,84),.08)
+    tr=(z<-Z1+.05); pu=caja2(p[...,0]+.42,y-1.93,.33,.66,.02)<0; w=vieja(p,n,C(104,116,120),8,.5,.4,.40,1.2,2.6); c=np.where((tr&pu)[...,None],w[0],c); g=np.where(tr&pu,w[1],g); c,g=mezcla(c,g,tr*rotulo(-p[...,0],y,'PAQUITA',.30,0.,2.87,fuente=DV),VER,.3)
+    r=np.hypot(p[...,0]-VC[0],y-VC[1]); c,g=mezcla(c,g,(z>Z1-.05)&(r<.585)&(r>.50),C(196,52,36),.42); c,g=mezcla(c,g,(z>Z1-.05)*rotulo(p[...,0],y,'¡TODO A CAÑONAZOS!',.21,0.,2.86,fuente=DV),C(196,40,30),.3); ch=ss(.60,.80,fbm(p*V(9,.7,9),1.,9))*ss(3.2,2.4,y)*.35*~den; return mezcla(c,g,ch,C(120,104,84),.08)
 def techo(p,f=True):
     d=caja(p,(0,3.215,0),(1.24,.055,2.06),.02); d=np.minimum(d,res(caja(p,(0,3.31,0),(1.20,.06,2.02),.01),caja(p,(0,3.36,0),(1.12,.09,1.94),.01))); d=np.minimum(d,caja(p,(.62,3.42,-.95),(.34,.17,.30),.03)); d=np.minimum(d,cil(p,(-.55,3.28,-1.15),(-.55,3.80,-1.15),.27,.03)); d=np.minimum(d,cil(p,(-.55,3.79,-1.15),(-.55,3.84,-1.15),.13,.02)); d=np.minimum(d,cil(p,(.62,3.58,-.95),(.62,3.63,-.95),.22,.01))
     if f: d=np.where(np.hypot(p[...,0]+.55,p[...,2]+1.15)<.35,bulto(d,rep(p[...,1],.13),.012,.008),d); d=surco(d,np.where((np.abs(p[...,0]-.62)<.4)&(p[...,1]<3.57)&(p[...,1]>3.29)&(np.abs(p[...,2]+.95)<.33),rep(p[...,1],.05),9.),.013,.010)
@@ -88,8 +88,8 @@ if __name__=='__main__':
     v.pon('caja',f0(tienda),(-1.20,1.14,-2.02),(1.20,3.20,2.02),.0175,6400,pinta_tienda,tienda,.95,dentro=lambda p:caja(p,(0,2.14,0),(W-.085,.915,Z1-.105),.01)<0,ao=.16)
     v.pon('caja',f0(techo),(-1.28,3.14,-2.10),(1.28,3.88,2.10),.0195,1700,pinta_techo,techo,.5)
     v.pon('caja',f0(toldo),(-1.66,2.38,-1.94),(1.66,3.14,1.94),.0125,3800,pinta_toldo,toldo,1.15,ao=.06)
-    v.pon('caja',f0(genero),(-.44,1.36,-1.24),(.44,2.56,1.44),.0125,5200,pinta_gen,genero,.85,ao=.06)
-    v.pon('caja',f0(mostrador),(-.80,1.22,-1.84),(.80,2.10,-1.42),.014,500,lambda p,n:(lambda c,g:mezcla(c,g,(p[...,1]>1.80)&(p[...,0]>.2),C(54,58,64),.35))(*chapa(p,n,C(150,104,66),.2,.0,.35,2,-3,-2)),None,.6)
+    v.pon('dentro',f0(genero),(-.44,1.36,-1.24),(.44,2.56,1.44),.0125,5200,pinta_gen,genero,.85,ao=.06)
+    v.pon('dentro',f0(mostrador),(-.80,1.22,-1.84),(.80,2.10,-1.42),.014,500,lambda p,n:(lambda c,g:mezcla(c,g,(p[...,1]>1.80)&(p[...,0]>.2),C(54,58,64),.35))(*chapa(p,n,C(150,104,66),.2,.0,.35,2,-3,-2)),None,.6)
     v.pon('caja',f0(fuera),(-1.68,1.20,-2.44),(1.68,2.66,1.70),.0125,7000,pinta_fuera,fuera,.80,ao=.06)
     v.pon('canon',f0(canon),(-.48,-.48,-.48),(.48,.48,2.92),.0145,3000,pinta_can,canon,1.1,ao=.07)
     # luces: tubos del techo, borde del cartel y el 24 H del tejado
@@ -119,7 +119,7 @@ if __name__=='__main__':
     def bata(p,f): d=u(h.tronco(p,.020),h.cadera(p,.03),.06); return u(u(d,h.manga(p,0,1.3,.018),.03),h.manga(p,1,1.3,.018),.03)-(caida(p,.006,24,3) if f else 0)
     def p_bata(p,n): c,g=tela(p,n,FL,5); q=np.stack([rep(p[...,0],.05),rep(p[...,1],.05)],-1); c,g=mezcla(c,g,np.hypot(q[...,0],q[...,1])<.012,C(246,226,236)); de=(p[...,2]<-1.25)&(np.abs(p[...,0]+.20)<.15)&(p[...,1]<2.14); return mezcla(c,g,de,C(240,238,230))
     def ma(p,f): return np.minimum(*[u(h.mano(p,k),caps(p,J['co'][k],J['mu'][k],.040,.028),.014) for k in(0,1)])
-    A.pon(bata,p_bata).pon(ma,h.piel); v.pon('caja',A.campo(False),(-.62,1.36,-1.70),(.22,2.34,-1.04),.0115,2400,A.pinta,A.campo(),.6,ao=.06)
+    A.pon(bata,p_bata).pon(ma,h.piel); v.pon('dentro',A.campo(False),(-.62,1.36,-1.70),(.22,2.34,-1.04),.0115,2400,A.pinta,A.campo(),.6,ao=.06)
     mono=lambda q,f=True:np.minimum(bola(q,(0,.115,-.070),.055),9.)-(.002*np.sin(q[...,1]*400) if f else 0)
     h.pon_cabeza(v,'cabeza',3000,1.1,mas=[(mono,lambda q,n:lleno(q,C(200,198,194),.2))])
     o=lambda c:(lambda q:q+np.array(c)*E); H=camino(RU,TR.N)[0]
