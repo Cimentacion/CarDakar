@@ -64,6 +64,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	if rivales_lista.is_empty():
 		rivales_lista = Datos.rivales
 	rng.seed = semilla
+	semilla_carrera = semilla
 	var angulo := rng.randf() * TAU
 	terreno = Terreno.new()
 	terreno.radio = 320.0 if Datos.graficos_bajos else Terreno.RADIO
@@ -286,6 +287,12 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 		_echar_chispas(p0)
 		_crear_fuegos()
 		_reventar(p0, Vector3.ZERO)
+		var cj := MeshInstance3D.new()
+		cj.mesh = Cajas.malla()
+		cj.material_override = Cajas.material()
+		add_child(cj)
+		cj.position = p0
+		get_tree().create_timer(3.0).timeout.connect(cj.queue_free)
 		for e: Dictionary in _fuegos + _estelas:
 			for q in [e.get("llamas"), e.get("humo"), e.get("p")]:
 				if q != null:
@@ -613,6 +620,19 @@ func _pon_polvo(p: GPUParticles3D, q: Array) -> void:
 	p.emitting = true
 	p.amount_ratio = clampf(0.25 + c.en_arena * 0.5 + c.vf / 50.0, 0.25, 1.0)
 var ambiente: Ambiente = null
+var semilla_carrera := 0
+const Cajas := preload("res://scripts/Cajas.gd")
+var cajas: Node3D = null       # las cajas de poderes de los jugadores de este aparato
+var capas_vista := {}          # CocheSim → capa de su cámara (la pone Main)
+
+
+## Al salir: ya se sabe qué poderes lleva puestos cada uno
+func montar_cajas() -> void:
+	if cajas != null:
+		cajas.queue_free()
+	cajas = Cajas.new()
+	add_child(cajas)
+	cajas.montar(self, jugadores_coches)
 
 
 func _pon_estela(c: CocheSim) -> void:
@@ -1467,6 +1487,7 @@ func actualizar_jugador(i: int, cfg: Dictionary) -> void:
 
 
 func empezar() -> void:
+	montar_cajas()
 	estado = "cuenta"
 	cuenta = 3.0
 	tiempo = 0.0
@@ -1740,6 +1761,8 @@ func _fisica(dt: float) -> void:
 			c.via_ev = ""
 		if c.remoto or c.es_jugador or movido:
 			_ruta(c)
+	if cajas != null:
+		cajas.paso(dt)
 	_escobas(dt)
 	_golfistas(dt)
 	_mafiosos(dt)

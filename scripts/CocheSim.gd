@@ -151,6 +151,8 @@ var _rotura_ms := 0
 # cacharros de casa (botón CACHARRO)
 var cacharro := ""
 var cach_usos := 0            # usos que quedan (-1 = sin límite)
+var poderes: Array = []        # los que han salido de las cajas y aún no ha usado (dos como mucho)
+var ruleta_t := 0.0            # la caja está decidiendo cuál toca
 var cach_cd := 0.0            # espera hasta poder volver a usarlo
 var cach_t := 0.0             # segundos de empujón que quedan (váter, extintor)
 var cach_fuerza := 0.0        # m/s² del empujón
@@ -332,6 +334,10 @@ func configurar(c: Dictionary) -> void:
 	noria_t = 0.0
 	noria_fin = -9.0
 	sumo_t = 0.0
+	poderes = []
+	ruleta_t = 0.0
+	if cacharro == "" and not es_jugador and not (st.get("poderes", []) as Array).is_empty():
+		cacharro = st["poderes"][0]          # los rivales no ven cajas: lo suyo va en el botón
 	cach_usos = _usos_de(cacharro)
 	cach_cd = 0.0
 	cach_t = 0.0
@@ -485,9 +491,24 @@ func _cacharro(dt: float) -> void:
 			_son(1480.0 if k % 2 == 0 else 1180.0, 0.09, k * 0.11)
 	var usa := usa_cacharro
 	usa_cacharro = false
+	var de_pie := volcado_t <= 0.0
+	if ruleta_t > 0.0:
+		var pr := int(ruleta_t * 14.0)
+		ruleta_t -= dt
+		if ruleta_t <= 0.0:
+			var ult: String = poderes[-1]
+			avisar("¡%s!" % str(Datos.nivel_def(ult).get("nombre", "")).to_upper(), 1.4)
+			for k in 3:
+				_son([880.0, 1175.0, 1760.0][k], 0.09, k * 0.07)
+		elif int(ruleta_t * 14.0) != pr:
+			_son(900.0 + 60.0 * (pr % 5), 0.02, 0.0)
+	# lo de las cajas va primero en el botón; cuando se gasta, vuelve el cacharro de siempre
+	if usa and not poderes.is_empty() and (ruleta_t <= 0.0 or poderes.size() > 1):
+		usa = false
+		if de_pie:
+			_efecto_cacharro(poderes.pop_front())
 	if cacharro == "":
 		return
-	var de_pie := volcado_t <= 0.0
 	match cacharro:
 		"remolque_trigo":
 			if usa and de_pie:
@@ -665,9 +686,34 @@ func _cacharro(dt: float) -> void:
 	cach_cd = float(d.get("espera", 3.0))
 	if cach_usos > 0:
 		cach_usos -= 1
-	suelta = cacharro
-	suena(str(SON_CACH.get(cacharro, "")))
-	match cacharro:
+	_efecto_cacharro(cacharro)
+
+
+## Ha tocado una caja: le toca uno de los suyos (false si ya no le caben más)
+func coger_poder(pool: Array) -> bool:
+	if poderes.size() >= 2 or pool.is_empty():
+		return false
+	var sin := pool.filter(func(k): return not poderes.has(k))
+	poderes.append((sin if not sin.is_empty() else pool).pick_random())
+	ruleta_t = 0.9
+	suena("muelle", 0.7, 1.5)
+	return true
+
+
+## Lo que se ve en el botón: el poder de caja si hay (dando vueltas mientras decide) o el cacharro
+func boton_cacharro() -> String:
+	if poderes.is_empty():
+		return cacharro
+	if ruleta_t > 0.0 and poderes.size() == 1:
+		var p: Array = st.get("poderes", [])
+		return p[int(ruleta_t * 14.0) % p.size()]
+	return poderes[0]
+
+
+func _efecto_cacharro(cual: String) -> void:
+	suelta = cual
+	suena(str(SON_CACH.get(cual, "")))
+	match cual:
 		"tostadora":
 			avisar("¡TOSTADAS VAN!", 0.9)
 			_son(520.0, 0.06, 0.0)

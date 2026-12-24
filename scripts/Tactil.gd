@@ -15,6 +15,8 @@ var botones := {}          # nombre → Rect2 (zona táctil, invisible)
 var circulos := {}         # nombre → [centro: Vector2, radio: float] (lo que se dibuja)
 ## Botones de acción de esta carrera, en su orden: {id, icono, texto}. Cada uno tiene su sitio fijo aunque otro se gaste
 var acciones: Array = []
+var arrastra := {}         # dedos que han empezado fuera de los botones: giran la cámara
+var giros: Array = []      # [punto donde empezó, cuánto se ha movido] desde la última vez que miró Main
 var coche_arma = null      # el coche del que se enseña la munición en el botón
 
 const COLORES := {
@@ -39,10 +41,18 @@ func _input(ev: InputEvent) -> void:
 		if ev.pressed:
 			toques[ev.index] = ev.position
 			_toque_nuevo = true
+			if modo in ["carrera", "oculto"] and not botones.values().any(func(z): return z.has_point(ev.position)):
+				arrastra[ev.index] = ev.position
 		else:
 			toques.erase(ev.index)
+			arrastra.erase(ev.index)
 	elif ev is InputEventScreenDrag:
-		toques[ev.index] = ev.position
+		if arrastra.has(ev.index):
+			# no pulsa nada aunque pase por encima de un botón
+			giros.append([arrastra[ev.index], ev.relative])
+			toques.erase(ev.index)
+		else:
+			toques[ev.index] = ev.position
 
 
 ## Pone un botón redondo de radio `r` centrado en `c`; la zona táctil es `zona` (o un cuadrado algo mayor)
@@ -68,8 +78,8 @@ func preparar(c) -> void:
 			if int(niv.get(id, 0)) > 0:
 				return id
 		return si_no
-	if c.cacharro != "":
-		acciones.append({"id": "cacharro", "icono": c.cacharro, "texto": _corto(str(Datos.nivel_def(c.cacharro).get("nombre", "")))})
+	if c.cacharro != "" or not (c.st.get("poderes", []) as Array).is_empty():
+		acciones.append({"id": "cacharro", "icono": c.cacharro, "texto": _corto(str(Datos.nivel_def(c.cacharro).get("nombre", ""))) if c.cacharro != "" else "BUSCA CAJA"})
 	if c.arma != "":
 		acciones.append({"id": "arma", "icono": c.arma, "texto": _corto(str(Datos.arma(c.arma).get("nombre", "")))})
 	if int(c.st.get("nitro_cargas", 0)) > 0:
@@ -245,7 +255,32 @@ func _accion(f: Font, a: Dictionary) -> void:
 		"cacharro":
 			var ca: String = q.cacharro
 			var listo: bool = q.cach_cd <= 0.0 and q.cach_usos != 0
-			if q.cach_usos > 0:
+			if not q.poderes.is_empty():
+				# lo que ha salido de una caja: dorado y latiendo
+				a["icono"] = q.boton_cacharro()
+				var gira: bool = q.ruleta_t > 0.0 and q.poderes.size() == 1
+				col = Color(0.7, 0.85, 1.0) if gira else Color(1.0, 0.72, 0.18)
+				pie = "¿…?" if gira else _corto(str(Datos.nivel_def(a["icono"]).get("nombre", "")))
+				r *= 1.0 if gira else 1.05 + 0.05 * sin(Time.get_ticks_msec() * 0.008)
+				ca = "caja"
+				listo = true
+				if q.poderes.size() > 1:
+					var c2 := c + Vector2(-r * 1.05, -r * 0.85)
+					lienzo.draw_circle(c2, r * 0.46, Color(0.06, 0.065, 0.08, 0.75))
+					Icono.pintar(lienzo, q.poderes[1], Color(0.9, 0.9, 0.9), Rect2(c2 - Vector2(r, r) * 0.34, Vector2(r, r) * 0.68))
+			elif ca == "":
+				# lleva poderes de caja pero aún no ha cogido ninguna: enseña los suyos, apagados
+				var pl: Array = q.st.get("poderes", [])
+				a["icono"] = pl[(Time.get_ticks_msec() / 1400) % pl.size()]
+				lienzo.draw_circle(c, r, Color(0.06, 0.065, 0.08, 0.45))
+				var l0 := r * 1.2
+				Icono.pintar(lienzo, a["icono"], Color(0.6, 0.6, 0.6, 0.42), Rect2(c - Vector2(l0, l0) * 0.5, Vector2(l0, l0)))
+				lienzo.draw_arc(c, r, 0, TAU, 40, Color(1.0, 0.72, 0.18, 0.35), maxf(2.0, r * 0.06), true)
+				_texto(f, "BUSCA CAJA", c + Vector2(0, r * 1.2), r * 0.30, Color(1, 1, 1, 0.75))
+				return
+			else:
+				a["icono"] = ca
+			if ca != "caja" and q.cach_usos > 0:
 				pie += " ×%d" % q.cach_usos
 			if ca == "olla":
 				lleno = q.presion

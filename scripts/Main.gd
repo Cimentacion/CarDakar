@@ -1404,6 +1404,8 @@ func _crear_vistas(indices: Array, n: int) -> void:
 			parts.append(p)
 		if carrera.ambiente != null and coche != null:
 			carrera.ambiente.rayas_en(cam, 1 << (10 + i))
+		if coche != null:
+			carrera.capas_vista[coche] = 1 << (10 + i)
 		vistas.append({"cont": cont, "sv": sv, "cam": cam, "hud": hud, "garaje": garaje, "coche": coche,
 			"parts": parts, "cam_pos": Vector3.ZERO, "nueva": true})
 	var seguidos: Array = []
@@ -1591,6 +1593,8 @@ func _input(ev: InputEvent) -> void:
 		var c3: SubViewportContainer = v3["cont"]
 		var g3: GarajeUI = v3["garaje"]
 		g3.mover((ev.position - c3.position) / c3.size * g3.size)
+	if estado == Estado.CARRERA and ev is InputEventMouseMotion and ev.device != InputEvent.DEVICE_ID_EMULATION and ev.button_mask & (MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT) != 0:
+		_raton_giro.append([ev.position, ev.relative])
 	if estado == Estado.CARRERA and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 		for v in vistas:
 			var cont2: SubViewportContainer = v["cont"]
@@ -1761,6 +1765,74 @@ func _camara_neon(v: Dictionary, c: CocheSim, cam: Camera3D, dt: float) -> void:
 		cam.rotate_object_local(Vector3(0, 0, 1), clampf(-c.giro * 0.035 * rap, -0.05, 0.05))
 
 
+## Lo que se ha arrastrado con el dedo (o con el ratón) desde el fotograma anterior: gira la cámara de la vista donde empezó
+func _mira_dedos() -> void:
+	for v in vistas:
+		v["dedo"] = false
+	if estado != Estado.CARRERA:
+		tactil.giros.clear()
+		_raton_giro.clear()
+		return
+	for v in vistas:
+		var r := Rect2((v["cont"] as Control).position, (v["cont"] as Control).size)
+		if r.size.x < 2.0:
+			continue
+		for q: Array in tactil.giros + _raton_giro:
+			if r.has_point(q[0]):
+				var o: Vector2 = v.get("orb", Vector2.ZERO)
+				v["orb"] = Vector2(wrapf(o.x - q[1].x / minf(r.size.x, r.size.y * 2.2) * 5.2, -PI, PI), clampf(o.y + q[1].y / r.size.y * 2.4, -0.30, 1.05))
+				v["dedo"] = true
+		for p: Vector2 in tactil.arrastra.values():
+			if r.has_point(p):
+				v["dedo"] = true
+	tactil.giros.clear()
+	_raton_giro.clear()
+
+
+var _raton_giro: Array = []
+
+
+## Gira la cámara alrededor del coche lo que haya pedido el dedo. Al soltar, si sigues en marcha, vuelve sola detrás
+func _orbita(v: Dictionary, c: CocheSim, cam: Camera3D, dt: float) -> void:
+	var o: Vector2 = v.get("orb", Vector2.ZERO)
+	if o == Vector2.ZERO:
+		return
+	if bool(v.get("dedo", false)):
+		v["orb_t"] = 1.1 if absf(c.vf) > 4.0 else 3.5
+	else:
+		v["orb_t"] = float(v.get("orb_t", 0.0)) - dt
+		if float(v["orb_t"]) <= 0.0:
+			o *= exp(-3.0 * dt)
+			if o.length() < 0.004:
+				o = Vector2.ZERO
+			v["orb"] = o
+	var arr := Vector3.UP
+	var eje := c.pos
+	if carrera.terreno.neon:
+		var m: Transform3D = Carrera.Neon.marco((c.ll[0] as Vector3).z, (c.ll[0] as Vector3).x)
+		arr = m.basis.y
+		eje = m.origin + arr * (c.ll[0] as Vector3).y
+	eje += arr * maxf(1.2, c.mira_alto() * 0.75)
+	var g := Basis(arr, o.x)
+	var rel := g * (cam.global_position - eje)
+	var lado := arr.cross(rel).normalized()
+	g = Basis(lado, -o.y) * g
+	rel = Basis(lado, -o.y) * rel
+	var pos := eje + rel
+	if not carrera.terreno.neon:
+		if carrera.terreno.costa and Terreno.Costa.cual == 1:
+			pos = Terreno.Costa.Abismo.corrige_camara(pos, Terreno.Costa.fila(carrera.terreno.ruta, c.avance))
+		else:
+			var tr := carrera.terreno.tramos.tramo_en(c.avance)
+			if not tr.is_empty() and int(tr["tipo"]) in Tramos.ENTEROS:
+				pos = Tramos.modulo(int(tr["tipo"])).corrige_camara(tr, pos)
+		pos.y = maxf(pos.y, carrera.terreno.altura(pos.x, pos.z, pos.y) + 0.7)
+	var movida := pos.distance_to(eje + rel) > 0.05
+	cam.global_transform = Transform3D(g * cam.global_basis, pos)
+	if movida and pos.distance_to(eje) > 0.6:
+		cam.look_at(eje, arr)
+
+
 func _camaras(dt: float) -> void:
 	if carrera == null:
 		return
@@ -1781,6 +1853,7 @@ func _camaras(dt: float) -> void:
 				cam0.global_transform = Transform3D(Basis.looking_at(p1 - p0), p0)
 				cam0.far = maxf(cam0.far, 2500.0)
 				return
+	_mira_dedos()
 	for v in vistas:
 		var cam: Camera3D = v["cam"]
 		var c: CocheSim = v["coche"]
@@ -1788,6 +1861,7 @@ func _camaras(dt: float) -> void:
 			continue
 		if carrera.terreno.neon:
 			_camara_neon(v, c, cam, dt)
+			_orbita(v, c, cam, dt)
 			continue
 		var p := c.pos
 		# en el taller la cámara de la carrera ya espera en la salida: así se carga ese terreno
@@ -1870,6 +1944,7 @@ func _camaras(dt: float) -> void:
 			v["tumba"] = lerpf(float(v.get("tumba", 0.0)), clampf(c.lat_acel * 0.0035, -0.05, 0.05) if c.en_suelo else 0.0, 1.0 - exp(-3.0 * dt))
 			if _test_cam.is_empty():
 				cam.rotate_object_local(Vector3(0, 0, 1), float(v["tumba"]))
+		_orbita(v, c, cam, dt)
 		# partículas de clima alrededor de la cámara, empujadas por el viento
 		var w := carrera.clima.viento
 		var w3 := Vector3(w.x, 0, w.y)

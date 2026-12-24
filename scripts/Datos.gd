@@ -753,7 +753,7 @@ const NIVELES := [
 		"desc": "Mientras aceleras coge presión. Botón CACHARRO: la sueltas toda y SALTAS (cuanta más presión, más alto y más lejos). Si la dejas pitando al rojo 3 segundos, revienta y a ver dónde caes."},
 	{"id": "microondas", "sec": "ARMAS", "nombre": "Microondas sin puerta", "icono": "microondas", "max": 1, "base": 1600, "peso": 25, "ia": 0.02, "raro": true,
 		"cacharro": {"usos": 3, "espera": 8.0}, "fx": {},
-		"desc": "Botón CACHARRO: ¡DING! Todos los motores a 30 m se apagan 2 segundos y medio. El tuyo aguanta, pero se calienta. 3 usos por carrera."},
+		"desc": "Sale en las CAJAS de la carrera (solo las ves tú; al tocar una te sale uno al azar de los que lleves puestos): ¡DING! Todos los motores a 30 m se apagan 2 segundos y medio. El tuyo aguanta, pero se calienta."},
 	{"id": "roomba", "sec": "ARMAS", "nombre": "Robot aspirador asesino", "icono": "roomba", "max": 1, "base": 1500, "peso": 15, "ia": 0.02, "raro": true,
 		"cacharro": {"usos": 3, "espera": 5.0}, "fx": {},
 		"desc": "Botón CACHARRO: sueltas el robot, persigue él solito al de delante y le muerde una rueda hasta reventarla. 3 robots por carrera."},
@@ -772,22 +772,22 @@ const NIVELES := [
 	# ---- PODERES: un botón y pasa algo gordo
 	{"id": "levadura", "sec": "LOCURAS", "nombre": "Levadura de coche", "icono": "levadura", "max": 1, "base": 9000, "peso": 6, "ia": 0.0, "raro": true,
 		"cacharro": {"usos": 2, "espera": 16.0}, "fx": {},
-		"desc": "Botón CACHARRO: el coche se hincha hasta hacerse gigante durante 8 segundos y aplasta a todo el que pisa. 2 usos por carrera."},
+		"desc": "Sale en las CAJAS de la carrera (solo las ves tú; al tocar una te sale uno al azar de los que lleves puestos): el coche se hincha hasta hacerse gigante durante 8 segundos y aplasta a todo el que pisa."},
 	{"id": "sabana", "sec": "LOCURAS", "nombre": "Sábana de fantasma", "icono": "sabana", "max": 1, "base": 7000, "peso": 3, "ia": 0.0, "raro": true,
 		"cacharro": {"usos": 3, "espera": 12.0}, "fx": {},
-		"desc": "Botón CACHARRO: te echas la sábana por encima y eres un fantasma 7 segundos. Atraviesas a los demás y ninguna arma te hace nada. 3 usos por carrera."},
+		"desc": "Sale en las CAJAS de la carrera (solo las ves tú; al tocar una te sale uno al azar de los que lleves puestos): te echas la sábana por encima y eres un fantasma 7 segundos. Atraviesas a los demás y ninguna arma te hace nada."},
 	{"id": "cambiazo", "sec": "LOCURAS", "nombre": "El cambiazo", "icono": "cambiazo", "max": 1, "base": 12000, "peso": 5, "ia": 0.0, "raro": true,
 		"cacharro": {"usos": 3, "espera": 9.0}, "fx": {},
-		"desc": "Botón CACHARRO: te cambias de sitio con el rival más adelantado que tengas a menos de 700 metros. Él aparece donde estabas tú. 3 usos por carrera."},
+		"desc": "Sale en las CAJAS de la carrera (solo las ves tú; al tocar una te sale uno al azar de los que lleves puestos): te cambias de sitio con el rival más adelantado que tengas a menos de 700 metros. Él aparece donde estabas tú."},
 	{"id": "martillo", "sec": "LOCURAS", "nombre": "Martillo sísmico", "icono": "martillo", "max": 1, "base": 8000, "peso": 60, "ia": 0.0, "raro": true,
 		"cacharro": {"usos": 4, "espera": 7.0}, "fx": {},
-		"desc": "Botón CACHARRO: sale un mazo gigante del techo, pega en el suelo y todos los que estén a menos de 58 metros salen volando. 4 usos por carrera."},
+		"desc": "Sale en las CAJAS de la carrera (solo las ves tú; al tocar una te sale uno al azar de los que lleves puestos): sale un mazo gigante del techo, pega en el suelo y todos los que estén a menos de 58 metros salen volando."},
 	{"id": "meteorito", "sec": "LOCURAS", "nombre": "Mando de meteoritos", "icono": "meteorito", "max": 1, "base": 11000, "peso": 4, "ia": 0.0, "raro": true,
 		"cacharro": {"usos": 2, "espera": 15.0}, "fx": {},
-		"desc": "Botón CACHARRO: le cae un meteorito encima al que vaya primero, y a todos los que tenga cerca. Si el primero eres tú, le cae al segundo. 2 usos por carrera."},
+		"desc": "Sale en las CAJAS de la carrera (solo las ves tú; al tocar una te sale uno al azar de los que lleves puestos): le cae un meteorito encima al que vaya primero, y a todos los que tenga cerca. Si el primero eres tú, le cae al segundo."},
 	{"id": "frio", "sec": "LOCURAS", "nombre": "Ola de frío", "icono": "frio", "max": 1, "base": 8500, "peso": 12, "ia": 0.0, "raro": true,
 		"cacharro": {"usos": 3, "espera": 10.0}, "fx": {},
-		"desc": "Botón CACHARRO: congela a todos los que tengas a menos de 42 metros. Se quedan metidos en un cubito de hielo, sin gas, sin freno y sin volante, 3,5 segundos. 3 usos por carrera."},
+		"desc": "Sale en las CAJAS de la carrera (solo las ves tú; al tocar una te sale uno al azar de los que lleves puestos): congela a todos los que tengas a menos de 42 metros. Se quedan metidos en un cubito de hielo, sin gas, sin freno y sin volante, 3,5 segundos."},
 	{"id": "batidora", "sec": "ARMAS", "nombre": "Batidora de vaso", "icono": "batidora", "max": 1, "base": 1000, "peso": 14, "ia": 0.02, "raro": true,
 		"cacharro": {"usos": -1, "espera": 0.0}, "fx": {},
 		"desc": "¡MACHACA el botón CACHARRO! Cuanto más rápido pulses, más bate y más corre el coche (hasta +45 % de potencia). Si te pasas, el motor se calienta."},
@@ -1234,11 +1234,20 @@ func excluidos(id: String, cfg := {}) -> Array:
 			otros = lleva.slice(0, maxi(0, lleva.size() - caben + 1))
 		r.append_array(otros)
 	# un solo cacharro montado a la vez (comparten botón)
-	if d.has("cacharro"):
+	if d.has("cacharro") and not DE_CAJA.has(id):
 		for n in NIVELES:
-			if n.has("cacharro") and n["id"] != id and not r.has(n["id"]):
+			if n.has("cacharro") and n["id"] != id and not r.has(n["id"]) and not DE_CAJA.has(n["id"]):
 				r.append(n["id"])
 	return r
+
+
+## Los que son demasiado: no van en el botón desde la salida, sino en las CAJAS de la carrera (scripts/Cajas.gd). Se pueden llevar puestos todos a la vez
+const DE_CAJA := ["cambiazo", "levadura", "sabana", "martillo", "meteorito", "frio", "microondas"]
+
+
+func poderes_de(cfg: Dictionary) -> Array:
+	var niv: Dictionary = cfg.get("niv", {})
+	return DE_CAJA.filter(func(k): return int(niv.get(k, 0)) > 0)
 
 
 ## El cacharro de casa que lleva montado ("" si ninguno)
@@ -1247,7 +1256,7 @@ func cacharro_de(cfg: Dictionary) -> String:
 	if propio != "":
 		return propio
 	if not _idx.has("cacharros"):
-		_idx["cacharros"] = NIVELES.filter(func(x): return x.has("cacharro"))
+		_idx["cacharros"] = NIVELES.filter(func(x): return x.has("cacharro") and not DE_CAJA.has(x["id"]))
 	var niv: Dictionary = cfg.get("niv", {})
 	for n in _idx["cacharros"]:
 		if int(niv.get(n["id"], 0)) > 0:
@@ -1280,7 +1289,7 @@ func normalizar(c) -> Dictionary:
 			en_techo = true
 	var con_cacharro := false
 	for n in NIVELES:
-		if n.has("cacharro") and int(niv[n["id"]]) > 0:
+		if n.has("cacharro") and int(niv[n["id"]]) > 0 and not DE_CAJA.has(n["id"]):
 			if con_cacharro:
 				niv[n["id"]] = 0
 			con_cacharro = true
@@ -1570,7 +1579,7 @@ func stats(cfg: Dictionary) -> Dictionary:
 		"trepa": bool(r.get("trepa", false)) or bool(car.get("arana", false)), "vuelo_libre": float(lx["vuelo_libre"]) > 0.0,
 		"cabrestante": float(lx["cabrestante"]) > 0.0, "dinamo": float(lx["dinamo"]) > 0.0, "ancla_giro": float(lx["ancla_giro"]) > 0.0,
 		"flota_globo": float(lx["flota_globo"]), "distrae": float(lx["distrae"]) > 0.0 or bool(car.get("distrae", false)),
-		"cacharro": cacharro_de(cfg), "rebota": float(lx["rebota"]) > 0.0, "surf": float(lx["surf"]) > 0.0,
+		"cacharro": cacharro_de(cfg), "poderes": poderes_de(cfg), "rebota": float(lx["rebota"]) > 0.0, "surf": float(lx["surf"]) > 0.0,
 		"para": int(lx["para"]), "estela": float(lx["estela"]) > 0.0 or bool(car.get("estela", false)),
 		"despierta": float(lx["despierta"]) > 0.0, "aspira": float(lx["aspira"]) > 0.0,
 		"eyectable": float(lx["eyectable"]) > 0.0, "ataud": str(cfg["carroceria"]) == "funebre",

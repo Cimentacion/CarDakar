@@ -195,13 +195,29 @@ func _pintar_tapa() -> void:
 	tapa.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
+## Poder sacado de una caja: aro dorado que late, y al lado el que espera turno
+func _pintar_poder(ca: String, c: Vector2, r: float) -> void:
+	var gira := coche.ruleta_t > 0.0 and coche.poderes.size() == 1
+	var la := 1.0 + (0.0 if gira else 0.07 * sin(Time.get_ticks_msec() * 0.008))
+	if coche.poderes.size() > 1:
+		var c2 := c + Vector2(r * 1.25, -r * 0.75)
+		ind.draw_circle(c2, r * 0.5, Color(0.05, 0.1, 0.1, 0.6))
+		Icono.pintar(ind, coche.poderes[1], Color(0.85, 0.85, 0.85), Rect2(c2 - Vector2(r, r) * 0.36, Vector2(r, r) * 0.72))
+	ind.draw_circle(c, r * la, Color(0.16, 0.10, 0.02, 0.72))
+	Icono.pintar(ind, ca, Color.WHITE, Rect2(c - Vector2(r, r) * 0.72 * la, Vector2(r, r) * 1.44 * la))
+	ind.draw_arc(c, r * 0.96 * la, 0, TAU, 40, Color(1.0, 0.72, 0.18) if not gira else Color(0.7, 0.85, 1.0), maxf(3.0, r * 0.14), true)
+
+
 ## Sin botones táctiles (teclado, mando, pantalla partida): icono con su aro, encima de la gasolina
 func _pintar_cacharro() -> void:
-	if coche == null or coche.cacharro == "":
+	if coche == null or coche.boton_cacharro() == "":
 		return
 	var r := ind.size.x * 0.5
 	var c := Vector2(r, r)
-	var ca: String = coche.cacharro
+	var ca: String = coche.boton_cacharro()
+	if not coche.poderes.is_empty():
+		_pintar_poder(ca, c, r)
+		return
 	var listo := coche.cach_cd <= 0.0 and coche.cach_usos != 0
 	ind.draw_circle(c, r, Color(0.05, 0.1, 0.1, 0.55))
 	Icono.pintar(ind, ca, Color(0.95, 0.95, 0.95) if listo else Color(0.5, 0.5, 0.5), Rect2(c - Vector2(r, r) * 0.68, Vector2(r, r) * 1.36))
@@ -438,7 +454,7 @@ func _process(_dt: float) -> void:
 	tapa.visible = coche.tapado_t > 0.0
 	if tapa.visible:
 		tapa.queue_redraw()
-	ind.visible = coche.cacharro != "" and not con_tactil
+	ind.visible = coche.boton_cacharro() != "" and not con_tactil
 	if ind.visible:
 		ind.size = Vector2.ONE * 66.0 * esc
 		ind.position = Vector2(s.x * 0.5 - 200.0 * esc, s.y - 86.0 * esc)
