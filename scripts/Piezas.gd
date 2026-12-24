@@ -16,8 +16,8 @@ const MADERA := Color(0.9, 0.85, 0.8)
 ## Lo que se ve de los rivales (su firma). Si una pieza se dibuja, tiene que estar aquí
 const VISIBLES := ["pala_excavadora", "placa_dinamo", "cabrestante", "alas_propulsor", "canon_propulsor", "gancho", "alas_avion", "kit_avioneta", "pack_electrico",
 	"monster", "chimenea", "turbo_gigante", "cohete_feria", "helice", "butano", "pala", "alas", "sofa", "nitro_lejia", "cuernos",
-	"vela", "altavoces", "jacuzzi", "reaccion", "pinchos", "trampolin", "cabra", "lavadora", "muelle_gigante", "defensa", "faros_rally", "blindado",
-	"pack_carbon", "pack_vapor", "remolque_gasolinera", "remolque_misiles", "remolque_tijera", "remolque_gasolina", "remolque_10000", "remolque_50000", "remolque_trigo", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_india", "vagon_bala", "enganche_doble", "enganche_seis", "remolcador", "bola_demolicion", "ventilador", "ancla", "globo", "antena", "gatito",
+	"vela", "altavoces", "jacuzzi", "kebab", "reaccion", "pinchos", "trampolin", "cabra", "lavadora", "muelle_gigante", "defensa", "faros_rally", "blindado",
+	"pack_carbon", "pack_vapor", "remolque_gasolinera", "remolque_misiles", "remolque_tijera", "remolque_barbacoa", "remolque_gasolina", "remolque_10000", "remolque_50000", "remolque_trigo", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_india", "vagon_bala", "enganche_doble", "enganche_seis", "remolcador", "bola_demolicion", "ventilador", "ancla", "globo", "antena", "gatito",
 	"organo", "rodillo", "dinosaurio", "confeti", "rueda_gigante", "nevera", "escoba", "radar_rally",
 	"tostadora", "olla", "microondas", "roomba", "vater", "tendedero", "piano", "extintor", "batidora", "colchon_casa", "tabla_planchar", "despertador", "aspiradora",
 	"paracaidas", "paracaidas_techo", "estela_luz", "remolque_cohete"]
@@ -162,6 +162,11 @@ static func _pieza(s: RefCounted, id: String, cfg: Dictionary, info: Dictionary)
 					M.t(s, c, c + Vector3(0, 0, 0.03), q[1], q[1], HIERRO, 16, M.METAL, M.PANAL)
 					M.bola(s, c + Vector3(0, 0, 0.03), Vector3(q[1] * 0.35, q[1] * 0.35, 0.04), M.C_CROMO, 8)
 			M.b(s, Vector3(0, te + 0.88, -0.3), Vector3(1.3, 0.08, 0.1), Color(1, 1, 1, 0.75), 0, 0, 0, false, M.LED)
+		"kebab":
+			M.b(s, Vector3(0, te + 0.03, -0.30), Vector3(minf(A * 0.8, 1.1), 0.06, 0.9), HIERRO)
+			if not info.has("nodos_techo"):
+				info["nodos_techo"] = []
+			(info["nodos_techo"] as Array).append(["Kebab", Vector3(0, te + 0.06, -0.30)])
 		"jacuzzi":
 			var c := Vector3(0, te + 0.25, -0.35)
 			M.redonda(s, c, Vector3(A * 0.86, 0.5, 1.2), 0.26, Color(0.96, 0.97, 1.0))
@@ -254,7 +259,7 @@ static func _pieza(s: RefCounted, id: String, cfg: Dictionary, info: Dictionary)
 				M.t(s, Vector3(lado * 0.4, y, z0 - 0.45), Vector3(lado * 0.62, y, z0 - 0.45), 0.08, 0.08, HIERRO, 10)
 			info["boca_canon"] = Vector3(0, y, z0 - 2.7)
 			(info["escapes"] as Array).append(Vector3(0, y, z0 - 2.7))
-		"pack_carbon", "remolque_gasolina", "remolque_10000", "remolque_50000", "remolque_trigo", "remolque_cohete", "remolque_gasolinera", "remolque_misiles", "remolque_tijera", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_india", "vagon_bala":
+		"pack_carbon", "remolque_gasolina", "remolque_10000", "remolque_50000", "remolque_trigo", "remolque_cohete", "remolque_gasolinera", "remolque_misiles", "remolque_tijera", "remolque_barbacoa", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_india", "vagon_bala":
 			var fila: Array = Datos.remolques(cfg)
 			if cfg.get("_sin_remolque", false):
 				_remolque(s, id, info, base, "coche")
@@ -683,6 +688,8 @@ static func _remolque(s: RefCounted, id: String, info: Dictionary, base: float, 
 		return
 	if id == "remolque_misiles":
 		load("res://scripts/Remolques2.gd").misiles(s, zt, base, bool(info.get("vivo", false)))
+		return
+	if id == "remolque_barbacoa":          # esculpido en pruebas/real/barbacoa.py; lo monta Barbacoa.gd
 		return
 	if id == "remolque_tijera":          # esculpido en pruebas/real/tijera.py; lo que se mueve lo pone RemolqueVivo.gd
 		if bool(info.get("vivo", false)):

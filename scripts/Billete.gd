@@ -8,7 +8,8 @@ const ROJO := Color(0.86, 0.12, 0.08)
 
 
 static func pinta(ci: Control, f: Font, o: Vector2, e: float, c: CocheSim) -> void:
-	if int(c.pasaje[1]) <= 0:
+	var vende := int(c.st.get("vende", 0)) > 0
+	if int(c.pasaje[1]) <= 0 and not vende:
 		return
 	var w := 178.0 * e
 	var h := 54.0 * e
@@ -31,9 +32,16 @@ static func pinta(ci: Control, f: Font, o: Vector2, e: float, c: CocheSim) -> vo
 	var p0 := o + Vector2(27, 18) * e
 	ci.draw_circle(p0, 5.5 * e, TINTA)
 	ci.draw_colored_polygon(PackedVector2Array([p0 + Vector2(-9, 21) * e, p0 + Vector2(-8, 10) * e, p0 + Vector2(-4, 6.5) * e, p0 + Vector2(4, 6.5) * e, p0 + Vector2(8, 10) * e, p0 + Vector2(9, 21) * e]), TINTA)
-	ci.draw_string(f, o + Vector2(41, 33) * e, str(c.pasaje[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(maxf(9.0, 18.0 * e)), TINTA)
+	ci.draw_string(f, o + Vector2(41, 33) * e, str(int(c.pasaje[0]) + c.ventas), HORIZONTAL_ALIGNMENT_LEFT, -1, int(maxf(9.0, 18.0 * e)), TINTA)
 	ci.draw_string(f, o + Vector2(0, 35) * e, "%d €" % int(c.billetes), HORIZONTAL_ALIGNMENT_RIGHT, w - 20 * e, int(maxf(10.0, 24.0 * e)), VERDE.lerp(ROJO, golpe))
-	if c.multa_t > 0.0 and c.multa_v > 0:
+	if c.venta_t > 0.0 and c.venta_v > 0:
+		var uv := 1.0 - c.venta_t / 1.6
+		var qv := o + Vector2(w + 10 * e, (36 - 16 * uv) * e)
+		var av := clampf(c.venta_t * 2.5, 0.0, 1.0)
+		var fv := int(maxf(11.0, 27.0 * e))
+		ci.draw_string_outline(f, qv, "+%d €" % c.venta_v, HORIZONTAL_ALIGNMENT_LEFT, -1, fv, int(maxf(3.0, 6.0 * e)), Color(0, 0, 0, 0.75 * av))
+		ci.draw_string(f, qv, "+%d €" % c.venta_v, HORIZONTAL_ALIGNMENT_LEFT, -1, fv, Color(0.45, 1.0, 0.45, av))
+	elif c.multa_t > 0.0 and c.multa_v > 0:
 		var u := 1.0 - c.multa_t / 1.6
 		var q := o + Vector2(w + 10 * e, (36 - 16 * u) * e)
 		var a := clampf(c.multa_t * 2.5, 0.0, 1.0)

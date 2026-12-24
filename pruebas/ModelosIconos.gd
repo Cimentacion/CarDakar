@@ -1063,6 +1063,10 @@ static func pieza(s: RefCounted, id: String) -> bool:
 				M.b(s, c + V(-0.1, 0.56), V(0.3, 0.2, 0.26), ROJO)
 		"vacas", "gallinas", "tartas", "guante", "yunque", "encoge", "agujero", "disco", "rayo":
 			Locas.en_coche(s, id, Vector3.ZERO)
+		"pizza_luna", "batido_luna", "loncha_luna":
+			load("res://scripts/Comida.gd").pegado(s, id)
+		"piel":
+			load("res://scripts/Comida.gd").piel(s)
 		"rebobinar":
 			# un despertador con una flecha enorme que da la vuelta hacia atrás
 			M.t(s, V(0, 0, -0.12), V(0, 0, 0.1), 0.42, 0.42, ROJO, 28)

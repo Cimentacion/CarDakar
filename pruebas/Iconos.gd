@@ -160,6 +160,11 @@ func _nivel(id: String) -> Node3D:
 	else:
 		cfg["niv"][id] = 4
 		ModeloCoche._extras(s, cfg, info)
+	if info.has("nodos_techo"):
+		var kb: Node3D = load("res://scripts/Kebab.gd").new()
+		kb.montar(Vector3.ZERO)
+		kb.rotation.y = PI
+		return kb
 	if info.has("figuras_remolque"):
 		var rv: Node3D = load("res://scripts/RemolqueVivo.gd").new()
 		rv.montar(id, 0.0, ModeloCoche.material_rueda())

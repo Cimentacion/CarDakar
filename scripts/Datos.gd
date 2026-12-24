@@ -253,6 +253,24 @@ const CARROCERIAS := [
 	{"id": "giganta", "nombre": "La Giganta", "precio": 78000, "peso": 30000, "cda": 2.4, "estab": 8.0, "arena": 0.35, "viento": 0.15, "raro": true,
 		"orugas_propias": true, "sin_eje": true, "rodete": true, "caparazon": true, "taxi": true, "dep_l": 480.0, "agarre_x": 1.4, "hp_x": 4.2, "top_x": 0.62, "consumo_x": 0.8, "umbral_k": 6.0,
 		"desc": "La excavadora de la mina: veinte metros de hierro, once de alto y una rueda de cangilones por delante. La pluma busca sola al que lleves delante y el rodete lo recoge y lo tira para atrás. Va sacando mineral por el camino: 300 € por kilómetro. Las balas le rebotan. Rápida no es."},
+	{"id": "platano", "nombre": "El Platanazo", "precio": 23000, "peso": 1150, "cda": 0.72, "estab": 1.7, "arena": 0.7, "viento": 0.8, "raro": true,
+		"arma": "pieles", "agarre_x": 1.2, "hp_x": 1.15, "top_x": 1.05, "umbral_k": 1.7,
+		"desc": "Siete metros de plátano maduro descapotable, con sus manchas, su pegatina y la cuadrilla de fiesta dentro. Botón ARMA: tira una piel por detrás, y el que la pisa se marca unos trompos de dibujos animados."},
+	{"id": "garbanzo", "nombre": "El Garbanzo", "precio": 6500, "peso": 90, "cda": 0.44, "estab": 1.15, "arena": 0.7, "viento": 1.1, "raro": true,
+		"arma": "brinco", "dep_l": 10.0, "agarre_x": 1.35, "giro_x": 1.6, "hp_x": 0.95, "consumo_x": 0.25, "umbral_k": 1.5,
+		"desc": "El coche más pequeño del mundo: tres ruedas, un faro y un señor que no cabe y conduce con la cabeza por fuera. Gira en una baldosa y gasta como un mechero. Botón ARMA: pega un brinco y pasa por encima de los demás."},
+	{"id": "batidos", "nombre": "La Batidora", "precio": 34000, "peso": 2300, "cda": 1.15, "estab": 1.7, "arena": 0.55, "viento": 0.6, "raro": true,
+		"vende": 20, "arma": "batidos", "dep_l": 60.0, "agarre_x": 1.2, "hp_x": 1.3, "umbral_k": 1.8,
+		"desc": "Furgón de batidos de los cincuenta con neón rosa y un batido gigante en el techo. Al que pasa cerca le vende uno: 20 € para ti y él frena a bebérselo. Botón ARMA: batidazo de fresa al parabrisas."},
+	{"id": "pizzero", "nombre": "La Volante", "precio": 27000, "peso": 1250, "cda": 1.0, "estab": 1.35, "arena": 0.6, "viento": 0.7, "raro": true,
+		"vende": 20, "arma": "pizzas", "dep_l": 40.0, "agarre_x": 1.25, "giro_x": 1.15, "hp_x": 1.1, "consumo_x": 0.6, "umbral_k": 1.7,
+		"desc": "Motocarro con horno de leña y el pizzero asomado al techo lanzando la masa. Va vendiendo por la pista a 20 €. Botón ARMA: una pizza que vuela como un disco y rebota de un coche a otro, hasta cuatro seguidos."},
+	{"id": "teteria", "nombre": "La Tetería", "precio": 12500, "peso": 240, "cda": 0.75, "estab": 1.5, "arena": 0.8, "viento": 1.0, "raro": true,
+		"sin_eje": true, "orugas_propias": true, "vende": 20, "arma": "farolillos", "agarre_x": 1.35, "giro_x": 1.15, "hp_x": 0.92, "consumo_x": 0.0, "umbral_k": 1.6,
+		"desc": "Triciclo de té azul con su toldo, su tetera de cobre y una abuela con unas piernas de acero. No gasta gasolina y va vendiendo té a 20 € el vaso. Botón ARMA: suelta un farolillo que flota solo hasta el que tengas delante y revienta."},
+	{"id": "heladero", "nombre": "El Polo Norte", "precio": 10500, "peso": 210, "cda": 0.7, "estab": 1.6, "arena": 0.75, "viento": 1.1, "raro": true,
+		"sin_eje": true, "orugas_propias": true, "planeo": 0.55, "vende": 20, "arma": "cubitos", "agarre_x": 1.35, "giro_x": 1.3, "consumo_x": 0.35, "umbral_k": 1.6,
+		"desc": "Carrito de helados con un pingüino en la nevera y el heladero corriendo detrás. Vende a 20 € y con la sombrilla planea en los saltos. Botón ARMA: un cubito de hielo que congela tres segundos al que le da."},
 	{"id": "mototaxi", "nombre": "El Tuk", "precio": 14000, "peso": 520, "cda": 0.62, "estab": 1.3, "arena": 0.8, "viento": 0.9, "raro": true,
 		"taxi": true, "arma": "bocinazo", "agarre_x": 1.2, "giro_x": 1.4, "consumo_x": 0.45, "umbral_k": 1.5,
 		"desc": "Moto-taxi de tres ruedas con la capota negra, flores en el parabrisas y dos clientes detrás. Gasta como un mechero y cobra la carrera: 300 € por kilómetro. Botón ARMA: bocinazo, y todo el que tengas delante se aparta por las buenas o por las malas."},
@@ -713,6 +731,9 @@ const NIVELES := [
 	{"id": "cabra", "sec": "LOCURAS", "nombre": "Cabra de copiloto", "icono": "carroceria", "max": 1, "base": 66, "peso": 40, "ia": 0.06, "raro": true,
 		"fx": {"baile_x": 0.5, "giro": 0.3},
 		"desc": "Conoce el desierto mejor que tú. El coche va más recto."},
+	{"id": "kebab", "sec": "LOCURAS", "nombre": "Kebab en el techo", "icono": "deposito", "max": 1, "base": 6800, "peso": 120, "ia": 0.0, "raro": true,
+		"fx": {"cda_x": 1.06, "premio_x": 1.08},
+		"desc": "Un asador entero dando vueltas en el techo. Él solo va cortando lonchas con salsa blanca y se las tira al que lleves detrás: se le pegan en el parabrisas y no ve nada."},
 	{"id": "jacuzzi", "sec": "LOCURAS", "nombre": "Jacuzzi en la caja", "icono": "deposito", "max": 1, "base": 500, "peso": 300, "ia": 0.06, "raro": true,
 		"fx": {"umbral": 1.5, "premio_x": 1.1},
 		"desc": "300 kg de agua caliente bien abajo. No vuelcas y das envidia."},
@@ -780,6 +801,8 @@ const NIVELES := [
 		"fx": {"cda_x": 1.18, "giro": -0.8, "top_x": 0.94}, "desc": "Azul noche y crema, con mesas de mantel, cortinas de terciopelo y una lamparita en cada ventanilla. Poca gente, pero paga muy bien."},
 	{"id": "vagon_1960", "sec": "GASOLINA", "nombre": "Vagón mirador de acero de 1960", "icono": "deposito", "max": 1, "base": 32000, "peso": 5200, "ia": 0.0, "raro": true,
 		"fx": {"cda_x": 1.16, "giro": -0.8, "top_x": 0.95}, "desc": "Acero acanalado y una cúpula de cristal en el techo para ver el desierto desde arriba."},
+	{"id": "remolque_barbacoa", "sec": "GASOLINA", "nombre": "La Barbacoa de Bob", "icono": "deposito", "max": 1, "base": 24000, "peso": 1900, "ia": 0.0, "raro": true,
+		"fx": {"cda_x": 1.12, "giro": -0.4, "top_x": 0.97}, "desc": "Bob no para de dar la vuelta a las hamburguesas ni suelta la suya. Al que pasa cerca le vende una: 35 € para ti, y él frena a comérsela."},
 	{"id": "vagon_india", "sec": "GASOLINA", "nombre": "Vagón de la India, hora punta", "icono": "deposito", "max": 1, "base": 16000, "peso": 9800, "ia": 0.0, "raro": true,
 		"fx": {"cda_x": 1.35, "giro": -0.9, "top_x": 0.93}, "desc": "72 plazas y van 400, casi ninguno con billete: no da dinero apenas. Con los golpes salen unos cuantos volando y vuelven a caer en su sitio. Si te quedas sin gasolina, se bajan y empujan."},
 	{"id": "vagon_bala", "sec": "GASOLINA", "nombre": "Vagón de alta velocidad", "icono": "deposito", "max": 1, "base": 45000, "peso": 4800, "ia": 0.0, "raro": true,
@@ -1134,6 +1157,12 @@ const ARMAS := [
 	{"id": "cajas", "nombre": "Cajas del almacén", "icono": "torreta", "municion": 18, "peso": 0, "precio": 0, "propia": true, "desc": "Las del Torito."},
 	{"id": "fardos", "nombre": "Fardos por la popa", "icono": "mina", "municion": 16, "peso": 0, "precio": 0, "propia": true, "desc": "Los de La Goma."},
 	{"id": "embarque", "nombre": "Coches del garaje", "icono": "torreta", "municion": 12, "peso": 0, "precio": 0, "propia": true, "desc": "Los del ferry."},
+	{"id": "pieles", "nombre": "Pieles de plátano", "icono": "piel", "municion": 18, "peso": 0, "precio": 0, "propia": true, "desc": "Las del Platanazo."},
+	{"id": "brinco", "nombre": "Brinco", "icono": "torreta", "municion": 14, "peso": 0, "precio": 0, "propia": true, "desc": "El del Garbanzo."},
+	{"id": "batidos", "nombre": "Batidos de fresa", "icono": "batido_luna", "municion": 14, "peso": 0, "precio": 0, "propia": true, "desc": "Los de La Batidora."},
+	{"id": "pizzas", "nombre": "Pizzas voladoras", "icono": "pizza_luna", "municion": 12, "peso": 0, "precio": 0, "propia": true, "desc": "Las de La Volante."},
+	{"id": "farolillos", "nombre": "Farolillos", "icono": "torreta", "municion": 12, "peso": 0, "precio": 0, "propia": true, "desc": "Los de la abuela."},
+	{"id": "cubitos", "nombre": "Cubitos de hielo", "icono": "frio", "municion": 9, "peso": 0, "precio": 0, "propia": true, "desc": "Los del pingüino."},
 	{"id": "bocinazo", "nombre": "Bocinazo", "icono": "torreta", "municion": 16, "peso": 0, "precio": 0, "propia": true, "desc": "El del Tuk."},
 	{"id": "castanazos", "nombre": "Castañas ardiendo", "icono": "torreta", "municion": 90, "peso": 0, "precio": 0, "propia": true, "desc": "Las del Castañero."},
 	{"id": "piernas", "nombre": "¡Dale a los pedales!", "icono": "torreta", "municion": 6, "peso": 0, "precio": 0, "propia": true, "desc": "Las del Pedalín."},
@@ -1165,7 +1194,7 @@ const COLOR_SECCION := {
 const GARRAFAS := [{"litros": 5.0, "precio": 15}, {"litros": 10.0, "precio": 25}, {"litros": 20.0, "precio": 45}]
 const PROB_ARMA := 0.06
 ## Lo recién añadido: en cada chatarrería sale siempre al menos una de estas cosas
-const ESTRENOS := ["vagon_india", "mototaxi", "castanas", "pedales", "burros", "hinchable", "scooter", "caseta", "chapero", "templo", "cacharro", "elefante", "elefante_acero", "carroza", "altavoces", "cuna", "cuadriga", "acorazado", "bote", "remolque_tijera", "torito", "lancha", "ferry", "patera", "giganta", "choque", "carrito", "burbuja", "furgochapa", "grajo", "fumiga", "bebidas", "jaula", "amazona", "reparto", "grua", "topo", "tienda", "triciclo_luna", "motocarro", "bici_abuelo", "monorrueda", "oruga_1938", "dresina", "tranvia_obras", "vedette", "lunar", "panal", "palas", "petrolero", "hidrogeno", "variador", "superdirecta", "camion_cerdos", "furgo_noria", "paso_palio", "ring_sumo", "chiquitin", "moto_oruga", "torre_andante", "escarabajo", "aerotaxi", "rodadiscos", "bolido", "papamovil", "cuatrolatas", "hamburguesa", "barco_pirata", "golfista", "arana", "mafiosos", "remolque_gasolinera", "remolque_misiles", "enganche_seis", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_india", "vagon_bala"]          # lo último de lo último: siempre sale una más de estas
+const ESTRENOS := ["remolque_barbacoa", "kebab", "platano", "garbanzo", "batidos", "pizzero", "teteria", "heladero", "vagon_india", "mototaxi", "castanas", "pedales", "burros", "hinchable", "scooter", "caseta", "chapero", "templo", "cacharro", "elefante", "elefante_acero", "carroza", "altavoces", "cuna", "cuadriga", "acorazado", "bote", "remolque_tijera", "torito", "lancha", "ferry", "patera", "giganta", "choque", "carrito", "burbuja", "furgochapa", "grajo", "fumiga", "bebidas", "jaula", "amazona", "reparto", "grua", "topo", "tienda", "triciclo_luna", "motocarro", "bici_abuelo", "monorrueda", "oruga_1938", "dresina", "tranvia_obras", "vedette", "lunar", "panal", "palas", "petrolero", "hidrogeno", "variador", "superdirecta", "camion_cerdos", "furgo_noria", "paso_palio", "ring_sumo", "chiquitin", "moto_oruga", "torre_andante", "escarabajo", "aerotaxi", "rodadiscos", "bolido", "papamovil", "cuatrolatas", "hamburguesa", "barco_pirata", "golfista", "arana", "mafiosos", "remolque_gasolinera", "remolque_misiles", "enganche_seis", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_india", "vagon_bala"]          # lo último de lo último: siempre sale una más de estas
 const NOVEDADES := ["bombarda", "carro_caballos", "testudo", "cernicalo", "trasatlantico", "tren_bruja", "cazacarros", "obus", "torreon", "tanque_tortuga", "tanque_tetera", "cazatormentas", "record_plata", "cronomovil", "salchicha", "jacuzzi",
 	"cafetera_nuclear", "volcan_bolsillo", "corazon_dragon", "sol_enlatado", "remolque_cohete", "remolque_50000", "remolque_trigo", "enganche_doble", "levadura", "sabana", "cambiazo", "martillo", "meteorito", "frio", "vacas", "gallinas", "tartas", "guante", "yunque", "encoge", "agujero", "disco", "rayo"]
 
@@ -1327,13 +1356,13 @@ func coche_nuevo(carro := "utilitario") -> Dictionary:
 ## Cosas que van encima del techo: solo cabe una a la vez (si no, se atraviesan)
 const TECHO := ["chimenea", "cohete_feria", "butano", "sofa", "nitro_lejia", "vela", "altavoces", "reaccion", "cabra",
 	"lavadora", "pack_carbon", "pack_vapor", "bola_demolicion", "globo", "organo", "dinosaurio", "confeti", "nevera",
-	"olla", "microondas", "piano", "jacuzzi"]
+	"olla", "microondas", "piano", "jacuzzi", "kebab"]
 
 
 ## Remolques en el orden en que van enganchados: el cohete, siempre el último
-const REMOLQUES := ["remolque_gasolinera", "remolque_50000", "remolque_10000", "remolque_gasolina", "pack_carbon", "remolque_misiles", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_india", "vagon_bala", "remolque_trigo", "remolque_cohete", "remolque_tijera"]
+const REMOLQUES := ["remolque_gasolinera", "remolque_50000", "remolque_10000", "remolque_gasolina", "pack_carbon", "remolque_misiles", "remolque_barbacoa", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_india", "vagon_bala", "remolque_trigo", "remolque_cohete", "remolque_tijera"]
 # del que menos se echa en falta al que más: al montar uno de más se suelta el primero de esta lista
-const REMOLQUES_SOBRAN := ["pack_carbon", "remolque_gasolina", "vagon_1830", "remolque_10000", "remolque_trigo", "vagon_1880", "remolque_misiles", "remolque_tijera", "vagon_1930", "vagon_1960", "vagon_india", "vagon_bala", "remolque_50000", "remolque_cohete", "remolque_gasolinera"]
+const REMOLQUES_SOBRAN := ["pack_carbon", "remolque_gasolina", "vagon_1830", "remolque_10000", "remolque_trigo", "vagon_1880", "remolque_misiles", "remolque_tijera", "remolque_barbacoa", "vagon_1930", "vagon_1960", "vagon_india", "vagon_bala", "remolque_50000", "remolque_cohete", "remolque_gasolinera"]
 # viajeros y euros por kilómetro que deja cada vagón
 const PASAJE := {"vagon_india": [400, 30], "vagon_1830": [12, 120], "vagon_1880": [32, 240], "vagon_1930": [20, 400], "vagon_1960": [54, 600], "vagon_bala": [84, 850], "remolque_tijera": [5, 300]}
 
@@ -1734,7 +1763,7 @@ func stats(cfg: Dictionary) -> Dictionary:
 		"premio_k": float(lx["premio_x"]), "rebufo": float(lx["rebufo"]) + (0.5 if bool(car.get("olfato", false)) else 0.0), "salida": float(lx["salida"]), "regen": float(lx["regen"]),
 		"vuelco_k": float(lx["vuelco_x"]), "aire_giro": float(lx["aire_giro"]), "solar": float(lx["solar"]),
 		"luz": float(lx["luz"]), "luz_gasto": float(lx["luz_gasto"]), "luz_ancha": float(lx["luz_ancha"]),
-		"planeo": float(lx["planeo"]) + float(car.get("planeo", 0.0)), "garra": bool(car.get("garra", false)), "feria": bool(car.get("feria", false)), "de_repuesto": bool(car.get("de_repuesto", false)), "horquilla": bool(car.get("horquilla", false)), "remos": bool(car.get("remos", false)), "rodete": bool(car.get("rodete", false)), "portazo": bool(car.get("portazo", false)), "trompa": bool(car.get("trompa", false)), "apisona": bool(car.get("apisona", false)), "cuna": bool(car.get("cuna", false)), "pajaro": str(car["id"]) == "cernicalo", "taladro": bool(car.get("taladro", false)), "choque": float(lx["choque"]), "dano_k": float(lx["dano"]), "calor_k": float(lx["calor"]) * float(mt.get("calor", 1.0)) * (0.4 if animal else 1.0),
+		"planeo": float(lx["planeo"]) + float(car.get("planeo", 0.0)), "garra": bool(car.get("garra", false)), "feria": bool(car.get("feria", false)), "de_repuesto": bool(car.get("de_repuesto", false)), "horquilla": bool(car.get("horquilla", false)), "remos": bool(car.get("remos", false)), "rodete": bool(car.get("rodete", false)), "portazo": bool(car.get("portazo", false)), "kebab": int(niv.get("kebab", 0)) > 0, "vende": int(car.get("vende", 0)) + (35 if remolques(cfg).has("remolque_barbacoa") else 0), "trompa": bool(car.get("trompa", false)), "apisona": bool(car.get("apisona", false)), "cuna": bool(car.get("cuna", false)), "pajaro": str(car["id"]) == "cernicalo", "taladro": bool(car.get("taladro", false)), "choque": float(lx["choque"]), "dano_k": float(lx["dano"]), "calor_k": float(lx["calor"]) * float(mt.get("calor", 1.0)) * (0.4 if animal else 1.0),
 		"masa": masa / 1000.0,
 		# los caballos no llevan depósito: 100 puntos de vida, y algo más con cada mejora de depósito
 		"deposito": 100.0 + 12.0 * float(niv["deposito"]) if animal else CAPACIDAD[int(niv["deposito"])] + float(lx["dep_l"]) + float(car.get("dep_l", 0.0)),

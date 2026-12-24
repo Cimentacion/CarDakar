@@ -23,3 +23,18 @@ def sombrero(q,fino=True,ala=.175):
     x,y,z=q[...,0],q[...,1],q[...,2]; r=np.hypot(x,z*.90); d=np.maximum(r-ala,np.abs(y-.062-.35*np.maximum(r-.10,0)*0-.03*(x/.15)**2)-.006); co=np.maximum(elip(q,(0,.085,-.006),(.092,.085,.105)),.055-y); return u(d,co,.012)
 def madera_(p,n,col=C(188,146,96),s=3,eje=0):
     q=p.copy(); q[...,eje]*=.08; a=fbm(q,22,s,3); c,g=lleno(p,col,.10); return c*(.55+.7*a)[...,None],g
+def torno_eje(v,parte,perfil,c,eje,lados,col,br=.45):
+    """objeto de revolución alrededor de cualquier eje: perfil = [(radio, avance)…]"""
+    e=np.array(eje,float); e/=np.linalg.norm(e); x=np.cross(e,[0,1,0] if abs(e[1])<.9 else [1,0,0]); x/=np.linalg.norm(x); w=np.cross(e,x); P=[];N=[];T=[]; m=len(perfil)
+    for i,(r,h) in enumerate(perfil):
+        a0=perfil[max(i-1,0)];a1=perfil[min(i+1,m-1)]; dr,dh=a1[0]-a0[0],a1[1]-a0[1]; l=math.hypot(dr,dh) or 1.
+        for j in range(lados): t=math.tau*j/lados; d=x*math.cos(t)+w*math.sin(t); P.append(np.array(c)+d*r+e*h); N.append(d*(dh/l)-e*(dr/l) if abs(dh)+abs(dr)>0 else e)
+    for i in range(m-1):
+        for j in range(lados): a=i*lados+j;b=i*lados+(j+1)%lados; T+=[[a,b,a+lados],[b,b+lados,a+lados]]
+    P=np.array(P,float);N=np.array(N,float);T=np.array(T); k=np.linalg.norm(np.cross(P[T[:,1]]-P[T[:,0]],P[T[:,2]]-P[T[:,0]]),axis=1)>1e-9; v.malla(parte,P,N,v._orienta(P,N,T[k]),col,br)
+def foco(v,c,r,eje=(0,0,1),lados=12,cromo=(.80,.81,.83),luz=(1.,.96,.80),parte='caja'):
+    """faro redondo cromado con su cristal encendido; c = centro del cristal"""
+    torno_eje(v,parte,[(r*.10,-r*1.25),(r*.70,-r*.95),(r*1.02,-r*.25),(r*1.08,0),(r*.94,r*.02)],c,eje,lados,cromo,.92); P=[(r*.94,0),(r*.55,r*.16),(.001,r*.22)]; torno_eje(v,'luz_faro',P,c,eje,lados,luz,.5)
+def luna(v,P,n,parte='cristal_claro'):
+    """cristal plano de cuatro esquinas"""
+    v.malla(parte,P,[n]*4,v._orienta(P,[n]*4,[[0,1,2],[0,2,3]]),(.5,.6,.62),.4)

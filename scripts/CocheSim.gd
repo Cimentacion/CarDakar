@@ -330,6 +330,9 @@ func configurar(c: Dictionary) -> void:
 		trigo_k = 1.0
 	pasaje = Datos.pasaje(cfg)
 	billetes = 0.0
+	clientes.clear()
+	ventas = 0
+	venta_t = 0.0
 	_pas_max = 0.0
 	multa_t = 0.0
 	trago_t = 0.0
@@ -362,7 +365,7 @@ func sitio_camara() -> float:
 	var e := maxf(0.0, semi + radio_c - 2.4) * 0.9 + maxf(0.0, alto_total - 2.6) * 0.75
 	if rem != null:
 		for m in rem.todos():
-			e += {"remolque_10000": 8.5, "remolque_50000": 11.5, "remolque_trigo": 9.5, "remolque_cohete": 6.0, "remolque_gasolinera": 12.0, "remolque_misiles": 5.0, "vagon_1830": 5.0, "vagon_1880": 8.5, "vagon_1930": 9.0, "vagon_india": 11.5, "vagon_1960": 9.5, "vagon_bala": 9.5, "remolque_tijera": 5.5}.get(m.id, 2.6)
+			e += {"remolque_10000": 8.5, "remolque_50000": 11.5, "remolque_trigo": 9.5, "remolque_cohete": 6.0, "remolque_gasolinera": 12.0, "remolque_misiles": 5.0, "vagon_1830": 5.0, "vagon_1880": 8.5, "vagon_1930": 9.0, "vagon_india": 11.5, "vagon_1960": 9.5, "vagon_bala": 9.5, "remolque_tijera": 5.5, "remolque_barbacoa": 5.0}.get(m.id, 2.6)
 	if cola_larga > 0.0:
 		e += cola_larga * 0.75
 	if talla.x > 1.05:
@@ -385,6 +388,12 @@ var billetes := 0.0
 var _pas_max := 0.0
 var multa_t := 0.0            # lo que queda de enseñar el último descuento
 var multa_v := 0
+var clientes := {}            # los puestos de comida: id del coche → cuándo compró por última vez
+var ventas := 0
+var venta_t := 0.0
+var venta_v := 0
+var venta_cd := 0.0
+var kebab_cd := 1.5
 
 
 func cobra_pasaje(k: float, dt: float) -> void:
@@ -2269,7 +2278,7 @@ func suena(id: String, vol := 1.0, tono := 1.0) -> void:
 ## Qué suena al usar cada cacharro y al recibir cada cosa
 const SON_CACH := {"tostadora": "muelle", "microondas": "campana", "roomba": "robo", "vater": "salpica", "tendedero": "paraca", "piano": "yunque", "levadura": "gigante", "sabana": "fantasma", "cambiazo": "cambiazo",
 	"meteorito": "aviso_misil", "frio": "hielo", "extintor": "vapor", "vacas": "vaca", "gallinas": "gallina", "tartas": "splat", "guante": "muelle", "yunque": "clic", "encoge": "encoge", "agujero": "agujero", "disco": "campana", "rayo": "rayo", "martillo": "clic"}
-const SON_RECIBE := {"campanazo": "campana", "bocinazo": "claxon", "vendaval": "vapor", "pulso": "encoge", "castana": "golpe1", "garrafa": "salpica", "chapa": "choque", "portazo": "golpe2", "trompazo": "golpe3", "colmillada": "golpe3", "apisonado": "yunque", "musicazo": "campana", "rampazo": "muelle", "bocata": "splat", "horquilla": "gancho", "remazo": "salpica", "rodete": "choque", "caja": "golpe2", "fardo": "golpe1", "atropello": "claxon", "topetazo": "muelle", "sandia": "splat", "harina": "splat", "fumigado": "vapor", "refresco": "salpica", "cerdo": "cerdo", "noria": "choque", "sumo": "aterriza", "grua": "gancho", "taladro": "choque", "bendito": "coro", "robo_gas": "robo", "robo_rueda": "robo", "botin_gas": "cobro", "botin_rueda": "herramienta", "misil": "choque", "temblor": "aterriza", "hielo": "hielo", "balas": "chispa", "bolazo": "golpe3", "te": "salpica", "escupe": "agujero", "carrito": "golpe2", "abuelo": "golf", "metralla": "golpe2", "vaca": "vaca", "gallina": "gallina",
+const SON_RECIBE := {"piel": "derrapa", "batido": "splat", "pizza": "splat", "farolillo": "explosion2", "loncha": "splat", "campanazo": "campana", "bocinazo": "claxon", "vendaval": "vapor", "pulso": "encoge", "castana": "golpe1", "garrafa": "salpica", "chapa": "choque", "portazo": "golpe2", "trompazo": "golpe3", "colmillada": "golpe3", "apisonado": "yunque", "musicazo": "campana", "rampazo": "muelle", "bocata": "splat", "horquilla": "gancho", "remazo": "salpica", "rodete": "choque", "caja": "golpe2", "fardo": "golpe1", "atropello": "claxon", "topetazo": "muelle", "sandia": "splat", "harina": "splat", "fumigado": "vapor", "refresco": "salpica", "cerdo": "cerdo", "noria": "choque", "sumo": "aterriza", "grua": "gancho", "taladro": "choque", "bendito": "coro", "robo_gas": "robo", "robo_rueda": "robo", "botin_gas": "cobro", "botin_rueda": "herramienta", "misil": "choque", "temblor": "aterriza", "hielo": "hielo", "balas": "chispa", "bolazo": "golpe3", "te": "salpica", "escupe": "agujero", "carrito": "golpe2", "abuelo": "golf", "metralla": "golpe2", "vaca": "vaca", "gallina": "gallina",
 	"tarta": "splat", "col": "splat", "piano": "yunque", "yunque": "yunque", "guante": "golpe3", "encoge": "encoge", "calambre": "rayo", "charco": "salpica", "tostada": "splat", "clavos": "reventon", "perfora": "reventon", "escopeta": "reventon", "pinchos": "reventon",
 	"arpon": "gancho", "aceite": "derrapa", "bomba": "explosion3", "mina": "explosion3", "disco": "campana", "apagon": "encoge", "humo": "vapor", "escobazo": "golpe1"}
 
@@ -2455,6 +2464,36 @@ func recibir(efecto: String, extra := Vector3.ZERO) -> void:
 		"grua":
 			lanzar(extra, Vector3(randf_range(-2.0, 2.0), randf_range(-2.0, 2.0), randf_range(-1.5, 1.5)), "¡TE HA PILLADO LA GRÚA!")
 			danar(0.4)
+		"piel":
+			yaw_rate += 8.0 if randf() < 0.5 else -8.0
+			confuso_t = maxf(confuso_t, 1.3)
+			golpe = maxf(golpe, 0.3)
+			avisar("¡PLATANAZO!", 1.2)
+		"batido", "loncha":
+			vel.x *= 0.92
+			vel.z *= 0.92
+			confuso_t = maxf(confuso_t, 0.8)
+			tapado = efecto + "_luna"
+			tapado_t = 3.2 if efecto == "batido" else 2.4
+			avisar("¡BATIDAZO!" if efecto == "batido" else ["¡CON TODO!", "¡SALSA BLANCA!", "¡KEBABAZO!"][randi() % 3], 1.0)
+		"pizza":
+			vel.x *= 0.85
+			vel.z *= 0.85
+			confuso_t = maxf(confuso_t, 1.0)
+			tapado = "pizza_luna"
+			tapado_t = 2.8
+			golpe = maxf(golpe, 0.4)
+			danar(0.2)
+			avisar("¡PIZZA!", 1.0)
+		"farolillo":
+			lanzar(Vector3(0, 5.2, 0) + extra, Vector3(randf_range(-1.8, 1.8), randf_range(-3.0, 3.0), randf_range(-1.8, 1.8)), "¡FAROLAZO!")
+			temp += 0.12
+			danar(0.7)
+		"hambre":
+			vel.x *= 0.84
+			vel.z *= 0.84
+			lento_t = maxf(lento_t, 0.7)
+			avisar(["¡QUÉ BIEN HUELE!", "¡PONME UNO!", "¡ESO ME LO COMO!"][randi() % 3], 1.0)
 		"campanazo":
 			vel.x *= 0.6
 			vel.z *= 0.6

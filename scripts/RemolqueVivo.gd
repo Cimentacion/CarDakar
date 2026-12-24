@@ -23,7 +23,7 @@ var _radar: MeshInstance3D
 var _inc := 0.12
 var _tiro := 99.0
 var _lad := 0.0
-var _india: Node3D            # el vagón de la India lleva su propio guion
+var _india: Node3D            # el vagón de la India y la barbacoa llevan su propio guion
 var _ejes: MultiMesh          # vagones: los ejes que ruedan y los viajeros, por figura
 var _giro_e := 0.0
 var _gente := {}              # figura → [MultiMesh, asientos]
@@ -35,7 +35,7 @@ static var _mallas := {}
 
 
 static func tiene(k: String) -> bool:
-	return k in ["remolque_gasolinera", "remolque_misiles", "remolque_tijera"] or Vag.es(k)
+	return k in ["remolque_gasolinera", "remolque_misiles", "remolque_tijera", "remolque_barbacoa"] or Vag.es(k)
 
 
 static func _malla(k: String, hacer: Callable) -> ArrayMesh:
@@ -56,6 +56,11 @@ func _pon(m: Mesh, mat: Material) -> MeshInstance3D:
 func montar(k: String, z_malla: float, mat: Material) -> void:
 	id = k
 	zt = z_malla
+	if id == "remolque_barbacoa":
+		_india = load("res://scripts/Barbacoa.gd").new()
+		add_child(_india)
+		_india.montar()
+		return
 	if id == "vagon_india":
 		_india = load("res://scripts/India.gd").new()
 		_india.position.z = zt

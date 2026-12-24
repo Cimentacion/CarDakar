@@ -15,6 +15,7 @@ const TIPOS := {
 	"remolque_50000": {"d": 11.9, "largo": 13.4, "ancho": 2.8, "alto": 3.8, "centro": 4.45, "kg": 7600.0},
 	"remolque_trigo": {"d": 9.4, "largo": 11.0, "ancho": 2.8, "alto": 3.9, "centro": 2.7, "kg": 5200.0},
 	"remolque_cohete": {"d": 5.6, "largo": 7.8, "ancho": 1.9, "alto": 2.4, "centro": 1.4, "kg": 900.0},
+	"remolque_barbacoa": {"d": 4.1, "largo": 4.3, "ancho": 2.9, "alto": 4.1, "centro": -0.2, "kg": 1900.0},
 	"remolque_tijera": {"d": 4.6, "largo": 4.3, "ancho": 2.5, "alto": 5.0, "centro": 0.0, "kg": 3000.0},
 	"vagon_1830": {"d": 5.2, "largo": 5.7, "ancho": 1.9, "alto": 2.9, "centro": 1.5, "kg": 1700.0},
 	"vagon_1880": {"d": 8.9, "largo": 9.8, "ancho": 2.5, "alto": 3.5, "centro": 2.95, "kg": 4200.0},
@@ -24,7 +25,7 @@ const TIPOS := {
 	"vagon_bala": {"d": 10.2, "largo": 12.8, "ancho": 2.75, "alto": 3.1, "centro": 2.75, "kg": 4800.0}}
 # de la bola del coche al origen de cada malla
 const Z_MALLA := {"remolque_gasolinera": 12.0, "remolque_misiles": 5.12, "pack_carbon": 2.1, "remolque_gasolina": 2.3, "remolque_10000": 8.92, "remolque_50000": 12.0, "remolque_trigo": 9.5, "remolque_cohete": 5.7,
-	"remolque_tijera": 4.72, "vagon_1830": 5.3, "vagon_1880": 8.98, "vagon_1930": 9.7, "vagon_india": 9.7, "vagon_1960": 10.1, "vagon_bala": 10.3}
+	"remolque_tijera": 4.72, "remolque_barbacoa": 4.2, "vagon_1830": 5.3, "vagon_1880": 8.98, "vagon_1930": 9.7, "vagon_india": 9.7, "vagon_1960": 10.1, "vagon_bala": 10.3}
 const TOBERA := Vector3(0, 1.5, -2.75)      # boca del cohete, en la malla del remolque
 
 static var _mallas := {}
@@ -63,7 +64,7 @@ func soltar_postura() -> void:
 
 
 ## Los que llevan textura y gente suelta: en el taller se enseñan montados (RemolqueVivo.gd), no como malla de colores
-const CON_TEXTURA := ["vagon_india", "remolque_tijera"]
+const CON_TEXTURA := ["vagon_india", "remolque_tijera", "remolque_barbacoa"]
 
 
 ## Malla del remolque con el origen en el suelo bajo su eje

@@ -748,6 +748,10 @@ func _lee_antes(tipo: int, jugadores: Array, rivales: Array) -> Array:
 	if jugadores.any(func(j): return int((j["cfg"].get("niv", {}) as Dictionary).get("remolque_tijera", 0)) > 0):
 		l.append("res://modelos/r_tijera.res")
 		tx.append_array(["res://texturas/r_tijera_c.png", "res://texturas/r_tijera_n.png"])
+	for par: Array in [["vagon_india", "vagon_india"], ["remolque_barbacoa", "barbacoa"], ["kebab", "kebab"]]:
+		if jugadores.any(func(j): return int((j["cfg"].get("niv", {}) as Dictionary).get(par[0], 0)) > 0):
+			l.append("res://modelos/r_%s.res" % par[1])
+			tx.append_array(["res://texturas/r_%s_c.png" % par[1], "res://texturas/r_%s_n.png" % par[1]])
 	for q: Dictionary in jugadores.map(func(j): return j["cfg"]) + rivales.map(func(v): return v["coche"]):
 		var c := str(q.get("carroceria", ""))
 		if Real_.FICHA.has(c):
@@ -1026,7 +1030,7 @@ func _mostrar_resultados(txt: String, puestos: Array, mercado: Array, cobros: Di
 		var c3: CocheSim = carrera.jugadores_coches[ij]
 		tarjetas.append({"nombre": ("JUGADOR %d" % (ij + 1)) if modo == "local" else "TÚ", "puesto": int(puestos[ij]), "de": carrera.n_coches,
 			"desglose": [["Premio por puesto", cb["base"]], ["Patrocinadores", cb["patrocinio"]], ["Prima de salida", cb["prima"]],
-				["Por kilómetros", cb["kilometraje"]], ["Apuestas (top 10)", cb["apuestas"]]] + ([["Viajeros de los vagones", cb["billetes"]]] if int(cb.get("billetes", 0)) > 0 else []),
+				["Por kilómetros", cb["kilometraje"]], ["Apuestas (top 10)", cb["apuestas"]]] + ([["Viajeros y ventas", cb["billetes"]]] if int(cb.get("billetes", 0)) > 0 else []),
 			"total": cb["total"], "saldo": int(Datos.ranuras[ranura]["dinero"]), "volcadas": c3.vueltas_dadas,
 			"color": Datos.COLORES[ij % Datos.COLORES.size()]})
 	ui_r.filas = filas

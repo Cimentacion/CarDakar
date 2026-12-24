@@ -10,6 +10,7 @@ const Coronela := preload("res://scripts/Coronela.gd")
 const Mercado := preload("res://scripts/Mercado.gd")
 const Astillero := preload("res://scripts/Astillero.gd")
 const Calle := preload("res://scripts/Calle.gd")
+const Comida := preload("res://scripts/Comida.gd")
 const Circo := preload("res://scripts/Circo.gd")
 
 static var _res := {}
@@ -259,6 +260,26 @@ const FICHA := {
 		"ruedas": [Vector3(1.92, 0.5, 1.5), Vector3(-1.92, 0.5, 1.5), Vector3(1.92, 0.5, -1.5), Vector3(-1.92, 0.5, -1.5)], "escapes": [Vector3(-1.0, 5.4, -2.9), Vector3(-0.62, 5.25, -2.9)], "bidones": Vector3(0, 4.9, -2.1),
 		"ruedas_visibles": false, "orugas_propias": true, "tropa": ["zapata"],
 		"piezas": {"rodete": Vector3(0, 1.98, 11.2), "luz_baliza": Vector3(0, 10.85, -1.1)}},
+	"platano": {"radio": 0.3894, "ancho_rueda": 0.2006, "techo": 2.0, "capo": 1.75, "alto_real": 2.8, "largo": 6.1, "ancho": 1.8, "cam_alta": 0.3,
+		"ruedas": [Vector3(0.826, 0.3894, 1.6756), Vector3(-0.826, 0.3894, 1.6756), Vector3(0.826, 0.3894, -1.534), Vector3(-0.826, 0.3894, -1.534)], "escapes": [Vector3(0.61, 0.28, -2.06), Vector3(-0.61, 0.28, -2.06)], "bidones": Vector3(0, 1.75, -1.55), "rueda_real": "r_platano",
+		"piezas": {"cab_0": Vector3(0.2714, 1.717, 0.3957), "cab_1": Vector3(-0.2714, 1.717, 0.3957), "cab_2": Vector3(0.2832, 1.717, -0.6663), "cab_3": Vector3(-0.2832, 1.717, -0.6663)}},
+	"garbanzo": {"radio": 0.266, "ancho_rueda": 0.152, "techo": 2.05, "capo": 1.15, "alto_real": 2.55, "largo": 2.3, "ancho": 1.4, "cam_alta": -0.1,
+		"ruedas": [Vector3(0.5472, 0.266, 0.6688), Vector3(-0.5472, 0.266, 0.6688), Vector3(0, 0.266, -0.7144), Vector3(0, 0.266, -0.7144)], "escapes": [Vector3(0.38, 0.35, -1.22)], "bidones": Vector3(0, 1.1, -1.25), "rueda_real": "r_garbanzo",
+		"piezas": {"cabeza": Vector3(0, 2.1856, -0.331)}},
+	"batidos": {"radio": 0.408, "ancho_rueda": 0.2312, "techo": 3.3, "capo": 1.4, "alto_real": 5.1, "largo": 5.3, "ancho": 2.6, "cam_alta": 0.6,
+		"ruedas": [Vector3(1.088, 0.408, 1.5232), Vector3(-1.088, 0.408, 1.5232), Vector3(1.088, 0.408, -1.5232), Vector3(-1.088, 0.408, -1.5232)], "escapes": [Vector3(0.7, 0.35, -2.7)], "bidones": Vector3(0, 1.0, -2.9), "rueda_real": "r_batidos",
+		"piezas": {"cab_0": Vector3(0.4352, 1.9419, 1.0366), "cab_1": Vector3(0.4488, 2.2644, 0.5712)}},
+	"pizzero": {"radio": 0.3431, "ancho_rueda": 0.1679, "techo": 3.0, "capo": 1.5, "alto_real": 4.4, "largo": 5.0, "ancho": 2.35, "cam_alta": 0.6,
+		"ruedas": [Vector3(0, 0.3431, 1.752), Vector3(0, 0.3431, 1.752), Vector3(0.9052, 0.3431, -1.4308), Vector3(-0.9052, 0.3431, -1.4308)], "escapes": [Vector3(0.6, 0.4, -2.7)], "bidones": Vector3(0, 1.0, -2.85), "rueda_real": "r_pizzero",
+		"piezas": {"cab_0": Vector3(0, 2.0119, 0.6336), "cab_1": Vector3(0, 3.8033, -0.5402), "delante": Vector3(0, 0.3431, 1.752), "masa": Vector3(0, 4.12, -0.905)}},
+	"teteria": {"radio": 0.49, "ancho_rueda": 0.09, "techo": 3.4, "capo": 1.4, "alto_real": 3.5, "largo": 4.4, "ancho": 1.9, "cam_alta": 0.4,
+		"ruedas": [Vector3(0.84, 0.49, 1.9), Vector3(-0.84, 0.49, 1.9), Vector3(0.84, 0.49, -0.868), Vector3(-0.84, 0.49, -0.868)], "escapes": [], "bidones": Vector3(0, 0.8, -2.1), "ruedas_visibles": false, "orugas_propias": true,
+		"piezas": {"cabeza": Vector3(0, 2.2127, 0.4308), "delante": Vector3(0, 0.483, 1.988), "rueda_d": Vector3(0, 0.483, 1.988), "rueda_0": Vector3(0.84, 0.497, -0.868), "rueda_1": Vector3(-0.84, 0.497, -0.868), "platos": Vector3(0, 0.588, 0.868), "pedal_0": Vector3(0.15, 0.777, 0.868), "pedal_1": Vector3(-0.15, 0.4, 0.868), "p_muslo_0": Vector3(0.126, 1.379, 0.308), "p_muslo_1": Vector3(-0.126, 1.379, 0.308), "p_pierna_0": Vector3(0.126, 0.9, 0.6), "p_pierna_1": Vector3(-0.126, 0.9, 0.6), "farol_0": Vector3(1.064, 2.898, 0.42), "farol_1": Vector3(-1.064, 2.898, 0.42), "farol_2": Vector3(1.064, 2.898, -1.876), "farol_3": Vector3(-1.064, 2.898, -1.876)},
+		"copias": {"p_muslo_0": "p_muslo", "p_muslo_1": "p_muslo", "p_pierna_0": "p_pierna", "p_pierna_1": "p_pierna", "rueda_0": "rueda", "rueda_1": "rueda", "pedal_0": "pedal", "pedal_1": "pedal", "farol_0": "farol", "farol_1": "farol", "farol_2": "farol", "farol_3": "farol"}},
+	"heladero": {"radio": 0.3, "ancho_rueda": 0.09, "techo": 3.45, "capo": 1.5, "alto_real": 3.5, "largo": 3.5, "ancho": 1.4, "cam_alta": 0.4,
+		"ruedas": [Vector3(0.5256, 0.3, 0.9), Vector3(-0.5256, 0.3, 0.9), Vector3(0.5256, 0.3, -1.5), Vector3(-0.5256, 0.3, -1.5)], "escapes": [], "bidones": Vector3(0, 0.8, -1.2), "ruedas_visibles": false, "orugas_propias": true,
+		"piezas": {"cabeza": Vector3(0, 2.2138, -1.7654), "sombrilla": Vector3(0, 0, 0), "pinguino": Vector3(0, 1.577, 0.438), "rueda_0": Vector3(0.5256, 0.1679, 0.6424), "rueda_1": Vector3(-0.5256, 0.1679, 0.6424), "rueda_2": Vector3(0.5256, 0.1679, -0.6424), "rueda_3": Vector3(-0.5256, 0.1679, -0.6424), "p_muslo_0": Vector3(0.1387, 1.3578, -1.9564), "p_muslo_1": Vector3(-0.1387, 1.3578, -1.9564), "p_pierna_0": Vector3(0.1387, 0.73, -1.9564), "p_pierna_1": Vector3(-0.1387, 0.73, -1.9564)},
+		"copias": {"p_muslo_0": "p_muslo", "p_muslo_1": "p_muslo", "p_pierna_0": "p_pierna", "p_pierna_1": "p_pierna", "rueda_0": "rueda", "rueda_1": "rueda", "rueda_2": "rueda", "rueda_3": "rueda"}},
 	"mototaxi": {"radio": 0.2924, "ancho_rueda": 0.1564, "techo": 2.36, "capo": 1.4, "alto_real": 2.45, "largo": 3.7, "ancho": 1.7, "cam_alta": 0.1,
 		"ruedas": [Vector3(0, 0.2924, 1.3328), Vector3(0, 0.2924, 1.3328), Vector3(0.7072, 0.2924, -1.1696), Vector3(-0.7072, 0.2924, -1.1696)],
 		"escapes": [Vector3(0.34, 0.38, -1.95)], "bidones": Vector3(0, 1.3, -1.8), "rueda_real": "r_mototaxi",
@@ -431,6 +452,8 @@ static func empezar(d: RefCounted, tipo: String) -> void:
 		Maquinas.montar_orugas(d, tipo, malla(tipo, "zapata"), material(tipo))
 	if tipo in Calle.TIPOS:
 		Calle.empezar(d, tipo)
+	if tipo in Comida.TIPOS:
+		Comida.empezar(d, tipo)
 	if tipo in Astillero.TIPOS:
 		Astillero.empezar(d, tipo, func(k: String) -> Mesh: return malla(tipo, k), material(tipo))
 	match tipo:
@@ -459,6 +482,9 @@ static func mueve(d: RefCounted, tipo: String, v: float, gas: float, c: CocheSim
 		d.via.paso(c, d.terreno)
 	if tipo in Mercado.TIPOS:
 		Mercado.mueve(d, tipo, v, giro, c, dt)
+		return
+	if tipo in Comida.TIPOS:
+		Comida.mueve(d, tipo, v, giro, c, dt)
 		return
 	if tipo in Calle.TIPOS:
 		Calle.mueve(d, tipo, v, giro, c, dt)
