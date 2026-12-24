@@ -32,8 +32,8 @@ class Persona:
         L=lambda p:loc(p+o,T); c=V(*s.cab)-o; v.pon(parte,lambda p:K.campo(False)(L(p)),tuple(c+V(*lo)),tuple(c+V(*hi)),h,caras,lambda p,n:K.pinta(L(p),n@T[1].T),lambda p:K.campo()(L(p)),peso,ao=.03)
 def gorra(q,fino=True):
     """gorra de paño, en ejes de la cabeza"""
-    t=gira(q,'x',.10,(0,.08,0)); d=elip(t,(0,.082,-.002),(.102,.040,.122)); d=u(d,elip(t,(0,.068,.040),(.090,.030,.082)),.02); d=np.maximum(d,.052-t[...,1]); x,y,z=t[...,0],t[...,1],t[...,2]; vi=ext(np.sqrt((x/1.12)**2+((z-.075)*1.0)**2)-.072,y-.058+.30*np.maximum(z-.09,0)+x*x*2.2,.0045,.003); vi=np.maximum(vi,.070-z); d=u(d,vi,.006)
-    if fino: a=np.arctan2(x,z); d=surco(d,ang(a,8)*np.sqrt(x*x+z*z)*(y>.085)+9*(y<=.085),.003,.0016)-.003*(fbm(q,26,3,2)-.5); d=u(d,bola(t,(0,.121,-.002),.008),.004)
+    t=gira(q,'x',.10,(0,.08,0)); d=elip(t,(0,.088,-.002),(.102,.052,.122)); d=u(d,elip(t,(0,.068,.040),(.090,.030,.082)),.02); d=np.maximum(d,.052-t[...,1]); x,y,z=t[...,0],t[...,1],t[...,2]; vi=ext(np.sqrt((x/1.12)**2+((z-.075)*1.0)**2)-.072,y-.058+.30*np.maximum(z-.09,0)+x*x*2.2,.0045,.003); vi=np.maximum(vi,.070-z); d=u(d,vi,.006)
+    if fino: a=np.arctan2(x,z); d=surco(d,ang(a,8)*np.sqrt(x*x+z*z)*(y>.085)+9*(y<=.085),.003,.0016)-.003*(fbm(q,26,3,2)-.5); d=u(d,bola(t,(0,.139,-.002),.008),.004)
     return d
 def pinta_gorra(col,q,n): c,g=tela(q,n,col,4); r=ruido(q,240,2); a=(np.abs(np.sin(q[...,0]*170))<.16)|(np.abs(np.sin(q[...,2]*170))<.16); c=c*(.8+.35*r)[...,None]; return mezcla(c,g,a*.25,col*.45)
 def cuello_camisa(q,fino,r0=.062,alto=.022,abre=.35):
@@ -65,3 +65,77 @@ def obrero(v,parte,cab_parte,J,cab,col=(196,150,122),mira=(0,0,1),chal=C(236,96,
     [A.pon(f,q) for f,q in((cam,lambda p,n:tela(p,n,C(92,112,134),5)),(cha,pcha),(pan_,lambda p,n:tela(p,n,pan,6)),(bot,lambda p,n:cuero(p,n,(76,54,36),3)),(pie_,h.piel))]
     P=np.array([c for k in('ho','co','mu','ca','ro','to') for c in J[k]]+[J['pel'],J['pec'],J['cue']]); v.pon(parte,A.campo(False),tuple(P.min(0)-.17),tuple(P.max(0)+V(.17,.12,.20)),.0105,caras,A.pinta,A.campo(),peso,ao=.07)
     h.pon_cabeza(v,cab_parte,3000,peso*1.9,mas=[(sombrero,pinta_som or (lambda q,n:lleno(q,C(238,236,226),.42)))],centro=cab_parte!=parte); return h
+def _codo(a,b,l1,l2,hacia):
+    """punto intermedio de una cadena de dos huesos a→b que se dobla hacia `hacia`"""
+    a,b=np.array(a,float),np.array(b,float); d=b-a; L=np.linalg.norm(d); e=d/L; L_=min(L,(l1+l2)*.995); t=(l1*l1-l2*l2+L_*L_)/(2*L_); h=math.sqrt(max(l1*l1-t*t,0)); w=np.array(hacia,float); w-=e*(w@e); w/=np.linalg.norm(w); return tuple(a+e*t*(L/L_)+w*h)
+def sentado(x,y,z,manos,pies,barra=None,man=None,echado=.0,hombro=.178,abre=.10,codo=(.6,-1,-.25),rod=(0,1,.2),pie=(0,-.15,1),brazo=.265,ante=.265,muslo=.43,pierna=.42):
+    """articulaciones de alguien sentado: (x,y,z) = cadera; manos = [(muñeca +x), (−x)], pies = [tobillo +x, −x]; echado = cuánto se recuesta (rad). → J, sitio de la cabeza"""
+    s,c=math.sin(echado),math.cos(echado); q=lambda dx,h,dz=0:(x+dx,y+h*c-dz*s*0,z-h*s+dz); J=dict(pel=(x,y,z),pec=q(0,.262,-.012),cue=q(0,.438,.004),mira=(0,s*.9-.02,c)); J['ho']=[q(hombro,.388,-.010),q(-hombro,.388,-.010)]; J['mu']=list(manos); J['co']=[_codo(J['ho'][k],manos[k],brazo,ante,(codo[0]*(1-2*k),codo[1],codo[2])) for k in(0,1)]; J['ca']=[(x+.088,y-.012,z+.05),(x-.088,y-.012,z+.05)]; J['to']=list(pies); J['ro']=[_codo(J['ca'][k],pies[k],muslo,pierna,(abre*(1-2*k)*6,rod[1],rod[2])) for k in(0,1)]; J['pie']=[pie,pie]
+    if barra: J['bar']=barra
+    J['man']=man or [((-.05,0,1),(0,-1,0),.8,.06),((.05,0,1),(0,-1,0),.8,.06)]; return J,q(0,.588,.034)
+def manos_volante(c,e,R=.18,rb=.014,sube=.25):
+    """manos cogidas a un volante de centro c, eje e (hacia el conductor +) y radio R → (muñecas, barras)"""
+    e=np.array(e,float);e/=np.linalg.norm(e); e=e if e[2]<0 else -e; x=np.array([1.,0,0]); u_=np.cross(x,e); u_/=np.linalg.norm(u_); u_=u_ if u_[1]>0 else -u_; M=[];B=[]
+    for k,s in((0,1),(1,-1)):
+        r=np.array([s*math.cos(sube),0,0])+u_*math.sin(sube); t=(-s*x*math.sin(sube)+u_*math.cos(sube)); p=np.array(c,float)+r*R; ej=-t if s>0 else t; kk=np.cross(ej,r); m=p+r*(rb+.016)-kk*.070; M.append(tuple(m)); B.append((tuple(p),tuple(ej),tuple(r),-1 if s>0 else 1))
+    return M,B
+def manos_manillar(c,rb=.016,dorso=(0,1,.35),x=.27):
+    """manos en los puños de un manillar: c = centro (x se suma a cada lado)"""
+    M=[];B=[]
+    d=np.array(dorso,float); d/=np.linalg.norm(d); kk=np.cross([1.,0,0],d)
+    for s in(1,-1): p=np.array(c,float)+[s*x,0,0]; M.append(tuple(p+d*(rb+.016)-kk*.070)); B.append((tuple(p),(1,0,0),tuple(d),-s))
+    return M,B
+def civil(v,parte,cab_parte,J,cab,cara,cam,pan,zap=(56,40,30),mira=(0,0,1),mas=None,manga=1.72,chaq=None,delantal=None,cuello=C(226,222,212),caras=5200,caras_c=3000,peso=.8,gordo=.3,ancho=1.02,pecho=0.,h=.0105,centro=True,dibujo=None,guantes=None,bota=.0,cab_h=.0046,hi=(.13,.16,.17),pernera=1.92):
+    """persona vestida de calle: cam (color de camisa o jersey), chaq (cazadora abierta), delantal, guantes; dibujo(q,n,c,g) pinta sobre el pecho"""
+    P_=Persona(J,cara,cab,mira,(0,1,.02),ancho,gordo,pecho); A=Ropa()
+    def camisa(p,f):
+        d=u(P_.tronco(p,.013),P_.cadera(p,.010),.04)
+        if manga<=0:          # de tirantes: sisas y escote
+            q=loc(p,P_.bp); x=np.abs(q[...,0]); y=q[...,1]; return np.maximum(d,np.maximum(np.maximum(x-.088-.085*ss(.09,-.05,y),(.030-x)*1.2*(y>.03)+(-1.)*(y<=.03)) if False else x-.090-.10*ss(.09,-.06,y),(y-.085+.9*np.maximum(x-.035,0)*-1.)*(x<.062)-1.*(x>=.062)))-(caida(p,.006,24,3) if f else 0)
+        for k in(0,1): d=u(d,P_.manga(p,k,manga,.015),.03)
+        return d-(caida(p,.006,24,3)+sum(arrugas(p,J['ho'][k],J['co'][k],(.2,.95),.006,.07,100,k)+arrugas(p,J['co'][k],J['mu'][k],(.1,.8),.004,.05,110,k+2) for k in(0,1)) if f else 0)
+    def p_cam(p,n):
+        q=loc(p,P_.bp); c,g=tela(p,n,cam,5)
+        return dibujo(q,n@P_.bp[1].T,c,g) if dibujo else (c,g)
+    A.pon(camisa,p_cam)
+    if chaq is not None:
+        def chaqueta(p,f):
+            q=loc(p,P_.bp); d=u(P_.tronco(p,.027),P_.cadera(p,.020),.04)
+            for k in(0,1): d=u(d,P_.manga(p,k,1.80,.024),.03)
+            ab=np.where(q[...,2]>.0,.012+.30*np.maximum(q[...,1]+.02,0)-np.abs(q[...,0]),-1.); d=np.maximum(d,ab)
+            return d-(caida(p,.007,20,7)+sum(arrugas(p,J['ho'][k],J['co'][k],(.15,.95),.007,.08,85,k) for k in(0,1)) if f else 0)
+        A.pon(chaqueta,lambda p,n:tela(p,n,chaq,8))
+    def pant(p,f):
+        d=P_.cadera(p,.016)
+        for k in(0,1): d=u(d,P_.pernera(p,k,pernera,.020),.035)
+        return d-(caida(p,.007,22,5)+sum(arrugas(p,J['ca'][k],J['ro'][k],(.1,.95),.006,.09,80,k) for k in(0,1)) if f else 0)
+    A.pon(pant,lambda p,n:tela(p,n,pan,6))
+    if delantal is not None:
+        def del_(p,f): q=loc(p,P_.bp); d=u(P_.tronco(p,.024),P_.cadera(p,.030),.04); d=np.maximum(np.maximum(d,.02-q[...,2]),np.maximum(np.abs(q[...,0])-.105-.12*ss(.06,-.08,q[...,1]),q[...,1]-.115)); return d-(caida(p,.005,16,9) if f else 0)
+        A.pon(del_,lambda p,n:tela(p,n,delantal,9))
+    A.pon(lambda p,f:np.minimum.reduce([np.minimum(*zapato(p,J['to'][k],J['pie'][k],e=1.08,cana=bota)) for k in(0,1)]),lambda p,n:cuero(p,n,zap,3))
+    if cuello is not None: B_=base(J['cue'],V(*J['mira']),V(*J['cue'])-V(*J['pec'])); A.pon(lambda p,f:cuello_camisa(loc(p,B_)+V(0,.004,0),f),lambda p,n:tela(p,n,cuello,4))
+    def manos(p,f):
+        d=9.
+        for k in(0,1): d=np.minimum(d,u(P_.mano(p,k),caps(p,tuple(V(*J['co'][k])*F(.45)+V(*J['mu'][k])*F(.55)),J['mu'][k],.034,.027),.014) if manga>=1.4 else u(P_.mano(p,k),P_.manga(p,k,2.,.0),.014))
+        if manga<=0: d=u(np.minimum(d,9.),P_.tronco(p,.003),.03)
+        return d
+    A.pon(manos,P_.piel if guantes is None else (lambda p,n:cuero(p,n,guantes,5)))
+    P=np.array([c for k in('ho','co','mu','ca','ro','to') for c in J[k]]+[J['pel'],J['pec'],J['cue']]); v.pon(parte,A.campo(False),tuple(P.min(0)-.17),tuple(P.max(0)+V(.17,.12,.20)),h,caras,A.pinta,A.campo(),peso,ao=.07)
+    P_.pon_cabeza(v,cab_parte,caras_c,peso*1.9,cab_h,mas=mas,centro=centro,hi=hi); return P_
+def de_pie(x,y,z,muñecas,rumbo=0.,man=None,barra=None,alza=0.,codo=(.7,-1,-.4),abre=.09):
+    """de pie en (x,y,z) mirando hacia `rumbo` (rad, 0 = +z): muñecas en ejes del cuerpo, desde el suelo. → J, cabeza, mirada"""
+    s,c=math.sin(rumbo),math.cos(rumbo); R=np.array([[c,0,s],[0,1,0],[-s,0,c]]); P=lambda q:tuple(R@np.array(q,float)+[x,y,z]); D=lambda q:tuple(R@np.array(q,float)); M=[np.array(m,float) for m in muñecas]
+    ho=[(.178,1.385,-.012),(-.178,1.385,-.012)]; co=[_codo(ho[k],M[k],.27,.265,(codo[0]*(1-2*k),codo[1],codo[2])) for k in(0,1)]; J=dict(pel=P((0,.985,0)),pec=P((0,1.255,-.012)),cue=P((0,1.430,.0)),mira=D((0,0,1)),ho=[P(q) for q in ho],co=[P(q) for q in co],mu=[P(m) for m in M],ca=[P((.088,.95,0)),P((-.088,.95,0))],ro=[P((abre,.52,.02)),P((-abre,.52,.02))],to=[P((abre,.085,-.03)),P((-abre,.085,-.03))],pie=[D((.15,0,1)),D((-.15,0,1))])
+    J['man']=[(D(a[0]),D(a[1]),*a[2:]) for a in (man or [((0,-.2,1),(0,-1,0),.6,.08)]*2)]
+    if barra: J['bar']=[None if b is None else (P(b[0]),D(b[1]),D(b[2]),b[3]) for b in barra]
+    return J,P((0,1.585,.030)),D((0,0,1))
+def torno_malla(v,parte,perfil,c,lados,col,br=.45,eje=1,giro=0.,col2=None,y2=None):
+    """objeto de revolución ligero: perfil = [(radio, alto)…]; col2 desde la fracción y2"""
+    P=[];N=[];T=[];K=[]; m=len(perfil)
+    for i,(r,h) in enumerate(perfil):
+        a0=perfil[max(i-1,0)];a1=perfil[min(i+1,m-1)]; dr,dh=a1[0]-a0[0],a1[1]-a0[1]; l=math.hypot(dr,dh) or 1.
+        for j in range(lados): t=math.tau*j/lados+giro; P.append((r*math.sin(t),h,r*math.cos(t))); N.append((dh/l*math.sin(t),-dr/l,dh/l*math.cos(t))); K.append(col2 if col2 is not None and y2[0]<=h<=y2[1] else col)
+    for i in range(m-1):
+        for j in range(lados): a=i*lados+j;b=i*lados+(j+1)%lados; T+=[[a,b,a+lados],[b,b+lados,a+lados]]
+    P=np.array(P,float);N=np.array(N,float);T=np.array(T); k=np.linalg.norm(np.cross(P[T[:,1]]-P[T[:,0]],P[T[:,2]]-P[T[:,0]]),axis=1)>1e-9; P=P+np.array(c); v.malla(parte,P,N,v._orienta(P,N,T[k]),np.array(K,float),br)

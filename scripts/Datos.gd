@@ -213,6 +213,30 @@ const CARROCERIAS := [
 	{"id": "amazona", "nombre": "La Coronela", "precio": 40000, "peso": 640, "cda": 0.55, "estab": 1.5, "arena": 0.3, "viento": 0.6, "raro": true,
 		"sin_eje": true, "orugas_propias": true, "animal": true, "arma": "revolver", "hp_min": 420.0, "agarre_x": 1.45, "top_x": 1.1, "umbral_k": 1.9, "pend_k": 0.4,
 		"desc": "Una coronela de caballería con muy malas pulgas, de pie en los estribos sobre un caballo negro desbocado. No gasta gasolina: gasta la VIDA del caballo, que se recupera si levantas el pie. Botón ARMA: vacía el revólver, seis tiros seguidos al que tenga más a mano, esté delante o al lado, y recarga."},
+	{"id": "choque", "nombre": "El Autochoque", "precio": 21000, "peso": 420, "cda": 0.8, "estab": 2.4, "arena": 0.7, "viento": 0.8, "raro": true,
+		"sin_eje": true, "orugas_propias": true, "feria": true, "agarre_x": 1.25, "giro_x": 1.35, "hp_x": 1.2, "consumo_x": 0.55, "umbral_k": 2.0,
+		"desc": "Purpurina, bombillas y un faldón de goma. Al que toca lo manda rebotado y a él no se le rompe nada. Lo lleva el dueño de la atracción, y de copiloto, el oso que no ha ganado nadie."},
+	{"id": "carrito", "nombre": "El Carrito", "precio": 12500, "peso": 150, "cda": 0.5, "estab": 1.6, "arena": 0.85, "viento": 1.0, "raro": true,
+		"arma": "sandias", "agarre_x": 1.45, "giro_x": 1.3, "hp_x": 1.15, "consumo_x": 0.4, "umbral_k": 1.9,
+		"desc": "Un carro del súper con asiento de carreras, motor de cortacésped y un colador de casco. No pesa nada y gira como un kart. Botón ARMA: suelta una sandía rodando por detrás."},
+	{"id": "burbuja", "nombre": "La Burbuja", "precio": 17500, "peso": 310, "cda": 0.48, "estab": 3.0, "arena": 0.8, "viento": 0.9, "raro": true,
+		"caparazon": true, "agarre_x": 1.2, "consumo_x": 0.45, "umbral_k": 8.0,
+		"desc": "Un huevo mandarina de tres ruedas con cúpula de cristal. Es un tentetieso: no vuelca ni queriendo, y las balas y las bombas rebotan en el cristal. Bebe menos de la mitad."},
+	{"id": "furgochapa", "nombre": "La Ondulada", "precio": 16000, "peso": 1050, "cda": 0.95, "estab": 1.2, "arena": 0.9, "viento": 1.1, "raro": true,
+		"arma": "harina", "taxi": true, "agarre_x": 1.2, "consumo_x": 0.6, "umbral_k": 1.35,
+		"desc": "La furgoneta de chapa del horno de la Trini, cargada de pan. Cobra el reparto: 300 € por kilómetro. Botón ARMA: abre el portón y suelta un saco de harina que deja a los de detrás sin ver nada."},
+	{"id": "grajo", "nombre": "El Grajo", "precio": 23000, "peso": 780, "cda": 0.72, "estab": 1.5, "arena": 0.75, "viento": 0.9, "raro": true,
+		"de_repuesto": true, "agarre_x": 1.45, "top_x": 1.1, "hp_x": 1.2, "consumo_x": 0.45, "umbral_k": 1.6,
+		"desc": "Un cupé negro de los años treinta con dos ruedas delante y una detrás. El señor del bombín lleva la de repuesto a mano: si revientas una, a los dos segundos la ha cambiado en marcha. +10 % de punta."},
+	{"id": "fumiga", "nombre": "La Fumigadora", "precio": 33000, "peso": 3400, "cda": 0.9, "estab": 3.0, "arena": 0.4, "viento": 0.5, "raro": true,
+		"arma": "fumiga", "dep_l": 160.0, "agarre_x": 1.45, "hp_x": 1.6, "consumo_x": 0.8, "umbral_k": 2.2, "pend_k": 0.6,
+		"desc": "La máquina de fumigar viñas: ruedas de tractor, 160 litros más de depósito y una turbina enorme. Botón ARMA: echa una nube verde por detrás, y al que se la traga le tose el motor."},
+	{"id": "bebidas", "nombre": "Refrescos La Gota", "precio": 29000, "peso": 2600, "cda": 1.2, "estab": 1.8, "arena": 0.8, "viento": 1.2, "raro": true,
+		"arma": "botellas", "taxi": true, "agarre_x": 1.25, "hp_x": 1.4, "consumo_x": 0.8, "umbral_k": 1.7, "dep_l": 60.0,
+		"desc": "El camión de las bebidas con el mostrador abierto y el vendedor dentro. Va despachando: 300 € por kilómetro. Botón ARMA: agita una botella y la dispara; busca ella sola al de delante y revienta en espuma."},
+	{"id": "jaula", "nombre": "Granja La Clueca", "precio": 15000, "peso": 560, "cda": 0.8, "estab": 1.2, "arena": 0.9, "viento": 1.0, "raro": true,
+		"arma": "cluecas", "taxi": true, "agarre_x": 1.2, "consumo_x": 0.45, "umbral_k": 1.35,
+		"desc": "Un motocarro amarillo con la jaula llena de gallinas, que se asustan en cada bache. Vende los huevos por el camino: 300 € por kilómetro. Botón ARMA: suelta dos, y van corriendo a por el que tengan más cerca."},
 	{"id": "salchicha", "nombre": "El Salchicha", "precio": 6500, "peso": 1500, "cda": 0.7, "estab": 1.3, "arena": 0.85, "viento": 0.9, "raro": true,
 		"olfato": true, "agarre_x": 1.15, "consumo_x": 0.75,
 		"desc": "Una limusina con forma de perro salchicha. Las orejas vuelan con el viento y mueve el rabo cuando adelanta. Huele a los de delante: a rebufo corre un 25 % más."},
@@ -1028,6 +1052,11 @@ const ARMAS := [
 	{"id": "noria", "nombre": "Noria rodante", "icono": "torreta", "municion": 8, "peso": 0, "precio": 0, "propia": true, "desc": "La de la furgoneta."},
 	{"id": "paquetes", "nombre": "Paquetes sorpresa", "icono": "mina", "municion": 14, "peso": 0, "precio": 0, "propia": true, "desc": "Los de El Caracol."},
 	{"id": "revolver", "nombre": "Revólver de seis tiros", "icono": "torreta", "municion": 48, "peso": 0, "precio": 0, "propia": true, "desc": "El de la Coronela."},
+	{"id": "sandias", "nombre": "Sandías rodantes", "icono": "torreta", "municion": 16, "peso": 0, "precio": 0, "propia": true, "desc": "Las del carrito."},
+	{"id": "harina", "nombre": "Sacos de harina", "icono": "mina", "municion": 10, "peso": 0, "precio": 0, "propia": true, "desc": "Los de la Trini."},
+	{"id": "fumiga", "nombre": "Turbina de fumigar", "icono": "torreta", "municion": 40, "peso": 0, "precio": 0, "propia": true, "desc": "La de la fumigadora."},
+	{"id": "botellas", "nombre": "Botellas agitadas", "icono": "torreta", "municion": 20, "peso": 0, "precio": 0, "propia": true, "desc": "Las de La Gota."},
+	{"id": "cluecas", "nombre": "Gallinas cluecas", "icono": "torreta", "municion": 12, "peso": 0, "precio": 0, "propia": true, "desc": "Las de la granja."},
 	{"id": "latas", "nombre": "Cañón de latas", "icono": "torreta", "municion": 30, "peso": 0, "precio": 0, "propia": true, "desc": "El de Paquita."},
 	{"id": "bombardas", "nombre": "Doce bombardas", "icono": "torreta", "municion": 9, "peso": 0, "precio": 0, "propia": true, "desc": "Las de la Bombarda."},
 	{"id": "andanada", "nombre": "Andanada", "icono": "torreta", "municion": 14, "peso": 0, "precio": 0, "propia": true, "desc": "Los ocho cañones del barco pirata."},
@@ -1045,7 +1074,7 @@ const COLOR_SECCION := {
 const GARRAFAS := [{"litros": 5.0, "precio": 15}, {"litros": 10.0, "precio": 25}, {"litros": 20.0, "precio": 45}]
 const PROB_ARMA := 0.06
 ## Lo recién añadido: en cada chatarrería sale siempre al menos una de estas cosas
-const ESTRENOS := ["amazona", "reparto", "grua", "topo", "tienda", "triciclo_luna", "motocarro", "bici_abuelo", "monorrueda", "oruga_1938", "dresina", "tranvia_obras", "vedette", "lunar", "panal", "palas", "petrolero", "hidrogeno", "variador", "superdirecta", "camion_cerdos", "furgo_noria", "paso_palio", "ring_sumo", "chiquitin", "moto_oruga", "torre_andante", "escarabajo", "aerotaxi", "rodadiscos", "bolido", "papamovil", "cuatrolatas", "hamburguesa", "barco_pirata", "golfista", "arana", "mafiosos", "remolque_gasolinera", "remolque_misiles", "enganche_seis", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_bala"]          # lo último de lo último: siempre sale una más de estas
+const ESTRENOS := ["choque", "carrito", "burbuja", "furgochapa", "grajo", "fumiga", "bebidas", "jaula", "amazona", "reparto", "grua", "topo", "tienda", "triciclo_luna", "motocarro", "bici_abuelo", "monorrueda", "oruga_1938", "dresina", "tranvia_obras", "vedette", "lunar", "panal", "palas", "petrolero", "hidrogeno", "variador", "superdirecta", "camion_cerdos", "furgo_noria", "paso_palio", "ring_sumo", "chiquitin", "moto_oruga", "torre_andante", "escarabajo", "aerotaxi", "rodadiscos", "bolido", "papamovil", "cuatrolatas", "hamburguesa", "barco_pirata", "golfista", "arana", "mafiosos", "remolque_gasolinera", "remolque_misiles", "enganche_seis", "vagon_1830", "vagon_1880", "vagon_1930", "vagon_1960", "vagon_bala"]          # lo último de lo último: siempre sale una más de estas
 const NOVEDADES := ["bombarda", "carro_caballos", "testudo", "cernicalo", "trasatlantico", "tren_bruja", "cazacarros", "obus", "torreon", "tanque_tortuga", "tanque_tetera", "cazatormentas", "record_plata", "cronomovil", "salchicha", "jacuzzi",
 	"cafetera_nuclear", "volcan_bolsillo", "corazon_dragon", "sol_enlatado", "remolque_cohete", "remolque_50000", "remolque_trigo", "enganche_doble", "levadura", "sabana", "cambiazo", "martillo", "meteorito", "frio", "vacas", "gallinas", "tartas", "guante", "yunque", "encoge", "agujero", "disco", "rayo"]
 
@@ -1614,7 +1643,7 @@ func stats(cfg: Dictionary) -> Dictionary:
 		"premio_k": float(lx["premio_x"]), "rebufo": float(lx["rebufo"]) + (0.5 if bool(car.get("olfato", false)) else 0.0), "salida": float(lx["salida"]), "regen": float(lx["regen"]),
 		"vuelco_k": float(lx["vuelco_x"]), "aire_giro": float(lx["aire_giro"]), "solar": float(lx["solar"]),
 		"luz": float(lx["luz"]), "luz_gasto": float(lx["luz_gasto"]), "luz_ancha": float(lx["luz_ancha"]),
-		"planeo": float(lx["planeo"]) + float(car.get("planeo", 0.0)), "garra": bool(car.get("garra", false)), "pajaro": str(car["id"]) == "cernicalo", "taladro": bool(car.get("taladro", false)), "choque": float(lx["choque"]), "dano_k": float(lx["dano"]), "calor_k": float(lx["calor"]) * float(mt.get("calor", 1.0)) * (0.4 if animal else 1.0),
+		"planeo": float(lx["planeo"]) + float(car.get("planeo", 0.0)), "garra": bool(car.get("garra", false)), "feria": bool(car.get("feria", false)), "de_repuesto": bool(car.get("de_repuesto", false)), "pajaro": str(car["id"]) == "cernicalo", "taladro": bool(car.get("taladro", false)), "choque": float(lx["choque"]), "dano_k": float(lx["dano"]), "calor_k": float(lx["calor"]) * float(mt.get("calor", 1.0)) * (0.4 if animal else 1.0),
 		"masa": masa / 1000.0,
 		# los caballos no llevan depósito: 100 puntos de vida, y algo más con cada mejora de depósito
 		"deposito": 100.0 + 12.0 * float(niv["deposito"]) if animal else CAPACIDAD[int(niv["deposito"])] + float(lx["dep_l"]) + float(car.get("dep_l", 0.0)),

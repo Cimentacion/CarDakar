@@ -960,7 +960,7 @@ func sale_mecanico() -> void:
 
 
 func danar(fuerza: float, dir := Vector3.ZERO, deposito_k := 1.0) -> void:
-	if fuerza <= 0.0 or remoto or blindado_t > 0.0:
+	if fuerza <= 0.0 or remoto or blindado_t > 0.0 or bool(st.get("feria", false)):          # el autochoque es todo goma
 		return
 	if es_jugador and bool(st.get("pajaro", false)):
 		var antes := pupa
@@ -2252,7 +2252,7 @@ func suena(id: String, vol := 1.0, tono := 1.0) -> void:
 ## Qué suena al usar cada cacharro y al recibir cada cosa
 const SON_CACH := {"tostadora": "muelle", "microondas": "campana", "roomba": "robo", "vater": "salpica", "tendedero": "paraca", "piano": "yunque", "levadura": "gigante", "sabana": "fantasma", "cambiazo": "cambiazo",
 	"meteorito": "aviso_misil", "frio": "hielo", "extintor": "vapor", "vacas": "vaca", "gallinas": "gallina", "tartas": "splat", "guante": "muelle", "yunque": "clic", "encoge": "encoge", "agujero": "agujero", "disco": "campana", "rayo": "rayo", "martillo": "clic"}
-const SON_RECIBE := {"cerdo": "cerdo", "noria": "choque", "sumo": "aterriza", "grua": "gancho", "taladro": "choque", "bendito": "coro", "robo_gas": "robo", "robo_rueda": "robo", "botin_gas": "cobro", "botin_rueda": "herramienta", "misil": "choque", "temblor": "aterriza", "hielo": "hielo", "balas": "chispa", "bolazo": "golpe3", "te": "salpica", "escupe": "agujero", "carrito": "golpe2", "abuelo": "golf", "metralla": "golpe2", "vaca": "vaca", "gallina": "gallina",
+const SON_RECIBE := {"topetazo": "muelle", "sandia": "splat", "harina": "splat", "fumigado": "vapor", "refresco": "salpica", "cerdo": "cerdo", "noria": "choque", "sumo": "aterriza", "grua": "gancho", "taladro": "choque", "bendito": "coro", "robo_gas": "robo", "robo_rueda": "robo", "botin_gas": "cobro", "botin_rueda": "herramienta", "misil": "choque", "temblor": "aterriza", "hielo": "hielo", "balas": "chispa", "bolazo": "golpe3", "te": "salpica", "escupe": "agujero", "carrito": "golpe2", "abuelo": "golf", "metralla": "golpe2", "vaca": "vaca", "gallina": "gallina",
 	"tarta": "splat", "col": "splat", "piano": "yunque", "yunque": "yunque", "guante": "golpe3", "encoge": "encoge", "calambre": "rayo", "charco": "salpica", "tostada": "splat", "clavos": "reventon", "perfora": "reventon", "escopeta": "reventon", "pinchos": "reventon",
 	"arpon": "gancho", "aceite": "derrapa", "bomba": "explosion3", "mina": "explosion3", "disco": "campana", "apagon": "encoge", "humo": "vapor", "escobazo": "golpe1"}
 
@@ -2403,6 +2403,38 @@ func recibir(efecto: String, extra := Vector3.ZERO) -> void:
 		"sumo":
 			lanzar(extra, Vector3(randf_range(-2.0, 2.0), randf_range(-1.5, 1.5), randf_range(-2.0, 2.0)), "¡PISOTÓN DE SUMO!")
 			danar(0.5)
+		"topetazo":
+			lanzar(extra, Vector3(randf_range(-1.2, 1.2), randf_range(-3.0, 3.0), randf_range(-1.2, 1.2)), "¡AUTOCHOQUE!")
+			danar(0.25)
+		"sandia":
+			vel.x *= 0.78
+			vel.z *= 0.78
+			yaw_rate += 2.6 if randf() < 0.5 else -2.6
+			confuso_t = maxf(confuso_t, 1.3)
+			golpe = maxf(golpe, 0.4)
+			avisar("¡SANDIAZO!", 1.0)
+			_son(140.0, 0.12, 0.0)
+		"harina":
+			vel.x *= 0.95
+			vel.z *= 0.95
+			confuso_t = maxf(confuso_t, 1.2)
+			if tapado_t <= 0.3:
+				tapado = "tartas"
+			tapado_t = maxf(tapado_t, 1.6)
+			if aviso_t <= 0.0:
+				avisar("¡HARINA!", 0.9)
+		"fumigado":
+			vel.x *= 0.94
+			vel.z *= 0.94
+			lento_t = maxf(lento_t, 0.6)
+			confuso_t = maxf(confuso_t, 0.9)
+			if aviso_t <= 0.0:
+				avisar("¡COF, COF!", 0.8)
+		"refresco":
+			lanzar(Vector3(0, 5.0, 0) + extra, Vector3(randf_range(-2, 2), randf_range(-3, 3), randf_range(-2, 2)), "¡REFRESCADO!")
+			danar(0.6)
+			tapado = "tartas"
+			tapado_t = maxf(tapado_t, 1.4)
 		"grua":
 			lanzar(extra, Vector3(randf_range(-2.0, 2.0), randf_range(-2.0, 2.0), randf_range(-1.5, 1.5)), "¡TE HA PILLADO LA GRÚA!")
 			danar(0.4)

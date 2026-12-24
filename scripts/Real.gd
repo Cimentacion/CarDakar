@@ -7,11 +7,13 @@ const M := preload("res://scripts/Malla.gd")
 const Vedette := preload("res://scripts/Vedette.gd")
 const Maquinas := preload("res://scripts/Maquinas.gd")
 const Coronela := preload("res://scripts/Coronela.gd")
+const Mercado := preload("res://scripts/Mercado.gd")
 
 static var _res := {}
 static var _mats := {}
 static var _sh: Shader
 static var _cristal: StandardMaterial3D
+static var _claro: StandardMaterial3D
 static var _ruedas := {}
 
 
@@ -99,6 +101,17 @@ static func cristal() -> StandardMaterial3D:
 		_cristal.metallic = 0.25
 		_cristal.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return _cristal
+
+
+## El de las cúpulas y escaparates: casi no se ve, solo brilla
+static func cristal_claro() -> StandardMaterial3D:
+	if _claro == null:
+		_claro = cristal().duplicate()
+		_claro.albedo_color = Color(0.72, 0.82, 0.84, 0.12)
+		_claro.roughness = 0.03
+		_claro.metallic = 0.0
+		_claro.metallic_specular = 1.0
+	return _claro
 
 
 ## La rueda propia del vehículo, llevada a radio y ancho 1 (el juego la estira a lo que mida)
@@ -191,6 +204,36 @@ const FICHA := {
 		"piezas": {"delante": Vector3(0, 0.374, 1.768), "luna": Vector3(0, 1.088, -0.9248), "cabeza": Vector3(0, 1.9788, 0.578), "ojo_i": Vector3(0.35632, 2.4344, -1.8632), "ojo_d": Vector3(-0.35632, 2.4344, -1.8632),
 			"parpado_i": Vector3(0.35632, 2.4344, -1.8632), "parpado_d": Vector3(-0.35632, 2.4344, -1.8632), "estrella_i": Vector3(0.68, 1.3328, -1.632), "estrella_d": Vector3(-0.68, 1.3328, -1.632)},
 		"copias": {"ojo_i": "ojo", "ojo_d": "ojo", "parpado_i": "parpado", "parpado_d": "parpado", "estrella_i": "estrella", "estrella_d": "estrella"}},
+	"choque": {"radio": 0.3, "ancho_rueda": 0.2, "techo": 1.55, "capo": 0.9, "alto_real": 2.1, "largo": 3.3, "ancho": 2.2, "cam_alta": 0.0,
+		"ruedas": [Vector3(0.55, 0.3, 0.9), Vector3(-0.55, 0.3, 0.9), Vector3(0.55, 0.3, -0.9), Vector3(-0.55, 0.3, -0.9)], "escapes": [], "bidones": Vector3(0, 1.0, -1.25),
+		"ruedas_visibles": false, "orugas_propias": true, "piezas": {"cabeza": Vector3(0.3, 1.4782, -0.442)}},
+	"carrito": {"radio": 0.2349, "ancho_rueda": 0.2754, "techo": 2.05, "capo": 1.2, "alto_real": 2.1, "largo": 3.3, "ancho": 1.85, "cam_alta": 0.0,
+		"ruedas": [Vector3(0.6966, 0.2349, 1.134), Vector3(-0.6966, 0.2349, 1.134), Vector3(0.7614, 0.2349, -0.81), Vector3(-0.7614, 0.2349, -0.81)],
+		"escapes": [Vector3(0.324, 0.82, -1.68)], "bidones": Vector3(0, 1.7, -1.1), "rueda_real": "r_carrito", "piezas": {"cabeza": Vector3(0, 1.69, -0.3032)}},
+	"burbuja": {"radio": 0.4104, "ancho_rueda": 0.19, "techo": 2.74, "capo": 1.4, "alto_real": 2.8, "largo": 3.35, "ancho": 2.05, "cam_alta": 0.3,
+		"ruedas": [Vector3(0, 0.4104, 1.0032), Vector3(0, 0.4104, 1.0032), Vector3(0.836, 0.4104, -0.76), Vector3(-0.836, 0.4104, -0.76)],
+		"escapes": [Vector3(0.365, 0.334, -1.67)], "bidones": Vector3(0, 1.4, -1.3), "rueda_real": "r_burbuja",
+		"piezas": {"delante": Vector3(0, 0.4104, 1.0032), "cabeza": Vector3(0, 2.0402, -0.3502)}},
+	"furgochapa": {"radio": 0.4347, "ancho_rueda": 0.2139, "techo": 2.69, "capo": 1.3, "alto_real": 2.75, "largo": 4.6, "ancho": 2.1, "cam_alta": 0.3,
+		"ruedas": [Vector3(0.9039, 0.4347, 1.3524), Vector3(-0.9039, 0.4347, 1.3524), Vector3(0.9039, 0.4347, -1.3524), Vector3(-0.9039, 0.4347, -1.3524)],
+		"escapes": [Vector3(-0.41, 0.42, -2.35)], "bidones": Vector3(0, 2.75, -0.9), "rueda_real": "r_furgochapa",
+		"piezas": {"cabeza": Vector3(-0.4278, 2.1003, 0.8608), "puerta_i": Vector3(0.759, 0, -2.3736), "puerta_d": Vector3(-0.759, 0, -2.3736),
+			"cristal_puerta_i": Vector3(0.759, 0, -2.3736), "cristal_puerta_d": Vector3(-0.759, 0, -2.3736)}},
+	"grajo": {"radio": 0.497, "ancho_rueda": 0.182, "techo": 2.28, "capo": 1.45, "alto_real": 2.4, "largo": 4.5, "ancho": 2.05, "cam_alta": 0.1,
+		"ruedas": [Vector3(0.84, 0.497, 1.428), Vector3(-0.84, 0.497, 1.428), Vector3(0, 0.497, -1.708), Vector3(0, 0.497, -1.708)],
+		"escapes": [Vector3(-0.46, 0.42, -1.6)], "bidones": Vector3(0, 1.5, -1.6), "rueda_real": "r_grajo", "piezas": {"cabeza": Vector3(-0.336, 2.0055, -0.2653)}},
+	"fumiga": {"radio": 0.5828, "ancho_rueda": 0.4712, "techo": 1.82, "capo": 1.2, "alto_real": 2.1, "largo": 6.2, "ancho": 2.35, "cam_alta": 0.5,
+		"ruedas": [Vector3(0.9176, 0.5828, 0.1488), Vector3(-0.9176, 0.5828, 0.1488), Vector3(0.9176, 0.5828, -1.5128), Vector3(-0.9176, 0.5828, -1.5128)],
+		"escapes": [Vector3(0.37, 1.9, -1.4)], "bidones": Vector3(0, 1.85, -0.6), "rueda_real": "r_fumiga",
+		"piezas": {"cabeza": Vector3(0, 1.507, 1.0625), "helice": Vector3(0, 1.0912, -2.8272)}},
+	"bebidas": {"radio": 0.4355, "ancho_rueda": 0.2405, "techo": 3.27, "capo": 1.4, "alto_real": 3.4, "largo": 5.5, "ancho": 2.5, "cam_alta": 0.6,
+		"ruedas": [Vector3(1.04, 0.4355, 1.534), Vector3(-1.04, 0.4355, 1.534), Vector3(1.04, 0.4355, -1.716), Vector3(-1.04, 0.4355, -1.716)],
+		"escapes": [Vector3(-0.39, 0.45, -2.85)], "bidones": Vector3(0, 3.35, -1.0), "rueda_real": "r_bebidas", "claro": {"puesto": 0.45, "vendedor": 0.40, "cabeza": 0.40},
+		"piezas": {"cabeza": Vector3(0.325, 2.7885, -0.546), "cabeza2": Vector3(-0.52, 2.102, 1.1164), "toldo": Vector3(1.17, 2.9445, -0.975)}},
+	"jaula": {"radio": 0.4047, "ancho_rueda": 0.1846, "techo": 2.46, "capo": 1.6, "alto_real": 2.5, "largo": 4.9, "ancho": 2.0, "cam_alta": 0.2,
+		"ruedas": [Vector3(0, 0.4047, 1.9312), Vector3(0, 0.4047, 1.9312), Vector3(0.852, 0.4047, -1.3064), Vector3(-0.852, 0.4047, -1.3064)],
+		"escapes": [Vector3(0.40, 0.37, -2.1)], "bidones": Vector3(0, 2.4, -1.1), "rueda_real": "r_jaula",
+		"piezas": {"delante": Vector3(0, 0.4047, 1.9312), "cabeza": Vector3(0, 1.914, 0.5215)}},
 }
 
 ## Ruedas de la moto oruga (z, y, radio) por las que pasa la cadena, y cuántas zapatas lleva
@@ -254,6 +297,8 @@ static func partes(tipo: String, r: Array) -> void:
 
 
 static func _de(tipo: String, k: String) -> Material:
+	if k == "cristal_claro":
+		return cristal_claro()
 	if k.begins_with("cristal"):
 		return cristal()
 	if k.begins_with("luz"):
@@ -270,6 +315,13 @@ static func empezar(d: RefCounted, tipo: String) -> void:
 	if Maquinas.TRENES.has(tipo):
 		Maquinas.montar_orugas(d, tipo, malla(tipo, "zapata"), material(tipo))
 	match tipo:
+		"jaula":
+			d.extra = Mercado.Corral.new()
+			d.nodo.add_child(d.extra)
+			d.extra.montar(malla("gallina", "cuerpo"), malla("gallina", "cabeza"), material("gallina"))
+		"fumiga":
+			d.extra = Mercado.chorro()
+			d.nodo.add_child(d.extra)
 		"camion_cerdos":
 			d.extra = Piara.new()
 			d.nodo.add_child(d.extra)
@@ -286,6 +338,9 @@ static func mueve(d: RefCounted, tipo: String, v: float, gas: float, c: CocheSim
 	var giro: float = c.giro if c != null else 0.35 * sin(d._t * 0.7)
 	if d.via != null:
 		d.via.paso(c, d.terreno)
+	if tipo in Mercado.TIPOS:
+		Mercado.mueve(d, tipo, v, giro, c, dt)
+		return
 	match tipo:
 		"motocarro":
 			d._incl = lerpf(d._incl, giro, minf(1.0, dt * 9.0))

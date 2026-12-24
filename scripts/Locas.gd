@@ -8,7 +8,7 @@ const Andante := preload("res://scripts/Andante.gd")
 const Fig := preload("res://scripts/Figuras.gd")
 const Feria := preload("res://scripts/Feria.gd")
 const Real := preload("res://scripts/Real.gd")
-const TIPOS := ["cerdo", "noria", "vaca", "gallina", "tarta", "guante", "yunque", "encoge", "agujero", "disco", "rayo", "te", "col", "escobazo", "pilum", "bolaza", "bala", "misil", "meteoro"]
+const TIPOS := ["clueca", "sandia", "harina", "verdin", "botella", "cerdo", "noria", "vaca", "gallina", "tarta", "guante", "yunque", "encoge", "agujero", "disco", "rayo", "te", "col", "escobazo", "pilum", "bolaza", "bala", "misil", "meteoro"]
 const Bombarda := preload("res://scripts/Bombarda.gd")
 const ARMAS := ["vacas", "gallinas", "tartas", "guante", "yunque", "encoge", "agujero", "disco", "rayo"]
 const NEGRO := Color(0.07, 0.07, 0.08)
@@ -274,6 +274,14 @@ static func _suelto(m: Mesh) -> MeshInstance3D:
 	return mi
 
 
+static func _figura(de: String, parte: String, sitio: Vector3) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = Real.malla(de, parte)
+	mi.material_override = Real.material(de)
+	mi.position = sitio
+	return mi
+
+
 static func visual(tipo: String) -> Node3D:
 	var n := Node3D.new()
 	match tipo:
@@ -288,6 +296,28 @@ static func visual(tipo: String) -> Node3D:
 				mc.position = q[1]
 				n.add_child(mc)
 			n.scale = Vector3.ONE * 1.35
+		"clueca":
+			for q in [["cuerpo", Vector3.ZERO], ["cabeza", Vector3(0, 0.476, 0.162)]]:
+				n.add_child(_figura("gallina", q[0], q[1]))
+			n.scale = Vector3.ONE * 1.8
+		"sandia", "botella":
+			n.add_child(_figura("sueltos", tipo, Vector3.ZERO))
+			if tipo == "botella":
+				var es := Efectos.humareda(26, 0.7, 0.28, 1.5, Color(1, 1, 1, 0.9), Color(1.0, 0.96, 0.9, 0.0))
+				es.position = Vector3(0, 0, -0.4)
+				es.emitting = true
+				n.add_child(es)
+				n.scale = Vector3.ONE * 1.35
+		"harina":
+			n.add_child(_figura("sueltos", "saco", Vector3(0, -0.4, 0)))
+			var ha := Efectos.humareda(34 if not Datos.graficos_bajos else 16, 2.8, 2.6, 8.5, Color(1.0, 0.985, 0.95, 0.92), Color(1.0, 0.98, 0.94, 0.0))
+			ha.position = Vector3(0, 1.2, 0)
+			ha.emitting = false
+			n.add_child(ha)
+		"verdin":
+			var ve := Efectos.humareda(12 if not Datos.graficos_bajos else 6, 1.9, 1.3, 5.6, Color(0.55, 0.86, 0.30, 0.62), Color(0.62, 0.90, 0.42, 0.0))
+			ve.emitting = true
+			n.add_child(ve)
 		"noria":
 			var rn := _nodo("noria", func(s): Feria._rueda(s))
 			n.add_child(rn)
@@ -444,9 +474,9 @@ static func chispazo(im: ImmediateMesh, p0: Vector3, p1: Vector3, cam: Vector3, 
 static func reventar(padre: Node, tipo: String, p: Vector3) -> void:
 	var g := Efectos.reventon()
 	var pm: ParticleProcessMaterial = g.process_material.duplicate()
-	var c: Color = {"gallina": Color(1, 1, 1, 1), "tarta": Color(1.0, 0.97, 0.88, 1), "col": Color(0.45, 0.8, 0.3, 1), "te": Color(0.95, 0.95, 1.0, 0.7), "vaca": Color(0.8, 0.7, 0.55, 1)}.get(tipo, Color(1, 1, 1, 1))
+	var c: Color = {"gallina": Color(1, 1, 1, 1), "clueca": Color(1, 0.96, 0.9, 1), "sandia": Color(0.92, 0.16, 0.16, 1), "refresco": Color(0.95, 0.45, 0.14, 1), "espuma": Color(1, 1, 1, 1), "tarta": Color(1.0, 0.97, 0.88, 1), "col": Color(0.45, 0.8, 0.3, 1), "te": Color(0.95, 0.95, 1.0, 0.7), "vaca": Color(0.8, 0.7, 0.55, 1)}.get(tipo, Color(1, 1, 1, 1))
 	pm.color_ramp = Efectos._rampa(c, Color(c, 0.0))
-	pm.gravity = Vector3(0, -2.0 if tipo == "gallina" else -9.0, 0)
+	pm.gravity = Vector3(0, -2.0 if tipo in ["gallina", "clueca"] else -9.0, 0)
 	g.process_material = pm
 	padre.add_child(g)
 	g.global_position = p

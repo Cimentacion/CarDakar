@@ -42,7 +42,7 @@ func _ready() -> void:
 		for k: String in Real.partes_de(nom):
 			var mi := MeshInstance3D.new()
 			mi.mesh = Real.malla(nom, k)
-			mi.material_override = Real.cristal() if k.begins_with("cristal") else Real.material(nom)
+			mi.material_override = Real.cristal_claro() if k == "cristal_claro" else Real.cristal() if k.begins_with("cristal") else Real.Maquinas.luz() if k.begins_with("luz") else Real.material(nom)
 			mi.position = sitio.get(k, Vector3.ZERO)
 			add_child(mi)
 	var cam := Camera3D.new()
