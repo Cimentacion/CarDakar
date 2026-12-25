@@ -1829,7 +1829,7 @@ func _fisica(dt: float) -> void:
 				c.suena("clic", 0.6)
 		if c.trio != null and c.trio.corte_t > 0.0:          # la cámara aún mira el pepinazo: el relevo espera parado
 			c.gas = 0.0
-			c.freno = 1.0
+			c.freno = 0.0
 			c.giro = 0.0
 			c.disparar = false
 			c.usa_cacharro = false

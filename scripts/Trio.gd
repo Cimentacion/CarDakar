@@ -128,6 +128,10 @@ func _en_fila(carrera: Node, c: CocheSim) -> bool:
 ## Mueve a los dos de detrás. Se llama justo después de mover al que conduces
 func paso(carrera: Node, c: CocheSim, dt: float, viento: Vector2, agarre: float) -> void:
 	corte_t = maxf(0.0, corte_t - dt)
+	if corte_t > 0.0 and not c.remoto:          # parado del todo hasta que vuelves a tener el volante
+		c.vel.x = 0.0
+		c.vel.z = 0.0
+		c.vf = 0.0
 	var b := c.base.orthonormalized()
 	c.base = b
 	_apunta(c)
@@ -478,6 +482,9 @@ func aplica(carrera: Node, c: CocheSim, d: Dictionary) -> void:
 	c.marcha = 1
 	c.rpm = 0.25
 	c.nitro_t = 0.0
+	c.fuego_t = 0.0          # lo que arde es el otro
+	c.golpe = 0.0
+	c.golpe_visto = 0.0
 	c.revienta = false
 	c.tumbos = 0
 	c.pared_v = 0.0
