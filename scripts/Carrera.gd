@@ -76,6 +76,8 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	terreno.radio = 320.0 if Datos.graficos_bajos else Terreno.RADIO
 	terreno.calidad_baja = Datos.graficos_bajos
 	terreno.neon = tipo_clima == Clima.Tipo.NEON
+	if tipo_clima == Clima.Tipo.TUMBA:
+		terreno.tumba = Terreno.Tumba.new()
 	terreno.costa = tipo_clima in [Clima.Tipo.COSTA, Clima.Tipo.RUTA, Clima.Tipo.CIUDAD]
 	Terreno.Costa.cual = {Clima.Tipo.RUTA: 1, Clima.Tipo.CIUDAD: 2}.get(tipo_clima, 0)
 	add_child(terreno)
@@ -93,7 +95,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	clima.configurar(tipo_clima, semilla + 5, terreno, (jugadores.size() <= 2 or rol != "local") and not Datos.graficos_bajos)
 	await Datos.respira("clima")
 	# los faros brillan de noche y el polvo de los coches es de la arena de este mapa
-	_noche_coches = {Clima.Tipo.NOCHE: 1.0, Clima.Tipo.TORMENTA: 0.6, Clima.Tipo.ARENA: 0.45}.get(clima.tipo, 0.0)
+	_noche_coches = {Clima.Tipo.NOCHE: 1.0, Clima.Tipo.TORMENTA: 0.6, Clima.Tipo.ARENA: 0.45, Clima.Tipo.TUMBA: 0.5}.get(clima.tipo, 0.0)
 	_noche_puesta = _noche_coches
 	_polvo_coches = (terreno.mapa.get("fesh", Color(0.62, 0.48, 0.32)) as Color).lerp(terreno.mapa.get("erg", Color(0.62, 0.48, 0.32)), 0.5)
 	ModeloCoche.ambiente(_noche_coches, _polvo_coches)
@@ -119,7 +121,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	var huecos: Array = []
 	for i in n_coches:
 		huecos.append(i)
-	var huecos_jug := [6, 7, 5, 8, 4, 9] if not terreno.costa else [2, 3, 1, 4, 0, 5]          # en la isla, en primera fila
+	var huecos_jug := [6, 7, 5, 8, 4, 9] if not terreno.costa and terreno.tumba == null else [2, 3, 1, 4, 0, 5]          # en la isla, en primera fila
 	for h in huecos_jug.slice(0, jugadores.size()):
 		huecos.erase(h)
 	var rng_p := RandomNumberGenerator.new()
@@ -196,7 +198,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 		var col := hueco % COLUMNAS
 		var av := -5.0 - fila * HUECO_FILA
 		var la := (col - (COLUMNAS - 1) * 0.5) * HUECO_LADO + (HUECO_LADO * 0.5 if fila % 2 == 1 else 0.0)
-		if terreno.neon or terreno.costa:          # seis por fila, dentro de la pista
+		if terreno.neon or terreno.costa or terreno.tumba != null:          # seis por fila, dentro de la pista
 			fila = hueco / 6
 			av = -6.0 - fila * 11.0
 			la = (hueco % 6 - 2.5) * 4.9 + (1.2 if fila % 2 == 1 else -1.2)
@@ -209,11 +211,11 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 			if terreno.neon:
 				c.sale_t = 0.05 * fila + rng_p.randf_range(0.0, 0.3)
 				c.ia_carril = rng_p.randf_range(-0.8, 0.8)
-			if terreno.costa:
+			if terreno.costa or terreno.tumba != null:
 				c.sale_t = 0.05 * fila + rng_p.randf_range(0.0, 0.3)
 				c.ia_carril = clampf(la * 5.0 + rng_p.randf_range(-12.0, 12.0), -42.0, 42.0)
 		c.pos = terreno.punto(av, la)
-		c.yaw = terreno.ruta.rumbo(0.0)
+		c.yaw = terreno.ruta.rumbo(0.0) if terreno.tumba == null else -terreno.tumba.angulo_de(av)
 		c.ia_yaw = c.yaw
 		c.avance = av
 		c.avance_salida = av
@@ -259,6 +261,12 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 		for c: CocheSim in coches:
 			c.gasto_k = [0.32, 0.16, 0.28][Terreno.Costa.cual]
 		_meta = Terreno.Costa.meta(terreno.ruta)
+	if terreno.tumba != null:
+		_duracion = 300.0          # no manda el reloj: manda el techo
+		_meta = terreno.tumba.meta()
+		for c: CocheSim in coches:
+			c.para_tumba()
+		terreno.tumba.empieza(self)
 	if OS.get_environment("PYC_DURACION") != "":   # TODO-TESTEO: carreras más cortas
 		_duracion = float(OS.get_environment("PYC_DURACION"))
 	progreso = 0.35
@@ -290,7 +298,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 				nombres.append(nom)
 	# (sin carteles ni público: Publico.gd queda en el proyecto por si se quiere volver a poner)
 	await Datos.respira("nombres")
-	if not terreno.neon and not terreno.costa:
+	if not terreno.neon and not terreno.costa and terreno.tumba == null:
 		banderas = Banderas.new()
 		add_child(banderas)
 		banderas.construir(terreno, coches, clima)
@@ -302,7 +310,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 		for c: CocheSim in jugadores_coches:
 			if not c.remoto:
 				n_cam += 1
-		ambiente.solo_rayas = terreno.neon or terreno.costa
+		ambiente.solo_rayas = terreno.neon or terreno.costa or terreno.tumba != null
 		ambiente.preparar(terreno, clima, maxi(1, n_cam), Datos.graficos_bajos or OS.has_feature("mobile") or OS.get_environment("PYC_MOVIL") != "")
 	progreso = 0.93
 	await Datos.respira("ambiente")
@@ -1653,6 +1661,8 @@ func actualizar_jugador(i: int, cfg: Dictionary) -> void:
 		c.combustible = comb
 	if terreno.neon:
 		c.para_neon()
+	if terreno.tumba != null:
+		c.para_tumba()
 	_pon_trio(c)
 	_crear_visual(c)
 
@@ -1662,7 +1672,7 @@ func empezar() -> void:
 	estado = "cuenta"
 	cuenta = 3.0
 	tiempo = 0.0
-	if terreno.costa:          # la carretera es estrecha para cien: los primeros segundos los rivales no te tiran nada
+	if terreno.costa or terreno.tumba != null:          # la carretera es estrecha para cien: los primeros segundos los rivales no te tiran nada
 		for c: CocheSim in jugadores_coches:
 			c.inmune_ms = Time.get_ticks_msec() + 11000
 	# ¿se romperá el motor trucado en esta carrera?
@@ -1672,6 +1682,8 @@ func empezar() -> void:
 
 
 func restante() -> float:
+	if terreno.tumba != null and terreno.tumba.fin >= 0.0:
+		return maxf(0.0, terreno.tumba.fin + 10.0 - tiempo)
 	return maxf(0.0, _duracion - tiempo)
 
 
@@ -1967,7 +1979,12 @@ func _fisica(dt: float) -> void:
 	_mover_trigo(dt)
 	if terreno.costa:
 		_rail_costa(dt)
-	if _meta < INF:
+	if terreno.tumba != null:
+		_t_chispa -= dt
+		terreno.tumba.paso(dt)
+		if estado == "fin":
+			return
+	elif _meta < INF:
 		_frena_en_meta(dt)
 	_rail_valle()
 	_muros_ciudad(dt)
@@ -2236,14 +2253,16 @@ func _planta_de(zt: float, lat: float) -> Vector2:
 ## Proyecta el coche sobre la ruta y le empuja de vuelta si se aleja demasiado
 func _ruta(c: CocheSim) -> void:
 	var r := _en_torre(c) if not terreno.torre.is_empty() and c.torre_fase < 3 else Vector3(INF, 0, 0)
-	if r.x == INF:
+	if terreno.tumba != null:
+		r = terreno.tumba.proyecta(c)
+	elif r.x == INF:
 		r = terreno.ruta.proyectar(c.pos.x, c.pos.z, c.ruta_idx)
 	c.avance = r.x
 	c.lateral = r.y
 	c.ruta_idx = int(r.z)
 	c.progreso = c.avance - c.avance_salida
 	if _meta < INF:
-		if c.llegada < 0.0 and c.avance >= _meta and estado == "corriendo":
+		if terreno.tumba == null and c.llegada < 0.0 and c.avance >= _meta and estado == "corriendo":
 			_llega(c)
 		c.progreso = minf(c.progreso, _meta - c.avance_salida)
 	if c.es_jugador:
@@ -2267,7 +2286,7 @@ func _ruta(c: CocheSim) -> void:
 		if zc != c.tramo_visto and c.avance > 45.0:
 			c.tramo_visto = zc
 			c.avisar(Terreno.Costa.avisos()[zc], 1.8)
-	if not c.remoto and absf(c.lateral) > Terreno.BORDE:
+	if not c.remoto and absf(c.lateral) > Terreno.BORDE and terreno.tumba == null:
 		var t := terreno.ruta.direccion(c.avance)
 		var izq := Vector3(t.y, 0, -t.x)
 		c.vel -= izq * signf(c.lateral) * 8.0 * get_physics_process_delta_time()
@@ -2348,6 +2367,8 @@ func _choques() -> void:
 	_rejilla.clear()
 	var en_via: Array = []
 	for c: CocheSim in fisicos:
+		if c.llegada >= 0.0 and terreno.tumba != null:          # ya va por el techo
+			continue
 		if c.via >= 0 or c.cae:
 			if c.via >= 0 and not c.remoto:
 				en_via.append(c)
@@ -3269,7 +3290,12 @@ func _ia_decidir(c: CocheSim, dt: float) -> void:
 		c.freno = 0.0
 		return
 	c.ia_t -= dt
-	if c.ia_t <= 0.0 and terreno.costa:
+	if c.ia_t <= 0.0 and terreno.tumba != null:
+		c.ia_t = rng.randf_range(0.10, 0.18)
+		terreno.tumba.ia(c, rng.randf_range(-0.2, 0.2) * c.ia_nervio + _apartarse(c) * 0.4)
+		if c.atascado():
+			c.ia_sentido = -c.ia_sentido
+	elif c.ia_t <= 0.0 and terreno.costa:
 		_ia_costa(c)
 	elif c.ia_t <= 0.0:
 		c.ia_t = rng.randf_range(0.2, 0.35)
@@ -3338,7 +3364,7 @@ func _ia_decidir(c: CocheSim, dt: float) -> void:
 		if absf(d) > 0.5 and c.vf > 25.0:
 			c.gas = 0.0
 			c.freno = 0.5
-		if terreno.costa:
+		if terreno.costa or terreno.tumba != null:
 			var tc := float(c.get_meta("tope_curva", 999.0))
 			if c.vf > tc:
 				c.gas = 0.0
@@ -3618,6 +3644,8 @@ var _noche_puesta := 0.0
 var _polvo_coches := Color.WHITE
 
 func _luz_cueva(dt: float) -> void:
+	if terreno.tumba != null:
+		return
 	if _meta < INF:
 		Terreno.Costa.Abismo.luz_coches(self, dt)
 		return
@@ -4728,6 +4756,8 @@ const ESTADOS := ["espera", "cuenta", "corriendo", "fin"]
 func empaquetar() -> PackedByteArray:
 	var a := PackedFloat32Array([float(ESTADOS.find(estado)), cuenta, tiempo])
 	a.append_array(clima.estado_red())
+	if terreno.tumba != null:
+		terreno.tumba.empaquetar(a)
 	for c: CocheSim in coches:
 		c.empaquetar(a)
 	return a.to_byte_array()
@@ -4743,6 +4773,8 @@ func aplicar_snapshot(b: PackedByteArray) -> void:
 	cuenta = a[1]
 	tiempo = a[2]
 	var i := clima.aplicar_red(a, 3)
+	if terreno.tumba != null and i + 6 <= a.size():
+		i = terreno.tumba.desempaquetar(a, i)
 	for c: CocheSim in coches:
 		if i + CocheSim.TAM_RED > a.size():
 			break

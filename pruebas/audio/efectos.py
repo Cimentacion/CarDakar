@@ -270,6 +270,12 @@ def _gancho(): t=T(.7); n=len(t); x=bf(R(n),1200,7000,1)*cae(t,.05); k=[(.05+.03
 def _robo(): return arpe([88,84,91,79],.05,lambda m:pulso(n2f(m),int(.09*SR),.25)*cae(T(.09),.03)[:int(.09*SR)],.4)
 @fx
 def _coro(): return rever(coro_voz(ac("c4 e4 g4 c5"),1.7,'a',.12,.3),2.6,.5)
+@fx
+def _derrumbe():
+    t=T(3.2); n=len(t); x=bf(R(n),28,190,1)*np.minimum(1,t/.12)*cae(t,1.1)*1.5+bf(R(n),300,2600,1)*cae(t,.9)*.12
+    for k in range(22):          # piedras que van llegando al suelo
+        d=RG.uniform(.05,2.3); m=T(.45); y=(np.sin(barre(RG.uniform(90,190),RG.uniform(34,60),.05,m))+bf(R(len(m)),200,1800,1)*.7)*cae(m,RG.uniform(.05,.12))*RG.uniform(.3,1.)*(1-d/3); i=int(d*SR); x[i:i+len(m)]+=y[:n-i]
+    return rever(satura(x,1.8),2.2,.35,1600)
 if __name__=='__main__':
     for k,f in F.items():
         if len(sys.argv)>1 and k not in sys.argv[1:]: continue

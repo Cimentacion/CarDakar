@@ -11,6 +11,8 @@ const Valle := preload("res://scripts/Valle.gd")
 const Ciudad := preload("res://scripts/Ciudad.gd")
 const Gruta := preload("res://scripts/Gruta.gd")
 const Neon := preload("res://scripts/Neon.gd")
+const Tumba := preload("res://scripts/Tumba.gd")
+var tumba: Tumba = null          # la carrera es la cúpula enterrada (ver Tumba.gd)
 const Costa := preload("res://scripts/Costa.gd")
 var costa := false            # la carrera es la isla: el suelo sale de sus tablas (ver Costa.gd)
 var neon := false             # la carrera es el circuito de neón: aquí no hay desierto (ver Neon.gd)
@@ -69,6 +71,13 @@ func configurar(sem: int, angulo: float) -> void:
 		lado = Vector3(1, 0, 0)
 		ruta.recta(34000.0)
 		Neon.plano()
+		return
+	if tumba != null:
+		mapa = mapa.duplicate()
+		mapa.merge({"nombre": "Cúpula enterrada", "bruma": Color(0.30, 0.20, 0.13), "erg": Color(0.80, 0.62, 0.40), "fesh": Color(0.72, 0.55, 0.36)}, true)
+		tumba.trazar(ruta)
+		dir = Vector3(0, 0, 1)
+		lado = Vector3(1, 0, 0)
 		return
 	if costa:
 		mapa = mapa.duplicate()
@@ -153,6 +162,8 @@ const Torre := preload("res://scripts/Torre.gd")
 var plano := false          # mientras un coche va por la pared (Vias.gd), para él el suelo es llano
 
 func altura(x: float, z: float, y := NAN) -> float:
+	if tumba != null:
+		return Tumba.alto(sqrt(x * x + z * z))
 	if costa:
 		return Costa.alto(x, z)
 	if neon:
@@ -194,6 +205,8 @@ func altura(x: float, z: float, y := NAN) -> float:
 
 ## Altura del suelo sin contar los monolitos (donde se apoyan)
 func base_llana(x: float, z: float) -> float:
+	if tumba != null:
+		return Tumba.alto(sqrt(x * x + z * z))
 	if costa:
 		return Costa.alto(x, z)
 	tramos.llano = true
@@ -204,6 +217,8 @@ func base_llana(x: float, z: float) -> float:
 
 ## Vector4(altura, blandura 0..1, agarre del suelo, rugosidad)
 func muestra(x: float, z: float, y := NAN) -> Vector4:
+	if tumba != null:
+		return tumba.muestra(x, z)
 	if costa:
 		return Costa.muestra(x, z)
 	if neon:
@@ -269,6 +284,8 @@ func a_carrera(x: float, z: float, pista := -1) -> Vector2:
 
 
 func punto(avance: float, lateral: float) -> Vector3:
+	if tumba != null:
+		return tumba.punto(avance, lateral)
 	if neon:
 		return Vector3(lateral, 0.0, avance)
 	var q := ruta.punto(avance, lateral)
@@ -283,6 +300,11 @@ func y_de(avance: float) -> float:
 # ------------------------------------------------------------------ construcción
 
 func construir() -> void:
+	if tumba != null:
+		material = StandardMaterial3D.new()
+		add_child(tumba)
+		await tumba.montar(calidad_baja or OS.has_feature("mobile") or OS.get_environment("PYC_MOVIL") != "")
+		return
 	if neon:
 		material = StandardMaterial3D.new()
 		await Neon.montar(self, calidad_baja)
@@ -602,7 +624,7 @@ func _obras_ciudad(focos: Array, todo := false) -> void:
 
 ## Mantiene generados los trozos alrededor de los focos (cámaras). presupuesto = trozos nuevos por llamada
 func actualizar(focos: Array, presupuesto := 3) -> void:
-	if neon or costa:
+	if neon or costa or tumba != null:
 		return
 	if fondo and not focos.is_empty():
 		var f0: Vector3 = focos[0]
@@ -1073,7 +1095,7 @@ func _recoge(cuantos: int) -> void:
 
 ## ¿Está ya puesto lo que rodea a este sitio?
 func listo_en(p: Vector3, dist := 150.0) -> bool:
-	if neon or costa:
+	if neon or costa or tumba != null:
 		return true
 	for k: Vector2i in _necesarios:
 		if not trozos.has(k) and Vector2((k.x + 0.5) * TAM_TROZO, (k.y + 0.5) * TAM_TROZO).distance_to(Vector2(p.x, p.z)) < dist:

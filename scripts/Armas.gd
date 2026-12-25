@@ -1484,7 +1484,7 @@ func _paso_loca(oid: int, o: Dictionary, dt: float, t: Terreno) -> void:
 					Locas.reventar(self, "vaca", carrera.M(p - Vector3(0, Locas.Feria.RN, 0)))
 				p.y = sn
 				v.y = maxf(0.0, -v.y * 0.35)
-			if carrera.terreno.costa or carrera.terreno.neon:
+			if carrera.terreno.costa or carrera.terreno.neon or carrera.terreno.tumba != null:
 				# por la carretera de la isla sigue la curva
 				var rn = carrera.terreno.ruta.proyectar(p.x, p.z, -1)
 				var dn = carrera.terreno.ruta.direccion(rn.x + 14.0)

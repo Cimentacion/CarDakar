@@ -125,6 +125,10 @@ func _golpe(c: CocheSim, te: Terreno, yaw: float, d: float, sitio: float) -> Pac
 		if absf(q.y) > Terreno.BORDE - 12.0:
 			yaw = lerp_angle(yaw, base, 0.5)
 			mal = true
+		if te.tumba != null and not mal and not te.tumba.cabe(f.x, f.z):
+			yaw = lerp_angle(yaw, base, 0.5)
+			d *= 0.85
+			mal = true
 		if te.costa and not mal and Terreno.Costa.cual >= 1:          # que la bola no atraviese la roca: hasta la siguiente curva y ya
 			for k in [1, 2, 3]:
 				var g := r[r.size() * k / 4]

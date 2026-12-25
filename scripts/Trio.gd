@@ -122,7 +122,7 @@ func _hace(c: CocheSim, d: float) -> Array:
 
 ## En la torre, en sus ascensores y cayendo al vacío no hay sitio para la cuña: van en fila por donde ha pasado el primero
 func _en_fila(carrera: Node, c: CocheSim) -> bool:
-	return not carrera.terreno.neon and (c.via >= 0 or c.cae or (c.torre_fase > 0 and c.torre_fase < 3))
+	return not carrera.terreno.neon and (c.via >= 0 or c.cae or (c.torre_fase > 0 and c.torre_fase < 3) or (carrera.terreno.tumba != null and (c.llegada >= 0.0 or c.pos.y < -30.0)))
 
 
 ## Mueve a los dos de detrás. Se llama justo después de mover al que conduces
@@ -160,7 +160,7 @@ func paso(carrera: Node, c: CocheSim, dt: float, viento: Vector2, agarre: float)
 		var d := lerpf(5.6 + h * 5.2, 4.4 + minf(v, 90.0) * 0.045, junta)
 		var s := _hace(c, d)
 		var meta: Vector3 = _dentro(carrera, c, s[0] + (s[1] as Basis).x * l, s[0])
-		if fila or c.remoto or carrera.estado == "cuenta":
+		if fila or c.remoto or carrera.estado == "cuenta" or t.tumba != null:          # (bajo la cúpula van por las rodadas del primero)
 			_pega(carrera, c, e, s, meta, dt, fila)
 			continue
 		e.combustible = float(e.st["deposito"])
@@ -219,6 +219,10 @@ func _dentro(carrera: Node, c: CocheSim, p: Vector3, centro: Vector3) -> Vector3
 			var w: float = carrera.Neon.W[i] - RADIO - 0.3
 			p.x = clampf(p.x, -w, w)
 		return p
+	if t.tumba != null:
+		var rr := Vector2(p.x, p.z).length()
+		var lim: float = t.tumba.borde(fposmod(atan2(p.z, p.x), TAU)) - 2.0
+		return p if rr < lim or rr < 1.0 else Vector3(p.x * lim / rr, p.y, p.z * lim / rr)
 	var izq := INF
 	var der := INF
 	var r := t.ruta.proyectar(p.x, p.z, c.ruta_idx)
@@ -304,6 +308,8 @@ func juzga(carrera: Node, c: CocheSim, dt: float) -> void:
 		var vy := -(v_antes[k] as Vector3).y
 		v_antes[k] = o.vel
 		var golpazo := false
+		if carrera.terreno.tumba != null and k != mando and Vector2(o.pos.x, o.pos.z).length() > carrera.terreno.tumba.borde(fposmod(atan2(o.pos.z, o.pos.x), TAU)) + 3.0:
+			o.revienta = true          # le ha caído el techo encima
 		if o.tumbos > 0:
 			if float(paz[k]) <= 0.0:
 				pupa[k] = float(pupa[k]) + 0.62
@@ -426,7 +432,10 @@ func aplica(carrera: Node, c: CocheSim, d: Dictionary) -> void:
 		return
 	var t: Terreno = carrera.terreno
 	var vale: bool = e != null and e.en_suelo and e.mojado_t <= 0.0 and e.normal_suelo.y > 0.75 and e.pos.distance_squared_to(c.pos) < 90.0 * 90.0
-	if vale:
+	if not vale and t.tumba != null:
+		t.tumba._grua(c)
+		c.aviso_t = 0.0
+	elif vale:
 		c.pos = e.pos
 		c.yaw = e.yaw
 		c.base = e.base
@@ -454,6 +463,8 @@ func aplica(carrera: Node, c: CocheSim, d: Dictionary) -> void:
 			c.lateral = la
 		c.base = Basis(Vector3.UP, c.yaw)
 		c.en_suelo = false
+	if t.tumba != null:
+		t.tumba._r[c.id] = Vector2(c.pos.x, c.pos.z).length()
 	c.vel = Vector3.ZERO
 	c.vf = 0.0
 	c.yaw_rate = 0.0
