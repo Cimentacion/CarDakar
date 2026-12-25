@@ -10,6 +10,9 @@ uniform sampler2D color : source_color, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D relieve : hint_default_white, filter_linear_mipmap, repeat_disable;
 uniform vec3 esc = vec3(1.0);
 uniform float gris = 0.92;
+uniform float trama = 15.0;          // rayas de plumilla por metro (dentro de la cabina, más finas)
+uniform float fuerza = 1.0;
+uniform float dentro = 1.0;
 uniform float ambiente = 0.46;          // lo clara que es la sombra y lo que suma el sol: los pone la carrera (luz)
 uniform float sol = 0.42;
 varying mat3 giro;
@@ -39,25 +42,25 @@ void fragment() {
 	float l = dot(a, vec3(0.2126, 0.7152, 0.0722));
 	a = mix(vec3(l), a, gris);
 	// plumilla: rayas al bies que no se mueven con la cámara; de lejos se funden
-	float q = (op.x * 0.75 + op.z * 0.75 + op.y * 1.15) * 15.0 + sin(op.y * 5.0 + op.x * 3.0) * 0.35;
+	float q = (op.x * 0.75 + op.z * 0.75 + op.y * 1.15) * trama + sin(op.y * 5.0 + op.x * 3.0) * 0.35;
 	float w = fwidth(q);
 	float s = abs(fract(q) - 0.5) * 2.0;
 	raya = mix(clamp(s + 0.35 * sin(floor(q) * 12.9 + op.y * 2.0), 0.0, 1.0), 0.5, smoothstep(0.35, 0.9, w));
 	float hondo = smoothstep(0.62, 0.30, ao_);
 	float tr = smoothstep(raya - 0.16, raya + 0.16, hondo * 0.62) * smoothstep(0.02, 0.10, l);
-	a = mix(a, a * vec3(0.30, 0.31, 0.37), tr * 0.60);
+	a = mix(a, a * vec3(0.30, 0.31, 0.37), tr * 0.60 * fuerza);
 	a *= mix(vec3(0.60, 0.62, 0.70), vec3(1.0), smoothstep(0.24, 0.52, ao_));
 	ALBEDO = a;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	// la sombra es un solo tono, gris azulado, sin los degradados del cielo
-	EMISSION = a * vec3(0.93, 0.945, 0.98) * ambiente;
+	EMISSION = a * vec3(0.93, 0.945, 0.98) * ambiente * dentro;
 	NORMAL = nv;
 }
 void light() {
 	float d = dot(nv, LIGHT);
 	if (LIGHT_IS_DIRECTIONAL) {
-		float b = smoothstep(raya * 0.13 - 0.02, raya * 0.13 + 0.03, d);          // el paso a la sombra, roto a rayas
+		float b = smoothstep(raya * 0.13 * fuerza - 0.02, raya * 0.13 * fuerza + 0.03, d);          // el paso a la sombra, roto a rayas
 		vec3 lc = LIGHT_COLOR / PI;
 		lc = mix(vec3(dot(lc, vec3(0.30, 0.59, 0.11))) * vec3(1.04, 1.0, 0.92), lc, 0.30);          // luz de papel: solo un poco del color del sol
 		DIFFUSE_LIGHT += b * smoothstep(0.25, 0.65, ATTENUATION) * lc * sol * (0.94 + 0.12 * step(0.62, d));
@@ -107,6 +110,25 @@ void fragment() {
 	ALPHA = clamp(mix(0.03, 0.27, cerca) + a, 0.0, 1.0);
 }
 """
+## Las grietas del parabrisas, según los golpes que lleve (roto, 0 a 1): van saliendo desde el primer impacto
+const GRIETA := """
+shader_type spatial;
+render_mode cull_disabled, shadows_disabled, unshaded, depth_draw_never;
+uniform sampler2D dibujo : filter_linear_mipmap, repeat_disable;
+uniform float roto = 0.0;
+uniform float claro = 0.9;
+varying vec3 op;
+void vertex() {
+	op = VERTEX;
+}
+void fragment() {
+	vec2 q = vec2(0.5 - op.x / 1.56, 1.0 - (op.y - 1.33) / 0.84);
+	float g = texture(dibujo, q).r;
+	float a = smoothstep(1.02 - roto, 1.10 - roto, g + 0.04) * smoothstep(0.04, 0.16, g);
+	ALBEDO = vec3(0.95, 0.97, 0.98) * claro;
+	ALPHA = a * 0.9;
+}
+"""
 static var _sh := {}
 static var _luz := Vector2(0.58, 0.42)
 static var _mats := {}
@@ -115,7 +137,7 @@ static var _mats := {}
 static func _shader(q: String) -> Shader:
 	if not _sh.has(q):
 		var s := Shader.new()
-		s.code = {"piel": PIEL, "tinta": TINTA, "vidrio": VIDRIO}[q]
+		s.code = {"piel": PIEL, "tinta": TINTA, "vidrio": VIDRIO, "grieta": GRIETA}[q]
 		_sh[q] = Datos.cache_shader(s)
 	return _sh[q]
 
@@ -138,6 +160,11 @@ static func material(nom: String, esc := Vector3.ONE, perfil := true) -> Materia
 		m.set_shader_parameter("esc", esc)
 		m.set_shader_parameter("ambiente", _luz.x)
 		m.set_shader_parameter("sol", _luz.y)
+		if nom.begins_with("cabina"):
+			m.set_shader_parameter("trama", 44.0)
+			m.set_shader_parameter("fuerza", 0.45)
+			m.set_shader_parameter("gris", 1.0)
+			m.set_shader_parameter("dentro", 1.22)
 		if perfil and not Datos.compatible:
 			m.next_pass = tinta()
 		_mats[k] = m
@@ -178,3 +205,46 @@ static func pon_luz(v: Vector2) -> void:
 		if k != "tinta":
 			(_mats[k] as ShaderMaterial).set_shader_parameter("ambiente", v.x)
 			(_mats[k] as ShaderMaterial).set_shader_parameter("sol", v.y)
+
+
+static func grietas() -> ShaderMaterial:
+	var g := ShaderMaterial.new()
+	g.shader = _shader("grieta")
+	g.set_shader_parameter("dibujo", Datos.tex("res://texturas/r_grietas.png"))
+	return g
+
+
+static func testigo(c: Color) -> StandardMaterial3D:
+	var k := "luz_" + c.to_html()
+	if not _otros.has(k):
+		var t := StandardMaterial3D.new()
+		t.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		t.albedo_color = c
+		_otros[k] = t
+	return _otros[k]
+
+
+## Los camioncitos de frente, para el retrovisor
+static func reflejo(i: int) -> StandardMaterial3D:
+	var k := "reflejo_%d" % i
+	if not _otros.has(k):
+		var t := StandardMaterial3D.new()
+		t.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		t.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		t.cull_mode = BaseMaterial3D.CULL_DISABLED
+		t.albedo_texture = Datos.tex("res://texturas/r_trio_frente.png")
+		t.uv1_scale = Vector3(1.0 / 3.0, 1, 1)
+		t.uv1_offset = Vector3(i / 3.0, 0, 0)
+		_otros[k] = t
+	var l := clampf(_luz.x + _luz.y * 0.9, 0.30, 1.0)
+	(_otros[k] as StandardMaterial3D).albedo_color = Color(l, l, l)
+	return _otros[k]
+
+
+static var _otros := {}
+
+
+static func suelta(nom: String) -> void:
+	for k: String in _mats.keys():
+		if k.begins_with(nom):
+			_mats.erase(k)

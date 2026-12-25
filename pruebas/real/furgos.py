@@ -2,6 +2,8 @@
 """Tres camioncitos de reparto japoneses de los 80, de diseño propio: Tanuki (verde), Daruma (crema) y Kappa (azul). Volante a la derecha (−x).
 El cero, en el suelo bajo el centro. Van a tinta y acuarela (manga.py)."""
 from manga import *
+import cabinas as I, sys
+I.G=sys.modules[__name__]          # (aquí las medidas de la chapa; allí, lo de dentro)
 JP='/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc'
 RR=.262; VIA,ZD,ZT=.600,1.00,-.98; CX=-.32
 COL=[C(134,184,112),C(230,222,188),C(112,154,196)]; DOS=[C(238,234,208),C(196,170,128),C(240,240,234)]; NOM=['TANUKI','DARUMA','KAPPA']; KAN=['狸','達磨','河童']
@@ -82,33 +84,6 @@ def p_cab(k):
         t=rayado(p,p[...,0]*1.,y,np.clip(ss(1.0,.93,y)*ss(.86,.93,y)*.55*ss(.35,.6,x),0,1),.017,1)*del_; t=np.maximum(t,rayado(p,a,y,ss(.66,.50,y)*.75,.022,2)*la); t=np.maximum(t,rayado(p,p[...,0],y,ss(.56,.46,y)*.8,.020,3)*del_); c,b=mezcla(c,b,t*.75,TI); return c,b
     return g
 DIAL=(CX,1.085,1.2170)
-def muebles(p,f=True,k=0):
-    """salpicadero, asientos y lo que hay dentro"""
-    x=p[...,0];y=p[...,1];z=p[...,2]; ax=np.abs(x); d=np.maximum(poli(z,y,[(1.235,.80),(1.250,1.000),(1.300,1.045),(1.545,1.030),(1.545,.80)],.022),ax-.655); bi=np.maximum(poli(z,y,[(1.228,1.015),(1.246,1.140),(1.275,1.155),(1.400,1.070),(1.400,1.015)],.012),np.abs(x-CX)-.175); d=u(d,bi,.012)
-    if f:
-        t=z-1.236-(y-1.02)*.13; de_=(z<1.29); d=np.where(de_&(np.abs(x-CX)<.19)&(y>1.02),surco(d,np.minimum(np.hypot(x-CX,y-DIAL[1])-.058,np.hypot(np.abs(x-CX)-.110,y-DIAL[1])-.036),.004,.005),d)
-        d=np.where(de_&(y<1.0),surco(d,np.minimum.reduce([caja2(x-.02,y-.945,.085,.026,.005),caja2(x-.36,y-.895,.175,.070,.015),caja2(x-.02,y-.885,.085,.016,.004)]),.004,.006),d); d=np.where(de_&(np.abs(y-.955)<.018)&(np.abs(np.abs(x-.02)-.150)<.034),d+.008*ss(.4,.7,np.abs(np.sin(y*math.pi/.012))),d)
-    e=np.stack([ax,y,z],-1)
-    for a in(np.minimum(u(caja(e,(.32,.665,.810),(.245,.075,.225),.045),caja(gira(e,'x',-.13,(0,.7,.62)),(.32,.955,.615),(.235,.250,.048),.040),.04),caja(gira(e,'x',-.13,(0,.7,.62)),(.32,1.275,.612),(.115,.070,.032),.028)),): 
-        if f: a=surco(a,np.where((z>.66)&(y>.70)|(z>.60)&(y>.76)&(y<1.18),np.abs(rep(ax-.32,.090)),9.),.007,.007)
-        d=np.minimum(d,a)
-    for s in(1,-1): d=np.minimum(d,cil(p,(s*.055+.32*s,1.18,.605),(s*.055+.32*s,1.24,.610),.007)) if False else d
-    d=np.minimum(d,caja(p,(0,.625,.86),(.065,.045,.20),.015))
-    d=np.minimum(d,caja(gira(p,'x',.25,(0,1.565,1.16)),(0,1.565,1.160),(.115,.034,.012),.010)); d=np.minimum(d,caja(gira(e,'x',-.62,(0,1.60,1.145)),(.330,1.600,1.145),(.170,.062,.008),.006))
-    return np.maximum(d,casco(p,k,.026))
-def p_mue(k):
-    def g(p,n):
-        x=p[...,0];y=p[...,1];z=p[...,2]; ax=np.abs(x); c,b=lleno(p,C(146,136,120),.2); c,b=mezcla(c,b,(z>1.21)&(y>.79)&(n[...,1]>.6),C(112,106,100)); se=(z<1.10)&(y<1.40); c,b=mezcla(c,b,se,[C(120,92,70),C(74,78,92),C(146,82,66)][k]); c,b=mezcla(c,b,se&(y>1.205),C(80,74,72))
-        fr=(z<1.30)&(z>1.2)&(n[...,2]<-.35); w=np.hypot(x-CX,y-DIAL[1]); t=np.arctan2(-(x-CX),y-DIAL[1])
-        es=fr&(w<.058); c,b=mezcla(c,b,fr&(np.abs(x-CX)<.165)&(y>1.030),C(58,55,56)); c,b=mezcla(c,b,es,PAP); an=np.abs(t)<2.28; c,b=mezcla(c,b,es&an&(w>.045)&(w<.054)&(np.abs(rep(t,.38))*w<.0014),TI); c,b=mezcla(c,b,es&an&(w>.050)&(w<.054)&(np.abs(rep(t,.095))*w<.0008),TI); c,b=mezcla(c,b,es&(t>1.35)&(t<2.28)&(w>.047)&(w<.0545),C(206,52,40)); 
-        c,b=mezcla(c,b,es*rotulo(-(x-CX),y,'km/h',.012,0,DIAL[1]-.028),TI)
-        for q in range(5): T=-1.9+q*.95; c,b=mezcla(c,b,es*rotulo(-(x-CX),y,str(q*60),.0135,math.sin(T)*.0365,DIAL[1]+math.cos(T)*.0365),TI)
-        for s,tx in((1,'F'),(-1,'T')): w2=np.hypot(x-CX-s*.110,y-DIAL[1]); e2=fr&(w2<.036); c,b=mezcla(c,b,e2,PAP); t2=np.arctan2(-(x-CX-s*.110),y-DIAL[1]); c,b=mezcla(c,b,e2&(np.abs(t2)<1.1)&(w2>.026)&(w2<.032)&(np.abs(rep(t2,.42))*w2<.0012),TI); c,b=mezcla(c,b,e2*rotulo(-(x-CX-s*.110),y,tx,.014,0,DIAL[1]-.016),TI); c,b=mezcla(c,b,e2&(w2>.027)&(w2<.032)&((t2*s<-.72)&(t2*s>-1.12)),C(206,52,40))
-        # radio, guantera y rejillas
-        r=caja2(x-.02,y-.945,.085,.026,.005); c,b=mezcla(c,b,fr&(r<0),C(44,42,44)); c,b=mezcla(c,b,fr&(caja2(x-.02,y-.950,.040,.010,.002)<0),C(160,196,150)); c,b=mezcla(c,b,fr&(np.hypot(np.abs(x-.02)-.066,y-.945)<.012),CR); c,b=mezcla(c,b,fr&(caja2(x-.36,y-.945,.040,.008,.004)<0),CR); c,b=mezcla(c,b,fr*rotulo(-x,y,NOM[k],.024,-.36,.880),C(214,206,190))
-        c,b=mezcla(c,b,fr&(np.abs(y-.955)<.018)&(np.abs(np.abs(x-.02)-.150)<.034),C(50,47,48))
-        mi=(y>1.50)&(np.abs(x)<.13); c,b=mezcla(c,b,mi,C(48,46,48)); es_=mi&(n[...,2]<-.5)&(caja2(x,y-1.565,.105,.026,.006)<0); c,b=mezcla(c,b,es_,C(202,218,220)); c,b=mezcla(c,b,es_&(y<1.560+.004*np.sin(x*40)),C(186,162,128)); c,b=mezcla(c,b,es_&(np.abs(x+y-1.60)<.006),PAP); c,b=mezcla(c,b,(y>1.50)&(ax>.14),C(214,206,186)); return c,b
-    return g
 def caja_b(p,f=True):
     """la caja abierta, con sus nervios, y el bastidor"""
     x=np.abs(p[...,0]);y=p[...,1];z=p[...,2]; zm=-.555; hz=1.035; d=caja(p,(0,.605,zm),(.700,.022,hz),.006); q=caja2(p[...,0],z-zm,.700,hz,.020); d=np.minimum(d,np.maximum(np.abs(q+.012)-.012,np.abs(y-.755)-.150)); d=np.minimum(d,np.maximum(np.abs(q+.004)-.020,np.abs(y-.905)-.014))
@@ -175,9 +150,11 @@ def amuleto(p): return np.minimum(np.minimum(cil(p,(0,-.045,0),(0,0,0),.0014),ca
 def haz(k):
     E=1.30; nom='furgo_%d'%k; v=Vehiculo(nom,E,1536); T=lambda pts,r,c=(.27,.26,.28),pa='caja',l=6:v.tubo(pa,pts,r,c,.2,l)
     v.pon('caja',lambda p:cabina(p,k,False),(-.76,.30,.46),(.76,1.80,1.66),.0125,6200,p_cab(k),lambda p:cabina(p,k),1.32,ao=.10,dentro=lambda q:np.where(casco(q,k,.020)<0,np.where(q[...,1]<1.0,.30,np.where(q[...,2]>.80,1.45,.62)),np.where(q[...,1]<.45,.35,1.)))
-    v.pon('caja',lambda p:muebles(p,False,k),(-.68,.56,.50),(.68,1.68,1.56),.0115,2300,p_mue(k),lambda p:muebles(p,True,k),1.35,ao=.08,dentro=lambda q:(q[...,1]<1.42)&(q[...,2]<1.10)|(q[...,1]<.99)|(q[...,2]>1.50),pd=.45)
-    nd_=V(0,.140,-1); nd_=nd_/np.linalg.norm(nd_); relo=lambda p:np.minimum.reduce([cil(p,tuple(V(x,1.085,1.2262)-nd_*F(.012)),tuple(V(x,1.085,1.2262)+nd_*F(.0065)),r,.0015) for x,r in((CX,.0565),(CX+.110,.0350),(CX-.110,.0350))])
-    v.pon('caja',relo,(-.48,1.02,1.205),(-.16,1.15,1.25),.0045,260,p_mue(k),None,5.2,ao=.01,dentro=lambda q:q[...,2]>1.2262-(q[...,1]-1.085)*-.14+.001,pd=.05)
+    # lo de dentro, en basto: es lo que se ve por el cristal (desde el volante se pone cabina_k, la fina)
+    v.pon('dentro',lambda p:I.salpi(p,False,k),(-.68,.70,1.215),(.68,1.19,1.56),.0098,1000,I.p_salpi(k),lambda p:I.salpi(p,True,k),1.0,ao=.07,dentro=lambda q:(q[...,1]<.98)|(q[...,2]>1.50),pd=.5)
+    v.pon('dentro',lambda p:I.puertas(p,False,k),(-.70,.70,.58),(.70,1.045,1.42),.0125,420,I.p_puertas(k),lambda p:I.puertas(p,True,k),.6,ao=.07)
+    v.pon('dentro',lambda p:I.asientos(p,False),(-.60,.54,.52),(.60,1.38,1.08),.0150,560,I.p_asientos(k),I.asientos,.75,ao=.08)
+    v.pon('dentro',lambda p:np.minimum(I.arriba(p,False,k),I.cosas(p,False,k)),(-.51,.90,1.05),(.545,1.69,1.46),.0082,620,lambda p,n:[np.where((p[...,1]>1.4).reshape((-1,)+(1,)*(q.ndim-1)),q,w) for q,w in zip(I.p_arriba(k)(p,n),I.p_cosas(k)(p,n))],lambda p:np.minimum(I.arriba(p,True,k),I.cosas(p,True,k)),1.0,ao=.03)
     v.pon('caja',lambda p:parachoques(p,k),(-.76,.33,1.28),(.76,.50,1.68),.0125,420,p_pch(k),None,1.35,ao=.05)
     v.pon('cama',lambda p:caja_b(p),(-.76,.18,-1.64),(.76,.95,.54),.0145,3000,p_cb(k),None,.80,ao=.10,dentro=lambda q:(q[...,1]<.592),pd=.42)
     v.pon('cama',lambda p:carga(k,p,False),(-.60,.62,-.14),(.62,1.24,.38),.0125,1500,p_car(k),lambda p:carga(k,p),.72,ao=.08)
@@ -192,10 +169,7 @@ def haz(k):
     for x0,x1 in((-.38,-.02),(.06,.42)):
         q=lambda x,y:(x,y,float(zf(np.array([x]),np.array([y]),k)[0])+.020); T([q(x0,1.040),q((x0+x1)/2,1.085),q(x1,1.115)],.0045); T([q(x0+.03,1.062),q(x1+.02,1.138)],.0032)
     T([(.44,.36,-.42),(.44,.34,-.95),(.46,.345,-1.60)],.021,(.45,.43,.42),'cama',7)
-    T([(-.03,.66,.93),(-.05,.90,1.00),(-.06,.965,1.00)],.009); bola_malla(v,'caja',(-.06,.985,1.00),.024,(.18,.17,.18),6,4,.2); T([(-.17,.64,1.12),(-.17,.64,1.12+.001)],.004) if False else None
-    T([(0,1.60,1.19),(0,1.69,1.17)],.007)
-    zp=lambda x,y:float(zf(np.array([x]),np.array([y]),k)[0])-.020
-    for x,y,r,co in((.10,1.585,.030,(.86,.30,.24)),(.18,1.575,.024,(.95,.80,.30))): torno_eje(v,'caja',[(r,0),(.001,.0005)],(x,y,zp(x,y)-.006),(0,.42,-.9),10,co,.2)
+    T([(-.035,.66,.93),(-.050,.90,.98),(-.053,.965,.988)],.009,pa='dentro'); bola_malla(v,'dentro',(-.053,.985,.990),.024,(.42,.36,.34),6,4,.2)
     foco_=[]
     # cristales: parabrisas curvo en tiras, puertas y luneta
     n=8; XS=np.linspace(-.585,.585,n+1); P=[];N=[];t=[]
@@ -207,20 +181,20 @@ def haz(k):
     for s in(1,-1): luna(v,[(s*(W(1.02,k)-.019),1.02,1.395),(s*(W(1.63,k)-.019),1.63,1.130),(s*(W(1.65,k)-.019),1.65,.660),(s*(W(1.02,k)-.019),1.02,.620)],(s,0.15,0),'cristal_lat')
     luna(v,[(-.465,1.135,.537),(.465,1.135,.537),(.465,1.535,.537),(-.465,1.535,.537)],(0,0,-1),'cristal_lat')
     # volante: el cero en su centro; aguja: el cero en el eje del reloj
-    VO=(CX,.990,1.062); VE=V(0,.80,-.60); VE=VE/np.linalg.norm(VE); v.pon('volante',lambda p:volante(p,(0,0,0),tuple(VE),.168,.0120),(-.21,-.18,-.18),(.21,.18,.18),.0085,520,lambda p,n:mezcla(*lleno(p,C(52,49,52),.2),lon(p)<.050,[C(134,184,112),C(198,44,38),C(112,154,196)][k]),None,1.1,ao=.02)
-    T([VO,(CX,.87,1.210)],.018)
-    nd=V(0,.13,-1); nd=nd/np.linalg.norm(nd); P=[(-.0022,-.010,0),(.0022,-.010,0),(.0010,.046,0),(-.0010,.046,0)]; P=[tuple(np.array(q)+nd*.004) for q in P]; v.malla('aguja',P,[tuple(nd)]*4,v._orienta(P,[tuple(nd)]*4,[[0,1,2],[0,2,3]]),(.84,.16,.12),.2); torno_eje(v,'aguja',[(.006,.003),(.005,.007),(.001,.008)],(0,0,0),tuple(nd),8,(.12,.11,.12),.2)
+    VO,VE,RV=I.VO,I.VE,I.RV; v.pon('volante',lambda p:I.volan(p,False),(-.20,-.17,-.17),(.20,.17,.17),.0085,560,I.p_volan(k),I.volan,1.1,ao=.02)
+    T([VO,(CX,.83,1.194)],.030,pa='dentro')
+    nd=V(0,0,-1); P=[(-.0020,-.010,0),(.0020,-.010,0),(.0009,.041,0),(-.0009,.041,0)]; P=[tuple(np.array(q)+nd*.004) for q in P]; v.malla('aguja',P,[tuple(nd)]*4,v._orienta(P,[tuple(nd)]*4,[[0,1,2],[0,2,3]]),(.84,.16,.12),.2); torno_eje(v,'aguja',[(.006,.003),(.005,.007),(.001,.008)],(0,0,0),tuple(nd),8,(.12,.11,.12),.2)
     v.pon('muneco',lambda p:muneco(p,k,False),(-.052,-.006,-.050),(.052,.120,.046),.0032,360,p_mun(k),lambda p:muneco(p,k),2.2,ao=.015)
     v.pon('amuleto',amuleto,(-.024,-.165,-.012),(.024,.004,.012),.0030,150,lambda p,n:mezcla(*mezcla(*mezcla(*lleno(p,[C(196,44,40),C(60,110,70),C(214,160,50)][k],.2),p[...,1]>-.046,C(240,232,210)),(caja2(p[...,0],p[...,1]+.078,.0085,.020,.002)<0),PAP),p[...,1]<-.108,C(238,190,60)),None,2.2,ao=.01)
     T([(0,0,0),(-.02,.30,-.03),(-.05,.62,-.09)],.0038,(.17,.16,.17),'antena',4); bola_malla(v,'antena',(-.05,.625,-.09),.011,(.75,.20,.16),5,3,.2)
     # quien conduce
-    MU,BA=manos_volante(VO,tuple(VE),.168,.0120,.12); J,cab=sentado(CX,.785,.735,MU,[(CX+.10,.60,1.30),(CX-.10,.60,1.30)],barra=BA,echado=.02,abre=.04,muslo=.40,pierna=.36)
+    MU,BA=manos_volante(VO,tuple(VE),RV,.0135,.12); J,cab=sentado(CX,.785,.735,MU,[(CX+.10,.60,1.30),(CX-.10,.60,1.30)],barra=BA,echado=.02,abre=.04,muslo=.40,pierna=.36)
     pan=lambda q,f:np.minimum(np.maximum(np.abs(elip(q,(0,.050,-.010),(.094,.106,.112))+.0)-.006,np.abs(q[...,1]-.060-.10*q[...,2])-.020),bola(q,(.055,.066,-.108),.020))          # pañuelo anudado
     gor=lambda q,f:u(np.maximum(elip(q,(0,.052,-.012),(.098,.094,.116)),.040-q[...,1]),np.maximum(ext(np.sqrt((q[...,0]/1.12)**2+((q[...,2]-.085)*.92)**2)-.074,q[...,1]-.052+.30*np.maximum(q[...,2]-.10,0)+q[...,0]**2*3.,.0045,.003),.070-q[...,2]),.006)
     if k==0: civil(v,'cuerpo','cabeza',J,cab,Cara(.9,(222,170,130),(214,210,204),calvo=.55,barba=.25,bigote=.6,sonrisa=.9,cejas=1.3),C(240,238,230),C(80,92,110),mira=(0,0,1),chaq=C(96,124,84),mas=[(pan,lambda q,n:mezcla(*tela(q,n,C(246,244,238),3),(np.floor((q[...,0]+q[...,2])/.018)%2)<1,C(90,130,176)))],caras=1700,caras_c=1500,peso=.72,gordo=.15,ancho=.94,hi=(.13,.17,.17))
     if k==1: civil(v,'cuerpo','cabeza',J,cab,Cara(.25,(238,190,158),(40,32,34),mujer=1.,melena=.55,sonrisa=1.0,dientes=.5,labios=(204,104,100)),C(226,120,70),C(86,100,124),mira=(0,0,1),mas=[(gor,lambda q,n:mezcla(*tela(q,n,C(196,52,44),3),(q[...,2]>.03)&(np.hypot(q[...,0],q[...,1]-.105)<.024),PAP))],delantal=C(92,112,140),caras=1700,caras_c=1500,peso=.72,gordo=.1,ancho=.86,pecho=.4,hi=(.13,.17,.19))
     if k==2: civil(v,'cuerpo','cabeza',J,cab,Cara(.6,(206,150,112),(46,42,44),bigote=1.1,barba=.7,sonrisa=.5,cejas=1.5),C(236,236,230),C(222,170,52),mira=(0,0,1),delantal=C(222,170,52),mas=[(pan,lambda q,n:mezcla(*tela(q,n,C(52,86,140),3),(np.hypot(rep(q[...,0],.030),rep(q[...,1],.024))<.006),PAP))],dibujo=lambda q,n,c,g:mezcla(c,g,(np.floor(q[...,1]/.030)%2)<1,C(60,92,140),.05),caras=1700,caras_c=1500,peso=.72,gordo=.45,hi=(.13,.17,.17))
     pon_rueda(v,'rueda',RR,.140,.165,[C(222,218,200),C(236,234,226),C(196,200,202)][k],900,.85,agujeros=8,h=.0105)
-    entinta_todo(v,caja=dict(seco=.75),cama=dict(seco=.75),rueda=dict(h=.0040,umbral=.19,lav=.4,seco=.3),cuerpo=dict(h=.0060,umbral=.13,seco=.35,gris=.76),cabeza=dict(h=.0026,umbral=.17,raya=0.,gris=.80,lav=.35),volante=dict(h=.004,raya=0.,lav=.4),muneco=dict(h=.0016,umbral=.10,raya=0.,lav=.5),amuleto=dict(h=.0016,umbral=.12,raya=0.,lav=.4))
-    o=lambda c:(lambda q:q+np.array(c)*E); S=dict(cabeza=tuple(cab),volante=VO,aguja=tuple(np.array(DIAL)+np.array([0,.0,-.001])),muneco=(.08,1.040,1.440),amuleto=(0,1.535,1.150),antena=[(.560,1.05,1.440),(-.560,1.05,1.440),(.560,1.05,1.440)][k])
+    entinta_todo(v,caja=dict(seco=.75),dentro=dict(h=.0050,umbral=.12,seco=.25,raya=.6,gris=.90),cama=dict(seco=.75),rueda=dict(h=.0040,umbral=.19,lav=.4,seco=.3),cuerpo=dict(h=.0060,umbral=.13,seco=.35,gris=.76),cabeza=dict(h=.0026,umbral=.17,raya=0.,gris=.80,lav=.35),volante=dict(h=.004,raya=0.,lav=.4),muneco=dict(h=.0016,umbral=.10,raya=0.,lav=.5),amuleto=dict(h=.0016,umbral=.12,raya=0.,lav=.4))
+    o=lambda c:(lambda q:q+np.array(c)*E); S=dict(cabeza=tuple(cab),volante=VO,aguja=(CX,I.YC,I.ZC-.004),muneco=(.055,1.062,1.400),amuleto=(.075,1.530,1.172),antena=[(.560,1.05,1.440),(-.560,1.05,1.440),(.560,1.05,1.440)][k])
     v.guarda(lejos=2600,poses={**{a:o(b) for a,b in S.items()},'rueda':[o((s*VIA,RR,z)) for z in(ZD,ZT) for s in(1,-1)],'aguja':[],'amuleto':[]}); aligera(nom); print({a:[round(float(q)*E,4) for q in b] for a,b in S.items()},'rueda',[round(a*E,4) for a in(VIA,RR,ZD,ZT)])

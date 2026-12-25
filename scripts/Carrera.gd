@@ -3979,9 +3979,6 @@ func _process_real(dt: float) -> void:
 			v["vida"].paso(c, terreno, dt)
 		if c.trio != null and clima != null:
 			Manga.luz(clima.entorno, clima.sol)
-			if tras_visual.is_valid():
-				tras_visual.call(dt)
-				tras_visual = Callable()
 		if v.has("golf") and c.golf != null:
 			v["golf"].actualiza(c, camara_de(c), not c.remoto, dt)
 		v["marcador"].position = c.pos + Vector3(0, float(v["techo"]) + 1.6 + c.elev, 0)
@@ -4111,6 +4108,9 @@ func _process_real(dt: float) -> void:
 				if e != null:
 					pt.global_position = e.transformacion() * Vector3(0, 0.2, -1.7)
 					pt.amount_ratio = polvo.amount_ratio
+	if tras_visual.is_valid():          # con todos los jugadores ya en su sitio de este fotograma
+		tras_visual.call(dt)
+		tras_visual = Callable()
 	_bidones_volando(dt)
 	_montar_rotos()
 	_mover_trozos(dt)
