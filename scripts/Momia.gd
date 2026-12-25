@@ -11,6 +11,7 @@ const LETREROS := ["LA CIUDAD DE LAS MIL TORRES", "LA GRAN MEZQUITA", "EL VIADUC
 const CORTOS := ["CIUDAD", "MEZQUITA", "VIADUCTO", "ALCÁZAR", "DUNAS", "CAÑÓN", "RUINAS", "COLOSOS", "PIRÁMIDE", "EL POZO", "TRAMPAS", "LA TUMBA"]
 const LEJOS := 150.0          # más allá de esto del camino, sale la mano
 const ALTO_LIBRE := 7.0          # por encima de esto cuenta como volar
+const HACIA_SOL := Vector3(-0.8576, 0.2992, -0.4188)          # el mismo con el que se horneó la luz (plano.py)
 const PREMIO := 400.0
 
 var fin := -1.0
@@ -74,6 +75,9 @@ var _brillo: MeshInstance3D
 var _sarc := Transform3D()
 var _dentro_v := 0.0
 var _cupulas: Array = []
+var _soles: Array = []
+var _som := PackedByteArray()          # cuánta sombra hay en cada casilla
+var _som_v := 0.0
 var _clima = null
 
 
@@ -88,6 +92,7 @@ func _init() -> void:
 	_sup = r.get_meta("S")
 	_d = r.get_meta("D")
 	_te = r.get_meta("R")
+	_som = r.get_meta("V")
 	_curva = r.get_meta("curva")
 	_ancho = r.get_meta("ancho")
 	_ruta = r.get_meta("ruta")
@@ -794,17 +799,31 @@ func _mat(nom: String) -> StandardMaterial3D:
 	m.vertex_color_use_as_albedo = true
 	m.vertex_color_is_srgb = true
 	m.disable_receive_shadows = true
-	var tx: String = {"casas": "mo_casa", "casas_m": "mo_casa", "toldos": "mo_casa", "pir": "mo_bloques", "sil": "mo_bloques", "mamp": "mo_bloques", "sil_h": "mo_arena", "roca": "mo_risco", "roca_l": "mo_risco", "friso": "tu_muro", "friso_f": "tu_muro",
+	var tx: String = {"casas": "mo_casa", "casas_m": "mo_casa", "toldos": "mo_casa", "pir": "mo_bloques", "sil": "mo_bloques", "mamp": "mo_bloques", "sil_h": "mo_piedra", "ta": "mo_piedra", "lfa0": "mo_fa0", "lfa1": "mo_fa1", "lfa2": "mo_fa2", "lfa3": "mo_fa3", "roca": "mo_risco", "roca_l": "mo_risco", "friso": "tu_muro", "friso_f": "tu_muro",
 		"fa0": "mo_fa0", "fa1": "mo_fa1", "fa2": "mo_fa2", "fa3": "mo_fa3", "azu": "mo_azulejo", "cup": "mo_cupula", "suelo": "tu_suelo", "techo": "mo_estrellas",
-		"mercado": "mo_mercado", "ruinas": "mo_ruinas", "tumba": "mo_tumba", "agua": "i_nubes"}.get(nom, "")
+		"losa": "mo_bloques", "sil_d": "mo_bloques", "sil_p": "mo_bloques", "azu_p": "mo_azulejo", "cup_p": "mo_cupula", "pirl": "mo_bloques", "pa0": "mo_pared0", "pa1": "mo_pared1", "pa2": "mo_pared2", "ciudad": "mo_ciudad", "desierto": "mo_desierto", "mercado": "mo_mercado", "ruinas": "mo_ruinas", "tumba": "mo_tumba", "agua": "i_nubes"}.get(nom, "")
 	if tx != "" and nom != "agua":
 		m.albedo_texture = Datos.tex("res://texturas/%s.png" % tx)
 	match nom:
-		"oro":
+		"oro", "oro_p":
 			m.albedo_color = Color(1.0, 0.76, 0.30)
 		"casas_m":          # la celda de los tablones
 			m.uv1_scale = Vector3(0.246, 0.246, 1)
 			m.uv1_offset = Vector3(0.502, 0.748, 0)
+		"soplo":
+			m.albedo_texture = Datos.tex("res://texturas/mo_soplo.png")
+			m.albedo_color = Color(1.0, 0.80, 0.58, 0.8)
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		"disco", "corona":
+			m.vertex_color_use_as_albedo = false
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+			m.billboard_keep_scale = true
+			m.disable_fog = true
+			m.albedo_texture = Efectos.tex_suave()
+			m.albedo_color = Color(1.0, 0.80, 0.50, 1.0) if nom == "disco" else Color(1.0, 0.50, 0.20, 0.42)
 		"cascada":
 			m.albedo_texture = Datos.tex("res://texturas/mo_agua.png")
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -858,7 +877,7 @@ func _pon(malla: Mesh, mat: String, hasta := 0.0) -> MeshInstance3D:
 	return mi
 
 
-func _mm(malla: Mesh, mat: String, l: Array, hasta := 0.0, colores := false) -> MultiMesh:          # l: transformadas (y, si acaso, colores)
+func _mm(malla: Mesh, mat: String, l: Array, hasta := 0.0, colores := false, desde := 0.0) -> MultiMesh:          # l: transformadas (y, si acaso, colores)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = colores
@@ -884,6 +903,7 @@ func _mm(malla: Mesh, mat: String, l: Array, hasta := 0.0, colores := false) -> 
 	mi.material_override = _mat(mat)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.visibility_range_end = hasta
+	mi.visibility_range_begin = desde
 	add_child(mi)
 	return mm
 
@@ -907,10 +927,13 @@ func _suelto(malla: Mesh, mat: String, n: int, colores := false, hasta := 0.0) -
 
 
 const FIGURAS := {          # de qué lote y pieza sale cada una, cuánto mide la unidad y hasta dónde se ve
-	"puesto_a": ["mercado", "puesto_a", 4.6, 170.0], "puesto_b": ["mercado", "puesto_b", 4.6, 170.0], "puesto_c": ["mercado", "puesto_c", 4.6, 170.0], "anfora": ["mercado", "anfora", 1.3, 90.0],
-	"camello": ["mercado", "camello", 2.5, 260.0], "ballesta": ["mercado", "ballesta", 3.4, 420.0], "columna_g": ["ruinas", "columna", 22.0, 900.0], "columna_d": ["ruinas", "columna", 10.0, 320.0],
+	"puesto_a": ["mercado", "puesto_a", 4.6, 115.0], "puesto_b": ["mercado", "puesto_b", 4.6, 115.0], "puesto_c": ["mercado", "puesto_c", 4.6, 115.0], "anfora": ["mercado", "anfora", 1.3, 90.0],
+	"camello": ["mercado", "camello", 2.5, 190.0], "ballesta": ["mercado", "ballesta", 3.4, 420.0], "columna_g": ["ruinas", "columna", 22.0, 900.0], "columna_d": ["ruinas", "columna", 10.0, 320.0],
 	"columna_rota": ["ruinas", "columna_rota", 10.0, 600.0], "obelisco": ["ruinas", "obelisco", 10.0, 0.0], "esfinge": ["ruinas", "esfinge", 10.0, 900.0], "esfinge_p": ["ruinas", "esfinge", 3.6, 420.0],
-	"faraon": ["ruinas", "faraon", 10.0, 1300.0], "chacal": ["ruinas", "chacal", 9.0, 420.0], "tesoro": ["tumba", "tesoro", 3.4, 260.0], "mano_g": ["tumba", "mano", 10.0, 900.0], "palmera": ["", "", 1.0, 480.0]}
+	"faraon": ["ruinas", "faraon", 10.0, 1300.0], "chacal": ["ruinas", "chacal", 9.0, 420.0], "tesoro": ["tumba", "tesoro", 3.4, 260.0], "mano_g": ["tumba", "mano", 10.0, 900.0], "palmera": ["", "", 1.0, 380.0], "mata": ["", "", 1.0, 150.0],
+	"mirador": ["ciudad", "mirador", 4.0, 195.0], "portal": ["ciudad", "portal", 4.0, 170.0], "tienda": ["ciudad", "tienda", 4.0, 170.0], "ventana": ["ciudad", "ventana", 4.0, 185.0], "balcon": ["ciudad", "balcon", 4.0, 190.0],
+	"azotea": ["ciudad", "azotea", 4.6, 240.0], "viento": ["ciudad", "viento", 4.0, 420.0], "farol": ["ciudad", "farol", 2.4, 90.0], "acacia": ["desierto", "acacia", 5.0, 480.0], "penasco": ["desierto", "penasco", 1.6, 260.0],
+	"yardang": ["desierto", "yardang", 20.0, 780.0], "craneo": ["desierto", "craneo", 10.0, 900.0], "bloque": ["desierto", "bloque", 2.6, 300.0]}
 
 func montar(baja: bool) -> void:
 	var r := load("res://modelos/momia.res") as Resource
@@ -925,13 +948,19 @@ func montar(baja: bool) -> void:
 			_pon(d[nom], par[1], 420.0)
 		elif nom.begins_with("arena_") or nom.begins_with("calle_"):
 			_pon(d[nom], nom.get_slice("_", 0), 1100.0 if baja else 1700.0)
-		elif nom.contains("@") or nom in ["toldos", "agua", "sil_h", "cascada"]:
-			_pon(d[nom], tipo, 1100.0 if tipo.begins_with("casas") else 0.0)
+		elif nom.contains("@") or nom in ["toldos", "agua", "sil_h", "cascada", "soplo", "negro"]:
+			var mi := _pon(d[nom], tipo, 1100.0 if tipo.begins_with("casas") else (190.0 if baja else 300.0) if tipo == "sil_d" else (260.0 if baja else 420.0) if tipo.ends_with("_p") else 1500.0 if tipo == "roca" else 420.0 if tipo == "losa" else 0.0)
+			if tipo.begins_with("lfa"):
+				mi.visibility_range_begin = 122.0 if baja else 175.0
+			elif tipo == "pir" and nom.ends_with("_%d" % int(s["pir"][0])):          # la grande, de lejos, con cuatro triángulos
+				mi.visibility_range_end = 760.0
+			elif tipo == "pirl":
+				mi.visibility_range_begin = 760.0
 		k += 1
 		if k % 12 == 0:
 			await Datos.respira("momia")
 	var lotes := {}
-	for q in ["mercado", "ruinas", "tumba"]:
+	for q in ["mercado", "ruinas", "tumba", "ciudad", "desierto"]:
 		lotes[q] = (load("res://modelos/r_mo_%s.res" % q) as Resource).get_meta("mallas")
 	var si: Dictionary = r.get_meta("sitios")
 	var orden := {"puesto_a": 0, "puesto_b": 1, "puesto_c": 2, "anfora": 3}
@@ -949,15 +978,17 @@ func montar(baja: bool) -> void:
 			_n_momia = _pon(lotes["tumba"]["momia"], "tumba", 300.0)
 			_n_momia.visible = false
 			continue
-		var fi: Array = FIGURAS[nom]
+		var fi: Array = (FIGURAS[nom] as Array).duplicate()
+		if baja and fi[0] in ["ciudad", "mercado", "desierto"]:          # en el móvil el detalle fino se dibuja más cerca
+			fi[3] = float(fi[3]) * 0.70
 		var tandas := {}          # por trozos de 180 m, para dibujar solo los que se ven
 		for i in l.size():
 			var e: Array = l[i]
 			var b := Basis(Vector3.UP, float(e[3])) * Basis(Vector3.RIGHT, float(e[5])) * Basis.from_scale(Vector3.ONE * float(fi[2]) * float(e[4]))
 			var tr := Transform3D(b, Vector3(e[0], e[1], e[2]))
 			var lu: float = e[6]
-			var luz := Color(lu, lu * 0.98, lu * 0.95) if lu >= 0.0 else Color(0.88, 0.68, 0.48)
-			var tam := 60.0 if orden.has(nom) else 180.0
+			var luz := Color(lu, float(e[7]), float(e[8])) if lu >= 0.0 else Color(0.88, 0.68, 0.48)
+			var tam := 60.0 if orden.has(nom) or fi[0] == "ciudad" and nom != "viento" or nom == "mata" else 180.0
 			var cl := Vector3i(int(floorf(float(e[0]) / tam)), int(floorf(float(e[2]) / tam)), int(lu < 0.0))
 			if not tandas.has(cl):
 				tandas[cl] = []
@@ -975,13 +1006,28 @@ func montar(baja: bool) -> void:
 					if not _puestos.has(ca):
 						_puestos[ca] = []
 					(_puestos[ca] as Array).append([mm, i, o.x, o.z, li[i][0], -1.0])
-			elif nom == "palmera":
-				_mm(d["palmera"], "liso", li, float(fi[3]), true)
+			elif nom == "palmera" or nom == "mata":
+				_mm(d[nom], "liso", li, float(fi[3]), true)
 			else:
-				_mm(lotes[fi[0]][fi[1]], str(fi[0]), li, float(fi[3]), true)
+				var lig: String = fi[1] + "_l"          # los grandes tienen su versión ligera para cuando están lejos
+				if lotes[fi[0]].has(lig):
+					var corte: float = maxf(110.0, 75.0 * float(li[0][2][4]) * float(fi[2]) / 10.0) + 60.0
+					_mm(lotes[fi[0]][fi[1]], str(fi[0]), li, corte, true)
+					_mm(lotes[fi[0]][lig], str(fi[0]), li, float(fi[3]), true, corte)
+				else:
+					_mm(lotes[fi[0]][fi[1]], str(fi[0]), li, float(fi[3]), true)
 		await Datos.respira("momia")
 	if Datos.compatible:
 		_boveda()
+	for q in 4:          # el sol, rozando el horizonte
+		var so := Node3D.new()
+		add_child(so)
+		for e: Array in [["corona", 1500.0], ["disco", 300.0]]:
+			var mi := _pon(QuadMesh.new(), e[0])
+			mi.layers = 1 << (10 + q)
+			mi.reparent(so)
+			mi.transform = Transform3D(Basis.from_scale(Vector3.ONE * float(e[1])), HACIA_SOL * 2000.0)
+		_soles.append(so)
 	var sm := PlaneMesh.new()
 	sm.size = Vector2(11, 7)
 	var ls: Array = []
@@ -1045,18 +1091,19 @@ func montar(baja: bool) -> void:
 func _boveda() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var su := Vector3(-0.66, 0.50, -0.56).normalized()
-	for f in 9:
-		for a in 25:
-			var el := deg_to_rad([-6.0, 0.0, 3.0, 8.0, 16.0, 28.0, 44.0, 64.0, 90.0][f])
-			var d := Vector3(cos(el) * cos(a * TAU / 24.0), sin(el), cos(el) * sin(a * TAU / 24.0))
-			var c := Color(0.96, 0.84, 0.64).lerp(Color(0.46, 0.66, 0.86), smoothstep(0.0, 0.32, d.y)).lerp(Color(0.12, 0.34, 0.70), smoothstep(0.25, 1.0, d.y))
-			st.set_color(c.lerp(Color(1.0, 0.95, 0.80), pow(maxf(0.0, d.dot(su)), 14.0) * 0.8))
+	var su := HACIA_SOL
+	for f in 11:
+		for a in 33:
+			var el := deg_to_rad([-6.0, 0.0, 3.0, 7.0, 12.0, 18.0, 26.0, 36.0, 50.0, 68.0, 90.0][f])
+			var d := Vector3(cos(el) * cos(a * TAU / 32.0), sin(el), cos(el) * sin(a * TAU / 32.0))
+			var ha := pow(maxf(0.0, Vector2(d.x, d.z).normalized().dot(Vector2(su.x, su.z).normalized()) * 0.5 + 0.5), 1.6)          # hacia el sol, brasa; a la espalda, malva
+			var c := Color(1.0, 0.72, 0.50).lerp(Color(1.0, 0.74, 0.36), ha).lerp(Color(0.74, 0.62, 0.62).lerp(Color(0.98, 0.72, 0.48), ha), smoothstep(0.03, 0.26, d.y)).lerp(Color(0.20, 0.34, 0.60), smoothstep(0.14, 0.80, d.y))
+			st.set_color(c.lerp(Color(1.0, 0.88, 0.62), pow(maxf(0.0, d.dot(su)), 22.0) * 0.8))
 			st.add_vertex(Vector3(d.x * 2150.0, d.y * 1500.0 - 20.0, d.z * 2150.0))
-	for f in 8:
-		for a in 24:
-			var k := f * 25 + a
-			for q in [k, k + 1, k + 25, k + 1, k + 26, k + 25]:
+	for f in 10:
+		for a in 32:
+			var k := f * 33 + a
+			for q in [k, k + 1, k + 33, k + 1, k + 34, k + 33]:
 				st.add_index(q)
 	var malla := st.commit()
 	for q in 4:          # una para cada pantalla, que va con su cámara
@@ -1086,14 +1133,21 @@ func _process(dt: float) -> void:
 		carrera.clima.interior = _dentro_v * 0.8
 		carrera.clima.calido = 1.0
 		carrera.clima.luz_ciudad = 0.7
+		var so := float(_som[clampi(roundi((foco.z - _z0) * 0.5), 0, _nz - 1) * _nx + clampi(roundi((foco.x - _x0) * 0.5), 0, _nx - 1)]) / 255.0 if foco.y < altura(foco.x, foco.z, foco.y) + 14.0 else 0.0
+		_som_v = move_toward(_som_v, so, dt * 3.0)
+		carrera.clima._energia_sol = 1.35 * (1.0 - 0.78 * _som_v)
 	var hondo := false
 	for q in carrera._focos_cam.size():
 		var f: Vector3 = carrera._focos_cam[q]
 		hondo = hondo or f.z > 2440.0 and f.y < 30.0
 		if q < _cupulas.size():
 			_cupulas[q].position = Vector3(f.x, 0, f.z)
+		if q < _soles.size():
+			_soles[q].position = f
 	if _mats.has("sello"):
 		_mats["sello"].albedo_color = Color.WHITE * (1.15 + 0.35 * sin(ti * 5.0))
+	if _mats.has("soplo"):
+		_mats["soplo"].uv1_offset.x = -fposmod(ti * 0.42, 1.0)
 	if _mats.has("cascada"):
 		_mats["cascada"].uv1_offset.y = -fposmod(ti * 0.9, 1.0)
 	if hondo:

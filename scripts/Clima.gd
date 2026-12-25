@@ -272,9 +272,9 @@ func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 			fuerza_sombra = 0.75
 			color_sombra = Color(0.02, 0.01, 0.06)
 		Tipo.MOMIA:
-			_cielo(Color(0.10, 0.30, 0.66), Color(0.96, 0.84, 0.64), Color(1.0, 0.90, 0.72), 1.15, Color(0.94, 0.80, 0.58), 0.0009,
-				Color(0.42, 0.62, 0.84), Color(1.0, 0.84, 0.58), 0.25)
-			sol.rotation = Vector3(deg_to_rad(-30.0), atan2(-0.66, -0.56), 0)
+			_cielo(Color(0.17, 0.30, 0.58), Color(1.0, 0.72, 0.44), Color(1.0, 0.72, 0.42), 1.35, Color(1.0, 0.70, 0.44), 0.0012,
+				Color(0.62, 0.66, 0.74), Color(1.0, 0.74, 0.46), 0.30)
+			sol.rotation = Vector3(-asin(0.2992), atan2(-0.8576, -0.4188), 0)          # la hora dorada
 			fuerza_base = 0.0
 			amplitud_racha = 0.0
 		Tipo.TUMBA:

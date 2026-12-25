@@ -35,6 +35,7 @@ R=Camino(P); of=R.sd(0,0); R.cero=of; en=lambda s:R.en(np.asarray(s,float)+of); 
 A=Camino([(2,170,2.),(-50,270,1.6),(-104,390,0),(-124,510,0),(-104,630,0),(-52,735,0),(2,830,0),(12,920,0),(-10,1010,0),(-46,1090,1.),(-72,1185,6.8)])          # el zoco de abajo: la otra ruta
 S_CIU=(60,sd(-130,1000)); S_VIA=(sd(-28,660),sd(-108,838)); S_DUN=(sd(-108,1085),sd(-4,1600)); S_CAN=(sd(-4,1605),sd(10,1840)); S_RUI=(sd(4,1900),sd(34,2190)); S_TEM=(sd(40,2268),sd(40,2414)); S_COR=(sd(PC[0]-float(med(5)),PC[1]-112),sd(PC[0]-34,PC[1]+float(med(BYY)))); S_BOCA=sd(PC[0]-14,PC[1]+float(med(BYY))-12); S_POZ=(sd(PC[0]-6,PC[1]+60),sd(PC[0]+PR,PC[1]-3)); S_FIN=R.fin-of; META=sd(374,PC[1]-226)
 i_=np.searchsorted(R.L,0); SP=S_POZ
+TPL=[(S_DUN[0]+165,92,26),(S_DUN[0]+300,-112,30),(S_DUN[0]+455,96,24),(S_RUI[0]+60,-104,26),(S_RUI[0]+120,122,30),(S_RUI[0]+215,-92,24),(S_RUI[0]+235,96,22),(S_TEM[1]+95,104,24)]          # templos menores: metro, lado y tamaño
 AV0,AV1=sd(2,170),sd(-74,1190); print('tramos ciudad',S_CIU,'viaducto',S_VIA,'dunas',S_DUN,'cañón',S_CAN,'ruinas',S_RUI,'templo',S_TEM,'cornisa',S_COR,'boca',S_BOCA,'pozo',S_POZ,'meta',META,'fin',S_FIN,'zoco',A.fin,AV0,AV1)
 DR,SR,LR=R.rejilla(of-300,S_BOCA+of); DA,SA,LA=A.rejilla(0,A.fin); YR=ys(SR)
 # ================================================================ terreno
@@ -66,9 +67,22 @@ dp=np.maximum(np.abs(GX-PC[0]),np.abs(GZ-PC[1])); PEQ=[((-330,2900),92.,112.),((
 B*=1-(1-ss(40,140,DR))*ss(2190,2250,GZ)
 for c_,b_,h_ in PEQ: q_=np.maximum(np.abs(GX-c_[0]),np.abs(GZ-c_[1])); B=B*ss(b_,b_+60,q_)
 B=np.where(GZ<60,du*.3*ss(130,300,np.abs(GX))+ss(300,480,np.abs(GX))*20,B)
+# afloramientos de roca entre las dunas y mesetas al fondo: dan planos de profundidad
+ROC=np.zeros_like(B); rq=np.random.default_rng(77)
+def estratos(k,n=5): return np.floor(k*n)/n+np.clip((k*n%1-.62)/.38,0,1)/n
+AFL=[]
+for i in range(700):
+    if len(AFL)>=30: break
+    s_=rq.uniform(S_DUN[0]-10,S_TEM[0]-60); l_=rq.choice([-1,1])*rq.uniform(74,235); p_=sl(s_,l_)
+    if S_CAN[0]-60<s_<S_CAN[1]+40 or any(np.hypot(*(p_-q_))<62 for q_ in AFL) or any(np.hypot(*(p_-sl(a_,b_)))<w_+34 for a_,b_,w_ in TPL): continue
+    AFL.append(p_)
+mes=ss(.50,.56,ruido(210,61)+.05*ruido(40,62))*ss(240,300,np.abs(GX-10))*ss(1080,1160,GZ); ROC=np.maximum(ROC,estratos(mes*.98,4)*(52+34*ruido(120,63))); B=np.maximum(B,ROC*(.6+.4*ss(0,30,B))+B*.35*(ROC>0))
+B+=ss(24,70,DR)*(1-ss(150,220,DR))*(8*(ruido(46,71)-.35))*ss(S_RUI[0]-10,S_RUI[0]+30,SR)*(1-ss(S_RUI[1]-10,S_RUI[1]+30,SR))
+for a_,b_,w_ in TPL:          # cada resto con su suelo y la arena amontonada a sotavento
+    p_=sl(a_,b_); d_=np.hypot(GX-p_[0],GZ-p_[1]); h_=float(map_coordinates(gaussian_filter(B,6),[[(p_[1]-Z0)/CE],[(p_[0]-X0)/CE]],order=1)[0]); k_=1-ss(w_*.75,w_*1.5,d_); B=B*(1-k_)+h_*k_; q_=p_+np.array([.8,.5])*w_*.62; B+=5.5*np.exp(-((GX-q_[0])**2+(GZ-q_[1])**2)/(2*(w_*.34)**2))
 # la carretera, asentada
 lad=ss(8.5,24,DR); rec=(GZ>1010)|(GZ<66); B=np.where(rec,B*lad+YR*(1-lad),B); la2=ss(6,18,DA); B=np.where(rec&(GZ<1230)&(GZ>1000),np.minimum(1,la2)*B+(1-la2)*A.y(SA),B)
-B=B-ch*zc*3.2
+B=B-ch*zc*3.2; B=np.where((zc>.02)&(ch<.03)&(DR>9),np.maximum(B,.55),B)
 SUELO=np.where(DC>0,HC,B); SUELO=np.where(acan>0,np.maximum(SUELO,acan),SUELO)
 # pirámides: superficie con la cornisa tallada
 pir=dp<PB; sup=PH*(1-dp/PB); DCo,SCo,LCo=R.rejilla(S_COR[0]+of-75,S_BOCA+of+1); yco=ys(SCo); sup=np.where((DCo<9.5)&(np.abs(sup-yco)<26),yco,sup); SUELO=np.where(pir&(sup>SUELO),sup,SUELO)
@@ -85,13 +99,13 @@ def macizo(pol,top,hueco=False):
 def hueco(pol): cv2.fillPoly(SOL,[px(pol)],0,cv2.LINE_8,4)
 def redondo(x,z,r,top): a=np.arange(16)*TAU/16; macizo(np.stack([x+np.cos(a)*r,z+np.sin(a)*r],1),top)
 # ================================================================ mallas
-PZ={}; FUERA=('fa','azu','cup','casas','piedra','sil','roca','pir','mamp','friso_f','oro')
+PZ={}; FUERA=('ta','lfa','losa','pa','fa','azu','cup','casas','piedra','sil','roca','pir','mamp','friso_f','oro')
 def orienta(v,n,t): k=np.cross(v[t[:,1]]-v[t[:,0]],v[t[:,2]]-v[t[:,0]]); m=(k*n[t].mean(1)).sum(1)>0; t=t.copy(); t[m]=t[m][:,[0,2,1]]; return t
 def mete(nom,v,n,u,c,t,u2=None,tam=300):
     v,n,u,c=[np.asarray(k,float) for k in(v,n,u,c)]; t=orienta(v,n,np.asarray(t,int)); c=np.concatenate([np.broadcast_to(c[...,:3],(len(v),3)),np.ones((len(v),1))],1)
     if nom.startswith(FUERA) and '@' not in nom: m=v.mean(0); nom+='@%d_%d'%((m[0]-X0)//tam,(m[2]-Z0)//tam)
     PZ.setdefault(nom,[]).append((v,n,u,c,t,np.zeros((len(v),2)) if u2 is None else np.asarray(u2,float)))
-SOLD=np.array([-.66,.50,-.56]); SOLD/=np.linalg.norm(SOLD)
+SOLD=np.array([-.86,.30,-.42]); SOLD/=np.linalg.norm(SOLD)
 def quad(nom,Q,T,no,tin=(1,1,1)):          # cuatro esquinas (abajo-izq, abajo-der, arriba-der, arriba-izq) y hacia dónde mira
     Q=np.asarray(Q,float); n=np.cross(Q[1]-Q[0],Q[3]-Q[0]); n/=np.linalg.norm(n)+1e-9; n=n if n@np.asarray(no,float)>0 else -n; mete(nom,Q,np.tile(n,(4,1)),[(T[0],T[3]),(T[2],T[3]),(T[2],T[1]),(T[0],T[1])],np.tile(tin,(4,1)),[[0,1,2],[0,2,3]])
 ej=lambda i,j,w=1,h=1:(i/4+.003,j/4+.003,(i+w)/4-.003,(j+h)/4-.003)          # cuadro de mo_casa.png (4 x 4)
@@ -114,11 +128,11 @@ def torno(nom,x,z,prof,n=14,tin=(1,1,1),nu=6,vm=10.,fase=0.,dy=0.):          # s
         for j in range(n+1): a=fase+j*TAU/n; c,s=math.cos(a),math.sin(a); v.append((x+c*p[i,0],p[i,1]+dy,z+s*p[i,0])); m.append((c*nr[i,0],nr[i,1],s*nr[i,0])); u.append((j/n*nu,-la[i]/vm))
     mete(nom,v,m,u,np.tile(tin,(len(v),1)),rejilla(len(p),n+1))
 AZU,ORO,VER,BLA=(.24,.66,.72),(1.,.74,.30),(.36,.62,.46),(1.,.94,.84)
-def cupula(x,z,y,r,tin=AZU,n=16,tambor=.35,bul=1.06):
+def cupula(x,z,y,r,tin=AZU,n=16,tambor=.35,bul=1.06,suf=''):          # suf='_p': de las que solo se dibujan cerca
     h=r*tambor; gr=r>5.5
-    if h>.4: torno('azu',x,z,[(r*.98,y),(r*.98,y+h)],n,(1,1,1),max(4,round(r*TAU/7)),max(h,3.)); torno('sil',x,z,[(r*1.05,y+h-.05),(r*1.07,y+h+r*.05),(r*.98,y+h+r*.07)],n,(1.1,1.0,.85),8,8)
-    f=np.array([0,.14,.30,.48,.66,.82,.93,1.]) if gr else np.array([0,.25,.5,.78,1.]); a=f*math.pi/2; pr=[(r*(np.cos(t)**.92 if t<1.56 else 0)*(1+(bul-1)*math.sin(t*2)),y+h+r*.05+r*1.08*math.sin(t)+r*.10*k**6) for t,k in zip(a,f)]; torno('cup',x,z,pr,n,tin,max(1,round(n/8)),r*1.7)
-    t=y+h+r*1.23; torno('oro',x,z,[(r*.035+.05,t-.2),(r*.075+.1,t+r*.05),(r*.03+.05,t+r*.11),(r*.06+.08,t+r*.16),(.03,t+r*.34)] if gr else [(r*.08+.1,t),(.03,t+r*.34)],6 if gr else 4,(1,1,1),1,4)
+    if h>.4: torno('azu'+suf,x,z,[(r*.98,y),(r*.98,y+h)],n,(1,1,1),max(4,round(r*TAU/7)),max(h,3.)); torno('sil'+suf,x,z,[(r*1.05,y+h-.05),(r*1.07,y+h+r*.05),(r*.98,y+h+r*.07)],n,(1.1,1.0,.85),8,8)
+    f=np.array([0,.14,.30,.48,.66,.82,.93,1.]) if gr else np.array([0,.25,.5,.78,1.]); a=f*math.pi/2; pr=[(r*(np.cos(t)**.92 if t<1.56 else 0)*(1+(bul-1)*math.sin(t*2)),y+h+r*.05+r*1.08*math.sin(t)+r*.10*k**6) for t,k in zip(a,f)]; torno('cup'+suf,x,z,pr,n,tin,max(1,round(n/8)),r*1.7)
+    t=y+h+r*1.23; torno('oro'+suf,x,z,[(r*.035+.05,t-.2),(r*.075+.1,t+r*.05),(r*.03+.05,t+r*.11),(r*.06+.08,t+r*.16),(.03,t+r*.34)] if gr else [(r*.08+.1,t),(.03,t+r*.34)],6 if gr else 4,(1,1,1),1,4)
 def alminar(x,z,y,h,r,tin=AZU,n=10,nom='azu'):
     b=h*.24; caja('fa2' if nom!='azu' else 'azu',esq(x,z,r*2.5,r*2.5,0),y-3,y+b,r*2.5,(1,.97,.92)); torno('sil',x,z,[(r*1.55,y+b),(r*1.15,y+b+r)],8,(1,.95,.86),4,8,math.pi/8)
     q=y+b+r*.5; h1=h*.34; cu=lambda y_,r_:torno('sil',x,z,[(r_,y_-r_*1.1),(r_*1.18,y_-r_*.6),(r_*1.55,y_-r_*.2),(r_*1.62,y_),(r_*1.62,y_+1.1),(r_*1.5,y_+1.1),(r_*1.5,y_+.1),(r_*.9,y_+.1)],n,(1.12,1.02,.86),6,6)
@@ -148,7 +162,7 @@ def arcada(nom,a,b,yb,yt,paso,pil,g,y0=None,um=10.,tin=(1,1,1),clave=None,solido
 def merlones(nom,a,b,y,paso=3.,al=1.7,g=.8,tin=(1,1,1)):
     a,b=np.array(a,float),np.array(b,float); la=np.hypot(*(b-a)); n=max(1,int(la/paso)); yaw=math.atan2(-(b-a)[1],(b-a)[0])
     for i in range(n): c=a+(b-a)*(i+.5)/n; caja(nom,esq(c[0],c[1],paso*.55,g,yaw),y-.1,y+al,8.,tin,nom)
-AD={k:[] for k in('puesto_a','puesto_b','puesto_c','anfora','palmera','columna','columna_g','columna_d','columna_rota','obelisco','esfinge','esfinge_p','faraon','chacal','camello','ballesta','sarcofago','tesoro','mano_g')}
+AD={k:[] for k in('puesto_a','puesto_b','puesto_c','anfora','palmera','columna','columna_g','columna_d','columna_rota','obelisco','esfinge','esfinge_p','faraon','chacal','camello','ballesta','mirador','portal','tienda','ventana','balcon','azotea','viento','farol','acacia','penasco','yardang','craneo','bloque','mata','sarcofago','tesoro','mano_g')}
 def ad(k,p,y,yaw=0.,e=1.,pit=0.): AD[k].append([float(p[0]),float(y),float(p[1]),float(yaw),float(e),float(pit)])
 yaw_=lambda s:float(math.atan2(*tg(s))); yawA=lambda s:float(math.atan2(*A.tg(s))); AN=[]; g_=lambda p:float(sB(SUELO,np.asarray(p,float)))
 # ================================================================ la macrociudad
@@ -162,6 +176,72 @@ up=lambda M:cv2.resize(M.astype(F),(X1-X0,Z1-Z0),interpolation=cv2.INTER_LINEAR)
 DMu,DPu,DAu,DCu,dmu=up(DM),up(DP),up(DA),up(DC),up(dm); DV,SV,_=R.rejilla(S_VIA[0]+of,S_VIA[1]+of); DVu=up(DV)
 OCU[(DMu<13.5)|(DPu<13.5)|(DAu<7.5)|(DCu<9)|(dmu<106)]=1; OCU[(DVu<11)]=1; PLA=(up(np.where((LR>0)&(SM>400)&(SM<640)&(DM>12)&(GX<MZ[0]-60),1.,0.))>.5); OCU[PLA]=1          # la plaza abierta al pie de la mezquita
 TIN=[(1.18,1.12,1.04),(1.26,1.12,.94),(1.16,1.02,.96),(1.28,1.04,.84),(1.02,1.12,1.18),(1.24,1.20,1.10),(1.24,.98,.88),(1.22,1.20,1.16),(1.12,1.18,1.20)]; CASAS=[0]
+KIT=[]; TC=lambda c,k:np.array(c)*k
+def pieza(k,p,y,yaw,e=1.): ad(k,(p[0],p[1]),y,yaw,e)
+def rico(cx,cz,w,d,yaw,h,cara):
+    """Casa a pie de calle: zócalo, bajos con portal y tiendas, cuerpos que vuelan o se retranquean, impostas, pilastras, almenas y azotea vivida"""
+    r=np.random.default_rng(CASAS[0]+900); CASAS[0]+=1; tin=np.array(TIN[r.integers(9)])*r.uniform(.90,1.0); mk=[0,0,1,2,0,2][r.integers(6)]; mt=f'pa{mk}'; mf=f'fa{[r.integers(2),2,3][mk]}'; cl=np.array([1.12,1.05,.90])*r.uniform(.95,1.05)
+    ez=np.array(cara,float); ez/=np.hypot(*ez); ex=np.array([ez[1],-ez[0]]); c0=np.array([cx,cz]); L3=lambda x,z:c0+ex*x+ez*z; yf=math.atan2(ez[0],ez[1]); pol=[L3(-w/2,-d/2),L3(w/2,-d/2),L3(w/2,d/2),L3(-w/2,d/2)]; marca(pol)
+    gs=[g_(L3(x,d/2+2.)) for x in(-w/2,0,w/2)]; lo=min(gs); hi=max(max(gs),float(sB(SUELO,np.array(pol)).max())); y0=min(lo,float(sB(SUELO,np.array(pol)).min()))-2.; plano_=max(gs)-lo<1.5; yb=max(gs) if plano_ else hi; H1=5.4
+    def muro(x0,x1,z0,z1,a,b,frente=True):          # cuerpo por pisos: así la sombra corta donde debe
+        n=max(1,round((b-a)/3.7)); ys_=np.linspace(a,b,n+1)
+        for i in range(n):
+            for A_,B_,no in((L3(x0,z1),L3(x1,z1),ez),(L3(x1,z1),L3(x1,z0),ex),(L3(x0,z0),L3(x0,z1),-ex)): quad(mt if no is ez or a<yb+1 else mf,[(A_[0],ys_[i],A_[1]),(B_[0],ys_[i],B_[1]),(B_[0],ys_[i+1],B_[1]),(A_[0],ys_[i+1],A_[1])],(0,-(ys_[i+1]-a)*0-(ys_[i+1]-ys_[0])/10.+0,np.hypot(*(B_-A_))/10.,-(ys_[i]-ys_[0])/10.)[::1] if False else (0,1-(ys_[i+1]-ys_[0])/10.,np.hypot(*(B_-A_))/10.,1-(ys_[i]-ys_[0])/10.),(no[0],0,no[1]),tin)
+        if a>yb+1:          # de lejos, cuando las piezas ya no se dibujan, la fachada pintada
+            A_,B_=L3(x0+.5,z1+.05),L3(x1-.5,z1+.05); q0=L3((x0+x1)/2,z1); quad('l'+mf+'@%d_%d'%((q0[0]-X0)//60,(q0[1]-Z0)//60),[(A_[0],a,A_[1]),(B_[0],a,B_[1]),(B_[0],b-.5,B_[1]),(A_[0],b-.5,A_[1])],(0,-(b-a)/9.4,max(1,round((x1-x0)/9.4)),0),(ez[0],0,ez[1]),tin)
+        A_,B_=L3(x0,z0),L3(x1,z0); quad(mf,[(A_[0],a,A_[1]),(B_[0],a,B_[1]),(B_[0],b,B_[1]),(A_[0],b,A_[1])],(0,-(b-a)/10,(x1-x0)/10,0),(-ez[0],0,-ez[1]),tin); return ys_
+    def franja(x0,x1,z0,z1,y,sa,al,col):          # imposta: sale `sa` por el frente y los costados
+        v=[(x0-sa,z1+sa),(x1+sa,z1+sa),(x1+sa,z0),(x0-sa,z0)]
+        for a,b,no in((v[0],v[1],ez),(v[1],v[2],ex),(v[3],v[0],-ex)): A_,B_=L3(*a),L3(*b); quad('sil_d',[(A_[0],y,A_[1]),(B_[0],y,B_[1]),(B_[0],y+al,B_[1]),(A_[0],y+al,A_[1])],(0,.02,np.hypot(*(B_-A_))/16,.02+al/16),(no[0],0,no[1]),col)
+        for yy,no in((y+al,1),(y,-1)): quad('sil_d',[(L3(*q)[0],yy,L3(*q)[1]) for q in v],(0,0,w/16,.06),(0,no,0),col*(1.05 if no>0 else .6))
+    def pilar(x,z1,a,b,an=.8,sa=.28):
+        for A_,B_,no in((L3(x-an/2,z1+sa),L3(x+an/2,z1+sa),ez),(L3(x+an/2,z1+sa),L3(x+an/2,z1),ex),(L3(x-an/2,z1),L3(x-an/2,z1+sa),-ex)): quad('sil_d',[(A_[0],a,A_[1]),(B_[0],a,B_[1]),(B_[0],b,B_[1]),(A_[0],b,A_[1])],(0,-(b-a)/8,.1,0),(no[0],0,no[1]),cl)
+    def almena(x0,x1,z,y,tipo):          # remate recortado: escalonado o de punta
+        n=max(2,int((x1-x0)/1.55)); a=(x1-x0)/n; f=[(-.42,0),(.42,0),(.42,.55),(.24,.55),(.24,1.0),(0,1.45),(-.24,1.0),(-.24,.55),(-.42,.55)] if tipo else [(-.40,0),(.40,0),(.46,.6),(.30,1.0),(0,1.5),(-.30,1.0),(-.46,.6)]
+        for i in range(n):
+            xc=x0+a*(i+.5); 
+            for zz,sg in((z,1),(z-.42,-1)): v=[(L3(xc+u_*a,zz)[0],y+q_,L3(xc+u_*a,zz)[1]) for u_,q_ in f]; mete('sil_d',v,np.tile([ez[0]*sg,0,ez[1]*sg],(len(v),1)),[(u_/16+.5,.03-q_/22) for u_,q_ in f],np.tile(cl,(len(v),1)),[[0,k,k+1] for k in range(1,len(f)-1)])
+    def tejado(x0,x1,z0,z1,y): quad('sil',[(L3(a,b)[0],y,L3(a,b)[1]) for a,b in((x0,z0),(x1,z0),(x1,z1),(x0,z1))],(0,0,w/16,d/16),(0,1,0),tin*np.array([1.02,.98,.92]))
+    hw_=w/2; top1=yb+H1+3.7*r.integers(1,3) if h>13 else yb+max(h,8.8); alto=yb+h; modo=r.integers(3) if h>13 else 0
+    muro(-hw_,hw_,-d/2,d/2,y0,yb+H1) if not plano_ else muro(-hw_,hw_,-d/2,d/2,y0,yb+H1); muro(-hw_,hw_,-d/2,d/2,yb+H1,top1); macizo(pol,top1)
+    franja(-hw_,hw_,-d/2,d/2,yb-.1 if plano_ else lo,.14,.75,cl*.9); franja(-hw_,hw_,-d/2,d/2,yb+H1-.35,.30,.42,cl); franja(-hw_,hw_,-d/2,d/2,top1-.5,.42,.5,cl)
+    for x in(-hw_+.4,hw_-.4): pilar(x,d/2,y0+1,top1-.5)
+    nb=max(2,round(w/4.9)); xs=[(-hw_+.7)+(w-1.4)*(i+.5)/nb for i in range(nb)]; ip=r.integers(nb)
+    if plano_:
+        for i,x in enumerate(xs):
+            yy=g_(L3(x,d/2+1.)); yy=min(yy,yb)
+            if i==ip: pieza('portal',L3(x,d/2),yy,yf,.92); 
+            else: pieza('tienda',L3(x,d/2),yy,yf,min(1.,(w-1.4)/nb/5.2)*1.02)
+        for x in((xs[0]+xs[-1])/2-w*.36,(xs[0]+xs[-1])/2+w*.36):
+            if r.random()<.5: q=L3(x,d/2+1.3); pieza('farol',L3(x,d/2+.3),yb+3.4,yf,.85); FAR.append((q[0],yb+3.9,q[1]))
+    def piso(x0,x1,z,a,b,pm):
+        n=max(1,round((b-a)/3.7)); nn=max(1,round((x1-x0)/4.9)); cen=[x0+(x1-x0)*(i+.5)/nn for i in range(nn)]; mi=r.integers(nn); bi=r.integers(nn)
+        for k in range(n):
+            y=a+(b-a)*k/n
+            for i,x in enumerate(cen):
+                u=r.random()
+                if i==mi and k<n and u<pm: pieza('mirador',L3(x,z),y+.05,yf,.80)
+                elif i==bi and u<.5: pieza('balcon',L3(x,z),y+.12,yf,.78)
+                elif u<.93:
+                    if (x1-x0)/nn>4.4 and r.random()<.55: [pieza('ventana',L3(x+q*1.12,z),y+.45,yf,.74) for q in(-1,1)]
+                    else: pieza('ventana',L3(x,z),y+.35,yf,.86)
+        for sg in(1,-1):          # los costados que asoman
+            if r.random()<.7:
+                for k in range(n): q=L3(sg*(x1 if sg>0 else -x0),z-2.6); pieza('ventana',q,a+(b-a)*k/n+.4,yf+sg*math.pi/2,.78)
+    piso(-hw_+.7,hw_-.7,d/2,yb+H1,top1-.3,.55); x0,x1,z0,z1=-hw_,hw_,-d/2,d/2; yt=top1
+    if modo and alto-top1>4.5:          # segundo cuerpo: vuela sobre ménsulas o se retira dejando terraza
+        if modo==1: x0,x1,z1=-hw_+.0,hw_-.0,d/2+.85
+        else: q=r.choice([-1,1]); x0,x1,z1=(-hw_+(w*.30 if q>0 else 0),hw_-(w*.30 if q<0 else 0),d/2-3.)
+        if modo==2: tejado(-hw_,hw_,-d/2,d/2,top1-.02); almena(-hw_,hw_,d/2,top1,r.integers(2)); xq=(-hw_+x0)/2 if x0>-hw_ else (hw_+x1)/2; pieza('azotea',L3(xq*.98,-.5),top1,yf+math.pi/2,min(1.,w*.30/4.6)*.8)
+        else:
+            quad('sil_d',[(L3(a,b)[0],top1,L3(a,b)[1]) for a,b in((x0,d/2),(x1,d/2),(x1,z1),(x0,z1))],(0,0,1,.05),(0,-1,0),cl*.5)
+            for i in range(max(3,int(w/1.5))): xm=x0+.4+(w-.8)*i/(max(3,int(w/1.5))-1); A_=[(xm-.14,d/2,top1-1.0),(xm-.14,z1-.1,top1-.05),(xm-.14,d/2,top1)]; [quad('sil_d',[(L3(xm-.14+q_,d/2)[0],top1-1.,L3(xm-.14+q_,d/2)[1]),(L3(xm+.14,d/2)[0],top1-1.,L3(xm+.14,d/2)[1]),(L3(xm+.14,z1-.1)[0],top1-.05,L3(xm+.14,z1-.1)[1]),(L3(xm-.14+q_,z1-.1)[0],top1-.05,L3(xm-.14+q_,z1-.1)[1])],(0,0,.05,.1),(ez[0],-1,ez[1]),(.62,.40,.24)) for q_ in(0,)]
+        muro(x0,x1,z0,z1,top1,alto); macizo([L3(x0,z0),L3(x1,z0),L3(x1,z1),L3(x0,z1)],alto); franja(x0,x1,z0,z1,alto-.5,.40,.5,cl); [pilar(x,z1,top1,alto-.5,.6,.2) for x in(x0+.3,x1-.3)]; piso(x0+.5,x1-.5,z1,top1+(.0),alto-.3,.75); yt=alto
+    tejado(x0,x1,z0,z1,yt-.9+.88); almena(x0,x1,z1,yt,r.integers(2)); ww=x1-x0; xm=(x0+x1)/2; u=r.random()
+    if u<.34: rr=min(ww*.30,d*.32); q=L3(xm,-1.); cupula(q[0],q[1],yt,rr,[AZU,ORO,VER,BLA,AZU][r.integers(5)],14,.42); macizo(esq(q[0],q[1],rr*1.5,rr*1.5,0),yt+rr*1.3)
+    elif u<.72: pieza('azotea',L3(xm-ww*.16,.6),yt,yf,.92); pieza('viento',L3(xm+ww*.30,-d*.22),yt-.4,yf,r.uniform(.7,1.05))
+    else: a_,b_=xm-ww*.32,xm+ww*.10; z2=d*.12; muro(a_,b_,-d*.35,z2,yt,yt+4.); franja(a_,b_,-d*.35,z2,yt+3.6,.25,.4,cl); tejado(a_,b_,-d*.35,z2,yt+4.); macizo([L3(a_,-d*.35),L3(b_,-d*.35),L3(b_,z2),L3(a_,z2)],yt+4.); pieza('ventana',L3((a_+b_)/2,z2),yt+.35,yf,.86); cupula(*L3((a_+b_)/2,-d*.12),yt+4.,min(b_-a_,d*.4)*.34,[AZU,ORO,VER][r.integers(3)],10,.25,suf='_p'); pieza('azotea',L3(xm+ww*.30,.2),yt,yf,.7)
+FAR=[]          # faroles encendidos: dan luz a su trozo de calle
 def edificio(cx,cz,w,d,yaw,h,det=1,k=None):
     pol=esq(cx,cz,w,d,yaw); hs=sB(SUELO,pol); y0=float(hs.min())-1.; yb=float(hs.max()); y1=yb+h; r=np.random.default_rng(CASAS[0]+77); CASAS[0]+=1; f=f'fa{[0,1,1,2,3,1,0][r.integers(7)] if k is None else k}'; tin=np.array(TIN[r.integers(9)])*r.uniform(.92,1.06); marca(pol); macizo(pol,y1); um=9.4
     if det>1:          # planta baja con puertas y tiendas en la cara de la calle, y las demás lisas
@@ -179,14 +259,18 @@ def edificio(cx,cz,w,d,yaw,h,det=1,k=None):
             if r.random()<.5:
                 a,b=pol[i],pol[(i+1)%4]; m=(a+b)/2-ce; m/=np.hypot(*m); c=a+(b-a)*r.uniform(.3,.7)+m*.7; yy=bj+r.uniform(.6,max(.7,h-10)); 
                 if yy+4<y1: caja('casas_m',esq(c[0],c[1],3.2,1.6,math.atan2(-(b-a)[1],(b-a)[0])),yy,yy+3.6,3.4,(1,1,1),'sil'); po_=esq(c[0],c[1],3.2,1.6,math.atan2(-(b-a)[1],(b-a)[0])); quad('sil',[(q_[0],yy,q_[1]) for q_ in po_],(0,0,.2,.1),(0,-1,0),(.5,.4,.3))
-    else: caja(f,pol,y0,y1,um,tin,None)
+    else:
+        caja(f,pol,y0,y1,um,tin,None); ce=pol.mean(0)
+        if det:
+            for yy,sa,al in((y1-.55,.35,.55),)+(((yb+5.,.22,.4),) if h>9 else ()): P2=ce+(pol-ce)*(1+sa/np.hypot(*(pol-ce).T))[:,None]*1.; caja('sil_d',P2,yy,yy+al,16.,tin*1.05,None); quad('sil_d',[(q[0],yy,q[1]) for q in P2],(0,0,1,.05),(0,-1,0),tin*.55)
+            if h>11 and r.random()<.6: a_=esq(cx+math.cos(yaw)*w*r.choice([-.2,.2]),cz-math.sin(yaw)*w*r.choice([-.2,.2]),w*.56,d*.72,yaw); hh=r.uniform(4,9); caja(f,a_,y1,y1+hh,um,tin,'sil'); macizo(a_,y1+hh); P2=a_.mean(0)+(a_-a_.mean(0))*1.05; caja('sil_d',P2,y1+hh-.5,y1+hh,16.,tin*1.05,None)
     # pretil y azotea hundida
     ce=pol.mean(0); inn=ce+(pol-ce)*(1-1.1/np.hypot(*(pol-ce).T))[:,None]; ya=y1-1.1
     for i in range(4):
-        a,b,c,e=pol[i],pol[(i+1)%4],inn[(i+1)%4],inn[i]; quad('sil',[(a[0],y1,a[1]),(b[0],y1,b[1]),(c[0],y1,c[1]),(e[0],y1,e[1])],(0,0,w/16,.05),(0,1,0),tin*1.08)
-        if det: m=(ce-(a+b)/2); quad('sil',[(e[0],ya,e[1]),(c[0],ya,c[1]),(c[0],y1,c[1]),(e[0],y1,e[1])],(0,0,w/16,.07),(m[0],0,m[1]),tin*.9)
-    quad('sil',[(p[0],ya if det else y1-.02,p[1]) for p in inn],(0,0,w/16,d/16),(0,1,0),tin*np.array([1.06,1.,.92])); u=r.random()
-    if u<.30 and min(w,d)>9: rr=min(w,d)*r.uniform(.24,.36); cupula(cx,cz,ya,rr,[AZU,ORO,VER,BLA,BLA,AZU][r.integers(6)],10 if det else 8,.3 if det else 0.); macizo(esq(cx,cz,rr*1.5,rr*1.5,yaw),y1+rr*1.1)
+        a,b,c,e=pol[i],pol[(i+1)%4],inn[(i+1)%4],inn[i]; quad('sil_p',[(a[0],y1,a[1]),(b[0],y1,b[1]),(c[0],y1,c[1]),(e[0],y1,e[1])],(0,0,w/16,.05),(0,1,0),tin*1.08)
+        if det: m=(ce-(a+b)/2); quad('sil_p',[(e[0],ya,e[1]),(c[0],ya,c[1]),(c[0],y1,c[1]),(e[0],y1,e[1])],(0,0,w/16,.07),(m[0],0,m[1]),tin*.9)
+    quad('sil',[(p[0],ya if det else y1-.02,p[1]) for p in (inn if det else pol)],(0,0,w/16,d/16),(0,1,0),tin*np.array([1.06,1.,.92])); u=r.random()
+    if u<.30 and min(w,d)>9: rr=min(w,d)*r.uniform(.24,.36); cupula(cx,cz,ya,rr,[AZU,ORO,VER,BLA,BLA,AZU][r.integers(6)],10 if det else 8,.3 if det else 0.,suf='' if rr>5 else '_p'); macizo(esq(cx,cz,rr*1.5,rr*1.5,yaw),y1+rr*1.1)
     elif u<.62: w2,d2=w*r.uniform(.35,.6),d*r.uniform(.4,.7); o=np.array([math.cos(yaw),-math.sin(yaw)])*(w-w2)*.35*r.choice([-1,1]); h2=r.uniform(3.4,8); p2=esq(cx+o[0],cz+o[1],w2,d2,yaw); caja(f,p2,ya,ya+h2,um,tin,'sil'); macizo(p2,ya+h2)
     elif u<.74: o=np.array([math.cos(yaw),-math.sin(yaw)])*w*.28; p2=esq(cx+o[0],cz+o[1],3.,3.,yaw); caja('fa3',p2,ya,ya+r.uniform(7,11),9.,tin,'sil')          # torre de viento
     return y1
@@ -253,7 +337,8 @@ def frente(sl_,yw,s0,s1,off,hmin,hmax,sg,paso=(12,19)):
         w=rg.uniform(*paso); d=rg.uniform(12,17); c=sl_(s+w/2,sg*(off+d/2)); yaw=yw(s+w/2)-math.pi/2
         for q in(0,1.6,3.2):
             c=sl_(s+w/2,sg*(off+q+d/2)); p=esq(c[0],c[1],w-.5,d,yaw)
-            if libre(p): h=rg.uniform(hmin,hmax)*(1.55 if rg.random()<.18 else 1); edificio(c[0],c[1],w-.5,d,yaw,h,2); break
+            if off>25 and libre(p): edificio(c[0],c[1],w-.5,d,yaw,rg.uniform(hmin,hmax)*(1.55 if rg.random()<.18 else 1),1); break
+            if libre(p): h=rg.uniform(hmin,hmax)*(1.55 if rg.random()<.18 else 1); rico(c[0],c[1],w-.5,d,yaw,h,sl_(s+w/2,0.)-c); break
         s+=w+(rg.uniform(2,5) if rg.random()<.14 else 0)
 for sg in(1,-1):
     frente(sl,yaw_,84,S_VIA[0]-4,14.2,11,24,sg); frente(sl,yaw_,S_VIA[1]+10,S_CIU[1]-24,14.2,9,20,sg); frente(A.sl,yawA,6,A.fin-190,8.2,8,19,sg,(9,14))
@@ -264,7 +349,7 @@ for vu in range(3):
         for gx_ in np.arange(-390,432,19. if vu==0 else 13.):
             x,z=gx_+rg.uniform(-4,4),gz_+rg.uniform(-4,4); w,d=(rg.uniform(13,20),rg.uniform(13,20)) if vu==0 else (rg.uniform(8.5,13),rg.uniform(8.5,13)); p=esq(x,z,w+1.6,d+1.6,.1*math.sin(x*.02)+.1)
             if libre(p): lej=min(float(sB(DM,np.array([x,z]))),float(sB(DP,np.array([x,z]))),float(sB(DA,np.array([x,z]))),float(sB(DV,np.array([x,z])))); edificio(x,z,w,d,.1*math.sin(x*.02)+.1,(rg.uniform(8,19) if float(sB(dm,np.array([x,z])))>175 else rg.uniform(7,12))*(1.6 if rg.random()<.09 else 1),1 if lej<90 else 0)
-print('edificios',CASAS[0],'de ellos a la calle',nb)
+print('piezas de fachada',sum(len(AD[k]) for k in('mirador','portal','tienda','ventana','balcon')),'edificios',CASAS[0],'de ellos a la calle',nb)
 # --- puentes de casa a casa por encima de la avenida y del zoco, toldos, puestos y farolas
 for s in(130.,300.,):
     yb=float(ys(s)); a,b=sl(s,15.2),sl(s,-15.2); arcada('fa2',a,b,lambda p:yb+3,yb+19.,30.4,3.,6.,um=9.4,clave=yb+12.5,solido=False); cupula(*en(s),yb+19.,2.6,AZU,12,.3)
@@ -288,12 +373,12 @@ for sg in(1,-1):
             y=float(ys(s)); ad('puesto_'+'abc'[rg.integers(3)],sl(s,sg*11.6),y,yaw_(s)-sg*math.pi/2,1.)
             if rg.random()<.6: ad('anfora',sl(s+5.4,sg*12.2),float(ys(s+5.4)),rg.uniform(0,6),rg.uniform(.8,1.3))
             if rg.random()<.12: ad('camello',sl(s+9,sg*11),float(ys(s+9)),yaw_(s)+rg.uniform(-.5,.5),1.)
-        s+=rg.uniform(11,17)
+        s+=rg.uniform(17,27)
     s=14.
     while s<A.fin-195:
         ad('puesto_'+'abc'[rg.integers(3)],A.sl(s,sg*6.4),float(A.y(s)),yawA(s)-sg*math.pi/2,.86)
         if rg.random()<.6: ad('anfora',A.sl(s+5,sg*6.8),float(A.y(s+5)),rg.uniform(0,6),rg.uniform(.8,1.2))
-        s+=rg.uniform(10,16)
+        s+=rg.uniform(14,23)
 for s in np.arange(90,S_CIU[1]-10,26.):
     for sg in(1,-1):
         if not S_VIA[0]<s<S_VIA[1]: p=sl(s,sg*13.6); AN.append((p[0],float(ys(s))+5.4,p[1]))
@@ -320,11 +405,11 @@ for i in range(15):          # costillas que saltan por encima de la carretera
         for k in t: a=-.28+k*1.76; p=c+no*sg*w*math.cos(a); pts.append((p[0],yb+al*math.sin(a),p[1]))
         base=c+no*sg*w*math.cos(-.1); tubo3('sil_h',pts,[1.5*e*(1-.55*k)+.5 for k in t],7,HUE); redondo(base[0],base[1],1.7,yb+al*.5)
     if i<14: q=en(s+13.); tubo3('sil_h',[(c[0],yb+al+1.2,c[1]),((c[0]+q[0])/2,yb+al+2.8,(c[1]+q[1])/2),(q[0],float(ys(s+13))+30*math.sin(math.pi*(i+2.5)/17)**.6+7.2,q[1])],[2.1*e,2.9*e,2.*e],7,HUE)
-s=s0+15*13+6; yb=float(ys(s)); c=en(s+16)          # y el cráneo, al borde
-for s,l,h,gi,e in((S_DUN[0]+70,46,17.,.4,2.4),(S_DUN[0]+400,-46,26.,-.5,2.8)): p=sl(s,l); y=g_(p); ad('faraon',p,y-h,yaw_(s)+math.pi+gi,e); redondo(p[0],p[1],5.4*e,y+22*e-h)
-p=sl(S_DUN[0]+355,40); ad('mano_g',p,g_(p)-5,yaw_(S_DUN[0]+355)+math.pi*.5,3.); redondo(p[0],p[1],8,g_(p)+24)
+s=s0+15*13+34; p=sl(s,25); ad('craneo',p,g_(p)-.8,yaw_(s)-.35,2.); redondo(p[0],p[1],9.,g_(p)+16); p=sl(s+16,21); redondo(p[0],p[1],5.,g_(p)+9)
+for s,l,h,gi,e in((S_DUN[0]+70,46,17.,.4,2.4),(S_DUN[0]+400,50,26.,.5,2.8)): p=sl(s,l); y=g_(p); ad('faraon',p,y-h,yaw_(s)+math.pi+gi,e); redondo(p[0],p[1],5.4*e,y+22*e-h)
+p=sl(S_DUN[0]+375,-34); ad('mano_g',p,g_(p)-5,yaw_(S_DUN[0]+375)+math.pi*.5,3.); redondo(p[0],p[1],8,g_(p)+24)
 for i in range(7): p=sl(S_DUN[0]+20+i*6,26+2.5*math.sin(i)); ad('camello',p,g_(p),yaw_(S_DUN[0]+20)+.1,1.05); redondo(p[0],p[1],1.1,2.6+g_(p))
-for s,l,k,e,h in((S_DUN[0]+60,-24,'columna_g',1.,9.),(S_DUN[0]+95,24,'columna_rota',2.,3.),(S_DUN[0]+345,-22,'obelisco',2.,9.),(S_DUN[0]+440,24,'columna_g',1.,14.),(S_DUN[0]+470,-24,'columna_rota',2.2,2.)): p=sl(s,l); y=g_(p)-h; ad(k,p,y,1.,e); redondo(p[0],p[1],3.4,y+26)
+for s,l,k,e,h in((S_DUN[0]+60,-24,'columna_g',1.,9.),(S_DUN[0]+95,24,'columna_rota',2.,3.),(S_DUN[0]+392,-22,'obelisco',2.,9.),(S_DUN[0]+440,24,'columna_g',1.,14.),(S_DUN[0]+470,-24,'columna_rota',2.2,2.)): p=sl(s,l); y=g_(p)-h; ad(k,p,y,1.,e); redondo(p[0],p[1],3.4,y+26)
 # ================================================================ cañón y oasis
 for i in range(260):
     a=rg.uniform(0,TAU); r=rg.uniform(14,84); p=np.array([OC[0]+math.cos(a)*r,OC[1]+math.sin(a)*r*1.25]); y=g_(p); d=float(sB(DR,p))
@@ -335,7 +420,7 @@ for s,l in((S_CAN[0]+95,1),(S_CAN[0]+140,-1),(S_CAN[0]+175,1)):          # casca
     for i in range(i0,j+4):
         i_=min(i,len(ks)-1); p=sl(s,l*ks[i_]); w=9.+2.4*math.sin(i*1.7); la+=(math.hypot(2.,ys_[i_]-ys_[max(i_-1,0)]) if i>i0 else 0)
         for sg in(-1,1): q=p+d*sg*w; v.append((q[0],max(g_(q),ys_[i_]-1,-.2)+1.1,q[1])); u.append(((sg+1)/2,-la/14))
-    n=len(v)//2; mete('cascada',v,np.tile(np.array([-d[1]*l,.6,d[0]*l]),(len(v),1)),u,np.tile([1.,1,1],(len(v),1)),rejilla(n,2))
+    n=len(v)//2; mete('cascada',v,np.tile(np.array([-d[1]*l,.6,d[0]*l]),(len(v),1)),u,np.tile([1.,.86,.76],(len(v),1)),rejilla(n,2))
 # ================================================================ ruinas: dos pilonos, la sala de columnas gigantes y el coloso caído
 def pilono(s,ab,an,al,tal=5.):          # dos torres en talud con friso y la carretera en medio
     d=tg(s); no=np.array([d[1],-d[0]]); c=en(s); yb=min(g_(sl(s,ab)),g_(sl(s,-ab)))-3
@@ -363,6 +448,82 @@ for i in range(n+1):
 for s,l,e in((s1-22,22,2.3),(s1-22,-22,2.3),(s2+26,24,2.),(s2+26,-24,2.)): p=sl(s,l); y=g_(p)-1; ad('obelisco',p,y,yaw_(s),e); redondo(p[0],p[1],3.2,y+17*e)
 p=sl(s1+20,-96); ad('esfinge',p,g_(p)-3,yaw_(s1)+math.pi*.5+.3,2.2); macizo(esq(p[0],p[1],66,30,-yaw_(s1)-.3),g_(p)+20)
 p=sl((hs[0]+hs[1])/2+10,92); ad('faraon',p,g_(p)+5,yaw_(hs[0])+1.2,2.6,-1.35); redondo(p[0],p[1],20,g_(p)+14)
+# ================================================================ lo que cose el mapa: acueducto, calzada, templos menores y fachadas talladas
+q_=np.random.default_rng(12); s=S_DUN[0]-64; ka=0
+while s<S_CAN[0]+10:          # el acueducto que salía de la ciudad, a trozos y medio hundido
+    a,b=sl(s,-56-10*math.sin(s*.008)),sl(s+17,-56-10*math.sin((s+17)*.008)); u=q_.random(); yt=27.-.006*(s-S_DUN[0]); ka+=1
+    if u<.70: arcada('sil',a,b,g_,yt,17.,3.6,4.4,um=16.,tin=(1.05,.95,.80),clave=yt-4.)
+    elif u<.90: caja('sil',esq(a[0],a[1],3.8,4.6,yaw_(s)),g_(a)-3,g_(a)+q_.uniform(3,15),16.,(1.05,.95,.80),'sil'); redondo(a[0],a[1],2.4,g_(a)+12); p=(a+b)/2; ad('bloque',p,g_(p)-.3,q_.uniform(0,6),q_.uniform(1.2,2.),q_.uniform(-.4,.4))
+    s+=17
+for s in np.arange(S_CIU[1]+66,S_TEM[0]-6,2.7):          # la calzada antigua asoma bajo la arena
+    den=.10+.75*ss(.35,.75,.5+.5*math.sin(s*.021+1.3*math.sin(s*.0063)))
+    for k in range(6):
+        if q_.random()>den: continue
+        l=(k-2.5)*2.6; w=np.array([sl(s-1.22,l-1.2),sl(s-1.22,l+1.2),sl(s+1.22,l+1.2),sl(s+1.22,l-1.2)]); yy=np.array([g_(x) for x in w]); yy=yy.mean()+(yy-yy.mean())*.9+q_.uniform(-.04,.04,4)+q_.uniform(.02,.11); t0=q_.uniform(0,3); quad('losa',[(w[i][0],yy[i],w[i][1]) for i in range(4)],(*(lambda f_,k_:(k_*.125+((f_%2)*64+(f_*37%50))/-1024.+.004,f_*.0625+.004,k_*.125+((f_%2)*64+(f_*37%50))/-1024.+.121,f_*.0625+.0585))(int(q_.integers(16)),int(q_.integers(8))),)[:4],(0,1,0),np.array([1.75,1.50,1.22])*q_.uniform(.80,1.12))
+def templete(s,l,w):
+    c=sl(s,l); y=float(gaussian_filter(SUELO,1)[int((c[1]-Z0)/CE),int((c[0]-X0)/CE)]); yw=yaw_(s)-math.copysign(math.pi/2,l)+q_.uniform(-.3,.3); ez=np.array([math.sin(yw),math.cos(yw)]); ex=np.array([ez[1],-ez[0]]); L3=lambda x,z:c+ex*x+ez*z; W_,D_=w*.72,w*.50; ya=yw-math.pi/2+math.pi/2; ang=math.atan2(-ex[1],ex[0])
+    for k,(e,h) in enumerate(((1.16,1.),(1.08,2.),(1.,3.))): caja('sil',[L3(-W_*e,-D_*e),L3(W_*e,-D_*e),L3(W_*e,D_*e),L3(-W_*e,D_*e)],y-6 if k==0 else y+h-1.05,y+h,16.,(1.05,.96,.84),'sil')
+    macizo([L3(-W_*1.1,-D_*1.1),L3(W_*1.1,-D_*1.1),L3(W_*1.1,D_*1.1),L3(-W_*1.1,D_*1.1)],y+3.); n=5; hc=15.5; vivas=[]
+    for i in range(n):
+        x=-W_*.86+2*W_*.86*i/(n-1); p=L3(x,D_*.84); v=q_.random()<.78; vivas.append(v); ad('columna_d' if v else 'columna_rota',p,y+3,q_.uniform(0,6),1.22); redondo(p[0],p[1],2.,y+(18 if v else 9))
+        for sg in(1,): p=L3(x,-D_*.2); q_.random()<.45 and (ad('columna_rota',p,y+3,q_.uniform(0,6),1.2),redondo(p[0],p[1],2.,y+9))
+    for i in range(n-1):
+        if vivas[i] and vivas[i+1]: x=-W_*.86+2*W_*.86*(i+.5)/(n-1); p=L3(x,D_*.84); caja('friso_f',esq(p[0],p[1],2*W_*.86/(n-1)+1.2,2.8,ang),y+3+hc,y+6.2+hc,14.,(1.05,.97,.86),'sil'); caja('sil',esq(p[0],p[1],2*W_*.86/(n-1)+1.8,3.6,ang),y+6.2+hc,y+7.2+hc,16.,(1.1,1.,.86),'sil')
+    for a,b,h in((-W_,-W_*.25,q_.uniform(9,17)),(-W_*.25,W_*.35,q_.uniform(5,12)),(W_*.5,W_,q_.uniform(3,9))): m=L3((a+b)/2,-D_*.86); caja('friso_f',esq(m[0],m[1],b-a,2.4,ang),y+3,y+3+h,19.,(1.03,.96,.86),'sil'); macizo(esq(m[0],m[1],b-a,2.4,ang),y+3+h)
+    for sg in(1,-1): p=L3(sg*W_*.42,D_*1.3); ad('esfinge_p',p,y-.4,yw,1.3); redondo(p[0],p[1],4.,y+7)
+    for k in range(6): p=L3(q_.uniform(-1.5,1.5)*W_,q_.uniform(-1.3,1.9)*D_); ad('bloque',p,g_(p)-.2,q_.uniform(0,6),q_.uniform(.9,1.9),q_.uniform(-.5,.5))
+for a_ in TPL: templete(*a_)
+def fachada_roca(s,sg,W_=17.,H_=40.):          # fachada tallada en la pared del cañón
+    ks=np.arange(20,120,1.); yy=np.array([g_(sl(s,sg*k)) for k in ks]); k0=float(ks[int(np.argmax(yy>10.))]); c=sl(s,sg*(k0-1.5)); ez=(en(s)-c); ez/=np.hypot(*ez); ex=np.array([ez[1],-ez[0]]); L3=lambda x,z:c+ex*x+ez*z; y=float(yy[int(np.argmax(yy>10.))-3]); y=min(y,3.)-1; ang=math.atan2(-ex[1],ex[0]); f=(1.16,.94,.76)
+    def B(x,z,a,d,y0,y1,nm='ta',um=26.,t=f): m=L3(x,z); caja(nm,esq(m[0],m[1],a,d,ang),y+y0,y+y1,um,t,'sil')
+    B(0,-14,2*W_+6,26,-3,H_+4); macizo([L3(-W_-3,-27),L3(W_+3,-27),L3(W_+3,1),L3(-W_-3,1)],y+H_+4); B(0,1.2,2*W_+2,5.5,-3,1.6,'sil',16.); macizo([L3(-W_-1,-1),L3(W_+1,-1),L3(W_+1,4),L3(-W_-1,4)],y+1.6)
+    for x in(-W_+1.6,-W_*.62,-W_*.30,W_*.30,W_*.62,W_-1.6): p=L3(x,1.0); torno('ta',p[0],p[1],[(1.75,y+1.6),(1.75,y+2.5),(1.35,y+2.8),(1.2,y+17),(1.35,y+17.2),(1.95,y+18.6),(1.95,y+19.4)],10,(1.12,1.,.84),3,8)
+    B(0,.2,2*W_+2,4.4,19.4,22.4,'friso_f',20.,(1.08,1.,.88)); B(0,.2,2*W_+3,5.2,22.4,23.4,'ta',16.,(1.15,1.05,.88))
+    v=[L3(-W_-1,2.4),L3(W_+1,2.4),L3(0,2.4)]; mete('ta',[(v[0][0],y+23.4,v[0][1]),(v[1][0],y+23.4,v[1][1]),(v[2][0],y+29,v[2][1])],np.tile([ez[0],0,ez[1]],(3,1)),[(0,0),(1.3,0),(.65,-.25)],np.tile(f,(3,1)),[[0,1,2]])
+    for sg2 in(1,-1): v=[L3(sg2*(W_+1.4),2.7),L3(0,2.7),L3(0,-1),L3(sg2*(W_+1.4),-1)]; quad('sil',[(v[0][0],y+23.4,v[0][1]),(v[1][0],y+29.4,v[1][1]),(v[2][0],y+29.4,v[2][1]),(v[3][0],y+23.4,v[3][1])],(0,0,1.2,.2),(0,1,0),(1.15,1.05,.88))
+    for x in(-W_*.72,W_*.72): B(x,-.4,W_*.36,3.,25.,36.,'friso_f',20.,(1.05,.97,.86)); B(x,-.4,W_*.36+1,3.8,36.,37.2,'ta',16.,(1.15,1.05,.88))
+    p=L3(0,-.4); torno('ta',p[0],p[1],[(4.2,y+27),(4.2,y+36.5),(4.9,y+36.8),(4.9,y+37.6),(3.8,y+38.),(.6,y+44),(.9,y+45),(.0,y+46.6)],14,(1.14,1.,.84),2,14)
+    m=L3(0,.55); no=(ez[0],0,ez[1]); g=[(L3(-3.4,1.)[0],y+1.6,L3(-3.4,1.)[1]),(L3(3.4,1.)[0],y+1.6,L3(3.4,1.)[1]),(L3(3.4,1.)[0],y+14.4,L3(3.4,1.)[1]),(L3(-3.4,1.)[0],y+14.4,L3(-3.4,1.)[1])]; mete('negro',g,np.tile(no,(4,1)),[(0,0)]*4,[(.16,.09,.07),(.16,.09,.07),(.05,.03,.03),(.05,.03,.03)],[[0,1,2],[0,2,3]]); B(-4.2,1.1,1.6,1.4,1.6,15.6,'friso_f',20.); B(4.2,1.1,1.6,1.4,1.6,15.6,'friso_f',20.); B(0,1.1,10,1.6,14.4,16.4,'friso_f',20.)
+    for x in(-6.2,6.2): p=L3(x,6.5); ad('chacal',p,y+.9,math.atan2(*ez),1.25); redondo(p[0],p[1],1.8,y+12); AN.append((float(p[0]),y+5.,float(p[1]+0)))
+fachada_roca(S_CAN[0]+62,-1); fachada_roca(S_CAN[0]+44,1); fachada_roca(S_CAN[1]-22,-1,14.,36.)
+a,b=sl(S_DUN[0]+392,24),sl(S_DUN[0]+392,-24); y=float(ys(S_DUN[0]+392)); arcada('friso_f',a,b,lambda p:y-3,y+33.,48.,12.,10.,um=26.,tin=(1.05,.97,.86),clave=y+25.); macizo(esq(*sl(S_DUN[0]+392,18),12,9,0),y+20) if False else None          # puerta triunfal en mitad de las dunas
+for sg,h in((1,38.),(-1,35.)): p=sl(S_DUN[0]+392,sg*20.5); caja('sil',esq(p[0],p[1],9.5,11.5,math.atan2(-(b-a)[1],(b-a)[0])),y+33,y+h,16.,(1.08,.98,.84),'sil')
+for s,l,e in((S_DUN[0]+210,-235,4.2),(S_RUI[0]+40,215,4.6),(S_RUI[0]+190,-215,4.2),(S_DUN[0]+520,205,4.)): p=sl(s,l); y=g_(p); ad('faraon',p,y-22,yaw_(s)-math.copysign(math.pi/2,l)*.8,e)          # colosos lejanos
+for s in np.arange(S_DUN[0]+20,S_TEM[0]-20,47.):          # guardianes a los lados de la calzada
+    if S_CAN[0]-5<s<S_CAN[1]+5 or s0-12<s<s0+205 or S_RUI[0]<s<S_RUI[1]-30 or abs(s-S_DUN[0]-392)<20: continue
+    for l in(17.5,-17.5):
+        u=q_.random(); p=sl(s,l); y=g_(p)
+        if u<.30: ad('chacal',p,y-q_.uniform(.5,5),yaw_(s)-math.copysign(math.pi/2,l),q_.uniform(1.,1.3)); redondo(p[0],p[1],1.7,y+8)
+        elif u<.55: ad('esfinge_p',p,y-q_.uniform(.5,1.6),yaw_(s)-math.copysign(math.pi/2,l),1.3); redondo(p[0],p[1],4.,y+6)
+        elif u<.75: ad('columna_rota',p,y-1.5,q_.uniform(0,6),1.3); redondo(p[0],p[1],2.1,y+7)
+        if q_.random()<.6: p=sl(s+q_.uniform(6,20),l*q_.uniform(1.,1.9)); ad('bloque',p,g_(p)-.35,q_.uniform(0,6),q_.uniform(1.,2.2),q_.uniform(-.4,.4)); redondo(p[0],p[1],2.,g_(p)+2)
+# farallones de roca, en grupos, saliendo de la arena
+for p_ in AFL:
+    for k in range(int(q_.integers(2,5))):
+        p=p_+(q_.uniform(-26,26,2) if k else 0); e=q_.uniform(.9,1.9)*(1. if k==0 else .55); y=g_(p); yw=q_.uniform(0,6); dr_=float(sB(DR,p))
+        if dr_<34+22*e: continue
+        ad('yardang',p,y-1.5*e,yw,e); redondo(p[0],p[1],11*e,y+15*e)
+        for m in range(3): q=p+q_.normal(0,17*e,2); (abs(float(sB(DR,q)))>18) and ad('penasco',q,g_(q)-.3,q_.uniform(0,6),q_.uniform(1.,3.4))
+# vida seca: acacias, matas y piedras, más juntas donde hay roca
+for i in range(900):
+    s=q_.uniform(S_CIU[1]+40,S_TEM[1]+210); l=q_.choice([-1,1])*(15+q_.random()**1.7*150); p=sl(s,l); x,z=int((p[0]-X0)/CE),int((p[1]-Z0)/CE)
+    if not(0<x<NX and 0<z<NZ) or TT[z*CE*E,x*CE*E]>-900 or DC[z,x]>-9 or (S_CAN[0]<s<S_CAN[1] and abs(l)<74) or S_TEM[0]-25<s<S_TEM[1]+6 or dp[z,x]<PB+5: continue
+    y=g_(p); u=i%30; ro_l=ROC[z,x]>.8
+    if u<1: ad('acacia',p,y-.15,q_.uniform(0,6),q_.uniform(.9,1.5)); redondo(p[0],p[1],.5,y+5)
+    elif u<11: ad('penasco',p,y-.1,q_.uniform(0,6),(.35+q_.random()**3*3.4)*(1. if abs(l)>24 else .5))
+    else: ad('mata',p,y-.05,q_.uniform(0,6),q_.uniform(.7,1.7))
+# arena que vuela rasante por encima de la carretera y en las crestas
+def soplo(c,la,an,al,v0):
+    d=np.array([.93,.36]); no=np.array([-d[1],d[0]]); v=[];u=[]
+    for i in range(9):
+        for sg in(-1,1): p=c+d*la*(i/8-.5)+no*an*sg*.5; v.append((p[0],g_(p)+al*(1 if sg>0 else .35),p[1])); u.append((i/8*la/60,(sg+1)/2))
+    f=np.sin(np.linspace(0,math.pi,9)).repeat(2); mete('soplo',v,np.tile([0,1.,0],(18,1)),u,np.tile([1.,.80,.56],(18,1))*f[:,None]*0+np.array([1.,.80,.56]),rejilla(9,2)); PZ['soplo'][-1][3][:,3]=f*v0
+for s in list(np.arange(S_DUN[0]-10,S_CAN[0]-10,34.))+list(np.arange(S_RUI[0],S_TEM[0]-40,46.))+list(np.arange(S_TEM[1]+30,S_COR[0]-40,40.)): soplo(sl(s,q_.uniform(-14,14)),q_.uniform(56,90),q_.uniform(9,16),.7,.62)
+la_=B-gaussian_filter(B,9.); cz9,cx9=np.where((la_>4.6)&(DR>26)&(DR<170)&(GZ>1060)&(GZ<2240)&(ROC<.5)); ii=q_.permutation(len(cz9)); hechos=[]
+for i in ii:
+    p=np.array([gx[cx9[i]],gz[cz9[i]]])
+    if len(hechos)>=26: break
+    if all(np.hypot(*(p-q))>38 for q in hechos): hechos.append(p); soplo(p+[14,6],46,9,2.6,.75)
 # ================================================================ el templo del acantilado
 AB,AH=13.,28.; tT=(S_TEM[0],S_TEM[1]); hcT=lambda x,z:float(sB(SUELO,np.array([x,z])))
 for zz,zi,sg in((TZ[0],TZ[0]+6,-1),(TZ[1],TZ[1]-6,1)):          # las dos caras: pared tallada con la puerta
@@ -372,7 +533,7 @@ for zz,zi,sg in((TZ[0],TZ[0]+6,-1),(TZ[1],TZ[1]-6,1)):          # las dos caras:
         if ha<2.5 and hb<2.5: continue
         ni=5 if not lis else 1; f=np.linspace(0,1,ni+1); j=np.random.default_rng(int(a*7)&1023)
         if lis:
-            quad('roca_l',[(a,y0,z_),(b,y0,z_),(b,62,z_),(a,62,z_)],(a/26,-(62-y0)/26,b/26,0),(0,0,sg),(1.02,.96,.88)); quad('friso_f',[(a,62,z_-1.2),(b,62,z_-1.2),(b,72,z_-1.2),(a,72,z_-1.2)],(a/40,.02,b/40,.32),(0,0,sg),(1.05,.98,.88)); quad('sil',[(a,62,z_-1.2),(b,62,z_-1.2),(b,62,z_),(a,62,z_)],(0,0,1,.1),(0,-1,0),(.6,.55,.5)); quad('roca',[(a,72,z_-1.2),(b,72,z_-1.2),(b,hb,zi),(a,ha,zi)],(a/26,0,b/26,(hb-72)/26),(0,.3,sg),(1.,.95,.88))
+            quad('ta',[(a,y0,z_),(b,y0,z_),(b,62,z_),(a,62,z_)],(a/26,-(62-y0)/26,b/26,0),(0,0,sg),(1.02,.96,.88)); quad('friso_f',[(a,62,z_-1.2),(b,62,z_-1.2),(b,72,z_-1.2),(a,72,z_-1.2)],(a/40,.02,b/40,.32),(0,0,sg),(1.05,.98,.88)); quad('sil',[(a,62,z_-1.2),(b,62,z_-1.2),(b,62,z_),(a,62,z_)],(0,0,1,.1),(0,-1,0),(.6,.55,.5)); quad('roca',[(a,72,z_-1.2),(b,72,z_-1.2),(b,hb,zi),(a,ha,zi)],(a/26,0,b/26,(hb-72)/26),(0,.3,sg),(1.,.95,.88))
         else:
             for k in range(ni):
                 of0,of1=[-sg*0+sg*(1-q)**1.5*7*(0 if ab or cen<16 else 1) for q in(f[k],f[k+1])]; quad('roca',[(a,y0+(ha-y0)*f[k],z_+of0),(b,y0+(hb-y0)*f[k],z_+of0),(b,y0+(hb-y0)*f[k+1],z_+of1 if k<ni-1 else zi),(a,y0+(ha-y0)*f[k+1],z_+of1 if k<ni-1 else zi)],(a/26,-(ha-y0)*(f[k+1])/26,b/26,-(ha-y0)*f[k]/26),(0,.2,sg),(1.,.95,.88))
@@ -404,7 +565,14 @@ def cara_pir(c_,b_,h_,paso,cornisa=False):
         for k in range(0,1): mete('pir@%d%d_%d'%(d,int(c_[0]>PC[0]),int(c_[0])),V,no,U,tin,t)
 sm_=np.arange(S_COR[0]-75,S_BOCA+2,1.); kt_=cKDTree(en(sm_)); 
 def near(p): d,i=kt_.query(p); return d,sm_[i],None
-cara_pir(PC,PB,PH,6.,True); [cara_pir(c_,b_,h_,16.) for c_,b_,h_ in PEQ]
+cara_pir(PC,PB,PH,7.,True); [cara_pir(c_,b_,h_,26.) for c_,b_,h_ in PEQ]
+def lejana():
+    a_=len(PZ); n0=set(PZ); cara_pir((PC[0],PC[1]),PB-.6,PH-.8,33.)
+K0={k:len(v) for k,v in PZ.items()}; lejana()
+for k in list(PZ):
+    n_=len(PZ[k])-K0.get(k,0)
+    if n_: PZ[k.replace('pir@','pirl@')]=PZ[k][K0.get(k,0):]; PZ[k]=PZ[k][:K0.get(k,0)]
+    if not PZ[k]: del PZ[k]
 sc=np.arange(S_COR[0]-60,S_BOCA+2,5.); yb=ys(sc)          # la calzada de la cornisa, su muro de dentro y su pretil
 for i in range(len(sc)-1):
     a,b=sc[i],sc[i+1]; L_,R_=9.6,-9.6; pi=[sl(a,L_),sl(b,L_),sl(b,R_),sl(a,R_)]; ya,yb_=float(ys(a)),float(ys(b)); quad('sil',[(pi[0][0],ya,pi[0][1]),(pi[1][0],yb_,pi[1][1]),(pi[2][0],yb_,pi[2][1]),(pi[3][0],ya,pi[3][1])],(0,0,.3,1.2),(0,1,0),(1.05,.97,.86))
@@ -527,7 +695,7 @@ def bal(p,y): BA.append([float(p[0]),float(y),float(p[1])]); ad('ballesta',p,y,r
 for s,l in((-20,50),(-20,-50)): p=sl(s,l); y=g_(p); torno('sil',p[0],p[1],[(4.4,y-3),(3.4,y+18),(4.2,y+19),(4.2,y+20.6),(3.6,y+20.6),(3.6,y+19.4),(0,y+19.4)],10,(1,.92,.8),3,16); redondo(p[0],p[1],3.6,y+20); bal(p,y+19.4)
 for x,z in((-121.6,66),(196.7,66),(424,640),(330,800),(-330,1010),(-392,760),(-366,380)): bal((x,z),31.6)
 bal((MZ[0]-90,MZ[1]-40.),MY+20.2); bal((MZ[0]-90,MZ[1]+60.),MY+20.2)
-for s,l in((S_DUN[0]+40,-42),(S_DUN[0]+230,46),(S_DUN[0]+430,-46),(S_CAN[0]+14,24),(S_CAN[1]+16,-24),(S_RUI[0]+130,72),(S_TEM[0]-60,-62),(S_TEM[1]+50,46),(S_TEM[1]+130,-40)): p=sl(s,l); y=g_(p); torno('sil',p[0],p[1],[(4.4,y-3),(3.4,y+18),(4.2,y+19),(4.2,y+20.6),(3.6,y+20.6),(3.6,y+19.4),(0,y+19.4)],10,(1,.92,.8),3,16); redondo(p[0],p[1],3.6,y+20); bal(p,y+19.4)
+for s,l in((S_DUN[0]+40,-36),(S_DUN[0]+230,46),(S_DUN[0]+440,-36),(S_CAN[0]+14,24),(S_CAN[1]+16,-24),(S_RUI[0]+130,72),(S_TEM[0]-60,-62),(S_TEM[1]+50,46),(S_TEM[1]+130,-40)): p=sl(s,l); y=g_(p); torno('sil',p[0],p[1],[(4.4,y-3),(3.4,y+18),(4.2,y+19),(4.2,y+20.6),(3.6,y+20.6),(3.6,y+19.4),(0,y+19.4)],10,(1,.92,.8),3,16); redondo(p[0],p[1],3.6,y+20); bal(p,y+19.4)
 for q in(1,-1): bal((PC[0]+q*med(100),PC[1]-med(100)),100.)
 # ================================================================ rejillas de paredes y de alturas de arriba
 SOL[0]=SOL[0]; de=distance_transform_edt(SOL==0)/E; dd=distance_transform_edt(SOL>0)/E; Df=np.where(SOL>0,-dd,de)[::CE*E,::CE*E]
@@ -538,20 +706,24 @@ TTc=np.maximum(TTc,np.where(ro2,-60,SUELO));
 # ================================================================ luz del suelo (un metro por punto)
 hl,wl=Z1-Z0,X1-X0; cz_,cx_=np.mgrid[0:hl,0:wl].astype(F); pasoS=np.array([SOLD[0],SOLD[2]])/np.hypot(SOLD[0],SOLD[2]); sube=SOLD[1]/np.hypot(SOLD[0],SOLD[2]); ba=cv2.resize(SUELO.astype(F),(wl,hl),interpolation=cv2.INTER_LINEAR)
 TT1=np.maximum(TT[:-1:E,:-1:E],TT[1::E,1::E]); cm1=np.where(TT1>-900,np.maximum(TT1,ba),ba); cm1=np.maximum(cm1,cv2.resize(np.where(dp<PB,sup,-50).astype(F),(wl,hl)))
-def vis(P_,k_=1.15,nn=130):          # cuánto sol llega a cada punto
+def vis(P_,k_=1.15,nn=190):          # cuánto sol llega a cada punto
     P_=np.asarray(P_,F); so=np.zeros(P_.shape[:-1],F)
     for i in range(1,nn):
         a=i*k_*(1+i*.012); hh=cv2.remap(cm1,(P_[...,0]-X0+pasoS[0]*a).astype(F),(P_[...,2]-Z0+pasoS[1]*a).astype(F),cv2.INTER_LINEAR,borderMode=cv2.BORDER_CONSTANT,borderValue=-50); so=np.maximum(so,np.clip((hh-(P_[...,1]+.35+a*sube))/(.5+a*.03),0,1))
     return 1-so
-so=1-vis(np.stack([cx_+X0,ba,cz_+Z0],-1)); so=cv2.GaussianBlur(so,(0,0),.8); gz_,gx_=np.gradient(ba); nn=1/np.sqrt(1+gx_**2+gz_**2); lam=(np.clip((-gx_*SOLD[0]+SOLD[1]-gz_*SOLD[2])*nn,0,1)/SOLD[1])**1.3
+so=1-vis(np.stack([cx_+X0,ba,cz_+Z0],-1)); so=cv2.GaussianBlur(so,(0,0),.8); gz_,gx_=np.gradient(ba); nn=1/np.sqrt(1+gx_**2+gz_**2); lam=(np.clip((-gx_*SOLD[0]+SOLD[1]-gz_*SOLD[2])*nn,0,1)/SOLD[1])**1.1
 SR1=cv2.resize(SR.astype(F),(wl,hl)); DR1=cv2.resize(DR.astype(F),(wl,hl)); rn=lambda c,s:cv2.resize(np.random.default_rng(s).random((hl//c+2,wl//c+2)).astype(F),(wl,hl),interpolation=cv2.INTER_CUBIC); mzc=lambda a,b,m:a*(1-m[...,None])+b*m[...,None]
 C=lambda *a:np.array(a,F)/255; ar=C(255,208,142)[None,None]*(.90+.14*rn(40,1)+.08*rn(9,2))[...,None]
 ci1=np.clip(up(DC)/6,0,1).astype(F); cam1=np.minimum(np.minimum(DMu,DPu),DAu+4); ar=mzc(ar,C(222,186,140)*(.80+.22*rn(5,3)+.14*rn(18,4))[...,None],ci1); ar=mzc(ar,C(244,214,170)*(.86+.2*rn(4,13))[...,None],ci1*(1-ss(8,13,cam1)).astype(F)*.9)
 ca=((1-ss(5.5,10,DR1+3*(rn(12,6)-.5)))*(1-ci1)*.5).astype(F); ar=mzc(ar,C(206,156,100)*(.88+.24*rn(4,7))[...,None],ca)
 r1=np.hypot(cx_+X0-OC[0],(cz_+Z0-OC[1])/1.3)+14*(rn(14,8)-.5); hi=((1-ss(56,92,r1))*(.55+.45*rn(6,9))*ss(7,12,DR1)).astype(F); ar=mzc(ar,C(92,132,50)*(.8+.4*rn(3,10))[...,None],hi); ar=mzc(ar,C(70,104,84),np.clip((.5-ba)/1.2,0,1)*(cv2.resize(ch.astype(F),(wl,hl))>.02))
-rc=((cv2.resize((zc*(roca>1)).astype(F),(wl,hl))>.5)|(cv2.resize(acan.astype(F),(wl,hl))>5)).astype(F); ar=mzc(ar,C(222,160,104)*(.85+.3*rn(7,21))[...,None],rc)
-aoS=np.clip(cv2.resize(np.where(SOL[::CE*E,::CE*E]>0,0,Df).astype(F),(wl,hl))/6,0,1)*.34+.66; li=(np.clip(lam*(1-so),0,1.45)*.80)[...,None]*C(255,232,190)+(aoS*.56)[...,None]*C(204,196,226)
-im=ar*li*.95; im=im/np.maximum(1,im.max(-1,keepdims=True)); cv2.imwrite(RAIZ+'texturas/mo_luz.png',(im[...,::-1]*255).astype(np.uint8)); print('luz',im.shape,im.mean((0,1)))
+rc=((cv2.resize(((zc*(roca>1)>.5)|(ROC>1.2)).astype(F),(wl,hl))>.5)|(cv2.resize(acan.astype(F),(wl,hl))>5)).astype(F); ar=mzc(ar,C(222,160,104)*(.85+.3*rn(7,21))[...,None],rc)
+aoS=np.clip(cv2.resize(np.where(SOL[::CE*E,::CE*E]>0,0,Df).astype(F),(wl,hl))/6,0,1)*.34+.66; li=(np.clip(lam*(1-so),0,1.7)*.86)[...,None]*C(255,186,108)+(aoS*.60)[...,None]*C(212,176,206); lz=np.zeros((hl,wl),F)
+for a in [a for a in AN if a[1]>-5]+FAR:
+    x_,z_=int(a[0]-X0),int(a[2]-Z0); R9=11; a0,b0,a1,b1=max(0,x_-R9),max(0,z_-R9),min(wl,x_+R9+1),min(hl,z_+R9+1)
+    if a1>a0 and b1>b0: gz9,gx9=np.mgrid[b0:b1,a0:a1]; lz[b0:b1,a0:a1]+=np.clip(1-np.hypot(gx9-x_,gz9-z_)/R9,0,1)**1.5*np.clip(1-(a[1]-ba[min(hl-1,max(0,z_)),min(wl-1,max(0,x_))])/14,0,1)
+li=li+(np.minimum(lz,1.4)*1.10)[...,None]*C(255,150,62)
+im=ar*li*1.06; im=im/np.maximum(1,im.max(-1,keepdims=True)); cv2.imwrite(RAIZ+'texturas/mo_luz.png',(im[...,::-1]*255).astype(np.uint8)); print('luz',im.shape,im.mean((0,1)))
 # ---- malla del suelo en baldosas: arena, ciudad y, en lo empinado, roca o muro
 uv2=lambda v:np.stack([(v[:,0]-X0)/wl,(v[:,2]-Z0)/hl],1); TA=180
 D_all=np.minimum(DR,np.where(GZ<1230,DA,999)); D_all=np.minimum(D_all,np.where(DC>-30,DC*0+40,999))
@@ -570,8 +742,8 @@ for iz_ in range(-(-(Z1-Z0)//TA)):
         dv=map_coordinates(np.where(ro2&(Df<0),Df,9.),[(v[:,2]-Z0)/CE,(v[:,0]-X0)/CE],order=1); dc_=map_coordinates(np.where(ro2&(Df<0),Df,9.),[(c[:,2]-Z0)/CE,(c[:,0]-X0)/CE],order=1); qu|=(np.maximum(dv[t_].max(1),dc_)<-.6)&(c[:,2]<1015)          # lo que tapan las casas
         t_=t_[~qu]
         if not len(t_): continue
-        nt=np.cross(v[t_[:,1]]-v[t_[:,0]],v[t_[:,2]]-v[t_[:,0]]); nt/=np.linalg.norm(nt,axis=1,keepdims=True); nt*=np.sign(nt[:,1:2]); c=v[t_].mean(1); dcu=map_coordinates(DC,[(c[:,2]-Z0)/CE,(c[:,0]-X0)/CE],order=1); roc=map_coordinates(((zc>.02)*(roca>.25)+(acan>3))*1.,[(c[:,2]-Z0)/CE,(c[:,0]-X0)/CE],order=1)>.3
-        emp=((nt[:,1]<.80)&(dcu>0))|((nt[:,1]<.985)&roc)
+        nt=np.cross(v[t_[:,1]]-v[t_[:,0]],v[t_[:,2]]-v[t_[:,0]]); nt/=np.linalg.norm(nt,axis=1,keepdims=True); nt*=np.sign(nt[:,1:2]); c=v[t_].mean(1); dcu=map_coordinates(DC,[(c[:,2]-Z0)/CE,(c[:,0]-X0)/CE],order=1); roc=map_coordinates(((zc>.02)*(roca>.25)+(acan>3)+(ROC>1.2)*(DR>22))*1.,[(c[:,2]-Z0)/CE,(c[:,0]-X0)/CE],order=1)>.3
+        can=map_coordinates(np.where((zc>.05)&(DR>anc-14),1.,0.),[(c[:,2]-Z0)/CE,(c[:,0]-X0)/CE],order=1)>.4; aflo=map_coordinates((ROC>.9)*1.,[(c[:,2]-Z0)/CE,(c[:,0]-X0)/CE],order=1)>.34; emp=((nt[:,1]<.80)&(dcu>0))|((nt[:,1]<.985)&roc)|((nt[:,1]<.93)&can)|aflo; roc=roc|can|aflo
         for nom,m in((f'arena_{iz_}_{ix_}',(~emp)&(dcu<=0)),(f'calle_{iz_}_{ix_}',(~emp)&(dcu>0))):
             if m.any(): us,inv=np.unique(t_[m],return_inverse=True); w=v[us]; mete(nom,w,np.tile([0,1.,0],(len(w),1)),np.stack([w[:,0]/7,w[:,2]/7],1),[1,1,1],inv.reshape(-1,3),uv2(w))
         for nom,m in((f'roca@{ix_}_{iz_}',emp&roc),(f'mamp@{ix_}_{iz_}',emp&~roc)):
@@ -579,16 +751,24 @@ for iz_ in range(-(-(Z1-Z0)//TA)):
             w=v[t_[m]].reshape(-1,3); n3=np.repeat(nt[m],3,0); h=np.abs(n3[:,0])>np.abs(n3[:,2]); esc_=26. if nom[0]=='r' else 16.; mete(nom,w,n3,np.stack([np.where(h,w[:,2],w[:,0])/esc_,-w[:,1]/esc_],1),np.tile((1.,.95,.88) if nom[0]=='r' else (1.,.92,.78),(len(w),1)),np.arange(len(w)).reshape(-1,3))
 v=[(OC[0]-100,AGUA,OC[1]-105),(OC[0]+100,AGUA,OC[1]-105),(OC[0]+100,AGUA,OC[1]+105),(OC[0]-100,AGUA,OC[1]+105)]; mete('agua',v,np.tile([0,1.,0],(4,1)),[(p[0]/16,p[2]/16) for p in v],[1,1,1],[[0,1,2],[0,2,3]])
 # ================================================================ sol y sombra en todo lo de fuera, punto a punto
-SC,AMB=np.array([1.07,.91,.68]),np.array([.96,.88,.92])
+SC,AMB=np.array([1.42,.93,.50]),np.array([.86,.72,.88])
+LUCES=cKDTree(np.array([a for a in AN if a[1]>-5]+FAR,float)); LUZP=np.array([a for a in AN if a[1]>-5]+FAR,float)
+def faroles(P_,N_=None,al=12.):          # lo que calientan los faroles y antorchas a cada punto
+    q,ix=LUCES.query(P_,k=4); c=np.zeros(len(P_))
+    for j in range(4):
+        d=LUZP[ix[:,j]]-P_; r_=q[:,j]+.3; c+=np.clip(1-r_/al,0,1)**1.7*(1. if N_ is None else .35+.65*np.clip((d*N_).sum(1)/r_,0,1))
+    return np.minimum(c,1.3)
 for nom in list(PZ):
     if not nom.startswith(FUERA): continue
     for i,k in enumerate(PZ[nom]):
         pass
     V=np.concatenate([k[0] for k in PZ[nom]]); N=np.concatenate([k[1] for k in PZ[nom]]); N=N/(np.linalg.norm(N,axis=1,keepdims=True)+1e-9); ce=np.concatenate([np.tile(k[0].mean(0),(len(k[0]),1)) for k in PZ[nom]]); pr=V+N*1.6+(ce-V)*.06; vv=vis(pr[None])[0]; al=V[:,1]-map_coordinates(SUELO,[(pr[:,2]-Z0)/CE,(pr[:,0]-X0)/CE],order=1,mode='nearest'); ao=.70+.30*ss(-1,9,al); ao=np.where(N[:,1]<-.5,ao*.75,ao)
-    li=SC*(np.clip(N@SOLD,0,1)*vv*.92)[:,None]+AMB*((.50+.12*N[:,1])*ao)[:,None]+np.array([1.,.72,.44])*(.16*np.clip(1-al/16,0,1)*np.clip(1-np.abs(N[:,1]),0,1))[:,None]; o=0
+    li=SC*(np.clip(N@SOLD,0,1)*(1+1.1*np.clip(N[:,1],0,1))*vv*.98)[:,None]+AMB*((.60+.12*N[:,1])*ao)[:,None]+np.array([1.,.60,.34])*(.20*np.clip(1-al/16,0,1)*np.clip(1-np.abs(N[:,1]),0,1))[:,None]+np.array([1.25,.66,.24])*(1.05*faroles(V,N))[:,None]; o=0
     for i,k in enumerate(PZ[nom]): n=len(k[0]); c=k[3].copy(); c[:,:3]*=li[o:o+n]; c[:,:3]/=np.maximum(1,c[:,:3].max(1,keepdims=True)); PZ[nom][i]=(k[0],k[1],k[2],c,k[4],k[5]); o+=n
 for k,l in AD.items():
-    if l: a=np.array(l); fu=~((sB(roof.astype(float),a[:,[0,2]])>.5)&(a[:,1]<sB(SUELO,a[:,[0,2]])-3)|(np.abs(a[:,0]-TX)<AB)&(a[:,2]>TZ[0])&(a[:,2]<TZ[1])); vv=np.maximum(vis((a[:,:3]+[0,2.5,0])[None])[0],vis((a[:,:3]+[0,9.,0])[None])[0]*(a[:,4]>1.5)); [q.append(float((.84+.32*vv[i]) if fu[i] else -1.)) for i,q in enumerate(l)]
+    if l:
+        a=np.array(l); fu=~((sB(roof.astype(float),a[:,[0,2]])>.5)&(a[:,1]<sB(SUELO,a[:,[0,2]])-3)|(np.abs(a[:,0]-TX)<AB)&(a[:,2]>TZ[0])&(a[:,2]<TZ[1])); gr_={'yardang':(20.,9.),'faraon':(8.,14.),'esfinge':(14.,8.),'esfinge_p':(5.,2.5),'craneo':(11.,8.),'columna_g':(4.5,16.),'columna_d':(2.6,8.),'columna_rota':(2.6,4.),'obelisco':(3.,10.),'chacal':(2.6,5.),'penasco':(2.2,1.2),'mano_g':(9.,8.),'bloque':(2.6,1.),'palmera':(1.5,7.),'acacia':(1.5,5.)}.get(k,(1.2,2.5)); pared_=k in('mirador','portal','tienda','ventana','balcon'); su_=np.array([SOLD[0],0,SOLD[2]])/np.hypot(SOLD[0],SOLD[2])          # se mira la luz fuera de la propia pieza, del lado del sol
+        pt=a[:,:3]+(np.stack([np.sin(a[:,3])*1.6,0*a[:,3]+1.6,np.cos(a[:,3])*1.6],1) if pared_ else su_*(gr_[0]*a[:,4])[:,None]+np.stack([0*a[:,4],gr_[1]*a[:,4],0*a[:,4]],1)); vv=vis(pt[None])[0]; fp=faroles(a[:,:3]+[0,2.,0]); co_=np.where((np.array([k in('mirador','portal','tienda','ventana','balcon')])),np.clip(np.sin(a[:,3])*SOLD[0]+np.cos(a[:,3])*SOLD[2],0,1)*1.25,.50); [q.extend([float(x) for x in (np.array([.80,.67,.74])*1.02+np.array([1.05,.62,.26])*(vv[i]*co_[i])+np.array([.75,.36,.10])*fp[i])] if fu[i] else [-1.,0.,0.]) for i,q in enumerate(l)]
 # ---- piezas lisas (color por punto): palmera, pinchos, red y escarabajo
 def tuboL(nom,pts,rs,n,cs):
     pts=np.array(pts,float); b=np.arange(n+1)*TAU/n; v=[];m=[];c=[]
@@ -596,6 +776,9 @@ def tuboL(nom,pts,rs,n,cs):
         d=pts[min(i+1,len(pts)-1)]-pts[max(i-1,0)]; d/=np.linalg.norm(d); e=np.cross(d,[0.3,.1,1.]); e/=np.linalg.norm(e); f=np.cross(d,e)
         for x in b: w=e*math.cos(x)+f*math.sin(x); v.append(q_+w*rs[i]); m.append(w); c.append(np.array(cs[i])*(.70+.30*np.clip(w@SOLD*.7+w[1]*.3+.3,0,1)))
     mete(nom,v,m,np.zeros((len(v),2)),np.array(c),rejilla(len(pts),n+1))
+for k in range(7):
+    a=k*TAU/7+.3; d=np.array([math.cos(a),math.sin(a)]); o=np.array([-d[1],d[0]]); q9=.75+.3*(k%3); v=[(d[0]*.05-o[0]*.06,0,d[1]*.05-o[1]*.06),(d[0]*.05+o[0]*.06,0,d[1]*.05+o[1]*.06),(d[0]*.42*q9,.62*q9,d[1]*.42*q9),(d[0]*.85*q9,.50*q9,d[1]*.85*q9)]
+    for sg in(1,-1): mete('mata',v,np.tile([0,sg*1.,0],(4,1)),np.zeros((4,2)),np.array([[.34,.28,.14],[.34,.28,.14],[.66,.56,.28],[.86,.74,.42]])*(1 if sg>0 else .8),[[0,1,2],[1,3,2]])
 tuboL('palmera',[(0,-.5,0),(.15,1.5,.05),(.5,3.4,.1),(1.05,5.4,.1),(1.8,7.3,.0)],[.36,.27,.23,.20,.22],6,[(.50,.36,.22),(.60,.44,.28),(.56,.40,.25),(.62,.46,.30),(.52,.38,.22)])
 r_=np.random.default_rng(4)
 for k in range(11):
@@ -618,7 +801,7 @@ for nom,Ls in sorted(PZ.items()):
     A_=[np.concatenate([k[i] for k in Ls]).astype(F) for i in(0,1,2,3,5)]; I=np.concatenate(I).astype(np.int32); cab['mallas'][nom]=dict(nv=o,ni=int(I.size),pos=pos,uv2=nom.startswith(('arena_','calle_'))); tot+=I.size//3; q=nom.split('@')[0].split('_')[0]; por[q]=por.get(q,0)+I.size//3
     for a in A_+[I]: b=a.tobytes(); fo.write(b); pos+=len(b)
 qz=lambda A:(np.round(A*64)/64).astype(F)
-for k,A_ in(('H',qz(H)),('S',qz(TTc)),('D',np.clip(np.round(Df*8)+80,0,255).astype(np.uint8)),('R',ro2.astype(np.uint8))): b=A_.tobytes(); cab[k]=[pos,len(b)]; fo.write(b); pos+=len(b)
+for k,A_ in(('H',qz(H)),('S',qz(TTc)),('D',np.clip(np.round(Df*8)+80,0,255).astype(np.uint8)),('R',ro2.astype(np.uint8)),('V',np.clip(cv2.resize(cv2.GaussianBlur(so,(0,0),1.5),(NX,NZ),interpolation=cv2.INTER_AREA)*255,0,255).astype(np.uint8))): b=A_.tobytes(); cab[k]=[pos,len(b)]; fo.write(b); pos+=len(b)
 sr=np.arange(0,S_FIN+.1,5.); pr=en(sr); cab['ruta']=[[float(a),float(b),float(c)] for (a,b),c in zip(pr,ys(sr))]; tp=tg(sr); an=np.unwrap(np.arctan2(tp[:,0],tp[:,1])); cab['curva']=[float(x) for x in np.gradient(an,5.)]
 cab['ancho']=[float(hw(s)) if s>S_BOCA-4 else (9. if S_COR[0]<s else 9.5 if S_TEM[0]-10<s<S_TEM[1]+10 else 11. if s<S_CIU[1] or S_RUI[0]<s<S_RUI[1] else 9.5 if S_CAN[0]<s<S_CAN[1] else 14.) for s in sr]
 sa=np.arange(0,A.fin+.1,5.); pa=A.en(sa); ta=A.tg(sa); aa=np.unwrap(np.arctan2(ta[:,0],ta[:,1])); cab['atajo']=[[float(a),float(b),float(c)] for (a,b),c in zip(pa,A.y(sa))]; cab['curva_a']=[float(x) for x in np.gradient(aa,5.)]

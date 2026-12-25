@@ -40,7 +40,7 @@ func _init() -> void:
 	r.set_meta("mallas", d)
 	for k: String in ["H", "S"]:
 		r.set_meta(k, b.slice(int(cab[k][0]), int(cab[k][0]) + int(cab[k][1])).to_float32_array())
-	for k: String in ["D", "R"]:
+	for k: String in ["D", "R", "V"]:
 		r.set_meta(k, b.slice(int(cab[k][0]), int(cab[k][0]) + int(cab[k][1])))
 	for k: String in ["grid", "sitios", "s"]:
 		r.set_meta(k, cab[k])
