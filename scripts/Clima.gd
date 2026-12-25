@@ -3,8 +3,8 @@ extends Node3D
 ## Tiempo de la carrera: cielo, niebla, viento con rachas, remolinos de arena y rayos.
 ## También aplica sus efectos a los coches (los levanta por los aires).
 
-enum Tipo {DESPEJADO, VENDAVAL, ARENA, TORMENTA, NOCHE, NEON, COSTA, RUTA, CIUDAD, TUMBA, MOMIA}
-const NOMBRES := ["Despejado", "Vendaval", "Tormenta de arena", "Tormenta eléctrica", "Noche", "Circuito de neón", "La isla", "Ruta al abismo", "Tintalba", "La tumba", "La momia"]
+enum Tipo {DESPEJADO, VENDAVAL, ARENA, TORMENTA, NOCHE, NEON, COSTA, RUTA, CIUDAD, TUMBA, MOMIA, MAREA}
+const NOMBRES := ["Despejado", "Vendaval", "Tormenta de arena", "Tormenta eléctrica", "Noche", "Circuito de neón", "La isla", "Ruta al abismo", "Tintalba", "La tumba", "La momia", "La gran ola"]
 # hora del día (con cielo despejado o vendaval): cambia el sol, el cielo y el largo de las sombras
 const HORAS := ["mañana", "mediodía", "tarde", "atardecer"]
 const CONSEJOS := ["Sol y calor. Ideal para correr.",
@@ -277,6 +277,28 @@ func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 			sol.rotation = Vector3(-asin(0.2992), atan2(-0.8576, -0.4188), 0)          # la hora dorada
 			fuerza_base = 0.0
 			amplitud_racha = 0.0
+		Tipo.MAREA:
+			_cielo(Color(0.10, 0.12, 0.15), Color(0.42, 0.46, 0.50), Color(0.80, 0.86, 0.92), 0.95, Color(0.40, 0.44, 0.48), 0.0030,
+				Color(0.20, 0.23, 0.27), Color(0.42, 0.46, 0.50), 0.95)
+			sol.rotation = Vector3(-asin(0.508), atan2(-0.795, 0.331), 0)          # un claro bajo por poniente (plano.py)
+			sol.shadow_enabled = false
+			entorno.background_mode = Environment.BG_COLOR
+			entorno.background_color = Color(0.40, 0.44, 0.47)
+			entorno.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+			entorno.ambient_light_color = Color(0.62, 0.68, 0.76)
+			entorno.ambient_light_energy = 0.42
+			entorno.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+			entorno.tonemap_exposure = 1.0
+			if not Datos.compatible:
+				entorno.adjustment_enabled = true
+				entorno.adjustment_saturation = 0.82
+				entorno.adjustment_contrast = 1.03
+				entorno.adjustment_brightness = 1.05
+			_amb_base = [entorno.ambient_light_source, entorno.ambient_light_color, entorno.ambient_light_energy]
+			fuerza_base = 0.0
+			amplitud_racha = 0.0
+			fuerza_sombra = 0.75
+			color_sombra = Color(0.012, 0.014, 0.018)
 		Tipo.TUMBA:
 			_cielo(Color(0.03, 0.02, 0.015), Color(0.06, 0.04, 0.025), Color(1.0, 0.80, 0.56), 0.85, Color(0.20, 0.13, 0.08), 0.0011,
 				Color(0.04, 0.03, 0.02), Color(0.06, 0.04, 0.03), 0.0)

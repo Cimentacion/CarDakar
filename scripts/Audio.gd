@@ -173,6 +173,8 @@ func _que_musica() -> String:
 	if carrera.terreno.neon:
 		return "neon"
 	if carrera.terreno.tumba != null:
+		if carrera.terreno.tumba.es_marea:
+			return "abismo"
 		return "piedra" if not carrera.terreno.tumba.es_momia or carrera.jugadores_coches.any(func(c): return not c.remoto and c.avance > carrera.terreno.tumba._boca - 30.0) else "desierto"
 	if carrera.terreno.costa:
 		if carrera.clima.tipo == Clima.Tipo.RUTA:          # la presa, la fábrica y las piscinas tienen la suya

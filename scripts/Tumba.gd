@@ -6,6 +6,7 @@ extends Node3D
 ## Las piezas las hace pruebas/tumba/hace.py; las alturas y radios de aquí tienen que ser los de allí.
 
 const es_momia := false
+const es_marea := false
 const VUELTAS := 5
 const O := [245.0, 205.0, 167.0, 131.0, 97.0, 40.0]          # borde de fuera de cada anillo; el último, lo que queda alrededor de la torre
 const W := [215.0, 177.0, 141.0, 107.0, 34.0]          # murete de dentro
