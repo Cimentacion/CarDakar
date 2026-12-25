@@ -209,7 +209,7 @@ func _tripmaster(esq: Vector2) -> void:
 	_lcd(pu, Vector2(x + 14.0 * e, yb), 32, AMBAR)
 	_lcd("/100", Vector2(x + 16.0 * e + _ancho(_mono, pu, 32), yb), 14, AMBAR)
 	var rest := carrera.restante()
-	if carrera.terreno.tumba != null and carrera.terreno.tumba.fin < 0.0:          # aquí no manda el reloj: enseña lo que llevas
+	if carrera.terreno.tumba != null and not carrera.terreno.tumba.es_momia and carrera.terreno.tumba.fin < 0.0:          # aquí no manda el reloj: enseña lo que llevas
 		rest = carrera.tiempo
 	var tt := "%d:%02d" % [int(rest) / 60, int(rest) % 60]
 	var ct := _parpadeo(ROJO) if rest < 10.0 and carrera.restante() < 10.0 else AMBAR

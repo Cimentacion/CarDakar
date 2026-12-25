@@ -732,15 +732,15 @@ func _nueva_carrera(semilla: int, tipo: int, jugadores: Array, demo: bool, rival
 func _lee_antes(tipo: int, jugadores: Array, rivales: Array) -> Array:
 	var l: Array = ({Clima.Tipo.COSTA: ["costa_datos", "costa_suelo", "costa_obra", "costa_piezas", "costa_sitios", "costa_sombras"],
 		Clima.Tipo.RUTA: ["abismo_datos", "abismo_fuera", "abismo_dentro", "abismo_piezas", "costa_piezas", "abismo_sitios", "abismo_sombras"],
-		Clima.Tipo.CIUDAD: ["tinta_datos", "tinta_ciudad", "tinta_sitios"], Clima.Tipo.NEON: ["neon"], Clima.Tipo.TUMBA: ["r_tumba", "r_coloso", "r_torre", "r_adornos"]}.get(tipo, ["monolitos"]) as Array).map(func(q): return "res://modelos/%s.res" % q)
+		Clima.Tipo.CIUDAD: ["tinta_datos", "tinta_ciudad", "tinta_sitios"], Clima.Tipo.NEON: ["neon"], Clima.Tipo.TUMBA: ["r_tumba", "r_coloso", "r_torre", "r_adornos"], Clima.Tipo.MOMIA: ["momia", "r_mo_mercado", "r_mo_ruinas", "r_mo_tumba"]}.get(tipo, ["monolitos"]) as Array).map(func(q): return "res://modelos/%s.res" % q)
 	# las texturas del mapa (en modo compatible se usan muchas menos)
-	var tx: Array = {Clima.Tipo.COSTA: ["i_nubes.png"], Clima.Tipo.TUMBA: ["tu_suelo.png", "tu_roca.png", "tu_muro.png", "tu_techo.png", "tu_coloso.png", "tu_torre.png", "tu_adornos.png", "tu_arena.png"], Clima.Tipo.CIUDAD: ["tz_losa.png", "tz_fachadas.png", "tz_muro.png", "tz_rejas.png", "tz_teja.png", "tz_lejos.png"],
+	var tx: Array = {Clima.Tipo.COSTA: ["i_nubes.png"], Clima.Tipo.TUMBA: ["tu_suelo.png", "tu_roca.png", "tu_muro.png", "tu_techo.png", "tu_coloso.png", "tu_torre.png", "tu_adornos.png", "tu_arena.png"], Clima.Tipo.MOMIA: ["mo_arena.png", "mo_luz.png", "mo_casa.png", "mo_fa0.png", "mo_fa1.png", "mo_fa2.png", "mo_fa3.png", "mo_azulejo.png", "mo_cupula.png", "mo_losa.png", "mo_agua.png", "mo_sello.png", "mo_bloques.png", "mo_risco.png", "mo_estrellas.png", "mo_mercado.png", "mo_ruinas.png", "mo_tumba.png", "tu_muro.png", "tu_suelo.png"], Clima.Tipo.CIUDAD: ["tz_losa.png", "tz_fachadas.png", "tz_muro.png", "tz_rejas.png", "tz_teja.png", "tz_lejos.png"],
 		Clima.Tipo.NEON: ["neon_letreros.png", "neon_firme.png", "neon_cielo.jpg", "neon_casco.png", "neon_fachada.png", "neon_calles.png"]}.get(tipo, []).duplicate()
 	if not Datos.compatible:
 		tx.append_array({Clima.Tipo.COSTA: ["i_ruido.png", "arena.png", "pared.png", "asfalto.png", "i_letreros.png", "i_pancarta.png", "i_carteles.png", "i_sombras.png"],
 			Clima.Tipo.RUTA: ["i_ruido.png", "arena.png", "pared.png", "asfalto.png", "i_sombras.png", "a_piel.png"],
 			Clima.Tipo.CIUDAD: ["tz_cosas.png", "tz_firme.png", "tz_adoquin.png", "tz_brujas.png", "tz_gente.png", "tz_cielo.png"], Clima.Tipo.NEON: []}.get(tipo, []))
-	if not tipo in [Clima.Tipo.COSTA, Clima.Tipo.RUTA, Clima.Tipo.CIUDAD, Clima.Tipo.NEON, Clima.Tipo.TUMBA] and not Datos.compatible:
+	if not tipo in [Clima.Tipo.COSTA, Clima.Tipo.RUTA, Clima.Tipo.CIUDAD, Clima.Tipo.NEON, Clima.Tipo.TUMBA, Clima.Tipo.MOMIA] and not Datos.compatible:
 		for q: String in ["arena", "tierra", "roca", "pared", "estratos", "asfalto"]:
 			l.append("res://texturas/%s.png" % q)          # estas van siempre enteras
 	tx = tx.map(func(q): return "res://texturas/" + q)
@@ -784,28 +784,30 @@ func _lee_antes(tipo: int, jugadores: Array, rivales: Array) -> Array:
 func _elegir_clima(n: int) -> int:
 	if OS.get_environment("PYC_CLIMA") != "":   # TODO-TESTEO
 		return int(OS.get_environment("PYC_CLIMA"))
-	# de cada siete carreras, una es en la isla, otra en el circuito de neón, otra en la ruta al abismo, otra en Tintalba y otra en la tumba (y desde el taller se puede cambiar)
-	if n % 7 == 6:
+	# de cada ocho carreras, una es en la isla, otra en el circuito de neón, otra en la ruta al abismo, otra en Tintalba, otra en la tumba y otra en el valle de la momia (y desde el taller se puede cambiar)
+	if n % 8 == 7:
+		return Clima.Tipo.MOMIA
+	if n % 8 == 6:
 		return Clima.Tipo.TUMBA
-	if n % 7 == 1:
+	if n % 8 == 1:
 		return Clima.Tipo.RUTA
-	if n % 7 == 4:
+	if n % 8 == 4:
 		return Clima.Tipo.CIUDAD
-	if n % 7 == 3:
+	if n % 8 == 3:
 		return Clima.Tipo.COSTA
-	if n % 7 == 5:
+	if n % 8 == 5:
 		return Clima.Tipo.NEON
 	return _clima_desierto(n)
 
 
-## Botón del taller: desierto (0), la isla (1), el circuito de neón (2), la ruta al abismo (3), Tintalba (4) o la tumba (5) para la carrera que viene
+## Botón del taller: desierto (0), la isla (1), el circuito de neón (2), la ruta al abismo (3), Tintalba (4), la tumba (5) o la momia (6) para la carrera que viene
 func _cambiar_pista(cual: int) -> void:
 	if estado != Estado.GARAJE or _preparando or carrera == null:
 		return
 	if modo == "cliente":
 		_avisar_garajes("La pista la elige quien ha creado la partida")
 		return
-	var tipo: int = [_clima_desierto(1), Clima.Tipo.COSTA, Clima.Tipo.NEON, Clima.Tipo.RUTA, Clima.Tipo.CIUDAD, Clima.Tipo.TUMBA][cual]
+	var tipo: int = [_clima_desierto(1), Clima.Tipo.COSTA, Clima.Tipo.NEON, Clima.Tipo.RUTA, Clima.Tipo.CIUDAD, Clima.Tipo.TUMBA, Clima.Tipo.MOMIA][cual]
 	Datos.guardar()
 	if modo == "host":
 		_host_empezar(tipo)
@@ -937,7 +939,7 @@ func _preparar_local(tipo_forzado: int) -> void:
 	estado = Estado.CARGANDO
 	menu.visible = false
 	resultados.visible = false
-	cargando.text = {Clima.Tipo.NEON: "Encendiendo el neón…", Clima.Tipo.COSTA: "Rumbo a la isla…", Clima.Tipo.RUTA: "Bajando al abismo…", Clima.Tipo.CIUDAD: "Mojando el pincel…", Clima.Tipo.TUMBA: "Abriendo la tumba…"}.get(tipo_forzado, "Generando desierto…")
+	cargando.text = {Clima.Tipo.NEON: "Encendiendo el neón…", Clima.Tipo.COSTA: "Rumbo a la isla…", Clima.Tipo.RUTA: "Bajando al abismo…", Clima.Tipo.CIUDAD: "Mojando el pincel…", Clima.Tipo.TUMBA: "Abriendo la tumba…", Clima.Tipo.MOMIA: "Despertando a la momia…"}.get(tipo_forzado, "Generando desierto…")
 	cargando.visible = true
 	tactil.modo = "oculto"
 	await get_tree().process_frame
@@ -990,7 +992,7 @@ func _on_terminada() -> void:
 
 func _cobrar(r: Dictionary, i: int, puesto: int) -> Dictionary:
 	var c: CocheSim = carrera.jugadores_coches[i]
-	var cb := Datos.cobro(r, puesto, carrera.n_coches, c.progreso * (0.35 if carrera.terreno.neon else (0.6 if carrera.terreno.costa or carrera.terreno.tumba != null else 1.0)), float(c.st.get("premio_k", 1.0)), int(c.billetes))
+	var cb := Datos.cobro(r, puesto, carrera.n_coches, c.progreso * (0.35 if carrera.terreno.neon else (0.6 if carrera.terreno.costa or carrera.terreno.tumba != null and not carrera.terreno.tumba.es_momia else 1.0)), float(c.st.get("premio_k", 1.0)), int(c.billetes))
 	r["dinero"] = int(r["dinero"]) + int(cb["total"])
 	return cb
 
@@ -1680,6 +1682,9 @@ func _crear_vistas(indices: Array, n: int) -> void:
 			cam.near = 0.15        # más precisión de profundidad en móviles con búfer de 16 bits
 			cam.far = 1200.0
 		cam.near = 0.15
+		if carrera != null and carrera.terreno.tumba != null and carrera.terreno.tumba.es_momia:          # la ciudad, el templo y las pirámides se ven de lejos
+			cam.near = 0.25
+			cam.far = 2700.0
 		if carrera != null and carrera.terreno.costa:          # la isla se ve entera
 			cam.near = 0.25
 			cam.far = 5200.0 if not Datos.graficos_bajos else 3600.0

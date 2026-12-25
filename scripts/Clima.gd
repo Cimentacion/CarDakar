@@ -3,8 +3,8 @@ extends Node3D
 ## Tiempo de la carrera: cielo, niebla, viento con rachas, remolinos de arena y rayos.
 ## También aplica sus efectos a los coches (los levanta por los aires).
 
-enum Tipo {DESPEJADO, VENDAVAL, ARENA, TORMENTA, NOCHE, NEON, COSTA, RUTA, CIUDAD, TUMBA}
-const NOMBRES := ["Despejado", "Vendaval", "Tormenta de arena", "Tormenta eléctrica", "Noche", "Circuito de neón", "La isla", "Ruta al abismo", "Tintalba", "La tumba"]
+enum Tipo {DESPEJADO, VENDAVAL, ARENA, TORMENTA, NOCHE, NEON, COSTA, RUTA, CIUDAD, TUMBA, MOMIA}
+const NOMBRES := ["Despejado", "Vendaval", "Tormenta de arena", "Tormenta eléctrica", "Noche", "Circuito de neón", "La isla", "Ruta al abismo", "Tintalba", "La tumba", "La momia"]
 # hora del día (con cielo despejado o vendaval): cambia el sol, el cielo y el largo de las sombras
 const HORAS := ["mañana", "mediodía", "tarde", "atardecer"]
 const CONSEJOS := ["Sol y calor. Ideal para correr.",
@@ -16,7 +16,8 @@ const CONSEJOS := ["Sol y calor. Ideal para correr.",
 	"Carretera de costa alrededor de la isla: playa, ciudad, puente, desierto, montaña, bosque, flores y pueblo.",
 	"Solo de ida: playa, bosque de árboles gigantes, presa, fábrica y piscinas bajo tierra. El primero que llega al fondo, gana.",
 	"Tintalba, la ciudad dibujada: puerto, cuesta del trole, arcos, plaza, mirador, viaducto y bajada de las brujas. Ojo a los saltos de la cuesta.",
-	"Una cúpula enterrada. A cada vuelta se hunde el techo por fuera: métete hacia dentro. Tras la quinta, ¡a la torre del centro!"]
+	"Una cúpula enterrada. A cada vuelta se hunde el techo por fuera: métete hacia dentro. Tras la quinta, ¡a la torre del centro!",
+	"Un minuto para llegar a la tumba del faraón: solo los rápidos la ven. Si vuelas, ojo a las ballestas, y no te alejes del camino."]
 
 var tipo := Tipo.DESPEJADO
 var hora := -1
@@ -270,6 +271,12 @@ func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 			amplitud_racha = 0.0
 			fuerza_sombra = 0.75
 			color_sombra = Color(0.02, 0.01, 0.06)
+		Tipo.MOMIA:
+			_cielo(Color(0.10, 0.30, 0.66), Color(0.96, 0.84, 0.64), Color(1.0, 0.90, 0.72), 1.15, Color(0.94, 0.80, 0.58), 0.0009,
+				Color(0.42, 0.62, 0.84), Color(1.0, 0.84, 0.58), 0.25)
+			sol.rotation = Vector3(deg_to_rad(-30.0), atan2(-0.66, -0.56), 0)
+			fuerza_base = 0.0
+			amplitud_racha = 0.0
 		Tipo.TUMBA:
 			_cielo(Color(0.03, 0.02, 0.015), Color(0.06, 0.04, 0.025), Color(1.0, 0.80, 0.56), 0.85, Color(0.20, 0.13, 0.08), 0.0011,
 				Color(0.04, 0.03, 0.02), Color(0.06, 0.04, 0.03), 0.0)

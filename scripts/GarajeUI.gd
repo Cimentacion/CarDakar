@@ -872,7 +872,7 @@ func pulsar(p: Vector2) -> void:
 		_clave_dibujo = ""
 		return
 	if _r_pista.has_point(p):
-		pide_pista.emit(int({Clima.Tipo.RUTA: 4, Clima.Tipo.CIUDAD: 2}.get(carrera.clima.tipo, 3)) if carrera.terreno.costa else (5 if carrera.terreno.neon else (0 if carrera.terreno.tumba != null else 1)))
+		pide_pista.emit(int({Clima.Tipo.RUTA: 4, Clima.Tipo.CIUDAD: 2}.get(carrera.clima.tipo, 3)) if carrera.terreno.costa else (5 if carrera.terreno.neon else ((0 if carrera.terreno.tumba.es_momia else 6) if carrera.terreno.tumba != null else 1)))
 		return
 	if _r_limpio.has_point(p):
 		_cfg()["limpio"] = not bool(_cfg().get("limpio", false))
@@ -1218,10 +1218,10 @@ func _pintar() -> void:
 		var is_: bool = carrera.terreno.costa
 		var ru: bool = carrera.clima.tipo == Clima.Tipo.RUTA
 		var tu: bool = carrera.terreno.tumba != null
-		var tp := "LA TUMBA" if tu else "CIRCUITO DE NEÓN" if nn else ("RUTA AL ABISMO" if ru else "TINTALBA" if carrera.clima.tipo == Clima.Tipo.CIUDAD else ("LA ISLA" if is_ else "DESIERTO"))
+		var tp := ("LA MOMIA" if carrera.terreno.tumba.es_momia else "LA TUMBA") if tu else "CIRCUITO DE NEÓN" if nn else ("RUTA AL ABISMO" if ru else "TINTALBA" if carrera.clima.tipo == Clima.Tipo.CIUDAD else ("LA ISLA" if is_ else "DESIERTO"))
 		var wp := _ancho(tp, 14) + 62.0 * e
 		_r_pista = Rect2(x_der - wp - 8.0 * e, rd.position.y + 2.0 * e, wp, rd.size.y - 4.0 * e)
-		_caja(_r_pista, Color(0.05, 0.12, 0.30) if tu else Color(0.2, 0.05, 0.34) if nn else (Color(0.04, 0.26, 0.24) if ru else Color(0.03, 0.24, 0.42) if is_ else Color(0.36, 0.2, 0.07)), Color(0.35, 0.93, 1.0) if nn else (Color(0.4, 0.95, 0.8) if ru else Color(0.35, 0.85, 1.0) if is_ else Color(1.0, 0.7, 0.3)), 6.0, 1.5)
+		_caja(_r_pista, (Color(0.40, 0.24, 0.06) if carrera.terreno.tumba.es_momia else Color(0.05, 0.12, 0.30)) if tu else Color(0.2, 0.05, 0.34) if nn else (Color(0.04, 0.26, 0.24) if ru else Color(0.03, 0.24, 0.42) if is_ else Color(0.36, 0.2, 0.07)), Color(0.35, 0.93, 1.0) if nn else (Color(0.4, 0.95, 0.8) if ru else Color(0.35, 0.85, 1.0) if is_ else Color(1.0, 0.7, 0.3)), 6.0, 1.5)
 		_txt_en(Rect2(_r_pista.position.x + 10.0 * e, _r_pista.position.y, wp, _r_pista.size.y), tp, 14, Color.WHITE)
 		_txt_en(Rect2(_r_pista.end.x - 46.0 * e, _r_pista.position.y, 36.0 * e, _r_pista.size.y), "⇄", 20, Color(1.0, 0.4, 0.85) if nn else Color(1.0, 0.8, 0.4), HORIZONTAL_ALIGNMENT_RIGHT)
 		x_der = _r_pista.position.x

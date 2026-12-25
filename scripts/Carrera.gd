@@ -78,6 +78,8 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	terreno.neon = tipo_clima == Clima.Tipo.NEON
 	if tipo_clima == Clima.Tipo.TUMBA:
 		terreno.tumba = Terreno.Tumba.new()
+	elif tipo_clima == Clima.Tipo.MOMIA:
+		terreno.tumba = Terreno.Momia.new()
 	terreno.costa = tipo_clima in [Clima.Tipo.COSTA, Clima.Tipo.RUTA, Clima.Tipo.CIUDAD]
 	Terreno.Costa.cual = {Clima.Tipo.RUTA: 1, Clima.Tipo.CIUDAD: 2}.get(tipo_clima, 0)
 	add_child(terreno)
@@ -215,7 +217,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 				c.sale_t = 0.05 * fila + rng_p.randf_range(0.0, 0.3)
 				c.ia_carril = clampf(la * 5.0 + rng_p.randf_range(-12.0, 12.0), -42.0, 42.0)
 		c.pos = terreno.punto(av, la)
-		c.yaw = terreno.ruta.rumbo(0.0) if terreno.tumba == null else -terreno.tumba.angulo_de(av)
+		c.yaw = terreno.ruta.rumbo(0.0) if terreno.tumba == null else terreno.tumba.rumbo_de(av)
 		c.ia_yaw = c.yaw
 		c.avance = av
 		c.avance_salida = av
@@ -262,10 +264,11 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 			c.gasto_k = [0.32, 0.16, 0.28][Terreno.Costa.cual]
 		_meta = Terreno.Costa.meta(terreno.ruta)
 	if terreno.tumba != null:
-		_duracion = 300.0          # no manda el reloj: manda el techo
+		_duracion = 60.0 if terreno.tumba.es_momia else 300.0          # en la cúpula no manda el reloj: manda el techo
 		_meta = terreno.tumba.meta()
 		for c: CocheSim in coches:
-			c.para_tumba()
+			if not terreno.tumba.es_momia:
+				c.para_tumba()
 		terreno.tumba.empieza(self)
 	if OS.get_environment("PYC_DURACION") != "":   # TODO-TESTEO: carreras más cortas
 		_duracion = float(OS.get_environment("PYC_DURACION"))
@@ -1661,7 +1664,7 @@ func actualizar_jugador(i: int, cfg: Dictionary) -> void:
 		c.combustible = comb
 	if terreno.neon:
 		c.para_neon()
-	if terreno.tumba != null:
+	if terreno.tumba != null and not terreno.tumba.es_momia:
 		c.para_tumba()
 	_pon_trio(c)
 	_crear_visual(c)
@@ -2367,7 +2370,7 @@ func _choques() -> void:
 	_rejilla.clear()
 	var en_via: Array = []
 	for c: CocheSim in fisicos:
-		if c.llegada >= 0.0 and terreno.tumba != null:          # ya va por el techo
+		if c.llegada >= 0.0 and terreno.tumba != null and not terreno.tumba.es_momia:          # ya va por el techo
 			continue
 		if c.via >= 0 or c.cae:
 			if c.via >= 0 and not c.remoto:
@@ -4773,7 +4776,7 @@ func aplicar_snapshot(b: PackedByteArray) -> void:
 	cuenta = a[1]
 	tiempo = a[2]
 	var i := clima.aplicar_red(a, 3)
-	if terreno.tumba != null and i + 6 <= a.size():
+	if terreno.tumba != null and (terreno.tumba.es_momia or i + 6 <= a.size()):
 		i = terreno.tumba.desempaquetar(a, i)
 	for c: CocheSim in coches:
 		if i + CocheSim.TAM_RED > a.size():

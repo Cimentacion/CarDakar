@@ -12,7 +12,8 @@ const Ciudad := preload("res://scripts/Ciudad.gd")
 const Gruta := preload("res://scripts/Gruta.gd")
 const Neon := preload("res://scripts/Neon.gd")
 const Tumba := preload("res://scripts/Tumba.gd")
-var tumba: Tumba = null          # la carrera es la cúpula enterrada (ver Tumba.gd)
+const Momia := preload("res://scripts/Momia.gd")
+var tumba = null          # la carrera es la cúpula enterrada (ver Tumba.gd)
 const Costa := preload("res://scripts/Costa.gd")
 var costa := false            # la carrera es la isla: el suelo sale de sus tablas (ver Costa.gd)
 var neon := false             # la carrera es el circuito de neón: aquí no hay desierto (ver Neon.gd)
@@ -74,7 +75,7 @@ func configurar(sem: int, angulo: float) -> void:
 		return
 	if tumba != null:
 		mapa = mapa.duplicate()
-		mapa.merge({"nombre": "Cúpula enterrada", "bruma": Color(0.30, 0.20, 0.13), "erg": Color(0.80, 0.62, 0.40), "fesh": Color(0.72, 0.55, 0.36)}, true)
+		mapa.merge({"nombre": "Cúpula enterrada", "bruma": Color(0.30, 0.20, 0.13), "erg": Color(0.80, 0.62, 0.40), "fesh": Color(0.72, 0.55, 0.36)} if not tumba.es_momia else {"nombre": "Valle de la momia", "bruma": Color(0.94, 0.78, 0.54), "erg": Color(0.90, 0.70, 0.44), "fesh": Color(0.84, 0.64, 0.40)}, true)
 		tumba.trazar(ruta)
 		dir = Vector3(0, 0, 1)
 		lado = Vector3(1, 0, 0)
@@ -163,7 +164,7 @@ var plano := false          # mientras un coche va por la pared (Vias.gd), para 
 
 func altura(x: float, z: float, y := NAN) -> float:
 	if tumba != null:
-		return Tumba.alto(sqrt(x * x + z * z))
+		return tumba.altura(x, z, y)
 	if costa:
 		return Costa.alto(x, z)
 	if neon:
@@ -206,7 +207,7 @@ func altura(x: float, z: float, y := NAN) -> float:
 ## Altura del suelo sin contar los monolitos (donde se apoyan)
 func base_llana(x: float, z: float) -> float:
 	if tumba != null:
-		return Tumba.alto(sqrt(x * x + z * z))
+		return tumba.altura(x, z)
 	if costa:
 		return Costa.alto(x, z)
 	tramos.llano = true
@@ -218,7 +219,7 @@ func base_llana(x: float, z: float) -> float:
 ## Vector4(altura, blandura 0..1, agarre del suelo, rugosidad)
 func muestra(x: float, z: float, y := NAN) -> Vector4:
 	if tumba != null:
-		return tumba.muestra(x, z)
+		return tumba.muestra(x, z, y)
 	if costa:
 		return Costa.muestra(x, z)
 	if neon:
