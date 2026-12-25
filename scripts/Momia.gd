@@ -851,11 +851,8 @@ func _mat(nom: String) -> StandardMaterial3D:
 		"toldos", "liso2":
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		"agua":
-			m.albedo_color = Color(0.16, 0.44, 0.46, 0.86)
+			m.albedo_color = Color(0.30, 0.42, 0.44, 0.88)
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-			m.metallic = 0.3
-			m.roughness = 0.08
 		"fuego", "halo", "brillo":
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
@@ -1017,8 +1014,7 @@ func montar(baja: bool) -> void:
 				else:
 					_mm(lotes[fi[0]][fi[1]], str(fi[0]), li, float(fi[3]), true)
 		await Datos.respira("momia")
-	if Datos.compatible:
-		_boveda()
+	_boveda()
 	for q in 4:          # el sol, rozando el horizonte
 		var so := Node3D.new()
 		add_child(so)
@@ -1087,7 +1083,7 @@ func montar(baja: bool) -> void:
 	_pon(st.commit(), "rayo", 300.0).position = Vector3(po[0], po[3], po[1])
 
 
-## En el modo compatible el cielo es un color liso: aquí va una bóveda con su degradado y el sol
+## El cielo del atardecer: una bóveda con su degradado, brasa hacia el sol y malva a la espalda
 func _boveda() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
