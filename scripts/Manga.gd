@@ -166,7 +166,7 @@ static func luz(e: Environment, s: DirectionalLight3D) -> void:
 		a = e.ambient_light_color.srgb_to_linear().get_luminance() * e.ambient_light_energy
 	else:
 		a = 0.10 + 0.40 * minf(1.0, es)
-	a = clampf(a * 1.45, 0.16, 0.66)
+	a = clampf(a * 1.75, 0.17, 0.66)
 	pon_luz(Vector2(a, clampf((1.04 - a) / maxf(es, 0.6), 0.2, 0.9)))
 
 

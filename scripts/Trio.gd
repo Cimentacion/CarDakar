@@ -157,7 +157,7 @@ func paso(carrera: Node, c: CocheSim, dt: float, viento: Vector2, agarre: float)
 			continue
 		var h := _hueco(k)
 		var l := (1.0 if h == 0 else -1.0) * lerpf(0.0, 2.5 + minf(v, 90.0) * 0.012, junta)
-		var d := lerpf(5.6 + h * 5.2, 4.4 + minf(v, 90.0) * 0.045, junta)
+		var d := lerpf(5.6 + h * 5.2, 4.3 + minf(v, 90.0) * 0.018, junta)
 		var s := _hace(c, d)
 		var meta: Vector3 = _dentro(carrera, c, s[0] + (s[1] as Basis).x * l, s[0])
 		if fila or c.remoto or carrera.estado == "cuenta" or t.tumba != null:          # (bajo la cúpula van por las rodadas del primero)

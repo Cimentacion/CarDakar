@@ -384,7 +384,7 @@ func sitio_camara() -> float:
 	if en_linea and e < 0.6:          # motos y bicis: más cerca, que si no no se ven
 		return e - 2.3
 	if trio != null:
-		return e + 3.4 * minf(1.0, trio.quedan() - 1.0) - 0.8
+		return e + 4.6 * minf(1.0, trio.quedan() - 1.0) - 0.9
 	if str(cfg.get("carroceria", "")) == "amazona":
 		return -1.9
 	if str(cfg.get("carroceria", "")) == "giganta":          # el contrapeso va muy atrás y tapa
