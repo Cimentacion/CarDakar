@@ -99,7 +99,7 @@ def macizo(pol,top,hueco=False):
 def hueco(pol): cv2.fillPoly(SOL,[px(pol)],0,cv2.LINE_8,4)
 def redondo(x,z,r,top): a=np.arange(16)*TAU/16; macizo(np.stack([x+np.cos(a)*r,z+np.sin(a)*r],1),top)
 # ================================================================ mallas
-PZ={}; FUERA=('ta','lfa','losa','pa','fa','azu','cup','casas','piedra','sil','roca','pir','mamp','friso_f','oro')
+PZ={}; FUERA=('ta','lfa','pa0','pa1','pa2','fa','azu','cup','casas','piedra','sil','roca','pir','mamp','friso_f','oro')
 def orienta(v,n,t): k=np.cross(v[t[:,1]]-v[t[:,0]],v[t[:,2]]-v[t[:,0]]); m=(k*n[t].mean(1)).sum(1)>0; t=t.copy(); t[m]=t[m][:,[0,2,1]]; return t
 def mete(nom,v,n,u,c,t,u2=None,tam=300):
     v,n,u,c=[np.asarray(k,float) for k in(v,n,u,c)]; t=orienta(v,n,np.asarray(t,int)); c=np.concatenate([np.broadcast_to(c[...,:3],(len(v),3)),np.ones((len(v),1))],1)
@@ -455,11 +455,6 @@ while s<S_CAN[0]+10:          # el acueducto que salía de la ciudad, a trozos y
     if u<.70: arcada('sil',a,b,g_,yt,17.,3.6,4.4,um=16.,tin=(1.05,.95,.80),clave=yt-4.)
     elif u<.90: caja('sil',esq(a[0],a[1],3.8,4.6,yaw_(s)),g_(a)-3,g_(a)+q_.uniform(3,15),16.,(1.05,.95,.80),'sil'); redondo(a[0],a[1],2.4,g_(a)+12); p=(a+b)/2; ad('bloque',p,g_(p)-.3,q_.uniform(0,6),q_.uniform(1.2,2.),q_.uniform(-.4,.4))
     s+=17
-for s in np.arange(S_CIU[1]+66,S_TEM[0]-6,2.7):          # la calzada antigua asoma bajo la arena
-    den=.10+.75*ss(.35,.75,.5+.5*math.sin(s*.021+1.3*math.sin(s*.0063)))
-    for k in range(6):
-        if q_.random()>den: continue
-        l=(k-2.5)*2.6; w=np.array([sl(s-1.22,l-1.2),sl(s-1.22,l+1.2),sl(s+1.22,l+1.2),sl(s+1.22,l-1.2)]); yy=np.array([g_(x) for x in w]); yy=yy.mean()+(yy-yy.mean())*.9+q_.uniform(-.04,.04,4)+q_.uniform(.02,.11); t0=q_.uniform(0,3); quad('losa',[(w[i][0],yy[i],w[i][1]) for i in range(4)],(*(lambda f_,k_:(k_*.125+((f_%2)*64+(f_*37%50))/-1024.+.004,f_*.0625+.004,k_*.125+((f_%2)*64+(f_*37%50))/-1024.+.121,f_*.0625+.0585))(int(q_.integers(16)),int(q_.integers(8))),)[:4],(0,1,0),np.array([1.75,1.50,1.22])*q_.uniform(.80,1.12))
 def templete(s,l,w):
     c=sl(s,l); y=float(gaussian_filter(SUELO,1)[int((c[1]-Z0)/CE),int((c[0]-X0)/CE)]); yw=yaw_(s)-math.copysign(math.pi/2,l)+q_.uniform(-.3,.3); ez=np.array([math.sin(yw),math.cos(yw)]); ex=np.array([ez[1],-ez[0]]); L3=lambda x,z:c+ex*x+ez*z; W_,D_=w*.72,w*.50; ya=yw-math.pi/2+math.pi/2; ang=math.atan2(-ex[1],ex[0])
     for k,(e,h) in enumerate(((1.16,1.),(1.08,2.),(1.,3.))): caja('sil',[L3(-W_*e,-D_*e),L3(W_*e,-D_*e),L3(W_*e,D_*e),L3(-W_*e,D_*e)],y-6 if k==0 else y+h-1.05,y+h,16.,(1.05,.96,.84),'sil')
@@ -725,13 +720,13 @@ for a in [a for a in AN if a[1]>-5]+FAR:
 li=li+(np.minimum(lz,1.4)*1.10)[...,None]*C(255,150,62)
 im=ar*li*1.06; im=im/np.maximum(1,im.max(-1,keepdims=True)); cv2.imwrite(RAIZ+'texturas/mo_luz.png',(im[...,::-1]*255).astype(np.uint8)); print('luz',im.shape,im.mean((0,1)))
 # ---- malla del suelo en baldosas: arena, ciudad y, en lo empinado, roca o muro
-uv2=lambda v:np.stack([(v[:,0]-X0)/wl,(v[:,2]-Z0)/hl],1); TA=180
+uv2=lambda v:np.stack([(v[:,0]-X0)/wl,(v[:,2]-Z0)/hl],1); TA=180; PASOT={}
 D_all=np.minimum(DR,np.where(GZ<1230,DA,999)); D_all=np.minimum(D_all,np.where(DC>-30,DC*0+40,999))
 for iz_ in range(-(-(Z1-Z0)//TA)):
     for ix_ in range(-(-(X1-X0)//TA)):
         a,b=X0+ix_*TA,Z0+iz_*TA; ve=(GX>=a)&(GX<=a+TA)&(GZ>=b)&(GZ<=b+TA); dmin=D_all[ve]; dcm=DC[ve].max() if ve.any() else -99
         if not dmin.size or dmin.min()>430: continue
-        st=(6 if dcm>-40 else 5) if dmin.min()<60 else 10 if dmin.min()<200 else 18; xs_=np.arange(a,min(a+TA,X1)+.1,st); zs_=np.arange(b,min(b+TA,Z1)+.1,st); XX,ZZ=np.meshgrid(xs_,zs_,indexing='ij'); Y=map_coordinates(SUELO,[(ZZ-Z0)/CE,(XX-X0)/CE],order=1,mode='nearest'); t_=rejilla(len(xs_),len(zs_)); v=np.stack([XX.ravel(),Y.ravel(),ZZ.ravel()],1); c=v[t_].mean(1)
+        st=(6 if dcm>-40 else 5) if dmin.min()<60 else 10 if dmin.min()<200 else 18; PASOT[(ix_,iz_)]=st; xs_=np.arange(a,min(a+TA,X1)+.1,st); zs_=np.arange(b,min(b+TA,Z1)+.1,st); XX,ZZ=np.meshgrid(xs_,zs_,indexing='ij'); Y=map_coordinates(SUELO,[(ZZ-Z0)/CE,(XX-X0)/CE],order=1,mode='nearest'); t_=rejilla(len(xs_),len(zs_)); v=np.stack([XX.ravel(),Y.ravel(),ZZ.ravel()],1); c=v[t_].mean(1)
         qu=np.maximum(np.abs(c[:,0]-PC[0]),np.abs(c[:,2]-PC[1]))<PB-6
         for c_,b_,h_ in PEQ: qu|=np.maximum(np.abs(c[:,0]-c_[0]),np.abs(c[:,2]-c_[1]))<b_-8
         for zz,s_ in((TZ[0],1),(TZ[1],-1)): zz_=v[t_][:,:,2]; hy=v[t_][:,:,1]; qu|=((zz_.min(1)<zz+s_*2)&(zz_.max(1)>zz+s_*2)&(hy.max(1)-hy.min(1)>6)&(np.abs(c[:,0]-TX)<320))|((np.abs(c[:,0]-TX)<AB)&(c[:,2]>TZ[0]-4)&(c[:,2]<TZ[1]+4)&(c[:,1]<20)&(hy.max(1)-hy.min(1)>6))
@@ -749,6 +744,21 @@ for iz_ in range(-(-(Z1-Z0)//TA)):
         for nom,m in((f'roca@{ix_}_{iz_}',emp&roc),(f'mamp@{ix_}_{iz_}',emp&~roc)):
             if not m.any(): continue
             w=v[t_[m]].reshape(-1,3); n3=np.repeat(nt[m],3,0); h=np.abs(n3[:,0])>np.abs(n3[:,2]); esc_=26. if nom[0]=='r' else 16.; mete(nom,w,n3,np.stack([np.where(h,w[:,2],w[:,0])/esc_,-w[:,1]/esc_],1),np.tile((1.,.95,.88) if nom[0]=='r' else (1.,.92,.78),(len(w),1)),np.arange(len(w)).reshape(-1,3))
+# la calzada antigua: el mismo empedrado de la ciudad, que asoma y se pierde en la arena (el borde lo funde la transparencia)
+def ysuelo(p):          # altura exacta de la malla de arena, triángulo a triángulo
+    ix_,iz_=int((p[0]-X0)//TA),int((p[1]-Z0)//TA); st=PASOT.get((ix_,iz_),6); u,w=(p[0]-X0-ix_*TA)/st,(p[1]-Z0-iz_*TA)/st; i,k=int(u),int(w); u-=i; w-=k; Yk=lambda a,b:float(map_coordinates(SUELO,[[(iz_*TA+(k+b)*st)/CE],[(ix_*TA+(i+a)*st)/CE]],order=1,mode='nearest')[0])
+    return Yk(0,0)*(1-u-w)+u*Yk(1,0)+w*Yk(0,1) if u+w<=1 else Yk(1,1)*(u+w-1)+(1-u)*Yk(0,1)+(1-w)*Yk(1,0)
+ruT=np.random.default_rng(41).random((400,9)); 
+def asoma(s,l):          # 0 = arena, 1 = empedrado
+    a_=s/9.; b_=(l+9)/3.2; i,k=int(a_)%398,min(int(b_),6); u,w=a_%1,b_-int(b_); u,w=u*u*(3-2*u),w*w*(3-2*w); n=(ruT[i,k]*(1-u)+ruT[i+1,k]*u)*(1-w)+(ruT[i,k+1]*(1-u)+ruT[i+1,k+1]*u)*w; g=.5+.5*math.sin(s*.021+1.3*math.sin(s*.0063)); return float(ss(.42,.66,n*.62+g*.46-.16*max(0,abs(l)-4.6)))
+PS=2.; cols=np.linspace(-7.2,7.2,9); tr=np.arange(S_CIU[1]+66,S_TEM[0]-4,PS)
+for q0 in range(0,len(tr)-1,30):
+    f=tr[q0:q0+31]; 
+    if len(f)<2: continue
+    al=np.array([[asoma(s,l) if 0<k<8 else 0. for k,l in enumerate(cols)] for s in f]); 
+    if S_CAN[0]<f.mean()<S_CAN[1]: al*=.8
+    pt=np.array([[sl(s,l) for l in cols] for s in f]); yy=np.array([[ysuelo(p) for p in h] for h in pt]); v=np.stack([pt[...,0],yy+.09,pt[...,1]],-1).reshape(-1,3); t_=rejilla(len(f),9); t_=t_[al.reshape(-1)[t_].max(1)>.02]
+    if len(t_): nm=f'losa_{q0//30}'; mete(nm,v,np.tile([0,1.,0],(len(v),1)),np.array([(l/6.2,s/6.2) for s in f for l in cols]),[1,1,1],t_,uv2(v)); PZ[nm][-1][3][:,3]=al.reshape(-1)
 v=[(OC[0]-100,AGUA,OC[1]-105),(OC[0]+100,AGUA,OC[1]-105),(OC[0]+100,AGUA,OC[1]+105),(OC[0]-100,AGUA,OC[1]+105)]; mete('agua',v,np.tile([0,1.,0],(4,1)),[(p[0]/16,p[2]/16) for p in v],[1,1,1],[[0,1,2],[0,2,3]])
 # ================================================================ sol y sombra en todo lo de fuera, punto a punto
 SC,AMB=np.array([1.42,.93,.50]),np.array([.86,.72,.88])
@@ -798,7 +808,7 @@ cab={'mallas':{},'grid':dict(x0=X0,z0=Z0,ce=CE,nx=NX,nz=NZ)}; pos=0; fo=open('/t
 for nom,Ls in sorted(PZ.items()):
     o=0;I=[]
     for k in Ls: I.append(k[4]+o); o+=len(k[0])
-    A_=[np.concatenate([k[i] for k in Ls]).astype(F) for i in(0,1,2,3,5)]; I=np.concatenate(I).astype(np.int32); cab['mallas'][nom]=dict(nv=o,ni=int(I.size),pos=pos,uv2=nom.startswith(('arena_','calle_'))); tot+=I.size//3; q=nom.split('@')[0].split('_')[0]; por[q]=por.get(q,0)+I.size//3
+    A_=[np.concatenate([k[i] for k in Ls]).astype(F) for i in(0,1,2,3,5)]; I=np.concatenate(I).astype(np.int32); cab['mallas'][nom]=dict(nv=o,ni=int(I.size),pos=pos,uv2=nom.startswith(('arena_','calle_','losa_'))); tot+=I.size//3; q=nom.split('@')[0].split('_')[0]; por[q]=por.get(q,0)+I.size//3
     for a in A_+[I]: b=a.tobytes(); fo.write(b); pos+=len(b)
 qz=lambda A:(np.round(A*64)/64).astype(F)
 for k,A_ in(('H',qz(H)),('S',qz(TTc)),('D',np.clip(np.round(Df*8)+80,0,255).astype(np.uint8)),('R',ro2.astype(np.uint8)),('V',np.clip(cv2.resize(cv2.GaussianBlur(so,(0,0),1.5),(NX,NZ),interpolation=cv2.INTER_AREA)*255,0,255).astype(np.uint8))): b=A_.tobytes(); cab[k]=[pos,len(b)]; fo.write(b); pos+=len(b)

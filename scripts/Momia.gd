@@ -801,7 +801,7 @@ func _mat(nom: String) -> StandardMaterial3D:
 	m.disable_receive_shadows = true
 	var tx: String = {"casas": "mo_casa", "casas_m": "mo_casa", "toldos": "mo_casa", "pir": "mo_bloques", "sil": "mo_bloques", "mamp": "mo_bloques", "sil_h": "mo_piedra", "ta": "mo_piedra", "lfa0": "mo_fa0", "lfa1": "mo_fa1", "lfa2": "mo_fa2", "lfa3": "mo_fa3", "roca": "mo_risco", "roca_l": "mo_risco", "friso": "tu_muro", "friso_f": "tu_muro",
 		"fa0": "mo_fa0", "fa1": "mo_fa1", "fa2": "mo_fa2", "fa3": "mo_fa3", "azu": "mo_azulejo", "cup": "mo_cupula", "suelo": "tu_suelo", "techo": "mo_estrellas",
-		"losa": "mo_bloques", "sil_d": "mo_bloques", "sil_p": "mo_bloques", "azu_p": "mo_azulejo", "cup_p": "mo_cupula", "pirl": "mo_bloques", "pa0": "mo_pared0", "pa1": "mo_pared1", "pa2": "mo_pared2", "ciudad": "mo_ciudad", "desierto": "mo_desierto", "mercado": "mo_mercado", "ruinas": "mo_ruinas", "tumba": "mo_tumba", "agua": "i_nubes"}.get(nom, "")
+		"sil_d": "mo_bloques", "sil_p": "mo_bloques", "azu_p": "mo_azulejo", "cup_p": "mo_cupula", "pirl": "mo_bloques", "pa0": "mo_pared0", "pa1": "mo_pared1", "pa2": "mo_pared2", "ciudad": "mo_ciudad", "desierto": "mo_desierto", "mercado": "mo_mercado", "ruinas": "mo_ruinas", "tumba": "mo_tumba", "agua": "i_nubes"}.get(nom, "")
 	if tx != "" and nom != "agua":
 		m.albedo_texture = Datos.tex("res://texturas/%s.png" % tx)
 	match nom:
@@ -837,7 +837,10 @@ func _mat(nom: String) -> StandardMaterial3D:
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		"arena", "calle":
+		"arena", "calle", "losa":
+			if nom == "losa":
+				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				m.albedo_color = Color(1.12, 1.06, 0.98)
 			m.albedo_texture = Datos.tex("res://texturas/mo_arena.png" if nom == "arena" else "res://texturas/mo_losa.png")
 			m.detail_enabled = true
 			m.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
@@ -943,10 +946,12 @@ func montar(baja: bool) -> void:
 		var tipo := nom.get_slice("@", 0)
 		if par.size() == 2:
 			_pon(d[nom], par[1], 420.0)
+		elif nom.begins_with("losa_"):
+			_pon(d[nom], "losa", 330.0)
 		elif nom.begins_with("arena_") or nom.begins_with("calle_"):
 			_pon(d[nom], nom.get_slice("_", 0), 1100.0 if baja else 1700.0)
 		elif nom.contains("@") or nom in ["toldos", "agua", "sil_h", "cascada", "soplo", "negro"]:
-			var mi := _pon(d[nom], tipo, 1100.0 if tipo.begins_with("casas") else (190.0 if baja else 300.0) if tipo == "sil_d" else (260.0 if baja else 420.0) if tipo.ends_with("_p") else 1500.0 if tipo == "roca" else 420.0 if tipo == "losa" else 0.0)
+			var mi := _pon(d[nom], tipo, 1100.0 if tipo.begins_with("casas") else (190.0 if baja else 300.0) if tipo == "sil_d" else (260.0 if baja else 420.0) if tipo.ends_with("_p") else 1500.0 if tipo == "roca" else 0.0)
 			if tipo.begins_with("lfa"):
 				mi.visibility_range_begin = 122.0 if baja else 175.0
 			elif tipo == "pir" and nom.ends_with("_%d" % int(s["pir"][0])):          # la grande, de lejos, con cuatro triángulos
