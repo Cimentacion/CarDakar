@@ -50,6 +50,10 @@ var rng := RandomNumberGenerator.new()
 var _orden_t := 0.0
 var clasificacion: Array = []
 var _rejilla := {}
+var tras_visual := Callable()          # lo que hay que hacer cuando ya está todo colocado (la cámara de dentro de la cabina)
+var fisicos: Array = []          # los coches y, además, los camioncitos que van detrás en el trío
+const Trio := preload("res://scripts/Trio.gd")
+const Manga := preload("res://scripts/Manga.gd")
 var _humo_t := 0.0
 var rol := "local"
 var progreso := 0.0             # 0..1 de la carga
@@ -227,6 +231,8 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 			c.para_neon()
 		c._orientar()
 		coches.append(c)
+		_pon_trio(c)
+	_junta_fisicos()
 
 	var pt := OS.get_environment("PYC_TRAMO")   # TODO-TESTEO: "tipo[:metros antes][:lateral]" pone al jugador antes de ese tramo
 	if pt != "":
@@ -238,6 +244,8 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 					av = float(tr["a0"]) + float(partes[1])
 				var la := (float(tr["lp"]) if partes[2] == "p" else float(partes[2])) if partes.size() > 2 else 0.0
 				for c: CocheSim in jugadores_coches:
+					if c.trio != null:
+						c.trio.rastro.clear()
 					c.pos = terreno.punto(av, la)
 					c.yaw = terreno.ruta.rumbo(av)
 					c.ia_yaw = c.yaw
@@ -327,7 +335,8 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 		estado = "corriendo"
 	if terreno.neon:
 		_luces_neon()
-		for c: CocheSim in coches:
+		_junta_fisicos()
+		for c: CocheSim in fisicos:
 			c.ll_ok = true
 			c.ll = [c.pos, c.vel, c.base, c.yaw, c.normal_suelo]
 			if c.es_jugador:
@@ -341,10 +350,35 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 
 # ------------------------------------------------------------------ circuito de neón
 
+## Lo que les ha hecho a los camioncitos cada tanda de choques (k = cuánto cuenta: un empujón de otro coche, menos que un muro)
+func _mide_trios(k: float) -> void:
+	for c: CocheSim in jugadores_coches:
+		if c.trio != null and not c.remoto:
+			c.trio.mide(c, k)
+
+
+## Los otros dos camioncitos (también cuando alguien cambia de coche en el taller mientras espera)
+func _pon_trio(c: CocheSim) -> void:
+	if c.es_jugador and Trio.es(c):
+		c.trio = Trio.new()
+		c.trio.empezar(self, c)
+
+
+## Los coches y los que van con ellos
+func _junta_fisicos() -> void:
+	fisicos = coches
+	for c: CocheSim in jugadores_coches:
+		if c.trio != null:
+			if fisicos == coches:
+				fisicos = coches.duplicate()
+			fisicos.append_array(c.trio.escoltas())
+
+
 ## Antes de cada paso de física: todos a su sitio en llano
 func _a_plano() -> void:
 	terreno.plano = true
-	for c: CocheSim in coches:
+	_junta_fisicos()
+	for c: CocheSim in fisicos:
 		var l: Array = c.ll
 		c.pos = l[0]
 		c.vel = l[1]
@@ -357,7 +391,8 @@ func _a_plano() -> void:
 
 ## Y al acabar, doblados sobre la pista: desde aquí hasta el paso siguiente todo se dibuja en el mundo de verdad
 func _a_mundo() -> void:
-	for c: CocheSim in coches:
+	_junta_fisicos()
+	for c: CocheSim in fisicos:
 		var l: Array = c.ll
 		var movido: bool = c.ll_m[0] == Vector3.INF or l[0] != c.pos or l[2] != c.base or c.vel != l[1]
 		l[0] = c.pos
@@ -710,6 +745,62 @@ func revienta_pajaro(c: CocheSim) -> void:
 	c.sale_mecanico()
 	_crear_visual(c)
 	_echar_chispas(c.pos + Vector3(0, alto, 0))
+
+
+## Un camioncito menos: bola de fuego, y la cabina, la caja, las ruedas y lo que llevaba, cada cosa por su lado
+func revienta_furgo(c: CocheSim, k: int, tr: Transform3D, vel: Vector3) -> void:
+	var p := tr.origin + Vector3(0, 1.1, 0)
+	armas.boom_visual(-1, p, true)
+	armas.boom_visual(-1, p + Vector3(randf_range(-1.4, 1.4), 0.7, randf_range(-1.4, 1.4)), false)
+	_reventar(tr.origin + Vector3(0, 0.8, 0), Vector3(vel.x * 0.3, 0.0, vel.z * 0.3))
+	_echar_chispas(p)
+	var v = visuales[c.jugador] if c.jugador >= 0 and c.jugador < visuales.size() else null
+	if v == null or not (v as Dictionary).has("vida") or v["vida"] == null or v["vida"].extra == null:
+		return
+	for q: Array in v["vida"].extra.trozos(k):
+		_trozo_furgo(q[0], q[1], Transform3D(M_dir_base(tr) * (q[2] as Transform3D).basis, M(tr * (q[2] as Transform3D).origin)), M_dir(tr.origin, Vector3(vel.x, maxf(0.0, vel.y * 0.3), vel.z)))
+
+
+## Los ojos del que conduce el camioncito
+func ojo_trio(c: CocheSim) -> Transform3D:
+	var v = visuales[c.jugador] if c.jugador < visuales.size() else null
+	if v == null or not (v as Dictionary).has("vida") or v["vida"] == null or v["vida"].extra == null:
+		return Transform3D()
+	return v["vida"].extra.ojo(c.trio.mando)
+
+
+func M_dir_base(tr: Transform3D) -> Basis:
+	return Neon.marco(tr.origin.z, tr.origin.x).basis * tr.basis if terreno.neon and terreno.plano else tr.basis
+
+
+## Un cacho por los aires: bota en el suelo un par de veces, se queda tirado y al rato desaparece
+func _trozo_furgo(malla: Mesh, mat: Material, t0: Transform3D, vel: Vector3) -> void:
+	var m := MeshInstance3D.new()
+	m.mesh = malla
+	m.material_override = mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+	m.global_transform = t0
+	var e := {"p": t0.origin, "v": vel * randf_range(0.5, 0.95) + Vector3(randf_range(-6, 6), randf_range(7.0, 15.0), randf_range(-6, 6)), "b": t0.basis.orthonormalized(), "k": t0.basis.get_scale(),
+		"w": Vector3(randf_range(-1, 1), randf_range(-0.6, 0.6), randf_range(-1, 1)).normalized() * randf_range(4.0, 10.0), "t": 0.0}
+	var r := malla.get_aabb().size.length() * 0.22
+	var tw := create_tween()
+	tw.tween_method(func(t: float) -> void:
+		var h: float = t - e["t"]
+		e["t"] = t
+		e["v"].y -= 21.0 * h
+		e["p"] += e["v"] * h
+		if not terreno.neon:
+			var y: float = terreno.altura(e["p"].x, e["p"].z, e["p"].y) + r
+			if e["p"].y < y and e["v"].y < 0.0:
+				e["p"].y = y
+				e["v"] = Vector3(e["v"].x * 0.62, -e["v"].y * 0.38 if e["v"].y < -3.0 else 0.0, e["v"].z * 0.62)
+				e["w"] *= 0.55
+		var g: Vector3 = e["w"]
+		if g.length() > 0.05:
+			e["b"] = (Basis(g.normalized(), g.length() * h) * (e["b"] as Basis)).orthonormalized()
+		m.global_transform = Transform3D((e["b"] as Basis).scaled_local((e["k"] as Vector3) * (1.0 - smoothstep(4.2, 5.0, t) * 0.98)), e["p"]), 0.0, 5.0, 5.0)
+	tw.tween_callback(m.queue_free)
 
 
 func _trozo_pajaro(o: MeshInstance3D) -> void:
@@ -1161,6 +1252,8 @@ func _crear_visual(c: CocheSim) -> void:
 		for h in viejo["humos"]:
 			h.queue_free()
 		viejo["polvo"].queue_free()
+		for pt in viejo.get("polvos_trio", []):
+			pt.queue_free()
 		viejo["marcador"].queue_free()
 		if viejo.has("chorro"):
 			viejo["chorro"].queue_free()
@@ -1560,6 +1653,7 @@ func actualizar_jugador(i: int, cfg: Dictionary) -> void:
 		c.combustible = comb
 	if terreno.neon:
 		c.para_neon()
+	_pon_trio(c)
 	_crear_visual(c)
 
 
@@ -1623,6 +1717,7 @@ func _fisica(dt: float) -> void:
 		printerr("CACH t=%.1f v=%.1f y=%.1f suelo=%s presion=%.2f bate=%.2f temp=%.2f cach_t=%.1f surf=%.1f alarma=%s comb=%.2f tapado=%s kg=%d hp=%d aviso=%s" % [tiempo, ct.vf, ct.pos.y - terreno.altura(ct.pos.x, ct.pos.z, ct.pos.y), ct.en_suelo,
 			ct.presion, ct.bate, ct.temp, ct.cach_t, ct.surf_t, ct.alarma, ct.combustible, ct.tapado if ct.tapado_t > 0.0 else "-", int(ct.masa_kg()), int(ct.potencia_w() / 745.7 / 0.85), ct.aviso])
 	var corriendo := estado == "corriendo"
+	_junta_fisicos()
 	if estado == "cuenta":
 		cuenta -= dt
 		if cuenta <= 0.0 and rol != "cliente":
@@ -1713,10 +1808,19 @@ func _fisica(dt: float) -> void:
 				c.usar_nitro()
 			if Entrada.pulsado(dev, "gancho"):
 				_gancho(c)
-			if Entrada.pulsado(dev, "cacharro"):
+			if Entrada.pulsado(dev, "cacharro") and (c.trio == null or not Entrada.pulsado(dev, "vista")):          # (en el mando, la cruceta abajo es la vista)
 				c.usa_cacharro = true
 			if Entrada.pulsado(dev, "para"):
 				c.usar_para()
+			if c.trio != null and Entrada.pulsado(dev, "vista"):
+				c.trio.dentro = not c.trio.dentro
+				c.suena("clic", 0.6)
+		if c.trio != null and c.trio.corte_t > 0.0:          # la cámara aún mira el pepinazo: el relevo espera parado
+			c.gas = 0.0
+			c.freno = 1.0
+			c.giro = 0.0
+			c.disparar = false
+			c.usa_cacharro = false
 	_q = _pt("entrada", _q)
 	# cada cuántos pasos se simula cada rival (los lejos de todas las cámaras, menos)
 	var focos_lod: Array = []
@@ -1797,6 +1901,12 @@ func _fisica(dt: float) -> void:
 					c.vel.x = 0.0
 					c.vel.z = 0.0
 			locales.append(c)
+			if c.trio != null:
+				for av in c.trio.avisos():
+					if armas.autoridad:
+						armas.crear(av)
+					else:
+						pide_disparo.emit(av)
 			if corriendo and c.rotura_t > 0.0:
 				c.rotura_t -= dt
 				if c.rotura_t <= 0.0:
@@ -1840,6 +1950,8 @@ func _fisica(dt: float) -> void:
 			c.via_ev = ""
 		if c.remoto or c.es_jugador or movido:
 			_ruta(c)
+		if c.trio != null:
+			c.trio.paso(self, c, dt, v, clima.mult_agarre)
 	if cajas != null:
 		cajas.paso(dt)
 	_escobas(dt)
@@ -1847,7 +1959,9 @@ func _fisica(dt: float) -> void:
 	_mafiosos(dt)
 	gentes.paso(self, dt)
 	_q = _pt("paso+ruta", _q)
+	_mide_trios(0.0)
 	_choques()
+	_mide_trios(0.45)
 	if not terreno.neon:
 		_choques_remolques()
 	_mover_trigo(dt)
@@ -1857,6 +1971,10 @@ func _fisica(dt: float) -> void:
 		_frena_en_meta(dt)
 	_rail_valle()
 	_muros_ciudad(dt)
+	_mide_trios(1.0)
+	for c: CocheSim in jugadores_coches:
+		if c.trio != null:
+			c.trio.juzga(self, c, dt)
 	if _test_altos and int(tiempo * 2.0) != int((tiempo - dt) * 2.0):   # TODO-TESTEO
 		var na := 0
 		var mx := 0.0
@@ -2229,7 +2347,7 @@ const VECINAS := [Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 1), Vector2i(0, 1
 func _choques() -> void:
 	_rejilla.clear()
 	var en_via: Array = []
-	for c: CocheSim in coches:
+	for c: CocheSim in fisicos:
 		if c.via >= 0 or c.cae:
 			if c.via >= 0 and not c.remoto:
 				en_via.append(c)
@@ -2311,11 +2429,15 @@ func _choques() -> void:
 						continue
 					var d := sqrt(d2)
 					var n := Vector3(dx / d, 0, dz / d) if d > 0.001 else Vector3(1, 0, 0)
-					if terreno.neon:
+					if terreno.neon and not (o.familia >= 0 and (o.familia == c.id or o.familia == c.familia)):
 						_choque_neon(c, o, n, min_d - d)
 						continue
 					var kc := 0.0 if c.remoto else (1.0 if o.remoto else 0.5)
 					var ko := 0.0 if o.remoto else (1.0 if c.remoto else 0.5)
+					if o.familia >= 0 and (o.familia == c.id or o.familia == c.familia):          # los de la misma cuña no se hacen daño: se apartan
+						c.pos -= n * (min_d - d) * (0.5 if c.familia >= 0 else 0.0)
+						o.pos += n * (min_d - d) * (0.5 if c.familia >= 0 else 0.8)
+						continue
 					var meter := maxf(0.0, min_d - d - 0.02) * 0.8
 					c.pos -= n * meter * kc
 					o.pos += n * meter * ko
@@ -2387,6 +2509,11 @@ func _choques() -> void:
 						# pala quitanieves / cuernos: empujas más de lo que te empujan
 						var pc := float(c.st.get("choque", 1.0))
 						var po := float(o.st.get("choque", 1.0))
+						# (los camioncitos del trío van cargados hasta arriba: un empujón no los manda a la cuneta)
+						if c.trio != null or c.familia >= 0:
+							kc *= 0.4
+						if o.trio != null or o.familia >= 0:
+							ko *= 0.4
 						# (con tope: dos piezas de empujar juntas mandaban al otro a 500 km/h)
 						c.vel -= n * minf(28.0, imp * mo * kc * 2.0 * clampf(po / pc, 0.2, 4.0))
 						o.vel += n * minf(28.0, imp * mc * ko * 2.0 * clampf(pc / po, 0.2, 4.0))
@@ -2437,7 +2564,7 @@ func _choque_neon(c: CocheSim, o: CocheSim, n: Vector3, mete: float) -> void:
 func _rail_costa(dt: float) -> void:
 	_t_chispa -= dt
 	var K := Terreno.Costa
-	for c: CocheSim in coches:
+	for c: CocheSim in fisicos:
 		if c.remoto or c.rebobina_t > 0.0 or c.golf != null and c.golf.fase != "libre":
 			continue
 		# palmeras, farolas, macetas, casetas: redondas, se resbala por el lado
@@ -2481,6 +2608,10 @@ func _rail_costa(dt: float) -> void:
 			c.mojado_t += dt
 			var playa: bool = en_carretera and K.agua[K.u_i] < 900.0 and K.u_l > 0.0
 			if c.mojado_t > (12.0 if bool(c.st.get("barco", false)) or bool(c.st.get("flota", false)) else (7.0 if playa else 1.1)):
+				if c.trio != null or c.familia >= 0:          # al fondo: este ya no vuelve
+					c.revienta = true
+					c.mojado_t = 0.0
+					continue
 				_a_la_carretera(c)
 				continue
 		else:
@@ -2634,7 +2765,7 @@ func _rail_valle() -> void:
 			continue
 		var a0 := float(tr["a0"])
 		var a1 := float(tr["a1"])
-		for c: CocheSim in coches:
+		for c: CocheSim in fisicos:
 			if c.remoto or c.avance < a0 or c.avance > a1:
 				if c.valle_lado != 0 and (c.avance < a0 - 5.0 or c.avance > a1 + 5.0) and c.valle_a0 == a0:
 					c.valle_lado = 0
@@ -2708,7 +2839,7 @@ const Torre := preload("res://scripts/Torre.gd")
 ## Muretes de los viaductos y de la rampa de la torre: un pasillo que sigue a la ruta
 func _muros_torre(tr: Dictionary) -> void:
 	var cen := Torre.mundo(tr, Vector2(Torre.CX, Torre.CZ))
-	for c: CocheSim in coches:
+	for c: CocheSim in fisicos:
 		if c.remoto or c.torre_fase > 1 or c.via >= 0 or c.rebobina_t > 0.0:
 			continue
 		var zt := c.avance - float(tr["M"])
@@ -2813,7 +2944,7 @@ func _muros_ciudad(dt: float) -> void:
 		var o: Vector2 = tr["o"]
 		var ez := terreno.ruta.direccion(tr["M"])          # hacia delante
 		var ex := Vector2(ez.y, -ez.x)                      # hacia la izquierda
-		for c: CocheSim in coches:
+		for c: CocheSim in fisicos:
 			if c.remoto or c.avance < a0 or c.avance > a1 or c.rebobina_t > 0.0:
 				continue
 			c.clavado = maxf(0.0, c.clavado - dt)
@@ -3086,7 +3217,7 @@ func _apartarse(c: CocheSim) -> float:
 				if lista == null:
 					continue
 				for o: CocheSim in lista:
-					if o == c:
+					if o == c or o.familia == c.id:
 						continue
 					var dx := o.pos.x - c.pos.x
 					var dz := o.pos.z - c.pos.z
@@ -3764,6 +3895,9 @@ func _process_real(dt: float) -> void:
 		if not clima.sol.shadow_enabled or dentro:
 			for c: CocheSim in jugadores_coches:
 				_poner_sombra(c, c.transformacion(), (visuales[c.jugador]["nodo"] as Node3D).get_meta("info"))
+				if c.trio != null:
+					for e: CocheSim in c.trio.escoltas():
+						_poner_sombra(e, e.transformacion(), (visuales[c.jugador]["nodo"] as Node3D).get_meta("info"))
 				if c.rem != null:
 					_sombra_remolque(c)
 		if _luces:
@@ -3815,6 +3949,11 @@ func _process_real(dt: float) -> void:
 		nodo.transform = post.translated_local(Vector3(0, float(info["sobre_via"]), 0)) if info.has("sobre_via") else post
 		if v.has("vida"):
 			v["vida"].paso(c, terreno, dt)
+		if c.trio != null and clima != null:
+			Manga.luz(clima.entorno, clima.sol)
+			if tras_visual.is_valid():
+				tras_visual.call(dt)
+				tras_visual = Callable()
 		if v.has("golf") and c.golf != null:
 			v["golf"].actualiza(c, camara_de(c), not c.remoto, dt)
 		v["marcador"].position = c.pos + Vector3(0, float(v["techo"]) + 1.6 + c.elev, 0)
@@ -3930,6 +4069,20 @@ func _process_real(dt: float) -> void:
 			polvo.global_position = c.pos
 		polvo.emitting = c.en_suelo and (not bool(c.st.get("camina", false)) or (c.elev > 0.0 and c.elev < 6.0)) and (not c.asfalto or c.derrape > 2.5 or c.patina) and (absf(c.vf) > 2.0 or c.patina or (c.atascado() and c.gas > 0.1))
 		polvo.amount_ratio = clampf(0.2 + 0.4 * c.en_arena + absf(c.vf) / 45.0 + (0.5 if c.patina else 0.0) + 0.5 * maxf(c.frenando, clampf(c.derrape / 5.0, 0.0, 1.0)), 0.2, 1.0)
+		if c.trio != null:          # los que van detrás también levantan lo suyo
+			if not v.has("polvos_trio"):
+				v["polvos_trio"] = [Efectos.polvo(), Efectos.polvo()]
+				for pt: GPUParticles3D in v["polvos_trio"]:
+					pt.amount = maxi(8, pt.amount / 2)
+					add_child(pt)
+			var es: Array = c.trio.escoltas()
+			for q in 2:
+				var pt: GPUParticles3D = v["polvos_trio"][q]
+				var e: CocheSim = es[q] if q < es.size() else null
+				pt.emitting = e != null and e.en_suelo and not c.asfalto and absf(e.vf) > 5.0 and polvo.visible
+				if e != null:
+					pt.global_position = e.transformacion() * Vector3(0, 0.2, -1.7)
+					pt.amount_ratio = polvo.amount_ratio
 	_bidones_volando(dt)
 	_montar_rotos()
 	_mover_trozos(dt)

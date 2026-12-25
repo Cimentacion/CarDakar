@@ -116,6 +116,11 @@ var robo_que := 0
 var robo_t := 99.0
 var robo_cd := 2.0
 var golf = null                 # Golf.gd si es el golfista
+var trio = null                 # Trio.gd si son los tres camioncitos
+var familia := -1               # los que van detrás en el trío: id del que manda
+var pared_v := 0.0              # lo fuerte que se acaba de dar contra una pared (Trio.gd)
+var tumbos := 0                 # vueltas de campana por apuntar
+var revienta := false           # ha volcado o se ha caído: Trio.gd lo remata
 var arana := false                # patas de araña: sube por donde sea y no se despega
 var sin_gomas := false            # orugas propias, robots, barco: ni se gastan ni se pinchan
 var pinchado := false
@@ -297,6 +302,10 @@ func configurar(c: Dictionary) -> void:
 	pupa = 0.0
 	pajaro_ev = false
 	golf = Golf.new() if bool(st.get("golf", false)) else null
+	trio = null
+	revienta = false
+	tumbos = 0
+	pared_v = 0.0
 	_hist.clear()
 	encoge_t = 0.0
 	aplasta_t = 0.0
@@ -374,6 +383,8 @@ func sitio_camara() -> float:
 		return -4.3
 	if en_linea and e < 0.6:          # motos y bicis: más cerca, que si no no se ven
 		return e - 2.3
+	if trio != null:
+		return e + 3.4 * minf(1.0, trio.quedan() - 1.0) - 0.8
 	if str(cfg.get("carroceria", "")) == "amazona":
 		return -1.9
 	if str(cfg.get("carroceria", "")) == "giganta":          # el contrapeso va muy atrás y tapa
@@ -972,6 +983,8 @@ func sale_mecanico() -> void:
 
 func danar(fuerza: float, dir := Vector3.ZERO, deposito_k := 1.0) -> void:
 	if fuerza <= 0.0 or remoto or blindado_t > 0.0 or bool(st.get("feria", false)):          # el autochoque es todo goma
+		return
+	if trio != null or familia >= 0:          # a estos no se les cae nada: aguantan o revientan (Trio.gd)
 		return
 	if es_jugador and bool(st.get("pajaro", false)):
 		var antes := pupa
@@ -2171,6 +2184,8 @@ func _chocar_pared(t: Terreno, x: float, z: float) -> void:
 			boing()
 			v /= 0.85
 		elif imp > 9.0:
+			if trio != null or familia >= 0:
+				pared_v = maxf(pared_v, imp)
 			golpe = maxf(golpe, clampf(imp / 20.0, 0.3, 1.0))
 			golpe_dir = Vector3(-n.x, 0.0, -n.y)
 			danar((imp - 9.0) * 0.08, Vector3(-n.x, 0.0, -n.y), 0.25)
@@ -2185,6 +2200,16 @@ func volcar() -> void:
 	if via >= 0 or cae or blindado_t > 0.0 or bool(st.get("neon", false)):
 		return
 	if volcado_t > 0.0:
+		return
+	if trio != null or familia >= 0:          # da la vuelta de campana y cae de pie, pero tocado: a la segunda revienta (Trio.gd)
+		tumbos += 1
+		vuelco = 0.0
+		atasco = 0.0
+		en_suelo = true
+		vel *= 0.55
+		vel.y = 0.0
+		golpe = 0.9
+		_orientar()
 		return
 	if bool(st.get("barco", false)):
 		vuelco = 0.0          # insumergible

@@ -23,7 +23,7 @@ const COLORES := {
 	"gas": Color(0.35, 0.9, 0.45), "freno": Color(1.0, 0.35, 0.3), "izq": Color(0.95, 0.95, 0.95),
 	"der": Color(0.95, 0.95, 0.95), "motor": Color(1.0, 0.8, 0.3), "repostar": Color(1.0, 0.6, 0.2),
 	"arma": Color(1.0, 0.3, 0.25), "arriba": Color(0.95, 0.95, 0.95), "abajo": Color(0.95, 0.95, 0.95),
-	"aceptar": Color(0.35, 0.9, 0.45), "nitro": Color(0.3, 0.65, 1.0), "gancho": Color(0.95, 0.75, 0.2), "cacharro": Color(0.2, 0.9, 0.85), "para": Color(1.0, 0.45, 0.35)}
+	"aceptar": Color(0.35, 0.9, 0.45), "nitro": Color(0.3, 0.65, 1.0), "gancho": Color(0.95, 0.75, 0.2), "cacharro": Color(0.2, 0.9, 0.85), "para": Color(1.0, 0.45, 0.35), "vista": Color(0.62, 0.86, 0.55)}
 
 
 func _ready() -> void:
@@ -78,6 +78,8 @@ func preparar(c) -> void:
 			if int(niv.get(id, 0)) > 0:
 				return id
 		return si_no
+	if c.trio != null:
+		acciones.append({"id": "vista", "icono": "vista", "texto": "VISTA"})
 	if c.cacharro != "" or not (c.st.get("poderes", []) as Array).is_empty():
 		acciones.append({"id": "cacharro", "icono": c.cacharro, "texto": _corto(str(Datos.nivel_def(c.cacharro).get("nombre", ""))) if c.cacharro != "" else "BUSCA CAJA"})
 	if c.arma != "":
@@ -157,6 +159,7 @@ func _process(_dt: float) -> void:
 						"gancho": t["gancho"] = true
 						"cacharro": t["cacharro"] = true
 						"para": t["para"] = true
+						"vista": t["vista"] = true
 	t["giro"] = clampf(t["giro"], -1.0, 1.0)
 	Entrada.tactil = t
 	_toque_nuevo = false
@@ -224,7 +227,7 @@ func _dibujar() -> void:
 				_texto(fuente, "GARRAFA", c + Vector2(0, r * 1.38), r * 0.42, blanco)
 
 
-const ACCIONES := ["arma", "nitro", "cacharro", "para", "gancho"]
+const ACCIONES := ["vista", "arma", "nitro", "cacharro", "para", "gancho"]
 
 
 ## Botón de algo que llevas: su foto, un aro que se llena mientras carga, su nombre y lo que queda. Lo gastado se apaga
@@ -250,6 +253,9 @@ func _accion(f: Font, a: Dictionary) -> void:
 		"para":
 			gastado = int(q.para_usos) <= 0 and q.para_t < 0.0
 			pie = "SOLTAR" if q.para_t >= 0.0 else pie
+		"vista":
+			if q.trio != null:
+				pie = "FUERA" if q.trio.dentro else "DENTRO"
 		"gancho":
 			pie = "SOLTAR" if q.enganchado != null else "GANCHO"
 		"cacharro":

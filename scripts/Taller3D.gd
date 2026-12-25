@@ -453,6 +453,8 @@ func poner(cfg: Dictionary) -> void:
 				coche.add_child(mm)
 				_vida.mochilas.append([mm, Remolque.a_la_espalda(idrs[kr], cid, "" if kr == 0 else str(idrs[kr - 1]))])
 		_vida.taller(0.001)
+	if cid == "trio":
+		load("res://scripts/Manga.gd").pon_luz(Vector2(0.30, 0.42))
 	coche.add_child(_brillo)
 	_brillo.visible = false
 	# que pise la plataforma: el punto más bajo de sus ruedas (o de sus orugas) a ras de la chapa
@@ -666,7 +668,7 @@ func _process(dt: float) -> void:
 	_corre = lerpf(_corre, corre, 1.0 - exp(-6.0 * dt))
 	coche.position.z = _corre
 	if kr < 0:
-		radio = minf(radio, maxf(float(info.get("largo", 4.0)) * 0.5 + 1.6, 3.0))
+		radio = minf(radio, maxf(float(info.get("largo_taller", info.get("largo", 4.0))) * 0.5 + 1.6, 3.0))
 	var alto := caja.end.y
 	if kr >= 0:
 		alto = maxf(alto, float((Remolque.TIPOS[_id_foco] as Dictionary).get("alto", 0.0)) + 0.4)

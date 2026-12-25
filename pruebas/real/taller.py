@@ -166,7 +166,7 @@ class Vehiculo:
         ob=[]
         for o in s.ob:
             v,n,t,n0=saca(o['f'],o['lo'],o['hi'],o['h'],o['caras']); print('   ',o['parte'],n0,'→',len(t),'pedidas',o['caras']) if len(t)>o['caras']*1.15 else None; q=[(np.ones(len(t),bool),1.)]
-            if o['dentro']: m=o['dentro'](v[t].mean(1).astype(F)-n[t].mean(1).astype(F)*F(.004)); q=[(~m,1.),(m,o['pd'])]
+            if o['dentro']: m=o['dentro'](v[t].mean(1).astype(F)-n[t].mean(1).astype(F)*F(.004)); q=[(~m,1.),(m,o['pd'])] if m.dtype==bool else [(m==e,float(e)) for e in np.unique(m)]          # o directamente el peso de cada cara
             for m,e in q:
                 if m.any(): us,ix=np.unique(t[m],return_inverse=True); O.append([v[us],n[us],ix.reshape(-1,3)]); ob.append({**o,'peso':o['peso']*e})
         s.ob=ob

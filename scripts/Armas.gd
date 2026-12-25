@@ -760,7 +760,7 @@ func crear(d: Dictionary) -> void:
 		_oid += 1
 		oid = _oid * 8 + (1 if autoridad else 0)
 		d["oid"] = oid
-	if d["tipo"] in ["para", "escobazo", "cohete_rem", "trigo", "rebobina", "golf", "poder", "pajaro"]:
+	if d["tipo"] in ["para", "escobazo", "cohete_rem", "trigo", "rebobina", "golf", "poder", "pajaro", "furgo"]:
 		# no es un objeto: es algo que hace un coche (abrir o soltar el paracaídas, encender el cohete, viajar en el tiempo…)
 		var cp := _coche(int(d["dueno"]))
 		if cp != null:
@@ -788,6 +788,9 @@ func crear(d: Dictionary) -> void:
 						cp.golf.desde_red(d, carrera.terreno)
 				"pajaro":
 					carrera.revienta_pajaro(cp)
+				"furgo":
+					if cp.trio != null:
+						cp.trio.aplica(carrera, cp, d)
 				"rebobina":
 					if cp.remoto:
 						cp.rebobina_t = 1.5
@@ -839,6 +842,9 @@ func boom_visual(oid: int, p: Vector3, grande: bool) -> void:
 		_suelta_estela(objetos[oid])
 		objetos[oid]["nodo"].queue_free()
 		objetos.erase(oid)
+	for jc: CocheSim in carrera.jugadores_coches:
+		if jc.trio != null:
+			jc.trio.boom(p, grande, jc)
 	var fx := Efectos.explosion(grande)
 	add_child(fx)
 	fx.global_position = carrera.M(p)

@@ -37,14 +37,17 @@ func _ready() -> void:
 	var sitio := {}
 	for q in OS.get_environment("SITIO").split(";", false):
 		var w := q.split(":")
-		sitio[w[0]] = Vector3(float(w[1]), float(w[2]), float(w[3]))
+		if not sitio.has(w[0]):
+			sitio[w[0]] = []
+		(sitio[w[0]] as Array).append(Vector3(float(w[1]), float(w[2]), float(w[3])))
 	for nom in OS.get_environment("V").split(",", false):
 		for k: String in Real.partes_de(nom):
-			var mi := MeshInstance3D.new()
-			mi.mesh = Real.malla(nom, k)
-			mi.material_override = Real.cristal_claro() if k == "cristal_claro" else Real.cristal() if k.begins_with("cristal") else Real.Maquinas.luz() if k.begins_with("luz") else Real.material(nom)
-			mi.position = sitio.get(k, Vector3.ZERO)
-			add_child(mi)
+			for donde: Vector3 in sitio.get(k, [Vector3.ZERO]):
+				var mi := MeshInstance3D.new()
+				mi.mesh = Real.malla(nom, k)
+				mi.material_override = load("res://scripts/Manga.gd").de(nom, k) if OS.get_environment("MANGA") != "" else Real.cristal_claro() if k == "cristal_claro" else Real.cristal() if k.begins_with("cristal") else Real.Maquinas.luz() if k.begins_with("luz") else Real.material(nom)
+				mi.position = donde
+				add_child(mi)
 	var cam := Camera3D.new()
 	get_viewport().msaa_3d = Viewport.MSAA_4X
 	add_child(cam)

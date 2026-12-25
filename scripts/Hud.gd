@@ -141,6 +141,11 @@ func _ready() -> void:
 	ind.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ind.draw.connect(_pintar_cacharro)
 	add_child(ind)
+	trio = Control.new()
+	trio.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	trio.visible = false
+	trio.draw.connect(_pintar_trio)
+	add_child(trio)
 	golf = preload("res://scripts/GolfHud.gd").new()
 	golf.set_anchors_preset(Control.PRESET_FULL_RECT)
 	golf.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -172,6 +177,8 @@ func _ready() -> void:
 var tapa: Control
 var ind: Control
 var golf: Control
+var trio: Control
+var _trio_era := -1
 
 
 ## Prenda o tostada pegada en el cristal: entra de golpe, tiembla con el aire y al final resbala hacia abajo
@@ -206,6 +213,48 @@ func _pintar_poder(ca: String, c: Vector2, r: float) -> void:
 	ind.draw_circle(c, r * la, Color(0.16, 0.10, 0.02, 0.72))
 	Icono.pintar(ind, ca, Color.WHITE, Rect2(c - Vector2(r, r) * 0.72 * la, Vector2(r, r) * 1.44 * la))
 	ind.draw_arc(c, r * 0.96 * la, 0, TAU, 40, Color(1.0, 0.72, 0.18) if not gira else Color(0.7, 0.85, 1.0), maxf(3.0, r * 0.14), true)
+
+
+## Los tres camioncitos: el que llevas, los que te siguen y los que ya han reventado (tachados)
+const TRIO_COL := [Color(0.52, 0.72, 0.44), Color(0.90, 0.87, 0.74), Color(0.44, 0.61, 0.78)]
+func _pintar_trio() -> void:
+	if coche == null or coche.trio == null:
+		return
+	var h := trio.size.y
+	var tinta := Color(0.10, 0.08, 0.09)
+	var x := h * 0.75
+	for q in 3:
+		var k: int = coche.trio.mando
+		if q > 0:
+			var otros: Array = [0, 1, 2].filter(func(o): return o != coche.trio.mando)
+			k = otros[q - 1]
+		var vivo: bool = coche.trio.vivas[k]
+		var u := h * (0.92 if q == 0 else 0.70)
+		var c := Vector2(x, h * 0.5)
+		x += h * (1.62 if q == 0 else 1.32)
+		var col: Color = TRIO_COL[k] if vivo else Color(0.45, 0.42, 0.40, 0.75)
+		var P := func(a: float, b: float) -> Vector2: return c + Vector2(a, b) * u
+		# de perfil, mirando a la derecha: caja, cabina, cristal y ruedas, con su tinta
+		var caja := PackedVector2Array([P.call(-0.74, -0.08), P.call(0.10, -0.08), P.call(0.10, 0.22), P.call(-0.74, 0.22)])
+		var cab := PackedVector2Array([P.call(0.08, -0.44), P.call(0.44, -0.44), P.call(0.66, -0.06), P.call(0.70, 0.26), P.call(0.08, 0.26)])
+		var cri := PackedVector2Array([P.call(0.20, -0.34), P.call(0.41, -0.34), P.call(0.56, -0.06), P.call(0.20, -0.06)])
+		var g := maxf(1.5, u * 0.055)
+		if q == 0 and vivo:
+			var luz := PackedVector2Array([P.call(-0.86, -0.20), P.call(0.0, -0.20), P.call(0.0, -0.56), P.call(0.50, -0.56), P.call(0.80, -0.06), P.call(0.82, 0.54), P.call(-0.86, 0.54)])
+			trio.draw_colored_polygon(luz, Color(1.0, 0.97, 0.88, 0.85))
+		trio.draw_colored_polygon(caja, col.darkened(0.10))
+		trio.draw_colored_polygon(cab, col)
+		trio.draw_colored_polygon(cri, Color(0.66, 0.78, 0.80) if vivo else Color(0.3, 0.28, 0.28))
+		for l: PackedVector2Array in [caja, cab, cri]:
+			var ce := l.duplicate()
+			ce.append(l[0])
+			trio.draw_polyline(ce, tinta, g, true)
+		for rx in [-0.46, 0.42]:
+			trio.draw_circle(P.call(rx, 0.30), u * 0.17, tinta)
+			trio.draw_circle(P.call(rx, 0.30), u * 0.075, Color(0.85, 0.83, 0.78))
+		if not vivo:
+			trio.draw_line(P.call(-0.72, -0.42), P.call(0.66, 0.44), Color(0.85, 0.16, 0.10), g * 2.4, true)
+			trio.draw_line(P.call(0.66, -0.42), P.call(-0.72, 0.44), Color(0.85, 0.16, 0.10), g * 2.4, true)
 
 
 ## Sin botones táctiles (teclado, mando, pantalla partida): icono con su aro, encima de la gasolina
@@ -300,6 +349,14 @@ func _process(_dt: float) -> void:
 				n.label_settings.outline_size = int(maxf(3.0, 6.0 * esc))
 	golf.coche = coche if flecha.visible else null
 	golf.con_tactil = con_tactil
+	trio.visible = coche != null and coche.trio != null and flecha.visible
+	if trio.visible:
+		trio.position = Vector2(26.0, 192.0 if neon == null else 300.0) * esc
+		trio.size = Vector2(230.0, 48.0) * esc
+		var es: int = coche.trio.n * 100 + coche.trio.mando * 10 + int(size.y) * 1000
+		if es != _trio_era:
+			_trio_era = es
+			trio.queue_redraw()
 	if carrera == null or coche == null or not flecha.visible:
 		return
 	var m := 16.0 * esc

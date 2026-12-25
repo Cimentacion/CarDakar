@@ -260,6 +260,9 @@ const FICHA := {
 		"ruedas": [Vector3(1.92, 0.5, 1.5), Vector3(-1.92, 0.5, 1.5), Vector3(1.92, 0.5, -1.5), Vector3(-1.92, 0.5, -1.5)], "escapes": [Vector3(-1.0, 5.4, -2.9), Vector3(-0.62, 5.25, -2.9)], "bidones": Vector3(0, 4.9, -2.1),
 		"ruedas_visibles": false, "orugas_propias": true, "tropa": ["zapata"],
 		"piezas": {"rodete": Vector3(0, 1.98, 11.2), "luz_baliza": Vector3(0, 10.85, -1.1)}},
+	"trio": {"radio": 0.3406, "largo_taller": 8.2, "ancho_rueda": 0.2145, "techo": 2.27, "capo": 1.4, "alto_real": 2.3, "largo": 4.3, "ancho": 1.84, "cam_alta": 0.45,
+		"ruedas": [Vector3(0.78, 0.3406, 1.3), Vector3(-0.78, 0.3406, 1.3), Vector3(0.78, 0.3406, -1.274), Vector3(-0.78, 0.3406, -1.274)], "escapes": [Vector3(0.598, 0.45, -2.12)], "bidones": Vector3(0, 0.85, -1.5),
+		"ruedas_visibles": false, "orugas_propias": true, "piezas": {}},
 	"platano": {"radio": 0.3894, "ancho_rueda": 0.2006, "techo": 2.0, "capo": 1.75, "alto_real": 2.8, "largo": 6.1, "ancho": 1.8, "cam_alta": 0.3,
 		"ruedas": [Vector3(0.826, 0.3894, 1.6756), Vector3(-0.826, 0.3894, 1.6756), Vector3(0.826, 0.3894, -1.534), Vector3(-0.826, 0.3894, -1.534)], "escapes": [Vector3(0.61, 0.28, -2.06), Vector3(-0.61, 0.28, -2.06)], "bidones": Vector3(0, 1.75, -1.55), "rueda_real": "r_platano",
 		"piezas": {"cab_0": Vector3(0.2714, 1.717, 0.3957), "cab_1": Vector3(-0.2714, 1.717, 0.3957), "cab_2": Vector3(0.2832, 1.717, -0.6663), "cab_3": Vector3(-0.2832, 1.717, -0.6663)}},
@@ -392,16 +395,26 @@ static func cuerpo(s: RefCounted, tipo: String, info: Dictionary, vivo: bool) ->
 	if vivo:
 		# la malla de verdad va aparte (partes); aquí queda un taquito escondido para colgar lo que se compre
 		M.b(s, Vector3(0, float(f["techo"]) * 0.4, 0), Vector3(0.02, 0.02, 0.02), Color(0.05, 0.05, 0.05))
+	elif tipo == "trio":
+		for k in 3:
+			Fig.mete(s, "r_furgo_%d" % k, Transform3D(Basis(), TRIO_CUNA[k]), M.CARTON)
 	else:
 		Fig.mete(s, "r_" + tipo, Transform3D(), M.CARTON)
 		if tipo == "amazona":
 			Fig.mete(s, "r_coronela", Transform3D(), M.CARTON)          # la jinete va en su propio archivo
+	if tipo == "trio" and vivo:          # los tres van en su propio nodo (TrioVista.gd)
+		info["nodos_techo"] = [["TrioVista", Vector3.ZERO]]
 	for k: String in f:
 		if not k in ["piezas", "copias", "tropa", "via", "claro", "con_rueda"]:
 			info[k] = (f[k] as Array).duplicate() if f[k] is Array else f[k]
 
 
+const TRIO_CUNA := [Vector3(0, 0, 2.9), Vector3(2.05, 0, -1.75), Vector3(-2.05, 0, -1.75)]
+
+
 static func partes(tipo: String, r: Array) -> void:
+	if tipo == "trio":
+		return
 	if tipo == "amazona":
 		Coronela.partes(r, func(k: String) -> Mesh: return malla("amazona", k), material("amazona"), CODIGO,
 			func(k: String) -> Mesh: return malla("coronela", k), material("coronela"))
@@ -457,6 +470,8 @@ static func empezar(d: RefCounted, tipo: String) -> void:
 	if tipo in Astillero.TIPOS:
 		Astillero.empezar(d, tipo, func(k: String) -> Mesh: return malla(tipo, k), material(tipo))
 	match tipo:
+		"trio":
+			d.extra = d.nodo.get_node_or_null("Trio")
 		"jaula":
 			d.extra = Mercado.Corral.new()
 			d.nodo.add_child(d.extra)
@@ -496,6 +511,9 @@ static func mueve(d: RefCounted, tipo: String, v: float, gas: float, c: CocheSim
 		Circo.mueve(d, tipo, v, giro, c, dt)
 		return
 	match tipo:
+		"trio":
+			if d.extra != null:
+				d.extra.mueve(c, v, giro, dt)
 		"motocarro":
 			d._incl = lerpf(d._incl, giro, minf(1.0, dt * 9.0))
 			d._pon("delante", Basis(Vector3.UP, -d._incl * 0.45))

@@ -112,7 +112,8 @@ func _draw() -> void:
 	# el cuadro del coche va algo más grande que el resto
 	var e0 := e
 	e *= 1.2
-	_cuadro(abajo)
+	if coche.trio == null or not coche.trio.dentro or coche.trio.corte_t > 0.0:          # desde dentro ya están los relojes de la cabina
+		_cuadro(abajo)
 	e = e0
 
 

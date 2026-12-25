@@ -2209,9 +2209,98 @@ func _orbita(v: Dictionary, c: CocheSim, cam: Camera3D, dt: float) -> void:
 		cam.look_at(eje, arr)
 
 
+## El trío: mientras revienta el que conducías la cámara se queda mirándolo; y si va en primera persona, la pone _camaras_dentro cuando ya está
+## todo colocado en este fotograma (si no, la cabina temblaría)
+func _camara_trio(v: Dictionary, c: CocheSim, cam: Camera3D, dt: float) -> bool:
+	var tr = c.trio
+	if tr.corte_t > 0.0:
+		var p: Vector3 = tr.corte_p + Vector3(0, 1.2, 0)
+		if not bool(v.get("corte", false)):
+			v["corte"] = true
+			v["corte_c"] = cam.global_position
+			var d := cam.global_position - p
+			if d.length() < 6.0:          # iba dentro: sale por detrás y por arriba
+				var f := c.base.z if d.length() < 0.5 else (cam.global_basis.z)
+				v["corte_c"] = p + f * 9.5 + (Vector3.UP if absf(f.y) < 0.8 else c.base.y) * 3.6
+		var q: Vector3 = v["corte_c"]
+		q += (q - p).normalized() * dt * 1.6
+		if not carrera.terreno.neon:
+			q.y = maxf(q.y, carrera.terreno.altura(q.x, q.z, q.y) + 1.2)
+		v["corte_c"] = q
+		cam.global_position = q + Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * smoothstep(0.7, 1.25, float(tr.corte_t)) * 0.5
+		if q.distance_to(p) > 0.5:
+			cam.look_at(p, Vector3.UP if absf((p - q).normalized().y) < 0.95 else cam.global_basis.y)
+		cam.fov = lerpf(cam.fov, 62.0, 1.0 - exp(-6.0 * dt))
+		v["cam_pos"] = q
+		carrera.camaras[c.jugador] = q
+		return true
+	if bool(v.get("corte", false)):
+		v["corte"] = false
+		v["nueva"] = true
+		v["orb"] = Vector2.ZERO
+		v.erase("fb")
+	if not tr.dentro:
+		if v.has("fb"):
+			v.erase("fb")
+			v["nueva"] = true
+		return false
+	cam.cull_mask = 0x3FF | (1 << (10 + vistas.find(v))) | Carrera.CAPAS_HUMANOS
+	carrera.camaras[c.jugador] = cam.global_position
+	carrera.terreno.y_ref = c.pos.y
+	carrera.tras_visual = _camaras_dentro
+	return true
+
+
+## Los ojos del que conduce, con el dedo para mirar alrededor
+func _camaras_dentro(dt: float) -> void:
+	for v in vistas:
+		var c: CocheSim = v["coche"]
+		if c == null or c.trio == null or not c.trio.dentro or c.trio.corte_t > 0.0:
+			continue
+		var cam: Camera3D = v["cam"]
+		var ojo: Transform3D = carrera.ojo_trio(c)
+		if ojo == Transform3D():
+			continue
+		var vk := c.vel.length()
+		var rap: float = lerpf(float(v.get("rap", 0.0)), smoothstep(14.0, 72.0, vk), 1.0 - exp(-2.5 * dt))
+		v["rap"] = rap
+		v["emp"] = lerpf(float(v.get("emp", 0.0)), 1.0 if c.nitro_t > 0.0 or c.ll_pad > 0.0 else 0.0, 1.0 - exp(-5.0 * dt))
+		# la cabeza va un pelo por detrás de la cabina: se nota la curva y no marea en los baches
+		var b := ojo.basis
+		v["fb"] = b if not v.has("fb") else (v["fb"] as Basis).orthonormalized().slerp(b, 1.0 - exp(-20.0 * dt))
+		var o: Vector2 = v.get("orb", Vector2.ZERO)
+		if o != Vector2.ZERO:
+			if bool(v.get("dedo", false)):
+				v["orb_t"] = 1.1
+			else:
+				v["orb_t"] = float(v.get("orb_t", 0.0)) - dt
+				if float(v["orb_t"]) <= 0.0:
+					o *= exp(-4.0 * dt)
+					if o.length() < 0.004:
+						o = Vector2.ZERO
+					v["orb"] = o
+		var mira: Basis = (v["fb"] as Basis) * Basis(Vector3.UP, o.x - c.giro * 0.10) * Basis(Vector3.RIGHT, deg_to_rad(9.0) + clampf(o.y, -0.5, 0.8))
+		var t := Vector3.ZERO
+		if c.golpe > 0.0:
+			t = Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * c.golpe * 0.10
+		elif rap > 0.6 and c.en_suelo:
+			t = Vector3(randf() - 0.5, randf() - 0.5, 0.0) * (rap - 0.6) * 0.012
+		cam.global_transform = Transform3D(mira * Basis(Vector3.UP, PI), ojo.origin + t)
+		cam.fov = 64.0 + 9.0 * rap + 6.0 * float(v["emp"])
+		v["cam_pos"] = ojo.origin
+		carrera.camaras[c.jugador] = ojo.origin
+		if carrera.ambiente != null and not carrera.terreno.neon:
+			carrera.ambiente.velocidad(vistas.find(v), vk, float(v["emp"]), dt)
+		var w := carrera.clima.viento
+		for part in v["parts"]:
+			part.visible = carrera.clima.interior < 0.5
+			part.global_position = ojo.origin + Vector3(w.x, 0, w.y).normalized() * -10.0 + Vector3(0, 2, 0)
+
+
 func _camaras(dt: float) -> void:
 	if carrera == null:
 		return
+	carrera.tras_visual = Callable()
 	var focos: Array = []
 	for v in vistas:
 		focos.append(v["cam"].global_position)
@@ -2234,6 +2323,8 @@ func _camaras(dt: float) -> void:
 		var cam: Camera3D = v["cam"]
 		var c: CocheSim = v["coche"]
 		if c == null:
+			continue
+		if c.trio != null and _camara_trio(v, c, cam, dt):
 			continue
 		if carrera.terreno.neon:
 			_camara_neon(v, c, cam, dt)
