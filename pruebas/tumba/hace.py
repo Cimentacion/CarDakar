@@ -20,7 +20,7 @@ def mete(nom,v,n,u,c,t,a=1.):
     v,n,u,c,t=[np.asarray(q,float) for q in(v,n,u,c,t)]; t=orienta(v,n,t.astype(int)); c=np.concatenate([np.broadcast_to(c[...,:3],(len(v),3)),c[...,3:4] if c.shape[-1]==4 else np.full((len(v),1),a)],1); PZ.setdefault(nom,[]).append((v,n,u,c,t))
 def rejilla(nx,ny): a=(np.arange(nx-1)[:,None]*(ny+1)+np.arange(ny)[None]).ravel(); return np.concatenate([np.stack([a,a+1,a+ny+1],1),np.stack([a+1,a+ny+2,a+ny+1],1)])
 # ---- suelo: 8 gajos, cada anillo con sus losas siguiendo la marcha
-TR=[(259,245,215,3),(214.2,0,205,2),(205,0,177,3),(176.2,0,167,2),(167,0,141,3),(140.2,0,131,2),(131,0,107,3),(106.2,0,97,2),(97,0,34,6),(33.2,0,14,3),(14,0,.5,2)]
+TR=[(259,245,215,3),(215,0,205,2),(205,0,177,3),(177,0,167,2),(167,0,141,3),(141,0,131,2),(131,0,107,3),(107,0,97,2),(97,0,34,6),(34,0,14,3),(14,0,.5,2)]
 NA=192
 for g in range(8):
     an=(np.arange(NA//8+1)+g*NA//8)*TAU/NA
@@ -68,18 +68,6 @@ for k in range(2):
     H=h.reshape(nx,nz); gx,gz=np.gradient(H,1.24/(nx-1),1/(nz-1)); m=np.stack([-gx.ravel()*.35,np.ones(len(X)),-gz.ravel()*.22],1); m/=np.linalg.norm(m,axis=1)[:,None]; l=.50+.55*np.clip(m@np.array([-.35,.75,-.55]),0,1); mete(f'escombro_{k}',v,m,np.stack([X*1.7,Z*3.2],1),np.array([1.,.90,.78])*l[:,None],rejilla(nx,nz-1))
     for i in range(6):
         z=rg.uniform(-.40,.25); x=rg.uniform(-.42,.42); y=np.interp(z,np.linspace(-.5,.5,nz),H.mean(0))+.06; g=rot(rg.uniform(-.8,.8),rg.uniform(0,6),rg.uniform(-.7,.7)); s=rg.uniform(.08,.17); caja(f'cascote_{k}',(x,y,z),(s*1.1,.10,s*.62),RC,[1.,.9,.78],giro=g,tapa=TI[i%3] if i%2 else None)
-# ---- la torre: ocho columnas con su dintel y ocho gajos de tejado, para que salten por los aires
-def marco(a): return np.array([math.cos(a),0,math.sin(a)]),np.array([-math.sin(a),0,math.cos(a)])
-W8=TAU/16
-def prisma(nom,Q,T,col):          # caja de ocho puntos: 4 abajo y 4 arriba
-    Q=np.array(Q,float); cen=Q.mean(0)
-    for f in((0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7),(4,5,6,7),(0,3,2,1)):
-        q=Q[list(f)]; m=np.cross(q[1]-q[0],q[2]-q[0]); m/=np.linalg.norm(m)+1e-9; m=m if m@(q.mean(0)-cen)>0 else -m; mete(nom,q,np.tile(m,(4,1)),[[T[0],T[3]],[T[2],T[3]],[T[2],T[1]],[T[0],T[1]]],np.array(col)*(.66+.22*m[1]+.12*abs(m[2])),[[0,1,2],[0,2,3]])
-def polar(r,a,y): return (r*math.cos(a),y,r*math.sin(a))
-def pieza(nom,r0,r1,a,y0,y1,T,col,r2=None,r3=None): r2=r0 if r2 is None else r2; r3=r1 if r3 is None else r3; prisma(nom,[polar(r0,-a,y0),polar(r1,-a,y0),polar(r1,a,y0),polar(r0,a,y0),polar(r2,-a,y1),polar(r3,-a,y1),polar(r3,a,y1),polar(r2,a,y1)],T,col)
-pieza('torre_col',9.0,12.2,.17,0,1.1,(.02,.29,.10,.33),[1,.95,.86]); pieza('torre_col',9.4,11.8,.115,1.1,10.2,(.13,.575,.25,.83),[1,.95,.86]); pieza('torre_col',9.1,12.2,.17,10.2,11.2,(.02,.187,.10,.205),[1,.95,.86]); pieza('torre_col',9.2,12.0,W8*2,11.2,13.6,(0,.03,.25,.185),[1,.95,.86])
-for s in(1,-1): prisma('torre_col',[polar(9.4,s*.11,8.2),polar(11.8,s*.11,8.2),polar(11.8,s*.13,8.2),polar(9.4,s*.13,8.2),polar(9.4,s*.11,11.2),polar(11.8,s*.11,11.2),polar(11.8,s*W8*.98,11.2),polar(9.4,s*W8*.98,11.2)],(.02,.29,.10,.33),[.9,.84,.74])
-pieza('torre_tejado',0.05,13.4,W8,13.6,14.6,(0,.862,.25,.978),[1.,.95,.86]); pieza('torre_tejado',.05,12.4,W8,14.6,17.6,(.0,.03,.25,.185),[1.,.9,.7],.05,8.2); pieza('torre_tejado',.05,8.6,W8,17.6,18.4,(0,.187,.2,.205),[1.,.9,.7]); pieza('torre_tejado',.04,7.6,W8,18.4,25.5,(.03,.575,.12,.83),[1.,.86,.6],.03,.35)
 # ---- plato de lanzar (liso, por colores): anillos rojo y oro con una estrella
 an=np.arange(41)*TAU/40
 for r0,r1,c in((14.4,12.8,(.62,.48,.32)),(12.8,8.6,(.50,.38,.26)),(8.6,7.6,(.86,.62,.20)),(7.6,6.4,(.62,.14,.09)),(6.4,5.6,(.86,.62,.20)),(5.6,0,(.10,.18,.36))):

@@ -17,7 +17,8 @@ const BRECHA := 0.62
 const AVISA := 0.78          # a esto de la raya va el líder cuando el techo empieza a caer
 const CAE := 2.4          # lo que tarda en llegar al suelo la primera piedra
 const DURA_FIN := 10.0
-const TORRE := 12.4
+const TORRE := 16.2
+const PISOS := ["bajo", "medio", "cupula", "remate"]          # la torre, por piezas (pruebas/tumba/torre.py)
 const G := 22.0
 const COLMOS := [8.0, 7.2, 6.4, 5.8, 5.2, 6.0]
 const Son := preload("res://scripts/Audio.gd")
@@ -38,6 +39,7 @@ var _dicho := {}
 var _losas: Array = []          # por anillo: {mm: [3], de: [[cual, i, ang, r, fila, reposo, eje, vel, se_queda]…], hechas}
 var _muros: Array = []
 var _monton: Array = []
+var _adornos: Array = []          # por murete: [mm, i, ángulo, reposo, desde]
 var _fuego: MultiMeshInstance3D
 var _halo: MultiMeshInstance3D
 var _brasa: MultiMeshInstance3D
@@ -578,7 +580,7 @@ func _mat(nom: String) -> StandardMaterial3D:
 	m.vertex_color_is_srgb = true
 	m.disable_receive_shadows = true
 	match nom:
-		"suelo", "muro", "techo", "coloso", "arena":
+		"suelo", "muro", "techo", "coloso", "torre", "adornos", "arena":
 			m.albedo_texture = Datos.tex("res://texturas/tu_%s.png" % nom)
 			if nom == "suelo" and not Datos.compatible:
 				m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -653,6 +655,7 @@ func montar(baja: bool) -> void:
 	_pon(d["boveda"], "roca")
 	var pl := _pon(d["plato"], "liso")
 	pl.position.y = alto(0.0)
+	pl.scale = Vector3(1.2, 1.0, 1.2)
 	await Datos.respira("tumba")
 	var col: Mesh = ((load("res://modelos/r_coloso.res") as Resource).get_meta("mallas") as Dictionary)["todo"]
 	for k in 12:
@@ -719,9 +722,43 @@ func montar(baja: bool) -> void:
 		for j: int in int([24, 20, 16, 12, 8][k]):
 			var a := (j + 0.5) * TAU / float([24, 20, 16, 12, 8][k])
 			_antorchas.append([Vector3(cos(a) * w, float(ALTO[k]) + 1.75, sin(a) * w), k, a, false])
+	# encima de los muretes, entre brasero y brasero: columna, guardián o biombo, columna
+	var da: Dictionary = (load("res://modelos/r_adornos.res") as Resource).get_meta("mallas")
+	for k in 5:
+		var nb: int = [24, 20, 16, 12, 8][k]
+		var trozos: int = [6, 6, 4, 4, 1][k]          # por gajos, para no dibujar los que quedan a la espalda
+		var lista: Array = []
+		for g in trozos:
+			var hay := {"pilar": [], "guarda": [], "biombo": []}
+			for j in range(g * nb / trozos, (g + 1) * nb / trozos):
+				var a := j * TAU / nb          # a mitad de camino entre dos braseros
+				(hay["guarda" if j % 2 == 0 or baja and k < 4 else "biombo"] as Array).append(a)
+				var ab := TAU / nb * (0.27 if k < 4 else 0.25)
+				(hay["pilar"] as Array).append(a - ab)
+				if not baja or k == 4:
+					(hay["pilar"] as Array).append(a + ab)
+			for nom: String in hay:
+				var angs: Array = hay[nom]
+				if angs.is_empty():
+					continue
+				var mm := _mm(da[nom], "adornos", angs.size()).multimesh
+				var caja := AABB()
+				for i in angs.size():
+					var a: float = angs[i]
+					var fu := Vector3(cos(a), 0, sin(a))
+					var e: float = {"pilar": 9.0, "guarda": 8.6, "biombo": 9.5}[nom] * (1.0 if k < 4 else 1.12)
+					var tr := Transform3D(Basis(Vector3(-fu.z, 0, fu.x) * -e, Vector3(0, e, 0), fu * e), fu * float(W[k]) + Vector3(0, float(ALTO[k]) + 1.70, 0))
+					mm.set_instance_transform(i, tr)
+					caja = AABB(tr.origin, Vector3.ONE) if i == 0 else caja.expand(tr.origin)
+					lista.append([mm, i, a, tr, -1.0])
+				mm.custom_aabb = caja.grow(16.0)
+		_adornos.append(lista)
 	for j in 24:
 		var a := (j + 0.5) * TAU / 24.0
 		_antorchas.append([Vector3(cos(a) * 252.2, 7.0, sin(a) * 252.2), -1, a, false])
+	for j in 8:          # y en la cornisa de la torre (las ocho últimas de la lista)
+		var a := j * TAU / 8.0
+		_antorchas.append([Vector3(cos(a) * 15.9, alto(12.0) + 24.2, sin(a) * 15.9), -2, a, false])
 	_brasa = _mm(d["brasero"], "liso", _antorchas.size())
 	var qm := QuadMesh.new()
 	qm.size = Vector2.ONE
@@ -740,10 +777,12 @@ func montar(baja: bool) -> void:
 			de.append([(j + 0.5) * TAU / n, 0, -1.0])
 		_monton.append({"mm": mms, "de": de, "queda": n})
 	# la torre
-	for nom in ["torre_col", "torre_tejado"]:
-		var mm := _mm(d[nom], "muro", 8).multimesh
-		mm.custom_aabb = AABB(Vector3(-60, -30, -60), Vector3(120, 130, 120))
-		for j in 8:
+	var dt: Dictionary = (load("res://modelos/r_torre.res") as Resource).get_meta("mallas")
+	for nom in PISOS:
+		var n := 1 if nom == "remate" else 8
+		var mm := _mm(dt[nom], "torre", n).multimesh
+		mm.custom_aabb = AABB(Vector3(-70, -30, -70), Vector3(140, 140, 140))
+		for j in n:
 			mm.set_instance_transform(j, _gajo(j))
 		_torre_mm.append(mm)
 	# arena que se cuela por las grietas
@@ -780,7 +819,7 @@ func montar(baja: bool) -> void:
 
 
 func _gajo(j: int) -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, (j + 0.5) * TAU / 8.0), Vector3(0, alto(12.0), 0))
+	return Transform3D(Basis(Vector3.UP, (j + 0.5) * TAU / 8.0) * Basis.from_scale(Vector3.ONE * 12.0), Vector3(0, alto(12.0) - 0.05, 0))
 
 
 func _luce(j: int, si: bool) -> void:
@@ -939,7 +978,27 @@ func _nubes(dt: float) -> void:
 				(_polvo[q] as GPUParticles3D).emitting = false
 
 
+## Las columnas y estatuas del murete se vencen hacia dentro cuando este se rompe
+func _vuelca(k: int) -> void:
+	var l: Array = _adornos[k]
+	for i in range(l.size() - 1, -1, -1):
+		var e: Array = l[i]
+		if float(e[4]) < 0.0:
+			if not roto(k, e[2]):
+				continue
+			e[4] = t
+		var u := (t - float(e[4])) / 1.3
+		var tr: Transform3D = e[3]
+		if u >= 1.0:
+			(e[0] as MultiMesh).set_instance_transform(e[1], NADA)
+			l.remove_at(i)
+			continue
+		var eje := tr.basis.x.normalized()
+		(e[0] as MultiMesh).set_instance_transform(e[1], Transform3D(Basis(eje, -1.75 * u * u) * tr.basis, tr.origin + Vector3(0, -1.6 * u - 7.0 * maxf(0.0, u - 0.7), 0)))
+
+
 func _rompe(k: int) -> void:
+	_vuelca(k)
 	var g: Dictionary = _muros[k]
 	if int(g["queda"]) <= 0:
 		return
@@ -964,7 +1023,7 @@ func _rompe(k: int) -> void:
 		var q: Array = _antorchas[j]
 		if q[3]:
 			continue
-		if int(q[1]) == k and roto(k, q[2]) or int(q[1]) < 0 and k == 0 and t > cae(0, q[2]):
+		if int(q[1]) == k and roto(k, q[2]) or int(q[1]) == -1 and k == 0 and t > cae(0, q[2]):
 			_luce(j, false)
 
 
@@ -978,25 +1037,27 @@ func _revienta() -> void:
 			(_polvo[0] as GPUParticles3D).global_position = Vector3(0, -14, 0)
 			(_polvo[0] as GPUParticles3D).emitting = true
 			_polvo_t[0] = 1.6
-		for q in 2:
-			for j in 8:
+		if not bool(_antorchas[-1][3]):
+			for j in range(_antorchas.size() - 8, _antorchas.size()):
+				_luce(j, false)
+		for q in 4:
+			var mm: MultiMesh = _torre_mm[q]
+			for j in mm.instance_count:
 				var a := (j + 0.5) * TAU / 8.0
 				var tr := _gajo(j)
 				var ra_ := Vector3(cos(-a), 0, sin(-a))
 				var eje := Vector3(-ra_.z, 0, ra_.x)
-				var vh := (17.0 if q == 0 else 24.0) + (j * 37 % 11)
-				var vy := (13.0 if q == 0 else 34.0) + (j * 53 % 13)
-				var cen := ra_ * 8.0 + Vector3(0, 8.0 if q == 0 else 18.0, 0)
-				var gi := Basis(eje, -(2.2 + (j % 3)) * s)
+				# los pisos de arriba salen antes, más alto y más vueltos
+				var vh: float = [15.0, 21.0, 25.0, 6.0][q] + (j * 37 % 9)
+				var vy: float = [11.0, 22.0, 36.0, 62.0][q] + (j * 53 % 9)
+				var cen := ra_ * float([13.8, 10.8, 7.2, 0.0][q]) + Vector3(0, [12.0, 32.0, 48.0, 61.0][q], 0)
+				var gi := Basis(eje, -(1.3 + 0.8 * q + (j % 3) * 0.6) * s) * Basis(Vector3.UP, (j % 2 - 0.5) * s)
 				var o := tr.origin + cen + ra_ * vh * s + Vector3(0, vy * s - 0.5 * G * s * s, 0)
-				if o.y < -23.0 or s > 4.0:
-					(_torre_mm[q] as MultiMesh).set_instance_transform(j, NADA)
-				else:
-					(_torre_mm[q] as MultiMesh).set_instance_transform(j, Transform3D(gi * tr.basis, o - gi * cen))
+				mm.set_instance_transform(j, NADA if o.y < -25.0 else Transform3D(gi * tr.basis, o - gi * cen))
 	elif s >= 4.2 and _estalla:
-		for q in 2:
-			for j in 8:
-				(_torre_mm[q] as MultiMesh).set_instance_transform(j, NADA)
+		for mm: MultiMesh in _torre_mm:
+			for j in mm.instance_count:
+				mm.set_instance_transform(j, NADA)
 		_estalla = false
 	if s >= VUELO and not _boquete:
 		_boquete = true

@@ -732,9 +732,9 @@ func _nueva_carrera(semilla: int, tipo: int, jugadores: Array, demo: bool, rival
 func _lee_antes(tipo: int, jugadores: Array, rivales: Array) -> Array:
 	var l: Array = ({Clima.Tipo.COSTA: ["costa_datos", "costa_suelo", "costa_obra", "costa_piezas", "costa_sitios", "costa_sombras"],
 		Clima.Tipo.RUTA: ["abismo_datos", "abismo_fuera", "abismo_dentro", "abismo_piezas", "costa_piezas", "abismo_sitios", "abismo_sombras"],
-		Clima.Tipo.CIUDAD: ["tinta_datos", "tinta_ciudad", "tinta_sitios"], Clima.Tipo.NEON: ["neon"], Clima.Tipo.TUMBA: ["r_tumba", "r_coloso"]}.get(tipo, ["monolitos"]) as Array).map(func(q): return "res://modelos/%s.res" % q)
+		Clima.Tipo.CIUDAD: ["tinta_datos", "tinta_ciudad", "tinta_sitios"], Clima.Tipo.NEON: ["neon"], Clima.Tipo.TUMBA: ["r_tumba", "r_coloso", "r_torre", "r_adornos"]}.get(tipo, ["monolitos"]) as Array).map(func(q): return "res://modelos/%s.res" % q)
 	# las texturas del mapa (en modo compatible se usan muchas menos)
-	var tx: Array = {Clima.Tipo.COSTA: ["i_nubes.png"], Clima.Tipo.TUMBA: ["tu_suelo.png", "tu_roca.png", "tu_muro.png", "tu_techo.png", "tu_coloso.png", "tu_arena.png"], Clima.Tipo.CIUDAD: ["tz_losa.png", "tz_fachadas.png", "tz_muro.png", "tz_rejas.png", "tz_teja.png", "tz_lejos.png"],
+	var tx: Array = {Clima.Tipo.COSTA: ["i_nubes.png"], Clima.Tipo.TUMBA: ["tu_suelo.png", "tu_roca.png", "tu_muro.png", "tu_techo.png", "tu_coloso.png", "tu_torre.png", "tu_adornos.png", "tu_arena.png"], Clima.Tipo.CIUDAD: ["tz_losa.png", "tz_fachadas.png", "tz_muro.png", "tz_rejas.png", "tz_teja.png", "tz_lejos.png"],
 		Clima.Tipo.NEON: ["neon_letreros.png", "neon_firme.png", "neon_cielo.jpg", "neon_casco.png", "neon_fachada.png", "neon_calles.png"]}.get(tipo, []).duplicate()
 	if not Datos.compatible:
 		tx.append_array({Clima.Tipo.COSTA: ["i_ruido.png", "arena.png", "pared.png", "asfalto.png", "i_letreros.png", "i_pancarta.png", "i_carteles.png", "i_sombras.png"],
