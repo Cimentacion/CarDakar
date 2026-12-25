@@ -278,20 +278,20 @@ func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 			fuerza_base = 0.0
 			amplitud_racha = 0.0
 		Tipo.MAREA:
-			_cielo(Color(0.10, 0.12, 0.15), Color(0.42, 0.46, 0.50), Color(0.80, 0.86, 0.92), 0.95, Color(0.40, 0.44, 0.48), 0.0030,
+			_cielo(Color(0.55, 0.57, 0.58), Color(0.72, 0.73, 0.73), Color(0.95, 0.96, 0.96), 0.55, Color(0.70, 0.72, 0.72), 0.0030,
 				Color(0.20, 0.23, 0.27), Color(0.42, 0.46, 0.50), 0.95)
 			sol.rotation = Vector3(-asin(0.508), atan2(-0.795, 0.331), 0)          # un claro bajo por poniente (plano.py)
 			sol.shadow_enabled = false
 			entorno.background_mode = Environment.BG_COLOR
-			entorno.background_color = Color(0.40, 0.44, 0.47)
+			entorno.background_color = Color(0.71, 0.72, 0.72)
 			entorno.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-			entorno.ambient_light_color = Color(0.62, 0.68, 0.76)
-			entorno.ambient_light_energy = 0.42
+			entorno.ambient_light_color = Color(0.86, 0.88, 0.90)
+			entorno.ambient_light_energy = 0.62
 			entorno.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 			entorno.tonemap_exposure = 1.0
 			if not Datos.compatible:
 				entorno.adjustment_enabled = true
-				entorno.adjustment_saturation = 0.82
+				entorno.adjustment_saturation = 0.72
 				entorno.adjustment_contrast = 1.03
 				entorno.adjustment_brightness = 1.05
 			_amb_base = [entorno.ambient_light_source, entorno.ambient_light_color, entorno.ambient_light_energy]

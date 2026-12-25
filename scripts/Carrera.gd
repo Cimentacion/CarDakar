@@ -81,6 +81,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	elif tipo_clima == Clima.Tipo.MOMIA:
 		terreno.tumba = Terreno.Momia.new()
 	elif tipo_clima == Clima.Tipo.MAREA:
+		n_coches = mini(n_coches, 40 + maxi(1, jugadores.size()))          # las calles son estrechas
 		terreno.tumba = Terreno.Marea.new()
 	terreno.costa = tipo_clima in [Clima.Tipo.COSTA, Clima.Tipo.RUTA, Clima.Tipo.CIUDAD]
 	Terreno.Costa.cual = {Clima.Tipo.RUTA: 1, Clima.Tipo.CIUDAD: 2}.get(tipo_clima, 0)
@@ -266,7 +267,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 			c.gasto_k = [0.32, 0.16, 0.28][Terreno.Costa.cual]
 		_meta = Terreno.Costa.meta(terreno.ruta)
 	if terreno.tumba != null:
-		_duracion = 110.0 if terreno.tumba.es_marea else 60.0 if terreno.tumba.es_momia else 300.0          # en la cúpula no manda el reloj: manda el techo
+		_duracion = 205.0 if terreno.tumba.es_marea else 60.0 if terreno.tumba.es_momia else 300.0          # en la cúpula no manda el reloj: manda el techo
 		_meta = terreno.tumba.meta()
 		for c: CocheSim in coches:
 			if not terreno.tumba.es_momia:
@@ -2344,7 +2345,9 @@ func _frena_en_meta(dt: float) -> void:
 
 func _ordenar() -> void:
 	clasificacion = coches.duplicate()
-	if _meta < INF:          # primero los que ya han llegado, por orden de llegada
+	if terreno.tumba != null and terreno.tumba.es_marea:
+		clasificacion.sort_custom(func(a, b): return terreno.tumba.nota(a) > terreno.tumba.nota(b))
+	elif _meta < INF:          # primero los que ya han llegado, por orden de llegada
 		clasificacion.sort_custom(func(a, b): return (a.llegada < b.llegada if b.llegada >= 0.0 else true) if a.llegada >= 0.0 else (false if b.llegada >= 0.0 else a.progreso > b.progreso))
 	else:
 		clasificacion.sort_custom(func(a, b): return a.progreso > b.progreso)

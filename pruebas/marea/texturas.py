@@ -23,13 +23,13 @@ tizne=lambda c,s,k=.55:c*(1-T3(cl((f(256,s)-.42)*3.2,0,1)*k))
 # --- sillería (6 m)
 d,t=hiladas(62,150,3); c=C(150,144,132)*T3(.62+.62*t+.22*(f(32,4)-.5)); c=np.where(T3(t>.86),c*C(188,176,158)*1.05,c); c=tizne(c,7,.30); c=c*(1-T3(chorro(11))*1.3); c=c*(.35+.65*T3(cl(d/3.2,0,1))); fin('sillar',c,cl(d/5,0,1)*7+f(24,9)*6+f(64,2)*4)
 # --- mampostería (5 m)
-d,t=voro(15,21); c=C(132,130,124)*T3(.50+.80*t+.25*(f(24,22)-.5)); c=tizne(c,25,.5); m=cl((f(128,28)-.60)*8,0,1); c=c*(1-T3(m)*.35)+C(74,84,58)*T3(m*.30); c=c*(.22+.78*T3(cl(d/6,0,1))); fin('mampo',c,cl(d/11,0,1)**.6*14+f(32,29)*6,.24,1.36)
+d,t=voro(15,21); c=C(140,138,131)*T3(.58+.66*t+.25*(f(24,22)-.5)); c=tizne(c,25,.18); m=cl((f(128,28)-.60)*8,0,1); c=c*(1-T3(m)*.35)+C(74,84,58)*T3(m*.30); c=c*(.22+.78*T3(cl(d/6,0,1))); fin('mampo',c,cl(d/11,0,1)**.6*14+f(32,29)*6,.24,1.36)
 # --- ladrillo (4 m)
 b,a=46,18.; W2=W; fi=(Y//(W/56)).astype(int); an=W/22; x=(X+(fi%2)*an/2)%W; k=(x//an).astype(int); d=np.minimum(np.minimum(x%an,an-x%an),np.minimum(Y%(W/56),W/56-Y%(W/56))); t=np.random.default_rng(31).random((56,22))[fi%56,k%22]
 c=C(122,88,74)*T3(.55+.75*t+.2*(f(32,32)-.5)); c=np.where(T3(t<.12),c*.55,c); c=tizne(c,35,.36); s=cl(chorro(36,.52)*2.2,0,1); c=c*(1-T3(s)*.55); g=cl((f(128,37)-.62)*9,0,1); c=c*(1-T3(g)*.6)+C(160,154,142)*T3(g*.6); c=c*(.42+.58*T3(cl(d/2.2,0,1))); fin('ladri',c,cl(d/3,0,1)*5+f(24,38)*4,.26,1.38)
 # --- revoco sucio (8 m): blanco roto, chorreado, con el ladrillo asomando
-h=f(128,41)*8+f(24,42)*3; c=C(196,190,174)*T3(.70+.34*f(128,43)+.10*ruido(W,W,4,44)); c=tizne(c,45,.36); ch=cl(chorro(46,.50,8,261)*2.6,0,1); c=c*(1-T3(ch)*.62); m=cl((f(256,47)*.72+f(48,48)*.28-.575)*20,0,1); fi=(Y//11).astype(int); x=(X+(fi%2)*13)%26; dl=np.minimum(np.minimum(x,26-x),np.minimum(Y%11,11-Y%11)); tl=np.random.default_rng(4).random((94,40))[fi%94,(X//26).astype(int)%40]
-c=c*(1-T3(m))+C(112,84,72)*T3((.55+.6*tl)*(.35+.65*cl(dl/2,0,1))*m); h=h-m*10+m*cl(dl/2,0,1)*2; fin('yeso',c,h,.24,1.24)
+h=f(64,41)*7+f(24,42)*5; c=C(214,208,194)*T3(.66+.22*f(200,43)+.24*f(40,44)+.08*ruido(W,W,4,44)); c=tizne(c,45,.34); ch=cl((cv2.GaussianBlur(np.tile(chorro(46,.50,8,261),(3,3)),(0,0),9)[W:2*W,W:2*W])*3.2,0,1); c=c*(1-T3(ch)*.42); mo=cl((f(96,451)-.5)*5,0,1); c=c*(1-T3(mo)*.22); m=cl((f(256,47)*.72+f(48,48)*.28-.605)*20,0,1); fi=(Y//11).astype(int); x=(X+(fi%2)*13)%26; dl=np.minimum(np.minimum(x,26-x),np.minimum(Y%11,11-Y%11)); tl=np.random.default_rng(4).random((94,40))[fi%94,(X//26).astype(int)%40]
+c=c*(1-T3(m))+C(112,84,72)*T3((.55+.6*tl)*(.35+.65*cl(dl/2,0,1))*m); h=h-m*10+m*cl(dl/2,0,1)*2; fin('yeso',c,h,.16,1.30)
 # --- teja curva (4 m) y pizarra (5 m)
 n=14; fi=(Y//(W/11)).astype(int); v=(Y%(W/11))/(W/11); t=np.random.default_rng(51).random((11,n))[fi%11,((X+3*np.sin(Y*.01))//(W/n)).astype(int)%n]; u=((X%(W/n))/(W/n)); pf=np.sin(u*math.tau)*.5+.5; h=pf*26+(1-v)*0+v*14; c=C(134,104,90)*T3((.50+.55*t)*(.45+.70*pf)*(.55+.55*v)); c=tizne(c,54,.6); m=cl((f(96,55)-.60)*8,0,1); c=c*(1-T3(m)*.7)+C(86,92,66)*T3(m*.55); c=np.where(T3(v<.07),c*.25,c); fin('teja',c,h,.13,1.5)
 fi=(Y//(W/20)).astype(int); an=W/16; x=(X+(fi%2)*an/2+np.random.default_rng(6).random(20)[fi%20]*9)%W; k=(x//an).astype(int); v=(Y%(W/20))/(W/20); t=np.random.default_rng(61).random((20,16))[fi%20,k%16]; dx=np.minimum(x%an,an-x%an); c=C(112,114,120)*T3((.42+.85*t)*(.62+.45*v)); c=tizne(c,64,.45); m=cl((f(128,65)-.62)*8,0,1); c=c*(1-T3(m)*.6)+C(112,112,78)*T3(m*.55); q=(v<.10)|(dx<1.6); c=np.where(T3(q),c*.22,c); c=np.where(T3(t<.035),C(22,20,20),c); fin('pizarra',c,v*12+t*5+f(24,66)*3,.17,1.45)
@@ -68,12 +68,12 @@ def tienda(k,luz,col):
 cel(0,3,tienda(150,False,(74,82,78))); cel(2,3,tienda(151,True,(96,70,60)))
 h=np.zeros((1024,1024),F)+cv2.GaussianBlur(A.mean(-1),(0,0),1.)*10; guarda('ma_hueco.png',cl(A*T3(.92+.16*(fbm(1024,1024,32,160)))*T3(.75+.25*rel(h,.5)),0,1))
 # --- rótulos (nombres inventados): ocho tablillas de 1024 x 128
-B=np.zeros((1024,1024,3),F); L=[('THE DROWNED BELL',(38,44,46),(206,198,176)),('J. TREMAYNE · MARINE STORES',(50,40,36),(196,182,150)),('KIPPERS  ·  COAL  ·  ROPE',(34,48,44),(198,192,172)),('MORROW ISLE CHANDLERY',(60,34,32),(206,194,166)),('NEWSAGENT',(196,188,168),(48,44,42)),('CHAPEL STEPS  ↑',(190,184,168),(40,40,42)),('OLD QUAY  →',(190,184,168),(40,40,42)),('LAST FERRY 6.15',(44,52,62),(206,204,192))]
+B=np.zeros((1024,1024,3),F); L=[('DROWNED BELL',(104,99,90),(40,38,35)),('MARGERY QUAIL.',(104,99,90),(44,42,39)),('DROWNED BELL INN.',(150,146,134),(36,34,32)),('NEWSAGENT.',(140,134,122),(52,48,44)),('E. TREW · DRAPER',(112,106,96),(196,190,172)),('J. TREMAYNE  MARINE STORES',(38,34,32),(186,178,156)),('KIPPERS  ·  COAL  ·  ROPE',(40,42,42),(180,174,156)),('LAST FERRY 6.15',(44,48,52),(186,182,168))]
 fu='/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf'
 for i,(tx,fo,le) in enumerate(L):
     im=Image.new('L',(1024,128),0); dr=ImageDraw.Draw(im); q=92
     while dr.textlength(tx,ImageFont.truetype(fu,q))>940: q-=2
-    dr.text((512,64),tx,255,ImageFont.truetype(fu,q),anchor='mm'); a=np.asarray(im,F)/255; ga=cl((fbm(1024,1024,48,170+i)[:128]-.36)*6,0,1); c=C(*fo)*(1-T3(a*ga))+C(*le)*T3(a*ga); yy1,xx1=np.mgrid[0:128,0:1024]; m=np.minimum(np.minimum(xx1,1023-xx1),np.minimum(yy1,127-yy1)); c=np.where(T3((m>6)&(m<10)),C(*le)*.7,c); c=np.where(T3(m<4),c*.3,c); B[i*128:(i+1)*128]=c*T3(.62+.55*fbm(1024,1024,96,180+i)[:128])
+    dr.text((512,64),tx,255,ImageFont.truetype(fu,q),anchor='mm'); a=np.asarray(im,F)/255; ga=cl((fbm(1024,1024,48,170+i)[:128]-.24)*6,.35,1); c=C(*fo)*(1-T3(a*ga))+C(*le)*T3(a*ga); yy1,xx1=np.mgrid[0:128,0:1024]; m=np.minimum(np.minimum(xx1,1023-xx1),np.minimum(yy1,127-yy1)); c=c if i in(0,1,3) else np.where(T3((m>6)&(m<10)),C(*le)*.7,c); B[i*128:(i+1)*128]=c*T3(.62+.55*fbm(1024,1024,96,180+i)[:128])
 guarda('ma_rotulo.png',cl(B,0,1))
 # --- espuma: fibras y pompas que se repiten (R = espuma gruesa, G = venillas, B = oleaje para el relieve)
 d,t=voro(9,201,1.,3.2); d2,_=voro(25,202,1.,3.0); q1=cl((f(200,207)-.36)*4,0,1); q2=cl((f(90,208)-.38)*4,0,1); fi=cl((ruido(W,W,8,209)*.5+f(24,210)*.6-.45)*2.4,0,1); r=(cl(1-d/40,0,1)**1.3*q1*.75+cl(1-d2/14,0,1)**1.3*q2*.55)*(.5+1.35*fi); g=(cl(1-d2/8,0,1)*.7+cl(1-d/16,0,1)*.4)*q2*(.4+.8*fi); b=f(256,204)*.6+f(64,205)*.4; guarda('ma_espuma.png',np.stack([cl(r*(.55+.9*f(128,206)),0,1),cl(g,0,1),(b-b.min())/(b.max()-b.min())],-1))

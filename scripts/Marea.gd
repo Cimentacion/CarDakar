@@ -1,17 +1,16 @@
 extends Node3D
 ## La gran ola: una isla británica en ruinas y un tsunami que la va cubriendo. No hay camino bueno: el pueblo, el páramo y el faro se cruzan por
 ## arriba, por en medio o por abajo. Abajo se corre más, pero el agua llega antes; arriba hay casas, torres y puentes que se vienen abajo, y en cada
-## carrera caen unos distintos. Quien se deja coger gasta un salvavidas; sin salvavidas, se lo queda la mar.
+## carrera caen unos distintos. Quien toca el agua se queda en la mar, en el puesto de los que siguen vivos.
 ## Alturas, paredes y mallas salen hechas de pruebas/marea/plano.py. El anfitrión lleva la ola y se la cuenta a los demás.
 
 const es_momia := true          # se corre por carretera, como en el valle de la momia…
 const es_marea := true          # …pero aquí persigue el agua
 const Son := preload("res://scripts/Audio.gd")
 const NADA := Transform3D(Vector3(0.0001, 0, 0), Vector3(0, 0.0001, 0), Vector3(0, 0, 0.0001), Vector3(0, -400, 0))
-const ZONAS := [[-9999.0, "EL ESPIGÓN", "ESPIGÓN"], [120.0, "HIGH STREET", "HIGH STREET"], [600.0, "LA PLAZA DE LA CRUZ", "LA PLAZA"], [672.0, "LA ESCALINATA", "ESCALINATA"], [850.0, "LA CATEDRAL SIN TECHO", "CATEDRAL"], [1000.0, "LA PUERTA DEL PUEBLO", "LA PUERTA"], [1490.0, "EL VIADUCTO", "VIADUCTO"], [1660.0, "EL PÁRAMO", "PÁRAMO"], [2560.0, "EL ACANTILADO", "ACANTILADO"], [2790.0, "EL PUENTE DEL FARO", "EL PUENTE"]]
-const DESVIOS := {"L1": ["EL MUELLE VIEJO", "MUELLE"], "H1": ["LAS CALLEJAS ALTAS", "CALLEJAS"], "H2": ["LA CUESTA DEL REVÉS", "LA CUESTA"], "L2": ["LA CALLE BAJA", "CALLE BAJA"], "L4": ["LA PLAYA DE LOS PESCADORES", "LA PLAYA"], "H4": ["EL CEMENTERIO", "CEMENTERIO"], "L5": ["EL NAUFRAGIO", "NAUFRAGIO"], "H5": ["EL CASTILLO", "CASTILLO"], "L6": ["LA CALZADA DE LA MAREA", "LA CALZADA"]}
+const ZONAS := [[-9999.0, "EL ESPIGÓN", "ESPIGÓN"], [112.0, "HIGH STREET", "HIGH STREET"], [612.0, "LA PLAZA DE LA CRUZ", "LA PLAZA"], [688.0, "LA ESCALINATA", "ESCALINATA"], [886.0, "LA CATEDRAL SIN TECHO", "CATEDRAL"], [1000.0, "LA PUERTA DEL PUEBLO", "LA PUERTA"], [1520.0, "EL VIADUCTO", "VIADUCTO"], [1680.0, "EL PÁRAMO", "PÁRAMO"], [2580.0, "EL ACANTILADO", "ACANTILADO"], [2812.0, "EL PUENTE DEL FARO", "EL PUENTE"]]
+const DESVIOS := {"L1": ["EL MUELLE VIEJO", "MUELLE"], "H1": ["LA CUESTA DE LA POSADA", "LA CUESTA"], "H3": ["LA RAMPA DEL ARCO", "LA RAMPA"], "H2": ["LAS CALLEJAS ALTAS", "CALLEJAS"], "L2": ["LA CALLE BAJA", "CALLE BAJA"], "L4": ["LA PLAYA DE LOS PESCADORES", "LA PLAYA"], "H4": ["EL CEMENTERIO", "CEMENTERIO"], "L5": ["EL NAUFRAGIO", "NAUFRAGIO"], "H5": ["EL CASTILLO", "CASTILLO"], "L6": ["LA CALZADA DE LA MAREA", "LA CALZADA"]}
 const PREMIO := 400.0
-const SALVAVIDAS := 3
 const PEND := 0.10          # lo que sube el agua por cada metro por detrás del frente
 
 var fin := -1.0
@@ -46,17 +45,18 @@ var _quedan := 100
 
 var _ru := PackedInt32Array()          # por qué ruta va cada uno
 var _plan := PackedInt32Array()          # y por cuál piensa tirar la IA en el próximo cruce
-var _vidas := PackedInt32Array()
 var _mar := PackedByteArray()          # 1 = se lo quedó la mar
 var _mar_n := PackedInt32Array()          # en qué puesto cayó
+var _tumba_de := {}          # y dónde
 var _zona := PackedInt32Array()
 var _dist := PackedFloat32Array()
 var _dano_t := PackedFloat32Array()
 var _av_ant := PackedFloat32Array()
 var _av_t := PackedFloat32Array()
-var _salvo := PackedFloat32Array()          # respiro después de salir del agua
+var _t_mar := PackedFloat32Array()          # cuándo cayó
+var _brio := PackedFloat32Array()          # cuánto aprieta cada rival cuando nota el agua detrás
 var _avisado := PackedFloat32Array()
-var _presos := {}          # id → a quién lleva el agua
+var _presos := {}          # (lo miran las pruebas)
 var _por_atajo := PackedByteArray()          # (lo miran las pruebas)
 var _acabado := false
 var _cercas := {}          # casilla de 8 m → [[tanda, i, centro, largo, rota]]
@@ -65,7 +65,6 @@ var _mats := {}
 var _lotes := {}
 var _n_cae: Array = []
 var _n_agua: MeshInstance3D
-var _n_flot: MultiMesh
 var _n_barcas: MultiMesh
 var _haz: Node3D
 var _polvo: Array = []
@@ -231,7 +230,7 @@ func _frente(x: float) -> float:
 
 
 func _nivel() -> float:          # la marea, que va subiendo por toda la costa
-	return minf(4.6, 5.0 * clampf(t / 80.0, 0.0, 1.0))
+	return 1.6 * clampf(t / 80.0, 0.0, 1.0)
 
 
 func _cresta() -> float:
@@ -261,20 +260,18 @@ func empieza(c_) -> void:
 	_dano_t.resize(n)
 	_av_ant.resize(n)
 	_av_t.resize(n)
-	_salvo.resize(n)
+	_t_mar.resize(n)
+	_brio.resize(n)
 	_avisado.resize(n)
 	_ru.resize(n)
 	_plan.resize(n)
-	_vidas.resize(n)
 	_mar.resize(n)
 	_mar_n.resize(n)
 	_zona.resize(n)
 	_por_atajo.resize(n)
 	_zona.fill(-1)
-	for i in n:          # los rivales también tienen los suyos: van cayendo poco a poco, no todos a la vez
-		_vidas[i] = 1 + absi(hash([carrera.semilla_carrera, i, "vidas"])) % 7
-	for c: CocheSim in carrera.jugadores_coches:
-		_vidas[c.id] = SALVAVIDAS
+	for i in n:
+		_brio[i] = 0.84 + 0.24 * float(absi(hash([carrera.semilla_carrera, i, "brio"])) % 1000) / 1000.0
 	_quedan = n
 	# qué se cae en esta carrera, y con cuánta ventaja sobre el agua
 	var rn := RandomNumberGenerator.new()
@@ -317,7 +314,7 @@ func _v3(a: Array) -> Vector3:
 ## Por dónde va: primero cerca de por donde iba; si se aparta, se mira en los desvíos que pasan por aquí
 func proyecta(c: CocheSim) -> Vector3:
 	var i := c.id
-	if _presos.has(i) or _mar[i] == 1:
+	if _mar[i] == 1:
 		return Vector3(c.avance, 0.0, c.ruta_idx)
 	var q := Vector2(c.pos.x, c.pos.z)
 	var k := _ru[i]
@@ -380,8 +377,10 @@ func paso(dt: float) -> void:
 		if not c.remoto and not bool(c.st.get("marea", false)):          # las losas agarran: que no vuelque a la primera
 			c.st["marea"] = true
 			c.st["umbral_vuelco"] = maxf(34.0, float(c.st["umbral_vuelco"]) * 2.4)
-		if c.remoto:
-			_mar[c.id] = int(c.pos.y < -200.0)
+		if c.remoto and c.pos.y < -200.0 and _mar[c.id] == 0:
+			_mar[c.id] = 1
+			_t_mar[c.id] = t
+			_mar_n[c.id] = _quedan
 		_coche(c, dt, corre)
 		vivos += int(_mar[c.id] == 0)
 	_quedan = vivos
@@ -411,25 +410,30 @@ func _mueve_ola(dt: float) -> void:
 			_paso_m = lerpf(_paso_m, maxf(0.0, mas - _z_ult) / dt, 1.0 - exp(-0.35 * dt))
 		_z_ult = mas
 		m += (lejos - m) * 0.25          # si alguno se ha escapado mucho, también cuenta
-		var quiere := lerpf(230.0, 95.0, clampf(t / 85.0, 0.0, 1.0)) + 45.0 * sin(t * 0.55)
+		var quiere := lerpf(240.0, 115.0, clampf(t / 95.0, 0.0, 1.0)) + 30.0 * sin(t * 0.55)
 		v = _paso_m * 0.92 + (m - quiere) * 0.16
-		v = clampf(v, minf(9.0 + 0.05 * t, 3.0 + _paso_m * 1.05), 16.0 + _paso_m * 1.7 + maxf(0.0, m - 320.0) * 0.2)
-	else:
-		v = 34.0
+		v = clampf(v, minf(9.0 + 0.05 * t, 1.5 + _paso_m * 0.9), 16.0 + _paso_m * 1.7 + maxf(0.0, m - 320.0) * 0.2)
+	else:          # ya no queda ningún jugador: va a por los rivales sin barrerlos de golpe
+		var l: Array[float] = []
+		for c: CocheSim in carrera.coches:
+			if _mar[c.id] == 0 and c.llegada < 0.0:
+				l.append(c.pos.z)
+		l.sort()
+		v = 34.0 if l.is_empty() else clampf(16.0 + (l[l.size() / 3] - zf - 90.0) * 0.14, 12.0, 34.0)
 	v = minf(v, 30.0 + 2.0 * t)
 	v *= smoothstep(0.0, 5.0, t)
 	_v_ola = lerpf(_v_ola, v, 1.0 - exp(-1.2 * dt))
 	zf += _v_ola * dt
 	if carrera.rol == "cliente" and _zf_red > -INF:
 		zf = maxf(zf, lerpf(zf, _zf_red, 0.25)) if _zf_red > zf else lerpf(zf, _zf_red, 0.04)
-	zf = minf(zf, 2790.0)
+	zf = minf(zf, 2560.0)          # rompe a los pies del faro
 
 
 func _coche(c: CocheSim, dt: float, corre: bool) -> void:
 	var i := c.id
 	if c.es_jugador and corre and _mar[i] == 0:
 		_letrero(c)
-	if corre and c.llegada < 0.0 and c.avance >= _meta and _mar[i] == 0 and not _presos.has(i):
+	if corre and c.llegada < 0.0 and c.avance >= _meta and _mar[i] == 0:
 		carrera._llega(c)
 		if carrera._fin_t > 0.0:          # que se vea llegar la ola al faro
 			carrera._fin_t = 7.0
@@ -449,9 +453,6 @@ func _coche(c: CocheSim, dt: float, corre: bool) -> void:
 		c.gas = 0.0
 		c.motor_on = false
 		return
-	if _presos.has(i):
-		_flota(c)
-		return
 	if c.golf != null and c.golf.fase != "libre":
 		return
 	var y := c.pos.y + c.elev
@@ -467,10 +468,15 @@ func _coche(c: CocheSim, dt: float, corre: bool) -> void:
 	if not corre or c.llegada >= 0.0:
 		return
 	_dano_t[i] = maxf(0.0, _dano_t[i] - dt)
-	_salvo[i] = maxf(0.0, _salvo[i] - dt)
 	_moja(c, dt)
-	if _presos.has(i) or _mar[i] == 1:
+	if _mar[i] == 1:
 		return
+	if not c.es_jugador:
+		_aprieta(c, dt)
+	if c.en_suelo and c.gas > 0.5 and c.motor_on and c.base.z.y > 0.02 and c.vf > -2.0 and c.vf < 19.0:          # las cuestas del pueblo no ahogan a los motores flojos
+		c.vel += c.base.z * (9.8 * 0.85 * minf(c.base.z.y, 0.4) + 1.2) * dt
+	if c.es_jugador and c.en_suelo and c.gas > 0.5 and c.motor_on and c.volcado_t <= 0.0 and c.vf > -1.0 and c.vf < 21.0:          # con el primer cacharro también se puede llegar al faro
+		c.vel += c.base.z * 5.0 * c.gas * clampf((21.0 - c.vf) * 0.4, 0.0, 1.0) * dt
 	if y - altura(c.pos.x, c.pos.z, y) > 60.0 and c.vel.y > -6.0:          # el vendaval no deja irse por las nubes
 		c.vel.y -= 26.0 * dt
 	if _dist[i] > 130.0:
@@ -511,7 +517,7 @@ func _letrero(c: CocheSim) -> void:
 			if t > 1.0 or z >= 100:
 				c.avisar(DESVIOS[_rutas[z - 100]["nom"]][0] if z >= 100 else ZONAS[z][1], 2.0)
 	# lo que falta para que te coja
-	if c.remoto or c.aviso_t > 0.0 or t < 6.0 or t < _avisado[i]:
+	if c.remoto or c.llegada >= 0.0 or c.aviso_t > 0.0 or t < 6.0 or t < _avisado[i]:
 		return
 	var m := _margen(c.pos)
 	if m < 60.0:
@@ -519,96 +525,38 @@ func _letrero(c: CocheSim) -> void:
 		c.avisar("¡LA OLA TE PISA LOS TALONES!", 1.1)
 
 
-## El agua: poca, frena; mucha, se lo lleva
-func _moja(c: CocheSim, dt: float) -> void:
-	var i := c.id
+## El rival que nota el agua detrás saca lo que no tiene: unos aguantan y otros se van quedando
+func _aprieta(c: CocheSim, dt: float) -> void:          # el miedo empuja: van al paso de los jugadores, cada uno con su brío
+	if c.volcado_t > 0.0 or not c.en_suelo or c.gas < 0.3:
+		return
+	var m := _margen(c.pos)
+	var v := clampf(_paso_m, 13.0, 33.0) * _brio[c.id] * smoothstep(0.5, 5.0, t)
+	if m < 170.0:
+		v = maxf(v, minf(_v_ola, 36.0) * _brio[c.id] * lerpf(1.10, 1.0, clampf(m / 120.0, 0.0, 1.0)))
+	v = minf(v, float(c.get_meta("tope_curva", 999.0)) * 0.95)
+	if absf(wrapf(c.ia_yaw - c.yaw, -PI, PI)) < 0.5 and c.vf < v:
+		c.vel += c.base.z * minf(9.0 * dt, v - c.vf)
+## Quien toca el agua, ahí se queda
+func _moja(c: CocheSim, _dt: float) -> void:
 	var w := agua(c.pos.x, c.pos.z)
-	var ho := w - c.pos.y - c.elev
-	if ho < 0.15 or bajo_techo(c.pos.x, c.pos.z, c.pos.y) and w < c.pos.y:
+	if w - c.pos.y - c.elev < 0.25 or bajo_techo(c.pos.x, c.pos.z, c.pos.y) and w < c.pos.y:
 		return
-	if _salvo[i] > 0.0 and ho < 3.0:
-		return
-	var k := exp(-(0.35 + ho * 0.9) * dt)
-	c.vel.x *= k
-	c.vel.z *= k
-	if absf(c.vf) > 4.0 and fmod(t + i * 0.13, 0.16) < dt and carrera._cerca_camara(c.pos, 90.0):
-		carrera._saltar_trozos(c.pos + Vector3(0, 0.5, 0), Vector3(c.vel.x * 0.2, 6.0, c.vel.z * 0.2), 3, Color(0.72, 0.78, 0.80))
-		if c.es_jugador:
-			Son.en("salpica", c.pos, 0.35)
-	if ho > 1.7:
-		_traga(c)
-
-
-func _traga(c: CocheSim) -> void:
 	var i := c.id
-	_vidas[i] -= 1
-	c.varado_t = 0.0
-	c.golpe = maxf(c.golpe, 0.7)
-	if carrera._cerca_camara(c.pos, 160.0):
-		Son.en("salpica", c.pos, 1.0, 0.7)
-	if _vidas[i] < 0:
-		_mar[i] = 1
-		_mar_n[i] = _quedan
-		c.gas = 0.0
-		c.pos.y = -300.0
-		if c.es_jugador:
-			c.avisar("LA MAR SE LO QUEDA", 5.0)
-			Son.en("campana", c.pos + Vector3(0, 300, 0), 0.9, 0.6)
-		return
-	_presos[i] = {"t0": t, "de": c.pos + Vector3(0, c.elev, 0), "k": _ru[i], "yaw": c.yaw}
-	if c.es_jugador:
-		c.avisar("¡TE TRAGA LA OLA!  SALVAVIDAS: %d" % _vidas[i], 2.2)
-
-
-## Con el salvavidas puesto: la ola lo lleva en la cresta y lo escupe por delante
-func _flota(c: CocheSim) -> void:
-	var o: Dictionary = _presos[c.id]
-	var u := (t - float(o["t0"])) / 2.5
-	var de: Vector3 = o["de"]
-	if not o.has("m"):          # dónde va a caer: por la misma ruta, un trecho por delante del agua
-		var k: int = o["k"]
-		var zq := maxf(zf + _v_ola * 2.5 + 75.0 + _v_ola * 1.2 + (0.0 if c.es_jugador else randf_range(0.0, 150.0)), de.z + 15.0)
-		var p: PackedVector3Array = _rutas[k]["pts"]
-		var m := -1.0
-		for j in range(maxi(0, int(_metros(k, c.avance) / 5.0)), p.size()):
-			if p[j].y > zq and p[j].z > _nivel() + 1.5 and (k > 0 or j * 5.0 < _meta - 25.0):
-				m = j * 5.0
-				break
-		if m < 0.0:
-			k = 0
-			p = _rutas[0]["pts"]
-			m = _meta - 30.0
-			for j in range(maxi(0, int(c.avance / 5.0)), p.size()):
-				if p[j].y > zq:
-					m = minf(m, j * 5.0)
-					break
-		while k == 0 and _roto(m):
-			m += 5.0
-		o["k"] = k
-		o["m"] = m
-	var k2: int = o["k"]
-	var a := _por(k2, float(o["m"]), clampf(c.ia_carril / 42.0, -1.0, 1.0) * 3.0 if not c.es_jugador else 0.0)
-	if u >= 1.0:
-		_presos.erase(c.id)
-		_ru[c.id] = k2
-		_salvo[c.id] = 1.5
-		var r: Dictionary = _rutas[k2]
-		c.avance = float(o["m"]) if k2 == 0 else float(r["av0"]) + float(o["m"]) / (((r["pts"] as PackedVector3Array).size() - 1) * 5.0) * (float(r["av1"]) - float(r["av0"]))
-		c.pos = a + Vector3(0, 1.2, 0)
-		c.yaw = _rumbo(k2, float(o["m"]))
-		_suelta(c, clampf(float(c.st["top"]) * 0.42, 8.0, 34.0))
-		c.danar(0.10, Vector3.DOWN, 0.1)
-		return
-	var p2 := de.lerp(a, smoothstep(0.0, 1.0, u))
-	p2.y = lerpf(maxf(de.y, minf(agua(p2.x, p2.z), de.y + 14.0)) - 0.4, a.y + 1.2, u * u * u) + sin(u * PI) * 7.0
-	c.vel = Vector3.ZERO
-	c.vf = 0.0
-	c.yaw_rate = 0.0
-	c.pos = p2
-	c.en_suelo = false
-	c.yaw = lerp_angle(float(o["yaw"]), _rumbo(k2, float(o["m"])), smoothstep(0.0, 1.0, u))
-	c.base = Basis(Vector3.UP, c.yaw) * Basis(Vector3(0, 0, 1), sin(u * 11.0) * 0.45 * (1.0 - u)) * Basis(Vector3.RIGHT, sin(u * 8.0) * 0.25 * (1.0 - u))
+	_mar[i] = 1
+	_t_mar[i] = t
+	_mar_n[i] = _quedan
+	_quedan -= 1
+	_tumba_de[i] = c.pos
 	c.gas = 0.0
+	c.golpe = 1.0
+	if carrera._cerca_camara(c.pos, 200.0):
+		Son.en("salpica", c.pos, 1.0, 0.7)
+		for q in 3:
+			carrera._saltar_trozos(c.pos + Vector3(0, 0.5, 0), Vector3(c.vel.x * 0.2, 9.0, c.vel.z * 0.2), 12, Color(0.72, 0.78, 0.80))
+	if c.es_jugador:
+		c.avisar("TE HA TRAGADO LA MAR  ·  %dº" % _mar_n[i], 5.0)
+		Son.ui("campana", 0.9)
+	c.pos.y = -300.0
 
 
 func _suelta(c: CocheSim, v: float) -> void:
@@ -676,6 +624,13 @@ func _rompe_cercas(c: CocheSim) -> void:
 						break
 
 
+## Para la clasificación: primero los del faro, luego los vivos por lo que llevan y, al final, los que se quedaron en la mar (cuanto más tarde, mejor)
+func nota(c: CocheSim) -> float:
+	if c.llegada >= 0.0:
+		return 3.0e6 - c.llegada
+	return c.progreso + 1.0e6 if _mar.size() <= c.id or _mar[c.id] == 0 else _t_mar[c.id] * 100.0
+
+
 ## Dos bolas, una en cada punta del coche, contra las paredes
 func _paredes(c: CocheSim, y: float) -> void:
 	var r := c.radio_c * 0.85 + 0.15
@@ -703,9 +658,13 @@ func _rebota(c: CocheSim, n: Vector3, mete: float, donde: Vector3) -> void:
 	c.vel.x = (c.vel.x - n.x * vn * 1.12) * roza
 	c.vel.z = (c.vel.z - n.z * vn * 1.12) * roza
 	var tg := Vector3(-n.z, 0, n.x)
-	if tg.x * sin(c.yaw) + tg.z * cos(c.yaw) < 0.0:
+	var de := tg.x * sin(c.yaw) + tg.z * cos(c.yaw)
+	if not c.es_jugador or absf(de) < 0.45:          # de frente contra una fachada: se sale hacia donde sigue la calle
+		var ru := _rumbo(_ru[c.id], _metros(_ru[c.id], c.avance)) if c.es_jugador else c.ia_yaw
+		de = tg.x * sin(ru) + tg.z * cos(ru)
+	if de < 0.0:
 		tg = -tg
-	c.yaw = lerp_angle(c.yaw, atan2(tg.x + n.x * 0.14, tg.z + n.z * 0.14), minf(0.5, 0.04 + f * 0.012))
+	c.yaw = lerp_angle(c.yaw, atan2(tg.x + n.x * 0.2, tg.z + n.z * 0.2), minf(0.5, (0.04 if c.es_jugador else 0.12) + f * 0.012))
 	if f > 10.0:
 		c.danar((f - 10.0) * 0.025, -n, 0.2)
 		c.golpe = maxf(c.golpe, clampf(f / 24.0, 0.2, 1.0))
@@ -817,7 +776,7 @@ func _impacta(o: Dictionary) -> void:
 		if c.pos.distance_to(p) < 90.0:
 			c.golpe = maxf(c.golpe, 0.5 * (1.0 - c.pos.distance_to(p) / 90.0))
 	for c: CocheSim in carrera.coches:
-		if c.remoto or _mar[c.id] == 1 or _presos.has(c.id) or c.llegada >= 0.0 or o["tipo"] == "vano":
+		if c.remoto or _mar[c.id] == 1 or c.llegada >= 0.0 or o["tipo"] == "vano":
 			continue
 		var d := Vector2(c.pos.x - p.x, c.pos.z - p.z)
 		if d.length() < maxf(float(e[3]), float(e[5])) * 0.85 + c.semi * 0.5 and absf(c.pos.y - p.y) < 7.0:
@@ -847,14 +806,14 @@ func _monton(o: Dictionary) -> void:
 			var b := (dx * cc - dz * sx) / (float(e[5]) + 2.0)
 			var q := 1.0 - a * a - b * b
 			if q > 0.0:
-				_h[j * _nx + i] += float(e[4]) * 0.26 * q
+				_h[j * _nx + i] += float(e[4]) * 0.17 * q
 
 
 # ------------------------------------------------------------------ rivales
 
 func ia(c: CocheSim, azar: float) -> void:
 	var i := c.id
-	if _presos.has(i) or _mar[i] == 1:
+	if _mar[i] == 1:
 		return
 	var v := maxf(0.0, c.vf)
 	var mira := 10.0 + v * 0.75
@@ -883,16 +842,25 @@ func ia(c: CocheSim, azar: float) -> void:
 				m -= a0
 				k = j
 				break
-	var w := maxf(1.5, float(_rutas[k]["an"]) - 2.6)
+	var w := maxf(1.5, float(_rutas[k]["an"]) - 1.9)
 	var l := clampf(c.ia_carril / 42.0, -1.0, 1.0) * w * 0.85
-	if k == 0 and m > 1090.0 and m < 1140.0:          # la puerta del pueblo tiene dos ojos
-		l = 5.2 * (1.0 if l >= 0.0 else -1.0)
+	if k == 0 and m > 1128.0 and c.avance < 1160.0:          # la puerta del pueblo tiene dos ojos
+		l = 5.2 * signf((c.lateral if absf(c.lateral) > 1.0 else l) + 0.01)
+		m = clampf(m, 1128.0, maxf(1134.0, c.avance + (7.0 if absf(c.lateral - l) > 1.2 else 16.0)))
 	var p := _por(k, m, l)
 	for q in 3:
 		if pared(p.x, p.z) > c.radio_c + 1.3:
 			break
 		l *= 0.5
 		p = _por(k, m, l)
+	for q in 3:          # si hay una esquina por medio, primero la dobla
+		var e := c.pos.lerp(p, 0.3 + 0.22 * q)
+		if pared(e.x, e.z) < c.radio_c * 0.6:
+			var la := clampf(c.lateral, -w, w) * 0.4
+			if k > 0 and _ru[i] == 0 and c.avance > float(_rutas[k]["av0"]) + 14.0:          # se ha pasado el cruce
+				_plan[i] = _plan[i] / 100 * 100
+			p = _por(_ru[i], _metros(_ru[i], c.avance) + 6.0 + v * 0.25, la)
+			break
 	c.ia_yaw = atan2(p.x - c.pos.x, p.z - c.pos.z) + azar * 0.4
 	var pide := 999.0
 	var cu: PackedFloat32Array = _rutas[_ru[i]]["curva"]
@@ -927,24 +895,23 @@ func camara_fin(c: CocheSim, cam: Camera3D) -> bool:
 			return false
 		var fa := _v3(s["faro"])
 		var u := t - c.llegada - 1.2
-		var a := 0.75 + u * 0.10
-		var de := fa + Vector3(cos(a) * 62.0, 30.0 + u * 1.5, sin(a) * 62.0)
-		cam.global_transform = Transform3D(Basis.looking_at(fa + Vector3(0, 9, -26) - de), de)
+		var de := fa + Vector3(104.0 - u * 4.0, 34.0 + u * 2.0, 62.0)          # el faro delante y, detrás, la ola que llega
+		de.y = maxf(de.y, agua(de.x, de.z) + 8.0)
+		cam.global_transform = Transform3D(Basis.looking_at(fa + Vector3(-14, 27, -34) - de), de)
 		return true
 	if carrera.estado == "cuenta" and float(carrera.cuenta) > 1.1:          # mientras cuenta, se mira a la mar: ahí viene
 		var de := c.pos + Vector3(5.0, 4.2, 9.0)
 		cam.global_transform = Transform3D(Basis.looking_at(Vector3(-6.0, 0.6, -60.0)), de)
 		return true
-	if _presos.has(c.id):          # y cuando se lo lleva la ola, desde delante
-		var o: Dictionary = _presos[c.id]
-		var de := c.pos + Vector3(6.0, 6.0, 19.0)
-		de.y = maxf(maxf(de.y, maxf(_bil(_sup, de.x, de.z) + 3.0, altura(de.x, de.z, de.y) + 6.5)), agua(de.x, de.z) + 1.5)
-		if t - float(o["t0"]) > 0.15:
-			de = cam.global_position.lerp(de, 0.25) if cam.global_position.distance_to(de) < 60.0 else de
-		cam.global_transform = Transform3D(Basis.looking_at(c.pos + Vector3(0, 1.5, 0) - de), de)
-		return true
 	if _mar.size() <= c.id or _mar[c.id] == 0:
 		return false
+	if t - _t_mar[c.id] < 2.4 and _tumba_de.has(c.id):          # primero, la ola pasando por encima de donde estaba
+		var p0: Vector3 = _tumba_de[c.id]
+		var k0 := _ru[c.id]
+		var de := _por(k0, minf(_metros(k0, c.avance) + 32.0, ((_rutas[k0]["pts"] as PackedVector3Array).size() - 3) * 5.0), 0.0) + Vector3(0, 9.0, 0)
+		de.y = maxf(de.y, agua(de.x, de.z) + 4.0)
+		cam.global_transform = Transform3D(Basis.looking_at(p0 + Vector3(0, 4, 0) - de), de)
+		return true
 	var o: CocheSim = null
 	for w: CocheSim in carrera.jugadores_coches:
 		if _mar[w.id] == 0 and w.llegada < 0.0 and (o == null or w.avance > o.avance):
@@ -956,7 +923,7 @@ func camara_fin(c: CocheSim, cam: Camera3D) -> bool:
 				break
 	if o == null:
 		var fa := _v3(s["faro"])
-		cam.global_transform = Transform3D(Basis.looking_at(Vector3(-40, -14, 30)), fa + Vector3(70, 40, -20))
+		cam.global_transform = Transform3D(Basis.looking_at(Vector3(-118, -16, -96)), fa + Vector3(104, 48, 62))
 		return true
 	var quiero := o.pos + Vector3(-sin(o.yaw) * -13.0, 6.5, -cos(o.yaw) * -13.0)
 	quiero.y = maxf(quiero.y, altura(quiero.x, quiero.z, quiero.y) + 2.5)
@@ -972,27 +939,26 @@ func camara_fin(c: CocheSim, cam: Camera3D) -> bool:
 const COMUN := "
 shader_type spatial;
 render_mode unshaded, fog_disabled, shadows_disabled, %s;
-uniform vec3 niebla = vec3(0.245, 0.278, 0.305);
-uniform float densa = 0.0030;
+uniform vec3 niebla = vec3(0.830, 0.835, 0.825);
+uniform float densa = 0.0036;
 uniform float rayo = 0.0;
 varying float bru;
 varying vec3 mun;
-vec3 lineal(vec3 c) { return pow(c, vec3(2.2)); }
 float bruma(vec3 p, vec3 o) {
 	float d = distance(p, o) * densa;
 	float b = 1.0 - exp(-d * d * 1.25 - d * 0.22);
-	return clamp(b + (1.0 - b) * 0.42 * exp(-max(p.y, 0.0) * 0.11) * smoothstep(40.0, 260.0, distance(p, o)), 0.0, 1.0);
+	return clamp(b + (1.0 - b) * 0.50 * exp(-max(p.y, 0.0) * 0.09) * smoothstep(40.0, 260.0, distance(p, o)) + (1.0 - b) * 0.26 * smoothstep(2430.0, 2600.0, p.z) * smoothstep(60.0, 330.0, distance(p, o)), 0.0, 1.0);
 }
-vec3 tono(vec3 c) { float g = dot(c, vec3(0.30, 0.55, 0.15)); c = mix(vec3(g), c, 0.60); return c * (1.0 + rayo * 0.55); }
+vec3 tono(vec3 c) { float g = dot(c, vec3(0.30, 0.55, 0.15)); c = mix(vec3(g) * vec3(1.03, 1.0, 0.95), c, 0.30); return c * (1.0 + rayo * 0.55); }
 "
 
 const OBRA := "
 uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_enable;
-uniform float fuerza = 1.9;
+uniform float fuerza = 1.95;
 void vertex() {
 	mun = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	bru = bruma(mun, CAMERA_POSITION_WORLD);
-	COLOR.rgb = max(lineal(COLOR.rgb), vec3(0.150, 0.162, 0.180));          // ni la sombra más cerrada es negra del todo
+	COLOR.rgb = max(COLOR.rgb, vec3(0.16));          // ni la sombra más cerrada es negra del todo
 }
 void fragment() {
 	vec3 c = texture(tex, UV).rgb * COLOR.rgb * fuerza;
@@ -1006,7 +972,7 @@ uniform sampler2D adoquin : source_color, filter_linear_mipmap_anisotropic, repe
 uniform sampler2D luz : source_color, filter_linear;
 uniform sampler2D masc : filter_linear;
 uniform float escala = 0.2;
-uniform float fuerza = 2.2;
+uniform float fuerza = 2.35;
 uniform vec4 caja;
 void vertex() {
 	mun = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -1019,7 +985,7 @@ void fragment() {
 	vec3 c = mix(texture(tex, UV * escala).rgb, a * 1.15, m.r) * texture(luz, w).rgb * fuerza;
 	vec3 v = normalize(mun - CAMERA_POSITION_WORLD);          // los charcos devuelven el cielo
 	float f = pow(1.0 - clamp(-v.y, 0.0, 1.0), 4.0) * smoothstep(0.35, 0.75, m.g + a.g * 0.5);
-	c = mix(c, vec3(0.33, 0.365, 0.39), f * 0.62);
+	c = mix(c, vec3(0.80, 0.81, 0.80), f * 0.50);
 	ALBEDO = mix(tono(c), niebla * (1.0 + rayo * 0.5), bru);
 }
 "
@@ -1052,7 +1018,7 @@ void vertex() {
 		z += (9.0 + 14.0 * on) * smoothstep(5.0, 13.0, b) * smoothstep(40.0, 13.0, b);          // la cresta se vence hacia delante
 		cara = smoothstep(0.0, 3.0, b) * smoothstep(26.0, 13.0, b);
 	} else {
-		h += on * 1.1 + on2 * 0.5;
+		h += on * 2.0 + on2 * 1.5;
 	}
 	atras = b;
 	VERTEX = vec3(x, h, z);
@@ -1075,9 +1041,9 @@ void fragment() {
 	vec3 n = normalize(cross(dFdy(mun), dFdx(mun)));
 	n.y = abs(n.y);
 	float mira = clamp(dot(normalize(CAMERA_POSITION_WORLD - mun), n), 0.0, 1.0);
-	vec3 c = mix(vec3(0.010, 0.020, 0.024), vec3(0.036, 0.062, 0.066), d.b);
-	c += vec3(0.10, 0.13, 0.145) * pow(1.0 - mira, 3.0) * (0.5 + d.b) * mix(1.0, 0.35, smoothstep(20.0, 120.0, atras));
-	c = mix(c, mix(vec3(0.012, 0.024, 0.027), vec3(0.085, 0.150, 0.145), sube * sube) * (0.45 + 1.1 * e.b), cara * 0.9);          // al trasluz
+	vec3 c = mix(vec3(0.075, 0.105, 0.110), vec3(0.200, 0.255, 0.255), d.b);
+	c += vec3(0.24, 0.26, 0.26) * pow(1.0 - mira, 3.0) * (0.5 + d.b) * mix(1.0, 0.35, smoothstep(20.0, 120.0, atras));
+	c = mix(c, mix(vec3(0.085, 0.120, 0.120), vec3(0.330, 0.425, 0.400), sube * sube) * (0.45 + 1.1 * e.b), cara * 0.9);          // al trasluz
 	vec3 a2 = texture(esp, vec2(mun.z, -mun.x) * 0.083 + a.b * 0.05 + vec2(reloj * 0.03, 0.0)).rgb;
 	float fi = smoothstep(0.10, 0.75, a.r * a2.r * 1.9 + a2.g * 0.25);          // espuma fina para el agua somera
 	float es = smoothstep(0.75, 1.25, a.r * 0.8 + d.g * 0.5) * mix(0.35, 0.14, smoothstep(60.0, 160.0, atras));
@@ -1085,7 +1051,7 @@ void fragment() {
 	es += smoothstep(9.0, 15.0, atras) * smoothstep(110.0, 16.0, atras) * (0.55 + 0.8 * a.r);          // la cresta rota
 	es += smoothstep(4.0, 0.0, atras) * smoothstep(-13.0, -1.0, atras) * (0.5 + a.r);          // y el pie que hierve
 	es += smoothstep(0.7, 0.05, ho) * (0.25 + 0.6 * fi) + smoothstep(4.0, 0.7, ho) * fi * 0.38 + smoothstep(1.6, 0.2, muro) * (0.15 + 0.6 * fi) * step(0.4, ho);
-	c = mix(c, vec3(0.60, 0.65, 0.68) * (0.55 + 0.6 * a.g), clamp(es, 0.0, 0.94));
+	c = mix(c, vec3(0.90, 0.92, 0.92) * (0.72 + 0.36 * a.g), clamp(es, 0.0, 0.94));
 	ALBEDO = mix(tono(c), niebla * (1.0 + rayo * 0.5), bru * mix(1.0, 0.38, smoothstep(0.0, 12.0, atras)));
 }
 "
@@ -1103,12 +1069,12 @@ void fragment() {
 	float y = max(v.y, 0.0);
 	vec2 p = v.xz / (y + 0.16);
 	float n = texture(esp, p * 0.055 + vec2(reloj * 0.0022, -reloj * 0.004)).b * 0.62 + texture(esp, p * 0.17 + vec2(-reloj * 0.004, -reloj * 0.007)).b * 0.38;
-	vec3 os = mix(vec3(0.075, 0.088, 0.102), vec3(0.026, 0.032, 0.041), smoothstep(0.0, 0.6, y));
-	vec3 cl = mix(vec3(0.300, 0.330, 0.352), vec3(0.120, 0.138, 0.158), smoothstep(0.0, 0.7, y));
+	vec3 os = mix(vec3(0.80, 0.81, 0.80), vec3(0.62, 0.635, 0.64), smoothstep(0.0, 0.9, y));
+	vec3 cl = mix(vec3(0.90, 0.90, 0.88), vec3(0.76, 0.77, 0.77), smoothstep(0.0, 0.9, y));
 	vec3 c = mix(os, cl, smoothstep(0.34, 0.66, n));
 	float cla = smoothstep(0.30, 0.0, y) * (0.35 + 0.65 * smoothstep(-0.5, 0.9, v.z * 0.75 - v.x * 0.55));          // el único claro, al norte
-	c = mix(c, vec3(0.56, 0.59, 0.60), cla * smoothstep(0.30, 0.62, n) * 0.85);
-	c = mix(niebla, c, smoothstep(-0.01, 0.11, v.y));
+	c = mix(c, vec3(0.96, 0.955, 0.93), cla * smoothstep(0.30, 0.62, n) * 0.85);
+	c = mix(niebla, c, smoothstep(-0.01, 0.20, v.y));
 	ALBEDO = c * (1.0 + rayo * (0.4 + 1.8 * n * n));
 }
 "
@@ -1127,7 +1093,7 @@ void vertex() {
 	alfa = smoothstep(1.0, 4.0, distance(p, o)) * smoothstep(22.0, 10.0, distance(p, o));
 	VERTEX = p + a * VERTEX.x + e * VERTEX.y;
 }
-void fragment() { ALBEDO = vec3(0.42, 0.47, 0.52) * (1.0 + rayo * 2.0); ALPHA = alfa * 0.26; }
+void fragment() { ALBEDO = vec3(0.90, 0.91, 0.92); ALPHA = alfa * 0.22; }
 "
 
 const ESPUMA := "
@@ -1151,7 +1117,7 @@ void vertex() {
 	vec3 a = normalize(cross(e, vec3(0.0, 1.0, 0.0)));
 	VERTEX = p + a * VERTEX.x * r + cross(a, e) * VERTEX.y * r;
 }
-void fragment() { float m = texture(tex, UV).a; ALBEDO = vec3(0.52, 0.57, 0.60) * (1.0 + rayo); ALPHA = alfa * m * m * 0.42; }
+void fragment() { float m = texture(tex, UV).a; ALBEDO = vec3(0.88, 0.89, 0.89) * (1.0 + rayo * 0.3); ALPHA = alfa * m * m * 0.42; }
 "
 
 const TEX := {"hueco": "ma_hueco", "rotulo": "ma_rotulo", "sillar": "ma_sillar", "mampo": "ma_mampo", "ladri": "ma_ladri", "yeso": "ma_yeso", "teja": "ma_teja", "pizarra": "ma_pizarra", "madera": "ma_madera", "losa": "ma_losa", "adoquin": "ma_adoquin", "roca": "ma_roca", "kit": "ma_kit", "cosas": "ma_cosas", "grandes": "ma_grandes"}
@@ -1185,7 +1151,7 @@ func _mat(nom: String) -> Material:
 	m.shader = sh
 	if TEX.has(nom):
 		m.set_shader_parameter("tex", Datos.tex("res://texturas/%s.png" % TEX[nom]))
-		m.set_shader_parameter("fuerza", {"kit": 1.0, "cosas": 1.0, "grandes": 1.1, "hueco": 1.25, "rotulo": 1.4}.get(nom, 1.9))
+		m.set_shader_parameter("fuerza", {"kit": 1.45, "cosas": 1.35, "grandes": 1.5, "hueco": 1.45, "rotulo": 1.5}.get(nom, 1.95))
 	elif nom == "liso":
 		var im := Image.create(4, 4, false, Image.FORMAT_RGB8)
 		im.fill(Color.WHITE)
@@ -1371,7 +1337,6 @@ func montar(baja: bool) -> void:
 	_pon(_puntos(260 if baja else 620, true), "lluvia").custom_aabb = AABB(Vector3(-9000, -900, -9000), Vector3(18000, 1800, 18000))
 	_pon(_puntos(130 if baja else 420, false), "espuma").custom_aabb = AABB(Vector3(-9000, -900, -9000), Vector3(18000, 1800, 18000))
 	_n_barcas = _suelto(_lotes["cosas"]["barca"], "cosas", 5)
-	_n_flot = _suelto(_rosco(), "liso", 5)
 	_haz_faro()
 	_baja = baja
 	_ruido = AudioStreamPlayer.new()
@@ -1444,30 +1409,10 @@ func _puntos(n: int, gota: bool) -> ArrayMesh:          # láminas que el sombre
 	return st.commit()
 
 
-func _rosco() -> ArrayMesh:          # el salvavidas: blanco con cuatro bandas rojas. Radio 1
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 25:
-		for j in 9:
-			var a := i * TAU / 24.0
-			var b := j * TAU / 8.0
-			var n := Vector3(cos(a) * cos(b), sin(b), sin(a) * cos(b))
-			var c := Color(1.0, 0.99, 0.94) if (i / 3) % 2 == 0 else Color(1.0, 0.12, 0.08)
-			st.set_color(c * (0.80 + 0.20 * n.dot(Vector3(-0.5, 0.8, 0.3))))
-			st.set_uv(Vector2.ZERO)
-			st.add_vertex(Vector3(cos(a), 0, sin(a)) + n * 0.20)
-	for i in 24:
-		for j in 8:
-			var k := i * 9 + j
-			for q in [k, k + 9, k + 1, k + 1, k + 9, k + 10]:
-				st.add_index(q)
-	return st.commit()
-
-
 func _haz_faro() -> void:
 	_haz = Node3D.new()
 	add_child(_haz)
-	_haz.position = _v3(s["faro"]) + Vector3(0, 32.4, 0)
+	_haz.position = _v3(s["faro"]) + Vector3(0, 48.6, 0)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for sg in [1.0, -1.0]:
@@ -1479,7 +1424,7 @@ func _haz_faro() -> void:
 				var u: Vector3 = q[1][0]
 				var l := [[Vector3(0, 0, 2.0 * sg), 0.30], [u * 1.6 + Vector3(0, 0, 2.0 * sg), 0.0], [u * 46.0 + Vector3(0, 0, 620.0 * sg), 0.0], [Vector3(0, 0, 620.0 * sg), 0.0]]
 				for w in [0, 1, 2, 0, 2, 3]:
-					st.set_color(Color(1.0, 0.93, 0.74) * float(l[w][1]))
+					st.set_color(Color(0.55, 0.52, 0.44) * float(l[w][1]))
 					st.add_vertex(l[w][0])
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -1500,7 +1445,7 @@ func _haz_faro() -> void:
 	g.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	g.disable_fog = true
 	g.albedo_texture = Efectos.tex_suave()
-	g.albedo_color = Color(1.0, 0.90, 0.66, 0.8)
+	g.albedo_color = Color(0.8, 0.74, 0.58, 0.6)
 	var qm := QuadMesh.new()
 	qm.size = Vector2(26, 26)
 	var ml := MeshInstance3D.new()
@@ -1526,7 +1471,7 @@ func _process(dt: float) -> void:
 		if bajo_techo(foco.x, foco.z, foco.y):
 			so = 1.0
 		_som_v = move_toward(_som_v, so, dt * 2.5)
-		cl._energia_sol = 0.95 * (1.0 - 0.62 * _som_v)
+		cl._energia_sol = 0.55 * (1.0 - 0.62 * _som_v)
 		var n := int(Time.get_ticks_msec() * 0.001 / 7.0)          # relámpagos lejanos, sin hacer daño a nadie
 		if n != _rayo_n:
 			_rayo_n = n
@@ -1550,15 +1495,6 @@ func _process(dt: float) -> void:
 		var z := _frente(x) - 24.0 - 9.0 * (i % 3)
 		var y := agua(x, z) + 0.6 * sin(t * 1.7 + i * 2.0)
 		_n_barcas.set_instance_transform(i, Transform3D(Basis(Vector3.UP, i * 1.3 + t * 0.12) * Basis(Vector3(0, 0, 1), 0.35 * sin(t * 1.3 + i)) * Basis(Vector3.RIGHT, 0.3 + 0.3 * sin(t * 1.1 + i * 3.0)) * Basis.from_scale(Vector3.ONE * (9.0 + i % 3 * 2.0)), Vector3(x, y, z)))
-	var r := 0
-	for id in _presos:
-		var c: CocheSim = carrera.coches[id]
-		if r < 5 and carrera._cerca_camara(c.pos, 200.0):
-			var e := maxf(2.2, c.semi + 0.7)
-			_n_flot.set_instance_transform(r, Transform3D(c.base * Basis.from_scale(Vector3(maxf(1.7, c.radio_c + 0.8), 1.7, e)), c.pos + Vector3(0, 0.55, 0)))
-			r += 1
-	for q in range(r, 5):
-		_n_flot.set_instance_transform(q, NADA)
 	_mueve_cae()
 	_suena_mar(dt)
 	_mira_atras()
@@ -1664,7 +1600,7 @@ func desempaquetar(a: PackedFloat32Array, i: int) -> int:
 	return i + 1
 
 
-## Una carta náutica con lo que queda de isla: el agua la va tapando. Debajo, los salvavidas, lo cerca que viene la ola y los que quedan
+## Una carta náutica con lo que queda de isla: el agua la va tapando. Debajo, lo cerca que viene la ola y los que quedan
 func pinta(ci: Control, c: CocheSim, o: Vector2, e: float, fuente: Font) -> void:
 	var an := 118.0 * e
 	var al := 196.0 * e
@@ -1704,32 +1640,25 @@ func pinta(ci: Control, c: CocheSim, o: Vector2, e: float, fuente: Font) -> void
 		var yo: Vector2 = pon.call(Vector2(c.pos.x, c.pos.z))
 		ci.draw_circle(yo, 4.2 * e, Color.WHITE)
 		ci.draw_circle(yo, 3.0 * e, Color(0.88, 0.14, 0.08))
-	ci.draw_circle(pon.call(Vector2(60, 2700)), 2.6 * e, Color(1.0, 0.86, 0.42))
+	ci.draw_circle(pon.call(Vector2(112, 2612)), 2.6 * e, Color(1.0, 0.86, 0.42))
 	var z := _zona[c.id] if _zona.size() > c.id else 0
 	var tx: String = DESVIOS[_rutas[z - 100]["nom"]][1] if z >= 100 else ZONAS[maxi(0, z)][2]
 	var fs := int(14.0 * e)
 	ci.draw_rect(Rect2(o + Vector2(0, al - 20.0 * e), Vector2(an, 20.0 * e)), Color(0.10, 0.13, 0.15))
 	ci.draw_string(fuente, o + Vector2((an - fuente.get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x) * 0.5, al - 5.0 * e), tx, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.90, 0.92, 0.90))
-	if _vidas.size() <= c.id:
+	if _mar.size() <= c.id:
 		return
-	if _espejo != null and not c.remoto and carrera.estado == "corriendo" and c.llegada < 0.0 and not hu and not _presos.has(c.id):
+	if _espejo != null and not c.remoto and carrera.estado == "corriendo" and c.llegada < 0.0 and not hu:
 		var w := 300.0 * e
 		var r := Rect2(ci.size.x * 0.5 - w * 0.5, 62.0 * e, w, w * 0.3125)
 		ci.draw_rect(r.grow(4.0 * e), Color(0.03, 0.035, 0.04))
 		ci.draw_texture_rect(_espejo.get_texture(), Rect2(r.position, Vector2(-r.size.x, r.size.y)), false)
 	var b := o + Vector2(0, al + 6.0 * e)
-	ci.draw_rect(Rect2(b, Vector2(an, 62.0 * e)), Color(0.05, 0.07, 0.08, 0.78))
-	for i in SALVAVIDAS:
-		var p := b + Vector2((20.0 + i * 39.0) * e, 14.0 * e)
-		var hay := i < _vidas[c.id]
-		ci.draw_arc(p, 7.5 * e, 0.0, TAU, 24, Color(0.93, 0.91, 0.86) if hay else Color(0.3, 0.33, 0.35, 0.6), 4.5 * e)
-		if hay:
-			for q in 4:
-				ci.draw_arc(p, 7.5 * e, q * PI * 0.5 + 0.5, q * PI * 0.5 + 1.1, 6, Color(0.80, 0.14, 0.10), 4.6 * e)
+	ci.draw_rect(Rect2(b, Vector2(an, 44.0 * e)), Color(0.05, 0.07, 0.08, 0.78))
 	var me := maxf(0.0, _margen(c.pos))
-	var tm := "A SALVO" if c.llegada >= 0.0 else ("AHOGADO" if hu else "OLA A %d m" % int(me))
+	var tm := "A SALVO" if c.llegada >= 0.0 else ("%dº" % _mar_n[c.id] if hu else "OLA A %d m" % int(me))
 	var cm := Color(1.0, 0.72, 0.2)
 	if me < 90.0 and c.llegada < 0.0 or hu:
 		cm = Color(1.0, 0.25, 0.15) if fmod(t, 0.4) < 0.25 else Color(1.0, 0.75, 0.65)
-	ci.draw_string(fuente, b + Vector2(8, 39) * e, tm, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15.0 * e), cm)
-	ci.draw_string(fuente, b + Vector2(8, 56) * e, "QUEDAN %d" % _quedan, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13.0 * e), Color(0.80, 0.84, 0.86))
+	ci.draw_string(fuente, b + Vector2(8, 18) * e, tm, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15.0 * e), cm)
+	ci.draw_string(fuente, b + Vector2(8, 36) * e, "QUEDAN %d" % _quedan, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13.0 * e), Color(0.80, 0.84, 0.86))

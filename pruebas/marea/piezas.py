@@ -2,7 +2,7 @@
 """Figuras de la isla de la gran ola (diseño propio). piezas.py kit | cosas | grandes → modelos/r_ma_X + texturas/ma_X.png con la luz dentro"""
 import sys,os; AQ=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,os.path.join(AQ,'../real'))
 from comun import *
-PI,PC_,MAR,VID,NEG,LAD,HIE=C(136,132,122),C(176,170,156),C(206,202,190),C(26,30,34),C(30,30,32),C(120,84,70),C(52,54,56)
+PI,PC_,MAR,VID,NEG,LAD,HIE=C(122,119,112),C(118,114,106),C(150,147,138),C(26,30,34),C(30,30,32),C(120,84,70),C(52,54,56)
 def piedra(p,c,k=1.,mus=.25):
     c=np.broadcast_to(c,p.shape)*(.50+.55*fbm(p,3*k,3)+.30*fbm(p,22*k,6))[...,None]; t=ss(.50,.72,fbm(p*V(1.6,.35,1.6)*k,2.4,9)); c=c*(1-.55*t)[...,None]; m=ss(.60,.76,fbm(p,4*k,12))*mus; return c*(1-m)[...,None]+C(86,92,62)*m[...,None]
 def hil(y,x,al,an): f=np.floor(y/al); return np.minimum(np.abs((y/al)%1-.5)*-1+.5,99)*al, np.abs(((x/an+(f%2)*.5)%1)-.5)*-an+an*.5
@@ -111,8 +111,8 @@ def f_arb(p,f=True):          # árbol pelado y vencido por el viento, 1 = 8 m
     return d+(.010*(fbm(p*V(4,1,4),6,3)-.5) if f else 0)
 # ---------------------------------------------------------------- grandes
 def f_faro(p,f=True):          # 1 = 10 m; 3,7 de alto: basamento almenado en ruina, dos cuerpos redondos, balcón y linterna
-    x,y,z=p[...,0],p[...,1],p[...,2]; r=np.hypot(x,z); a=np.arctan2(z,x); s=np.where(y<2.9,0,0); d=np.maximum((r-it(y,[-.4,.62,.63],[1.10,1.00,1.0]))*.8,y-.62-.16*(fbm(p*V(1,.0,1),2.2,9)-.3)); d=np.maximum(d,-np.maximum(r-.86,.50-y)); d=np.minimum(d,np.maximum((r-it(y,[.4,1.30,1.34],[.80,.68,.68]))*.8,y-1.34)); d=np.minimum(d,np.maximum((r-it(y,[1.30,1.36,1.40,1.44],[.70,.80,.80,.70]))*.8,np.maximum(1.28-y,y-1.44)))
-    d=np.minimum(d,np.maximum((r-it(y,[1.3,2.72,2.80,2.86,2.92,2.96],[.50,.36,.38,.52,.56,.56]))*.8,np.maximum(1.2-y,y-2.96))); d=np.minimum(d,np.maximum(np.abs(r-.54)-.010,np.maximum(np.abs(y-3.10)-.012,-9))); po=np.maximum(np.abs(((a/math.tau*16)%1)-.5)*.2-.012,np.maximum(np.abs(r-.54)-.012,np.abs(y-3.03)-.08)); d=np.minimum(d,po*.8)
+    x,y,z=p[...,0],p[...,1],p[...,2]; r=np.hypot(x,z); a=np.arctan2(z,x); s=np.where(y<2.9,0,0); d=np.maximum((r-it(y,[-.4,.62,.63],[.86,.80,.80]))*.8,y-.62-.16*(fbm(p*V(1,.0,1),2.2,9)-.3)); d=np.maximum(d,-np.maximum(r-.70,.50-y)); d=np.minimum(d,np.maximum((r-it(y,[.4,1.30,1.34],[.66,.60,.60]))*.8,y-1.34)); d=np.minimum(d,np.maximum((r-it(y,[1.30,1.36,1.40,1.44],[.60,.70,.70,.60]))*.8,np.maximum(1.28-y,y-1.44)))
+    d=np.minimum(d,np.maximum((r-it(y,[1.3,2.72,2.80,2.86,2.92,2.96],[.40,.33,.35,.49,.54,.54]))*.8,np.maximum(1.2-y,y-2.96))); d=np.minimum(d,np.maximum(np.abs(r-.54)-.010,np.maximum(np.abs(y-3.10)-.012,-9))); po=np.maximum(np.abs(((a/math.tau*16)%1)-.5)*.2-.012,np.maximum(np.abs(r-.54)-.012,np.abs(y-3.03)-.08)); d=np.minimum(d,po*.8)
     d=np.minimum(d,np.maximum((r-it(y,[2.9,3.06,3.08,3.40,3.42,3.44,3.56,3.64,3.66,3.70],[.30,.30,.27,.27,.34,.33,.20,.06,.05,.02]))*.8,np.maximum(2.9-y,y-3.74))); d=np.minimum(d,lon(p-V(0,3.74,0))-.045)
     bl=np.maximum(np.maximum(np.abs(x)-.13,np.abs(y-2.28)-.16),np.maximum(-z,z-.56)); d=np.minimum(d,bl)
     if f:
@@ -122,7 +122,7 @@ def f_faro(p,f=True):          # 1 = 10 m; 3,7 de alto: basamento almenado en ru
         d=np.where(ve,d+.05,d); al,b=hil(y,a*.8,.085,.21); d=np.where((np.minimum(al,b)<.007)&(y<2.8),d+.010,d); vi=(y>3.09)&(y<3.39)&(np.abs(((a/math.tau*8)%1)-.5)<.42); d=np.where(vi,d+.02,d); d=d+.05*(fbm(p,4,3)-.5)*(y<1.3)+.035*ss(.60,.72,fbm(p,3,7))*(y<2.7)
     return d
 def p_faro(p,n):
-    x,y,z=p[...,0],p[...,1],p[...,2]; a=np.arctan2(z,x); r=np.hypot(x,z); c=np.where((y>1.44)[...,None],C(176,172,160),PI); c=piedra(p,c,.8,.3); ch=ss(.42,.66,fbm(p*V(4,.3,4),2,8)); c=c*(1-.55*ch)[...,None]; c=np.where(((y>1.86)&(y<2.18)&(r<.60)&(y>1.44))[...,None],c*C(170,88,76)/C(150,150,150),c); k=np.abs(((a/math.tau*7)%1)-.5)*math.tau/7*r
+    x,y,z=p[...,0],p[...,1],p[...,2]; a=np.arctan2(z,x); r=np.hypot(x,z); c=np.where((y>1.44)[...,None],C(176,172,160),PI); c=piedra(p,c,.8,.3); ch=ss(.42,.66,fbm(p*V(4,.3,4),2,8)); c=c*(1-.55*ch)[...,None]; k=np.abs(((a/math.tau*7)%1)-.5)*math.tau/7*r
     for yy,w,h in((1.66,.05,.095),(2.05,.05,.095),(2.46,.05,.095),(.98,.085,.115)): c=np.where(((k<w)&(np.abs(y-yy)<h)&(r<.9))[...,None],C(10,11,13),c)
     vi=(y>3.10)&(y<3.38)&(np.abs(((a/math.tau*8)%1)-.5)<.41)&(r<.30); c=np.where(vi[...,None],C(255,232,176)*1.6,c); return np.where(((y>2.98)&~vi)[...,None],HIE*(.6+.7*fbm(p,5,3))[...,None],c),0*y
 def f_cruz(p,f=True):          # la cruz del mercado: templete ochavado de arcos ciegos y columna con su bestia. 1 = 4 m, 2,3 de alto
