@@ -223,6 +223,8 @@ func _dentro(carrera: Node, c: CocheSim, p: Vector3, centro: Vector3) -> Vector3
 			var w: float = carrera.Neon.W[i] - RADIO - 0.3
 			p.x = clampf(p.x, -w, w)
 		return p
+	if t.tumba != null and t.tumba.es_momia:          # si no cabe entre los muros, por las rodadas del primero
+		return centro if t.tumba.pared(p.x, p.z) < RADIO + 1.0 and p.y < t.tumba._bil(t.tumba._sup, p.x, p.z) - 1.4 else p
 	if t.tumba != null:
 		var rr := Vector2(p.x, p.z).length()
 		var lim: float = t.tumba.borde(fposmod(atan2(p.z, p.x), TAU)) - 2.0
@@ -312,7 +314,7 @@ func juzga(carrera: Node, c: CocheSim, dt: float) -> void:
 		var vy := -(v_antes[k] as Vector3).y
 		v_antes[k] = o.vel
 		var golpazo := false
-		if carrera.terreno.tumba != null and k != mando and Vector2(o.pos.x, o.pos.z).length() > carrera.terreno.tumba.borde(fposmod(atan2(o.pos.z, o.pos.x), TAU)) + 3.0:
+		if carrera.terreno.tumba != null and not carrera.terreno.tumba.es_momia and k != mando and Vector2(o.pos.x, o.pos.z).length() > carrera.terreno.tumba.borde(fposmod(atan2(o.pos.z, o.pos.x), TAU)) + 3.0:
 			o.revienta = true          # le ha caído el techo encima
 		if o.tumbos > 0:
 			if float(paz[k]) <= 0.0:
@@ -467,7 +469,7 @@ func aplica(carrera: Node, c: CocheSim, d: Dictionary) -> void:
 			c.lateral = la
 		c.base = Basis(Vector3.UP, c.yaw)
 		c.en_suelo = false
-	if t.tumba != null:
+	if t.tumba != null and not t.tumba.es_momia:
 		t.tumba._r[c.id] = Vector2(c.pos.x, c.pos.z).length()
 	c.vel = Vector3.ZERO
 	c.vf = 0.0

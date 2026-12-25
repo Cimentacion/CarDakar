@@ -569,6 +569,10 @@ func _lleva_preso(c: CocheSim) -> void:
 	c.gas = 0.0
 
 
+func _grua(c: CocheSim) -> void:
+	_al_camino(c, 0.0)
+
+
 func _al_camino(c: CocheSim, v: float) -> void:
 	_dist[c.id] = 0.0
 	var av := clampf(c.avance, 0.0, _meta - 20.0)
