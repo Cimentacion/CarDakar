@@ -87,6 +87,19 @@ var _r_luz := Rect2()
 var _r_limpio := Rect2()
 var _r_pista := Rect2()
 
+## La lista de mapas: se toca el botón de la pista, se elige uno y solo se carga ese. El orden es el de Main._cambiar_pista
+const MAPAS := [["DESIERTO", "Campo a través, con el tiempo que toque", Color(1.0, 0.70, 0.30)], ["LA ISLA", "Carretera de costa alrededor de la isla", Color(0.35, 0.85, 1.0)],
+	["CIRCUITO DE NEÓN", "A 400 por hora entre rascacielos", Color(1.0, 0.40, 0.85)], ["RUTA AL ABISMO", "De la playa a la fábrica bajo tierra", Color(0.40, 0.95, 0.80)],
+	["TINTALBA", "La ciudad dibujada, cuesta arriba y abajo", Color(0.98, 0.86, 0.62)], ["LA TUMBA", "El techo se hunde: métete hacia dentro", Color(0.55, 0.70, 1.0)],
+	["LA MOMIA", "Un minuto para llegar al faraón", Color(1.0, 0.62, 0.22)], ["LA GRAN OLA", "Huye hasta el faro: el agua mata", Color(0.70, 0.80, 0.86)],
+	["LA RECTA DE AOKAWA", "Todo recto y a fondo por el valle", Color(1.0, 0.45, 0.42)]]
+var puede_mapa := true          # en línea, la pista la elige quien ha creado la partida
+var mapas := false
+var _mapa_sel := 0
+var _r_mapas: Array = []
+var _r_mapas_x := Rect2()
+var _t_mapas: Texture2D
+
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -104,6 +117,7 @@ func _ready() -> void:
 	lienzo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(lienzo)
 	lienzo.draw.connect(_pintar)
+	lienzo.draw.connect(_pintar_mapas)          # encima de todo lo demás
 	_font = ThemeDB.fallback_font
 
 
@@ -758,6 +772,9 @@ func _process(dt: float) -> void:
 	if not visible:
 		return
 	_t += dt
+	if mapas:          # con la lista abierta, los botones son suyos
+		_mueve_mapas()
+		return
 	var secs := _secciones_visibles()
 	if not secs.has(seccion):
 		seccion = secs[0]
@@ -859,6 +876,13 @@ func _mover_taller(dt: float) -> void:
 ## Toque o clic en coordenadas de esta vista (lo manda Main)
 func pulsar(p: Vector2) -> void:
 	Son.ui("clic", 0.5)
+	if mapas:
+		for i in _r_mapas.size():
+			if (_r_mapas[i] as Rect2).has_point(p):
+				_elige_mapa(i)
+				return
+		_cierra_mapas()          # la equis o fuera de las tarjetas
+		return
 	for q in _r_secciones:
 		if (q[0] as Rect2).has_point(p):
 			_cambiar_seccion(q[1])
@@ -872,7 +896,7 @@ func pulsar(p: Vector2) -> void:
 		_clave_dibujo = ""
 		return
 	if _r_pista.has_point(p):
-		pide_pista.emit(int({Clima.Tipo.RUTA: 4, Clima.Tipo.CIUDAD: 2}.get(carrera.clima.tipo, 3)) if carrera.terreno.costa else (5 if carrera.terreno.neon else ((0 if carrera.terreno.tumba.es_recta else 8 if carrera.terreno.tumba.es_marea else 7 if carrera.terreno.tumba.es_momia else 6) if carrera.terreno.tumba != null else 1)))
+		_abrir_mapas()
 		return
 	if _r_limpio.has_point(p):
 		_cfg()["limpio"] = not bool(_cfg().get("limpio", false))
@@ -928,6 +952,8 @@ func tocar(p: Vector2) -> void:
 
 
 func mover(p: Vector2) -> void:
+	if mapas:
+		return
 	var d := p - _toque_ini
 	if not _arrastrando and d.length() > 14.0 * e:
 		_arrastra_coche = _r_coche.has_point(_toque_ini) and not _r_zona.has_point(_toque_ini)
@@ -945,6 +971,99 @@ func soltar(p: Vector2) -> void:
 	if not _arrastrando:
 		pulsar(p)
 	_arrastrando = false
+
+
+func _mapa_puesto() -> int:
+	if carrera.terreno.tumba != null:
+		var tu = carrera.terreno.tumba
+		return 8 if tu.es_recta else 7 if tu.es_marea else 6 if tu.es_momia else 5
+	if carrera.terreno.neon:
+		return 2
+	if carrera.terreno.costa:
+		return int({Clima.Tipo.RUTA: 3, Clima.Tipo.CIUDAD: 4}.get(carrera.clima.tipo, 1))
+	return 0
+
+
+func _abrir_mapas() -> void:
+	if not puede_mapa:
+		_avisar("La pista la elige quien ha creado la partida")
+		return
+	mapas = true
+	_mapa_sel = _mapa_puesto()
+	if _t_mapas == null:
+		_t_mapas = load("res://texturas/mapas_mini.png")
+	lienzo.queue_redraw()
+
+
+func _cierra_mapas() -> void:
+	mapas = false
+	_r_mapas.clear()
+	_clave_dibujo = ""
+	lienzo.queue_redraw()
+
+
+func _elige_mapa(i: int) -> void:
+	var otro := i != _mapa_puesto()
+	_cierra_mapas()
+	if otro:          # el que ya está puesto no se carga otra vez
+		pide_pista.emit(i)
+
+
+func _mueve_mapas() -> void:
+	var antes := _mapa_sel
+	if Entrada.pulsado(dispositivo, "izq"):
+		_mapa_sel = _mapa_sel - 1 if _mapa_sel % 3 > 0 else _mapa_sel
+	if Entrada.pulsado(dispositivo, "der"):
+		_mapa_sel = _mapa_sel + 1 if _mapa_sel % 3 < 2 else _mapa_sel
+	if Entrada.pulsado(dispositivo, "arriba"):
+		_mapa_sel = maxi(_mapa_sel % 3, _mapa_sel - 3)
+	if Entrada.pulsado(dispositivo, "abajo"):
+		_mapa_sel = mini(6 + _mapa_sel % 3, _mapa_sel + 3)
+	if _mapa_sel != antes:
+		Son.ui("clic", 0.4)
+		lienzo.queue_redraw()
+	if Entrada.pulsado(dispositivo, "atras"):
+		_cierra_mapas()
+	elif Entrada.pulsado(dispositivo, "aceptar"):
+		_elige_mapa(_mapa_sel)
+
+
+func _pintar_mapas() -> void:
+	if not mapas:
+		return
+	var s := size
+	lienzo.draw_rect(Rect2(Vector2.ZERO, s), Color(0.01, 0.012, 0.02, 0.90))
+	var m := 14.0 * e
+	var cab := 50.0 * e
+	_txt_en(Rect2(m * 1.4, m * 0.5, s.x * 0.8, cab), "¿DÓNDE SE CORRE LA PRÓXIMA?", 24, Color(1.0, 0.80, 0.35))
+	_r_mapas_x = Rect2(s.x - m - cab * 1.1, m * 0.7, cab * 1.1, cab * 0.9)
+	_caja(_r_mapas_x, Color(0.30, 0.08, 0.08), Color(1.0, 0.45, 0.40), 7.0, 1.5)
+	var x0 := _r_mapas_x.get_center()
+	for q in [Vector2(1, 1), Vector2(1, -1)]:
+		lienzo.draw_line(x0 - q * 9.0 * e, x0 + q * 9.0 * e, Color.WHITE, 3.0 * e, true)
+	var hu := 10.0 * e
+	var w := (s.x - m * 2.0 - hu * 2.0) / 3.0
+	var h := (s.y - cab - m * 2.0 - hu * 2.0) / 3.0
+	var puesto := _mapa_puesto()
+	_r_mapas.clear()
+	for i in MAPAS.size():
+		var r := Rect2(m + (w + hu) * (i % 3), cab + m + (h + hu) * (i / 3), w, h)
+		_r_mapas.append(r)
+		var col: Color = MAPAS[i][2]
+		_caja(r, Color(0.05, 0.06, 0.09), col if i == _mapa_sel else Color(col.r, col.g, col.b, 0.40), 7.0, 3.0 if i == _mapa_sel else 1.5)
+		var f := r.grow(-4.0 * e)
+		var pie := 44.0 * e
+		var foto := Rect2(f.position, Vector2(f.size.x, f.size.y - pie))
+		# la foto llena su hueco sin deformarse
+		var tw := _t_mapas.get_width() / 3.0
+		var th := _t_mapas.get_height() / 3.0
+		var k := maxf(foto.size.x / tw, foto.size.y / th)
+		var tr := foto.size / k
+		lienzo.draw_texture_rect_region(_t_mapas, foto, Rect2(Vector2(tw * (i % 3), th * (i / 3)) + (Vector2(tw, th) - tr) * Vector2(0.5, 0.45), tr))
+		_txt_cabe(Rect2(f.position.x + 8.0 * e, foto.end.y + 1.0 * e, f.size.x - 16.0 * e, pie * 0.52), str(MAPAS[i][0]), 17, col, HORIZONTAL_ALIGNMENT_LEFT, 0.6)
+		_txt_cabe(Rect2(f.position.x + 8.0 * e, foto.end.y + pie * 0.50, f.size.x - 16.0 * e, pie * 0.46), str(MAPAS[i][1]), 12, Color(0.78, 0.82, 0.88), HORIZONTAL_ALIGNMENT_LEFT, 0.6)
+		if i == puesto:
+			_pildora(Rect2(f.end.x - 78.0 * e, f.position.y + 6.0 * e, 72.0 * e, 22.0 * e), "PUESTO", 12, Color(0.10, 0.62, 0.28), Color.WHITE)
 
 
 func _es_compra(it: Dictionary) -> bool:
@@ -1223,7 +1342,7 @@ func _pintar() -> void:
 		_r_pista = Rect2(x_der - wp - 8.0 * e, rd.position.y + 2.0 * e, wp, rd.size.y - 4.0 * e)
 		_caja(_r_pista, (Color(0.62, 0.12, 0.12) if carrera.terreno.tumba.es_recta else Color(0.14, 0.19, 0.23) if carrera.terreno.tumba.es_marea else Color(0.40, 0.24, 0.06) if carrera.terreno.tumba.es_momia else Color(0.05, 0.12, 0.30)) if tu else Color(0.2, 0.05, 0.34) if nn else (Color(0.04, 0.26, 0.24) if ru else Color(0.03, 0.24, 0.42) if is_ else Color(0.36, 0.2, 0.07)), Color(0.35, 0.93, 1.0) if nn else (Color(0.4, 0.95, 0.8) if ru else Color(0.35, 0.85, 1.0) if is_ else Color(1.0, 0.7, 0.3)), 6.0, 1.5)
 		_txt_en(Rect2(_r_pista.position.x + 10.0 * e, _r_pista.position.y, wp, _r_pista.size.y), tp, 14, Color.WHITE)
-		_txt_en(Rect2(_r_pista.end.x - 46.0 * e, _r_pista.position.y, 36.0 * e, _r_pista.size.y), "⇄", 20, Color(1.0, 0.4, 0.85) if nn else Color(1.0, 0.8, 0.4), HORIZONTAL_ALIGNMENT_RIGHT)
+		_txt_en(Rect2(_r_pista.end.x - 46.0 * e, _r_pista.position.y, 36.0 * e, _r_pista.size.y), "▼", 15, Color(1.0, 0.4, 0.85) if nn else Color(1.0, 0.8, 0.4), HORIZONTAL_ALIGNMENT_RIGHT)
 		x_der = _r_pista.position.x
 		if x_der - _ancho(info, 15) - 24.0 * e > x:
 			_txt(info, Vector2(x_der - _ancho(info, 15) - 14.0 * e, hh * 0.5 + _fs(15) * 0.36), 15, GRIS)

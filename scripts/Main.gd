@@ -1718,6 +1718,7 @@ func _crear_vistas(indices: Array, n: int) -> void:
 				carrera.actualizar_jugador(j, Datos.ranuras[garaje.ranura_idx]["coche"]))
 			garaje.pide_chatarra.connect(func(oid): _pedir_chatarra(garaje, oid))
 			garaje.dona.connect(func(a, cant): _donar(garaje, a, cant))
+			garaje.puede_mapa = modo != "cliente"
 			garaje.pide_pista.connect(func(n2): _cambiar_pista.call_deferred(n2))
 			for k in carrera.jugadores_coches.size():
 				if k != idx:
