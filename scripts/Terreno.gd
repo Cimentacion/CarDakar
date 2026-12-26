@@ -14,6 +14,7 @@ const Neon := preload("res://scripts/Neon.gd")
 const Tumba := preload("res://scripts/Tumba.gd")
 const Momia := preload("res://scripts/Momia.gd")
 const Marea := preload("res://scripts/Marea.gd")
+const Recta := preload("res://scripts/Recta.gd")
 var tumba = null          # la carrera es la cúpula enterrada (ver Tumba.gd)
 const Costa := preload("res://scripts/Costa.gd")
 var costa := false            # la carrera es la isla: el suelo sale de sus tablas (ver Costa.gd)
@@ -76,7 +77,7 @@ func configurar(sem: int, angulo: float) -> void:
 		return
 	if tumba != null:
 		mapa = mapa.duplicate()
-		mapa.merge({"nombre": "Cúpula enterrada", "bruma": Color(0.30, 0.20, 0.13), "erg": Color(0.80, 0.62, 0.40), "fesh": Color(0.72, 0.55, 0.36)} if not tumba.es_momia else {"nombre": "Isla de Morrow", "bruma": Color(0.42, 0.46, 0.49), "erg": Color(0.38, 0.38, 0.36), "fesh": Color(0.34, 0.33, 0.31)} if tumba.es_marea else {"nombre": "Valle de la momia", "bruma": Color(0.94, 0.78, 0.54), "erg": Color(0.90, 0.70, 0.44), "fesh": Color(0.84, 0.64, 0.40)}, true)
+		mapa.merge({"nombre": "Cúpula enterrada", "bruma": Color(0.30, 0.20, 0.13), "erg": Color(0.80, 0.62, 0.40), "fesh": Color(0.72, 0.55, 0.36)} if not tumba.es_momia else {"nombre": "Isla de Morrow", "bruma": Color(0.42, 0.46, 0.49), "erg": Color(0.38, 0.38, 0.36), "fesh": Color(0.34, 0.33, 0.31)} if tumba.es_marea else {"nombre": "Valle de Aokawa", "bruma": Color(0.70, 0.84, 0.95), "erg": Color(0.84, 0.82, 0.88), "fesh": Color(0.78, 0.76, 0.82)} if tumba.es_recta else {"nombre": "Valle de la momia", "bruma": Color(0.94, 0.78, 0.54), "erg": Color(0.90, 0.70, 0.44), "fesh": Color(0.84, 0.64, 0.40)}, true)
 		tumba.trazar(ruta)
 		dir = Vector3(0, 0, 1)
 		lado = Vector3(1, 0, 0)

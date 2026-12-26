@@ -3,8 +3,8 @@ extends Node3D
 ## Tiempo de la carrera: cielo, niebla, viento con rachas, remolinos de arena y rayos.
 ## También aplica sus efectos a los coches (los levanta por los aires).
 
-enum Tipo {DESPEJADO, VENDAVAL, ARENA, TORMENTA, NOCHE, NEON, COSTA, RUTA, CIUDAD, TUMBA, MOMIA, MAREA}
-const NOMBRES := ["Despejado", "Vendaval", "Tormenta de arena", "Tormenta eléctrica", "Noche", "Circuito de neón", "La isla", "Ruta al abismo", "Tintalba", "La tumba", "La momia", "La gran ola"]
+enum Tipo {DESPEJADO, VENDAVAL, ARENA, TORMENTA, NOCHE, NEON, COSTA, RUTA, CIUDAD, TUMBA, MOMIA, MAREA, RECTA}
+const NOMBRES := ["Despejado", "Vendaval", "Tormenta de arena", "Tormenta eléctrica", "Noche", "Circuito de neón", "La isla", "Ruta al abismo", "Tintalba", "La tumba", "La momia", "La gran ola", "Valle de Aokawa"]
 # hora del día (con cielo despejado o vendaval): cambia el sol, el cielo y el largo de las sombras
 const HORAS := ["mañana", "mediodía", "tarde", "atardecer"]
 const CONSEJOS := ["Sol y calor. Ideal para correr.",
@@ -17,7 +17,9 @@ const CONSEJOS := ["Sol y calor. Ideal para correr.",
 	"Solo de ida: playa, bosque de árboles gigantes, presa, fábrica y piscinas bajo tierra. El primero que llega al fondo, gana.",
 	"Tintalba, la ciudad dibujada: puerto, cuesta del trole, arcos, plaza, mirador, viaducto y bajada de las brujas. Ojo a los saltos de la cuesta.",
 	"Una cúpula enterrada. A cada vuelta se hunde el techo por fuera: métete hacia dentro. Tras la quinta, ¡a la torre del centro!",
-	"Un minuto para llegar a la tumba del faraón: solo los rápidos la ven. Si vuelas, ojo a las ballestas, y no te alejes del camino."]
+	"Un minuto para llegar a la tumba del faraón: solo los rápidos la ven. Si vuelas, ojo a las ballestas, y no te alejes del camino.",
+	"Viene la gran ola. Huye hasta el faro: quien toca el agua se queda en la mar.",
+	"Todo recto y a fondo hasta el mar. Pisa los destellos del asfalto para ir más rápido y esquiva el tráfico."]
 
 var tipo := Tipo.DESPEJADO
 var hora := -1
@@ -277,6 +279,22 @@ func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 			sol.rotation = Vector3(-asin(0.2992), atan2(-0.8576, -0.4188), 0)          # la hora dorada
 			fuerza_base = 0.0
 			amplitud_racha = 0.0
+		Tipo.RECTA:
+			_cielo(Color(0.24, 0.55, 0.86), Color(0.74, 0.88, 0.96), Color(1.0, 0.97, 0.90), 1.25, Color(0.74, 0.87, 0.96), 0.0004,
+				Color(0.40, 0.68, 0.88), Color(0.80, 0.90, 0.96), 0.4)
+			sol.rotation = Vector3(-asin(0.72), atan2(-0.58, 0.38), 0)          # el mismo sol con el que están pintados los árboles (plano.py)
+			entorno.background_mode = Environment.BG_COLOR
+			entorno.background_color = Color(0.70, 0.84, 0.95)
+			entorno.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+			entorno.ambient_light_color = Color(0.80, 0.86, 1.0)
+			entorno.ambient_light_energy = 0.70
+			entorno.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+			entorno.tonemap_exposure = 1.0
+			entorno.fog_enabled = false
+			_amb_base = [entorno.ambient_light_source, entorno.ambient_light_color, entorno.ambient_light_energy]
+			fuerza_base = 0.0
+			amplitud_racha = 0.0
+			color_sombra = Color(0.20, 0.16, 0.42)
 		Tipo.MAREA:
 			_cielo(Color(0.55, 0.57, 0.58), Color(0.72, 0.73, 0.73), Color(0.95, 0.96, 0.96), 0.55, Color(0.70, 0.72, 0.72), 0.0030,
 				Color(0.20, 0.23, 0.27), Color(0.42, 0.46, 0.50), 0.95)

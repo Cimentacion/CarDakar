@@ -2114,7 +2114,7 @@ func _equilibrio_aire(dt: float) -> void:
 
 
 func _aterrizar(t: Terreno, impacto: float) -> void:
-	if blindado_t > 0.0 or t.neon:
+	if blindado_t > 0.0 or t.neon or bool(st.get("recta", false)):          # en la recta se vuela en cada loma: caer no puede costar la carrera
 		impacto = minf(impacto, 3.0)
 	var n := t.normal(pos.x, pos.z, pos.y)
 	en_suelo = true

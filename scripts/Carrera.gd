@@ -83,6 +83,9 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	elif tipo_clima == Clima.Tipo.MAREA:
 		n_coches = mini(n_coches, 40 + maxi(1, jugadores.size()))          # las calles son estrechas
 		terreno.tumba = Terreno.Marea.new()
+	elif tipo_clima == Clima.Tipo.RECTA:
+		n_coches = mini(n_coches, 40 + maxi(1, jugadores.size()))          # los que caben en la cochera
+		terreno.tumba = Terreno.Recta.new()
 	terreno.costa = tipo_clima in [Clima.Tipo.COSTA, Clima.Tipo.RUTA, Clima.Tipo.CIUDAD]
 	Terreno.Costa.cual = {Clima.Tipo.RUTA: 1, Clima.Tipo.CIUDAD: 2}.get(tipo_clima, 0)
 	add_child(terreno)
@@ -267,7 +270,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 			c.gasto_k = [0.32, 0.16, 0.28][Terreno.Costa.cual]
 		_meta = Terreno.Costa.meta(terreno.ruta)
 	if terreno.tumba != null:
-		_duracion = 205.0 if terreno.tumba.es_marea else 60.0 if terreno.tumba.es_momia else 300.0          # en la cúpula no manda el reloj: manda el techo
+		_duracion = 205.0 if terreno.tumba.es_marea else 125.0 if terreno.tumba.es_recta else 60.0 if terreno.tumba.es_momia else 300.0          # en la cúpula no manda el reloj: manda el techo
 		_meta = terreno.tumba.meta()
 		for c: CocheSim in coches:
 			if not terreno.tumba.es_momia:

@@ -344,7 +344,57 @@ def tinta():
     mz=rever(P['gtr'].b,1.2,.22)*1.05+compri(P['con'].b,.3,3)*.85+rever(P['ac'].b,1.8,.30)*1.0+rever(P['ac2'].b,1.8,.35)*.8+rever(P['cam'].b,2.4,.45)*.7+rever(P['sil'].b,2.4,.45)*.9+rever(P['per'].b,1.1,.2)*.8+rever(P['cue'].b,2.4,.45)*.6
     return remata(mz,nb*B)
 
-T={'abismo':abismo,'neon':neon,'desierto':desierto,'taller':taller,'piedra':piedra,'valle':valle,'costa':costa,'tinta':tinta}
+def aokawa():
+    # la recta: pop con funk a 129 pulsos, la menor / do mayor. La entrada dura lo que tarda en subir la persiana. Melodía propia
+    bpm=129; s=60/bpm/4; B=16*s; nb=46; P={k:Pista(nb*B+4) for k in 'b c h con bajo clav met pad lead gtr gtr2 cam cue'.split()}
+    Aa=[('a1',"g4 c5 e5"),('d2',"f#4 c5 e5"),('g1',"f#4 b4 d5"),('c2',"e4 b4 d5"),('f1',"e4 a4 c5"),('b1',"f4 a4 d5"),('a1',"g4 c5 e5"),('a1',"g4 b4 e5")]
+    Bb=[('d2',"f4 a4 c5"),('g1',"f4 b4 d5"),('e2',"g4 b4 d5"),('a1',"g4 c#5 e5"),('d2',"f4 a4 c5"),('g1',"f4 b4 d5"),('c2',"f4 g4 c5"),('e2',"g#4 b4 d5")]
+    Cc=[('f1',"g4 a4 c5 e5"),('g1',"g4 b4 d5"),('e2',"g4 b4 d5"),('a1',"g4 c5 e5"),('f1',"g4 a4 c5 e5"),('g1',"f4 b4 d5"),('c2',"g4 c5 e5"),('e2',"g#4 b4 d5")]
+    forma=[('I',Cc[4:])]*2+[('A',Aa)]*8+[('B',Bb)]*8+[('C',Cc)]*8+[('S',Aa)]*8+[('C2',Cc)]*8+[('F',Cc)]*4
+    LA="-:2 e5:2 g5:1 a5:3 -:2 e5:2 d5:1 c5:3 | d5:3 e5:3 c5:2 a4:6 -:2 | -:2 d5:2 g5:1 b5:3 -:2 a5:2 g5:1 f#5:3 | g5:3 e5:3 b4:2 c5:6 -:2 | -:2 a5:2 c6:1 a5:3 g5:2 f5:2 e5:2 c5:2 | d5:3 f5:3 a5:2 g#5:4 b5:4 | a5:6 g5:2 e5:4 c5:2 d5:2 | e5:10 -:6"
+    LB="f5:4 e5:2 d5:2 a5:6 g5:2 | f5:2 g5:2 d5:4 b4:6 d5:2 | g5:4 f#5:2 e5:2 b5:6 a5:2 | g5:2 a5:2 e5:4 c#5:6 e5:2 | f5:3 a5:3 d6:2 c6:3 a5:3 f5:2 | g5:3 b5:3 d6:2 f6:4 e6:4 | d6:6 c6:2 g5:8 | g#5:4 b5:4 e6:4 d6:2 b5:2"
+    LC="a5:3 c6:3 e6:4 d6:2 c6:2 a5:2 | b5:3 d6:3 g6:4 f6:2 e6:2 d6:2 | e6:6 d6:2 b5:4 g5:4 | c6:3 b5:3 a5:2 e5:6 g5:2 | a5:3 c6:3 e6:4 f6:2 e6:2 c6:2 | d6:3 e6:3 f6:2 g6:4 b5:4 | c6:8 -:2 g5:2 c6:2 e6:2 | d6:6 b5:2 g#5:4 b5:4"
+    LC3="f5:3 a5:3 c6:4 b5:2 a5:2 e5:2 | g5:3 b5:3 d6:4 d6:2 c6:2 b5:2 | b5:6 b5:2 g5:4 e5:4 | a5:3 g5:3 e5:2 c5:6 e5:2 | f5:3 a5:3 c6:4 c6:2 c6:2 a5:2 | b5:3 c6:3 d6:2 d6:4 g5:4 | e5:8 -:2 e5:2 g5:2 c6:2 | b5:6 g#5:2 e5:4 g#5:4"
+    LS="a4:1 c5:1 d5:1 e5:3 g5:2 a5:4 g5:1 a5:1 c6:2 | b5:2 a5:1 f#5:1 e5:2 d5:2 f#5:2 a5:6 | d6:3 b5:1 a5:2 g5:2 b5:1 a5:1 g5:1 f#5:1 g5:2 d5:2 | e5:2 g5:2 b5:2 d6:2 e6:6 d6:2 | c6:1 a5:1 f5:1 a5:1 c6:1 a5:1 f5:1 a5:1 e6:4 c6:4 | d6:2 b5:2 f5:2 a5:2 g#5:2 b5:2 d6:2 e6:2 | a6:6 g6:1 e6:1 d6:2 c6:2 a5:2 g5:2 | a5:4 e5:1 g5:1 a5:1 c6:1 e6:8"
+    slap=[(0,2,0),(3,1,12),(4,1,0),(6,1.6,0),(8,1,7),(10,1,10),(11,1,12),(12,1.6,0),(14,1,10),(15,1,12)]
+    corre=[(0,1.6,0),(2,1,12),(4,1.6,0),(6,1,12),(7,1,0),(8,1.6,0),(10,1,12),(12,1.6,0),(14,1,12),(15,1,7)]
+    cnt={}
+    for i,(sec,pr) in enumerate(forma):
+        j=cnt.get(sec,0); cnt[sec]=j+1; t0=i*B; r,ch=pr[j%len(pr)]; r=nota(r)+(12 if nota(r)<29 else 0); ch=ac(ch); fin=j%8==7 or (sec=='F' and j==3)
+        if sec=='I': d={'h':"x.-.x.-.x.-.x.-.",'k':"................"} if j==0 else {'b':"x...x...x.x.xxxx",'c':"........x.x.xxxx",'h':"x-x-x-x-x-x-x-x-",'t':"............x...",'w':"..............x."}
+        elif sec in('C','C2','F'): d={'b':"x...x...x...x..x",'c':"....x.......x...",'k':"....x.......x...",'a':"..x...x...x...x.",'h':"x-x-x-x-x-x-x-x-",'n':"x.-.x.-.x.-.x.-."}
+        elif sec=='B': d={'b':"x..x..x.x..x..x.",'c':"....x.......x...",'r':"x.o.x.o.x.o.x.o.",'m':"..x...x...x...x."}
+        else: d={'b':"x...x..xx...x...",'c':"....x..'.'..x..'",'h':"x-xxx-xxx-xxx-xx",'g':".......o.......o",'a':"..............o."}
+        if fin: d={'b':"x...x...x.x.x.x.",'c':"....x...x.xxx.xx",'t':"........xx......",'u':"..........xx....",'w':"............x.xx",'h':"x-x-x-x-........"}
+        if j==0 and sec!='I': d['p']="x..............."
+        bateria(P,t0,B,s,d,1)
+        if sec!='I' or j==1:
+            for a,du,iv in(corre if sec in('C','C2','F') else slap):
+                if sec=='I' and a<8: continue
+                P['bajo'].pon(bajo_slap(r+iv,du*s*.88,iv>=10),t0+a*s,.88 if iv<10 else .62)
+        # clavinete de guitarra apagada a contratiempo, metales y colchón
+        if sec in('A','S'):
+            for a in(2,3,6,9,10,14): [P['clav'].pon(cuerda(n2f(m),.10,.9,.985,.1),t0+a*s,.55,.35) for m in ch]
+            for a,du in((0,1.),(7,1.),(11,2.)): P['met'].pon(acorde_metal(ch,du*s*.8,1.1),t0+a*s,.36)
+        if sec=='B': P['pad'].pon(rhodes(ch,B*.46,1.2),t0,.80); P['pad'].pon(rhodes(ch,B*.40,1.),t0+6*s,.55); P['cue'].pon(cuerdas([m+12 for m in ch],B*.95,.12),t0,.34)
+        if sec in('C','C2','F'):
+            P['pad'].pon(supersierra(ch,B*.96,900,3200,.6,.02),t0,.34)
+            for a,du in((0,2.4),(3,2.4),(6,1.8),(10,1.),(12,3.)): P['met'].pon(acorde_metal([m+12 for m in ch[-3:]],du*s*.8,1.25),t0+a*s,.30)
+            for a in range(0,16,2): P['gtr2'].pon(guitarra([r+12,r+19],s*(1.7 if a%8 in(0,6) else .7),0,0,6),t0+a*s,.15,-.5 if a%4 else .5)
+            P['cue'].pon(cuerdas([m+12 for m in ch[-2:]],B*.95,.05),t0,.26)
+        if sec=='I': P['pad'].pon(supersierra(ch,B*.98,200+500*j,900+2600*j,1.4,.2),t0,.40)
+    def canta(txt,c,f,pi,v,p=0.,oc=0,cor=.92):
+        for a,du,ms in mel(txt): P[pi].pon(f(ms[0]+oc,du*s*cor),c*B+a*s,v,p)
+    TR=lambda m,d:metal(m,d,1.35,.012); GT=lambda m,d:guitarra(m,d,6.,-1.2 if d>.3 else 0,6.5); LE=lambda m,d:lead(m,d,-.4)
+    canta(LA,2,TR,'lead',.62,-.12); canta(LA,2,LE,'lead',.20,.2,12); canta(LB,10,LE,'lead',.60,.05); canta(LB,10,lambda m,d:campana(m,1.1,.6),'cam',.20,.4,12)
+    for c in(18,34): canta(LC,c,TR,'lead',.60,-.15); canta(LC,c,LE,'lead',.40,.12); canta(LC3,c,TR,'gtr',.34,.4)
+    canta(LS,26,GT,'gtr',.80,-.05); canta(" | ".join(LC.split(" | ")[:4]),42,LE,'lead',.5); canta(" | ".join(LC.split(" | ")[:4]),42,GT,'gtr',.42,.2)
+    # la persiana: un barrido que se abre hasta el primer golpe
+    n=int(2*B*SR); t=np.arange(n)/SR; r_=bf(RG.standard_normal((n,2)),500,None,1)*((t/t[-1])**2.4)[:,None]*.16; P['cue'].b[:n]+=r_
+    mz=P['b'].b*.98+P['c'].b*.86+P['h'].b*.72+compri(P['bajo'].b,.3,3)*.92+eco(P['clav'].b,s*3,.3,.22)*.62+rever(P['met'].b,1.1,.22)*.80+rever(P['pad'].b,1.8,.25)*.85+rever(eco(P['lead'].b,s*3,.3,.22),1.4,.2)*1.02+rever(eco(P['gtr'].b,s*4,.35,.25),1.6,.22)*.92+P['gtr2'].b*.8+rever(P['cam'].b,2.,.4)*.8+rever(P['cue'].b,2.,.35)*.8
+    return remata(mz,nb*B)
+
+T={'aokawa':aokawa,'abismo':abismo,'neon':neon,'desierto':desierto,'taller':taller,'piedra':piedra,'valle':valle,'costa':costa,'tinta':tinta}
 if __name__=='__main__':
     for k in (sys.argv[1:] or T):
         y=T[k](); guarda('m_'+k,y,4); np.save('/tmp/aud/%s.npy'%k,y.astype(np.float32))

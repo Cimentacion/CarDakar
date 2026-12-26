@@ -5,6 +5,7 @@ extends Node3D
 ## Alturas, paredes y mallas salen hechas de pruebas/marea/plano.py. El anfitrión lleva la ola y se la cuenta a los demás.
 
 const es_momia := true          # se corre por carretera, como en el valle de la momia…
+const es_recta := false
 const es_marea := true          # …pero aquí persigue el agua
 const Son := preload("res://scripts/Audio.gd")
 const NADA := Transform3D(Vector3(0.0001, 0, 0), Vector3(0, 0.0001, 0), Vector3(0, 0, 0.0001), Vector3(0, -400, 0))

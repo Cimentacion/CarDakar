@@ -207,7 +207,7 @@ func _tripmaster(esq: Vector2) -> void:
 	_lcd("P", Vector2(x, yb), 12, AMBAR)
 	var pu := str(coche.puesto)
 	_lcd(pu, Vector2(x + 14.0 * e, yb), 32, AMBAR)
-	_lcd("/%d" % carrera.n_coches if carrera.terreno.tumba != null and carrera.terreno.tumba.es_marea else "/100", Vector2(x + 16.0 * e + _ancho(_mono, pu, 32), yb), 14, AMBAR)
+	_lcd("/%d" % carrera.n_coches if carrera.terreno.tumba != null and (carrera.terreno.tumba.es_marea or carrera.terreno.tumba.es_recta) else "/100", Vector2(x + 16.0 * e + _ancho(_mono, pu, 32), yb), 14, AMBAR)
 	var rest := carrera.restante()
 	if carrera.terreno.tumba != null and not carrera.terreno.tumba.es_momia and carrera.terreno.tumba.fin < 0.0:          # aquí no manda el reloj: enseña lo que llevas
 		rest = carrera.tiempo

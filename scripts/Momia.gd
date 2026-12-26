@@ -5,6 +5,7 @@ extends Node3D
 ## una mano de arena te devuelve al camino. Las trampas van con el reloj de la carrera: en todos los aparatos están igual.
 
 const es_momia := true
+const es_recta := false
 const es_marea := false
 const Son := preload("res://scripts/Audio.gd")
 const NADA := Transform3D(Vector3(0.0001, 0, 0), Vector3(0, 0.0001, 0), Vector3(0, 0, 0.0001), Vector3(0, -400, 0))
