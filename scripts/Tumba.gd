@@ -8,6 +8,7 @@ extends Node3D
 const es_momia := false
 const es_recta := false
 const es_autopista := false
+const es_dakar := false
 const es_marea := false
 const VUELTAS := 5
 const O := [245.0, 205.0, 167.0, 131.0, 97.0, 40.0]          # borde de fuera de cada anillo; el último, lo que queda alrededor de la torre

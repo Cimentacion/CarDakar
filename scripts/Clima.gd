@@ -3,8 +3,8 @@ extends Node3D
 ## Tiempo de la carrera: cielo, niebla, viento con rachas, remolinos de arena y rayos.
 ## También aplica sus efectos a los coches (los levanta por los aires).
 
-enum Tipo {DESPEJADO, VENDAVAL, ARENA, TORMENTA, NOCHE, NEON, COSTA, RUTA, CIUDAD, TUMBA, MOMIA, MAREA, RECTA, MEDIANOCHE}
-const NOMBRES := ["Despejado", "Vendaval", "Tormenta de arena", "Tormenta eléctrica", "Noche", "Circuito de neón", "La isla", "Ruta al abismo", "Tintalba", "La tumba", "La momia", "La gran ola", "Valle de Aokawa", "Autopista de medianoche"]
+enum Tipo {DESPEJADO, VENDAVAL, ARENA, TORMENTA, NOCHE, NEON, COSTA, RUTA, CIUDAD, TUMBA, MOMIA, MAREA, RECTA, MEDIANOCHE, DAKAR}
+const NOMBRES := ["Despejado", "Vendaval", "Tormenta de arena", "Tormenta eléctrica", "Noche", "Circuito de neón", "La isla", "Ruta al abismo", "Tintalba", "La tumba", "La momia", "La gran ola", "Valle de Aokawa", "Autopista de medianoche", "Dakar puro"]
 # hora del día (con cielo despejado o vendaval): cambia el sol, el cielo y el largo de las sombras
 const HORAS := ["mañana", "mediodía", "tarde", "atardecer"]
 const CONSEJOS := ["Sol y calor. Ideal para correr.",
@@ -20,7 +20,8 @@ const CONSEJOS := ["Sol y calor. Ideal para correr.",
 	"Un minuto para llegar a la tumba del faraón: solo los rápidos la ven. Si vuelas, ojo a las ballestas, y no te alejes del camino.",
 	"Viene la gran ola. Huye hasta el faro: quien toca el agua se queda en la mar.",
 	"Todo recto y a fondo hasta el mar. Pisa los destellos del asfalto para ir más rápido y esquiva el tráfico.",
-	"De noche, por un nudo de autopistas que sube y baja. Hay cinco desvíos, y uno está roto: cógelo solo si vas a fondo."]
+	"De noche, por un nudo de autopistas que sube y baja. Hay cinco desvíos, y uno está roto: cógelo solo si vas a fondo.",
+	"Una etapa de desierto distinta en cada carrera: un minuto. Pasa entre las banderas naranjas: cada control que te saltas te quita 120 metros."]
 
 var tipo := Tipo.DESPEJADO
 var hora := -1
@@ -337,6 +338,9 @@ func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 			fuerza_sombra = 0.75
 			color_sombra = Color(0.002, 0.003, 0.004)
 			fuerza_faros = 0.34
+		Tipo.DAKAR:
+			_cielo(Color(0.1, 0.3, 0.7), Color(0.8, 0.8, 0.8), Color(1.0, 0.9, 0.8), 1.0, Color(0.8, 0.8, 0.8), 0.0004, Color(0.4, 0.6, 0.9), Color(0.9, 0.8, 0.7), 0.0)
+			terreno.tumba.ambiente(self, entorno, sol, sky)
 		Tipo.TUMBA:
 			_cielo(Color(0.03, 0.02, 0.015), Color(0.06, 0.04, 0.025), Color(1.0, 0.80, 0.56), 0.85, Color(0.20, 0.13, 0.08), 0.0011,
 				Color(0.04, 0.03, 0.02), Color(0.06, 0.04, 0.03), 0.0)
@@ -470,6 +474,8 @@ func _cielo(arriba: Color, horizonte: Color, luz: Color, energia: float, niebla:
 
 
 func nombre() -> String:
+	if tipo == Tipo.DAKAR:
+		return "Dakar puro · " + terreno.tumba.nombre()
 	return NOMBRES[tipo] + (" · " + HORAS[hora] if tipo in [Tipo.DESPEJADO, Tipo.COSTA] and hora >= 0 else "")
 
 
@@ -483,6 +489,8 @@ func particulas_camara() -> Array:
 			lista.append(Efectos.arena_viento(260, Color(0.85, 0.56, 0.3, 0.45)))
 		Tipo.TORMENTA:
 			lista.append(Efectos.lluvia(420))
+		Tipo.DAKAR:
+			lista.append_array(terreno.tumba.particulas())
 	return lista
 
 

@@ -7,6 +7,7 @@ const es_momia := true          # se corre por carretera
 const es_marea := false
 const es_recta := false
 const es_autopista := true
+const es_dakar := false
 const Son := preload("res://scripts/Audio.gd")
 const ZONAS := [[-9999.0, "LA CALLE", "LA CALLE"], [120.0, "LA RAMPA", "LA RAMPA"], [280.0, "EL NUDO", "EL NUDO"], [1000.0, "LAS LOSAS", "LAS LOSAS"], [1530.0, "EL CASERÓN", "EL CASERÓN"], [1850.0, "EL CARACOL", "EL CARACOL"], [2330.0, "LA MONTAÑA RUSA", "MONTAÑA R."], [2720.0, "EL BARRIO", "EL BARRIO"], [3200.0, "LA ÚLTIMA SUBIDA", "LA SUBIDA"]]
 const DESVIOS := {"hoyo": ["EL HOYO", "EL HOYO"], "roto": ["EL TRAMO ROTO: ¡A FONDO!", "TRAMO ROTO"], "ronda": ["LA RONDA", "LA RONDA"], "cornisa": ["LA CORNISA", "CORNISA"], "puente": ["POR ENCIMA DEL BARRIO", "EL PUENTE"]}

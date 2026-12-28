@@ -484,7 +484,50 @@ def medianoche():
     mz=P['b'].b*.98+P['c'].b*.62+P['h'].b*.52+rever(P['t'].b,1.8,.3)*.6+compri(P['bajo'].b,.3,3.5)*.86+P['sub'].b*.5+rever(eco(P['twa'].b*tr,s*3,.30,.22),2.4,.34)*1.15+rever(P['gtr'].b*tr,2.,.35)*.7+rever(P['rho'].b,1.6,.25)*.62+rever(eco(P['camp'].b,s*3,.5,.4),3.4,.5)*.6+rever(eco(P['sil'].b,s*4,.35,.25),3.4,.5)*.72+rever(P['coro'].b,3.6,.6)*.7+rever(P['pad'].b,2.6,.4)*.5
     return remata(mz,nb*B)
 
-T={'medianoche':medianoche,'aokawa':aokawa,'abismo':abismo,'neon':neon,'desierto':desierto,'taller':taller,'piedra':piedra,'valle':valle,'costa':costa,'tinta':tinta}
+def dakar():
+    # caravana a toda máquina: blues del desierto a doce por ocho, guitarras eléctricas que se contestan, palmas, tambores de mano, bajo hipnótico y coro. 138 pulsos, la menor pentatónica
+    bpm=138; s=60/bpm/3; B=12*s; nb=48; P={k:Pista(nb*B+5) for k in 'b c h perc bajo gtr gt2 twa coro pad'.split()}
+    pA=[('a2',"a3 e4 a4"),('a2',"a3 e4 g4"),('a2',"a3 d4 a4"),('g2',"g3 d4 g4"),('a2',"a3 e4 a4"),('c3',"g3 c4 e4"),('d3',"a3 d4 a4"),('e2',"g3 b3 e4")]
+    pB=[('f2',"a3 c4 f4"),('g2',"g3 d4 b4"),('a2',"a3 e4 c5"),('a2',"a3 e4 a4"),('f2',"a3 c4 f4"),('g2',"g3 d4 b4"),('e2',"g#3 b3 e4"),('e2',"g#3 d4 e4")]
+    forma=['I']*4+['A']*8+['A2']*8+['B']*8+['C']*8+['A3']*8+['O']*4; cnt={}
+    for i,sec in enumerate(forma):
+        j=cnt.get(sec,0); cnt[sec]=j+1; t0=i*B; r,ch=(pB if sec=='B' else pA)[j%8]; r=nota(r); ch=ac(ch); fin=j%8==7 or (sec in 'IO' and j==3)
+        # el paso del camello: dum · ta dum · ta, y palmas cruzadas de tres contra dos
+        for a,k,v in((0,0,1),(2,1,.6),(3,2,.4),(5,1,.75),(6,0,.9),(8,1,.6),(9,1,.45),(10,2,.4),(11,1,.8)): P['perc'].pon(darbuka(k),t0+a*s,v*.60,.35)
+        for a in(3,9) if sec in 'IC' else (3,7,9): P['perc'].pon(palma(),t0+a*s,.55,-.4); P['perc'].pon(palma(),t0+a*s+.013,.38,.45); P['perc'].pon(palma(),t0+a*s+.021,.22,.1)
+        for a in range(12): P['perc'].pon(pandero(a%6==3),t0+a*s,.34 if a%3==0 else .17,-.5)
+        if sec!='I' or j>1:
+            if sec=='C': d={'b':"x.....x.....",'w':"..x..x..x..x",'u':"...x.....x.."}
+            elif sec=='B': d={'b':"x..x..x..x..",'c':"...x.....x..",'r':"x.ox.ox.ox.o"}
+            else: d={'b':"x....xx....x" if sec!='I' else "x.....x.....",'c':"...x.....x.." if sec!='I' else "............",'h':"x.ox.ox.ox.o"}
+            if fin: d={'b':"x..x..x..x..",'c':"...x....xxxx",'t':"......xx....",'u':"........xx..",'w':"..........xx"}
+            if j==0 and sec!='I': d=dict(d); d['p']="x..........."
+            bateria(P,t0,B,s,d,1)
+        # bajo que da vueltas
+        for a,iv in((0,0),(2,0),(3,7),(5,10),(6,12),(8,10),(9,7),(11,3)) if not fin else ((0,0),(3,3),(6,5),(9,7),(11,10)):
+            if sec=='I' and j<1: continue
+            P['bajo'].pon(bajo_dedo((r if r>=33 else r+12)+iv-(12 if r+iv>52 else 0),s*1.7),t0+a*s,.80 if a%3==0 else .60)
+        # guitarra que rasca el arpegio sin parar, y otra que contesta por el otro lado
+        for a,k in((0,0),(1,1),(2,2),(4,1),(5,2),(6,0),(7,1),(8,2),(10,1),(11,2)): P['gtr'].pon(twang(ch[k],s*1.6),t0+a*s,.34 if a%3 else .46,-.55)
+        if sec in('A2','B','A3'):
+            for a in(0,3,5,6,9,11): P['gt2'].pon(rasgueo([ch[0]-12,ch[0]-5,ch[0]],s*(1.4 if a in(3,9) else .9),3.2,a%2==1,a in(5,11)),t0+a*s,.30 if sec!='A3' else .38,.55)
+        if sec in('B','C','A3'): P['pad'].pon(supersierra([m-12 for m in ch],B*.98,320,1000,.9,.3,.4),t0,.30)
+    def canta(txt,comp,f,pi,v,p=0.,oc=0):
+        for a,du,ms in mel(txt.replace('|','')):
+            for z,m in enumerate(ms): P[pi].pon(f(m+oc,du*s*.95),comp*B+a*s,v*(1 if z==0 else .8),p)
+    TW=lambda m,d:twang(m,max(d,.32))
+    r1="a4:2 c5:1 d5:2 c5:1 a4:3 g4:3 | a4:2 c5:1 d5:2 e5:1 d5:3 c5:3 | e5:2 g5:1 e5:2 d5:1 c5:2 d5:1 a4:3 | g4:2 a4:1 c5:2 a4:1 g4:6 | a4:2 c5:1 d5:2 c5:1 a4:3 g4:3 | c5:2 d5:1 e5:3 g5:2 e5:1 d5:3 | d5:2 e5:1 d5:2 c5:1 a4:3 d5:3 | e5:3 d5:2 b4:1 g4:3 e4:3"
+    r2="a5:3 g5:2 e5:1 g5:3 e5:3 | d5:2 e5:1 g5:3 a5:6 | c6:3 a5:2 g5:1 a5:3 e5:3 | g5:2 e5:1 d5:3 g4:6 | a5:3 c6:2 a5:1 g5:3 e5:3 | g5:2 a5:1 c6:3 e6:3 d6:3 | d6:2 c6:1 a5:3 d5:3 e5:3 | g5:3 e5:3 b4:3 d5:3"
+    r3="c6:6 a5:6 | b5:3 d6:3 g5:6 | e6:6 c6:3 a5:3 | a5:12 | c6:3 d6:3 f6:6 | d6:3 b5:3 g5:6 | e6:4 d6:2 b5:3 g#5:3 | e5:12"
+    canta(r1,4,TW,'twa',.95,-.05); canta(r1,12,TW,'twa',.95,-.05); canta(r2,12,TW,'twa',.42,.45); canta(r3,20,TW,'twa',1.0,.05); canta(r1,28,TW,'twa',.60,-.3); canta(r2,36,TW,'twa',1.0,0.); canta(r1,36,TW,'twa',.42,-.5)
+    # el coro llama y contesta
+    voz=lambda q,d:coro_voz([q,q+12],d,'a')
+    lla="a3:3 c4:3 d4:3 e4:3 | d4:6 c4:3 a3:3 | -:12 | g3:3 a3:3 c4:3 a3:3 | a3:3 c4:3 d4:3 e4:3 | g4:6 e4:6 | d4:3 e4:3 d4:3 c4:3 | b3:6 g3:3 e3:3"
+    canta(lla,28,voz,'coro',.85,0.); canta(lla,36,voz,'coro',.50,0.); canta("a3:12 | -:12 | a3:6 c4:6 | g3:12",0,voz,'coro',.55,0.); canta("a3:3 c4:3 d4:3 e4:3 | d4:6 a3:6 | a3:3 c4:3 d4:3 c4:3 | a3:12",44,voz,'coro',.8,0.)
+    mz=P['b'].b*.95+P['c'].b*.62+P['h'].b*.46+rever(P['perc'].b,.9,.18)*.95+compri(P['bajo'].b,.3,3.5)*.88+rever(P['gtr'].b,1.1,.20)*.80+rever(P['gt2'].b,1.0,.18)*.62+rever(eco(P['twa'].b,s*3,.30,.24),1.8,.28)*1.12+rever(P['coro'].b,2.6,.42)*.85+rever(P['pad'].b,2.6,.4)*.42
+    return remata(mz,nb*B)
+
+T={'dakar':dakar,'medianoche':medianoche,'aokawa':aokawa,'abismo':abismo,'neon':neon,'desierto':desierto,'taller':taller,'piedra':piedra,'valle':valle,'costa':costa,'tinta':tinta}
 if __name__=='__main__':
     for k in (sys.argv[1:] or T):
         y=T[k](); guarda('m_'+k,y,4); np.save('/tmp/aud/%s.npy'%k,y.astype(np.float32))

@@ -691,7 +691,7 @@ func _nueva_carrera(semilla: int, tipo: int, jugadores: Array, demo: bool, rival
 	_montando = nueva
 	nueva.n_coches = 24 if demo else (Datos.n_coches() if modo == "local" else _n_coches_red)
 	nueva.process_mode = Node.PROCESS_MODE_DISABLED          # a medio hacer no corre nada
-	var leidos: Array = await _lee_antes(tipo, jugadores, rivales if not rivales.is_empty() else Datos.rivales)
+	var leidos: Array = await _lee_antes(tipo, jugadores, rivales if not rivales.is_empty() else Datos.rivales, semilla)
 	if gen == _prep_gen:
 		add_child(nueva)
 		await nueva.preparar(semilla, tipo, jugadores, demo, "local" if demo else modo, rivales, mi_indice if modo != "local" else 0)
@@ -718,10 +718,10 @@ func _nueva_carrera(semilla: int, tipo: int, jugadores: Array, demo: bool, rival
 
 
 ## Lo que pesa (mapas y vehículos esculpidos) se lee del disco en segundo plano antes de montar nada
-func _lee_antes(tipo: int, jugadores: Array, rivales: Array) -> Array:
+func _lee_antes(tipo: int, jugadores: Array, rivales: Array, semilla := 0) -> Array:
 	var l: Array = ({Clima.Tipo.COSTA: ["costa_datos", "costa_suelo", "costa_obra", "costa_piezas", "costa_sitios", "costa_sombras"],
 		Clima.Tipo.RUTA: ["abismo_datos", "abismo_fuera", "abismo_dentro", "abismo_piezas", "costa_piezas", "abismo_sitios", "abismo_sombras"],
-		Clima.Tipo.CIUDAD: ["tinta_datos", "tinta_ciudad", "tinta_sitios"], Clima.Tipo.NEON: ["neon"], Clima.Tipo.TUMBA: ["r_tumba", "r_coloso", "r_torre", "r_adornos"], Clima.Tipo.MOMIA: ["momia", "r_mo_mercado", "r_mo_ruinas", "r_mo_tumba", "r_mo_ciudad", "r_mo_desierto"], Clima.Tipo.MAREA: ["marea", "r_ma_kit", "r_ma_cosas", "r_ma_grandes"], Clima.Tipo.RECTA: ["recta"], Clima.Tipo.MEDIANOCHE: ["medianoche"]}.get(tipo, ["monolitos"]) as Array).map(func(q): return "res://modelos/%s.res" % q)
+		Clima.Tipo.CIUDAD: ["tinta_datos", "tinta_ciudad", "tinta_sitios"], Clima.Tipo.NEON: ["neon"], Clima.Tipo.TUMBA: ["r_tumba", "r_coloso", "r_torre", "r_adornos"], Clima.Tipo.MOMIA: ["momia", "r_mo_mercado", "r_mo_ruinas", "r_mo_tumba", "r_mo_ciudad", "r_mo_desierto"], Clima.Tipo.MAREA: ["marea", "r_ma_kit", "r_ma_cosas", "r_ma_grandes"], Clima.Tipo.RECTA: ["recta"], Clima.Tipo.MEDIANOCHE: ["medianoche"], Clima.Tipo.DAKAR: ["dk_obra", "dk_" + str(Terreno.Dakar.ETAPAS[posmod(semilla, Terreno.Dakar.ETAPAS.size())][0])]}.get(tipo, ["monolitos"]) as Array).map(func(q): return "res://modelos/%s.res" % q)
 	# las texturas del mapa (en modo compatible se usan muchas menos)
 	var tx: Array = {Clima.Tipo.COSTA: ["i_nubes.png"], Clima.Tipo.TUMBA: ["tu_suelo.png", "tu_roca.png", "tu_muro.png", "tu_techo.png", "tu_coloso.png", "tu_torre.png", "tu_adornos.png", "tu_arena.png"], Clima.Tipo.MOMIA: ["mo_arena.png", "mo_luz.png", "mo_casa.png", "mo_fa0.png", "mo_fa1.png", "mo_fa2.png", "mo_fa3.png", "mo_azulejo.png", "mo_cupula.png", "mo_losa.png", "mo_agua.png", "mo_sello.png", "mo_soplo.png", "mo_piedra.png", "mo_pared0.png", "mo_pared1.png", "mo_pared2.png", "mo_ciudad.png", "mo_desierto.png", "mo_bloques.png", "mo_risco.png", "mo_estrellas.png", "mo_mercado.png", "mo_ruinas.png", "mo_tumba.png", "tu_muro.png", "tu_suelo.png"], Clima.Tipo.MEDIANOCHE: ["me_asfalto.png", "me_hormigon.png", "me_tabla.png", "me_teja.png", "me_tierra.png", "me_carpinteria.png", "me_carteles.png"], Clima.Tipo.RECTA: ["va_arboles.png", "va_copas.png", "va_matas.png", "va_cosas.png", "va_sierra.png", "va_volcan.png", "va_nubes.png", "va_hierba.png", "va_asfalto.png", "va_roca.png", "va_chapa.png", "va_madera.png", "va_yeso.png", "va_kawara.png", "va_paja.png", "va_sillares.png", "va_agua.png", "va_tierra.png", "va_hormigon.png", "va_sombras.png"], Clima.Tipo.MAREA: ["ma_sillar.png", "ma_mampo.png", "ma_ladri.png", "ma_yeso.png", "ma_teja.png", "ma_pizarra.png", "ma_madera.png", "ma_hueco.png", "ma_rotulo.png", "ma_losa.png", "ma_adoquin.png", "ma_hierba.png", "ma_roca.png", "ma_espuma.png", "ma_luz.png", "ma_masc.png", "ma_kit.png", "ma_cosas.png", "ma_grandes.png"], Clima.Tipo.CIUDAD: ["tz_losa.png", "tz_fachadas.png", "tz_muro.png", "tz_rejas.png", "tz_teja.png", "tz_lejos.png"],
 		Clima.Tipo.NEON: ["neon_letreros.png", "neon_firme.png", "neon_cielo.jpg", "neon_casco.png", "neon_fachada.png", "neon_calles.png"]}.get(tipo, []).duplicate()
@@ -729,7 +729,7 @@ func _lee_antes(tipo: int, jugadores: Array, rivales: Array) -> Array:
 		tx.append_array({Clima.Tipo.COSTA: ["i_ruido.png", "arena.png", "pared.png", "asfalto.png", "i_letreros.png", "i_pancarta.png", "i_carteles.png", "i_sombras.png"],
 			Clima.Tipo.RUTA: ["i_ruido.png", "arena.png", "pared.png", "asfalto.png", "i_sombras.png", "a_piel.png"],
 			Clima.Tipo.CIUDAD: ["tz_cosas.png", "tz_firme.png", "tz_adoquin.png", "tz_brujas.png", "tz_gente.png", "tz_cielo.png"], Clima.Tipo.NEON: []}.get(tipo, []))
-	if not tipo in [Clima.Tipo.COSTA, Clima.Tipo.RUTA, Clima.Tipo.CIUDAD, Clima.Tipo.NEON, Clima.Tipo.TUMBA, Clima.Tipo.MOMIA, Clima.Tipo.MAREA, Clima.Tipo.RECTA, Clima.Tipo.MEDIANOCHE] and not Datos.compatible:
+	if not tipo in [Clima.Tipo.COSTA, Clima.Tipo.RUTA, Clima.Tipo.CIUDAD, Clima.Tipo.NEON, Clima.Tipo.TUMBA, Clima.Tipo.MOMIA, Clima.Tipo.MAREA, Clima.Tipo.RECTA, Clima.Tipo.MEDIANOCHE, Clima.Tipo.DAKAR] and not Datos.compatible:
 		for q: String in ["arena", "tierra", "roca", "pared", "estratos", "asfalto"]:
 			l.append("res://texturas/%s.png" % q)          # estas van siempre enteras
 	tx = tx.map(func(q): return "res://texturas/" + q)
@@ -770,39 +770,53 @@ func _lee_antes(tipo: int, jugadores: Array, rivales: Array) -> Array:
 	return r
 
 
+## La semilla de la carrera. En DAKAR PURO lleva dentro qué etapa toca: así la saben todos los móviles sin decir nada más
+func _semilla_para(tipo: int) -> int:
+	var q := int(OS.get_environment("PYC_SEMILLA")) if OS.get_environment("PYC_SEMILLA") != "" else randi()   # TODO-TESTEO
+	if tipo == Clima.Tipo.DAKAR:
+		var n: int = Terreno.Dakar.ETAPAS.size()
+		q = q / n * n + Datos.dakar_etapa
+	return q
+
+
 func _elegir_clima(n: int) -> int:
 	if OS.get_environment("PYC_CLIMA") != "":   # TODO-TESTEO
 		return int(OS.get_environment("PYC_CLIMA"))
-	# de cada once carreras, una es en la isla, otra en el circuito de neón, otra en la ruta al abismo, otra en Tintalba, otra en la tumba otra en el valle de la momia y otra en la isla de la gran ola otra en la recta de Aokawa y otra en la autopista de medianoche (y desde el taller se puede cambiar)
-	if n % 11 == 10:
+	if Datos.dakar_puro:          # en DAKAR PURO, una etapa detrás de otra
+		return Clima.Tipo.DAKAR
+	# de cada doce carreras, una es una etapa de DAKAR PURO; una es en la isla, otra en el circuito de neón, otra en la ruta al abismo, otra en Tintalba, otra en la tumba otra en el valle de la momia y otra en la isla de la gran ola otra en la recta de Aokawa y otra en la autopista de medianoche (y desde el taller se puede cambiar)
+	if n % 12 == 11:
+		return Clima.Tipo.DAKAR
+	if n % 12 == 10:
 		return Clima.Tipo.MEDIANOCHE
-	if n % 11 == 9:
+	if n % 12 == 9:
 		return Clima.Tipo.RECTA
-	if n % 11 == 8:
+	if n % 12 == 8:
 		return Clima.Tipo.MAREA
-	if n % 11 == 7:
+	if n % 12 == 7:
 		return Clima.Tipo.MOMIA
-	if n % 11 == 6:
+	if n % 12 == 6:
 		return Clima.Tipo.TUMBA
-	if n % 11 == 1:
+	if n % 12 == 1:
 		return Clima.Tipo.RUTA
-	if n % 11 == 4:
+	if n % 12 == 4:
 		return Clima.Tipo.CIUDAD
-	if n % 11 == 3:
+	if n % 12 == 3:
 		return Clima.Tipo.COSTA
-	if n % 11 == 5:
+	if n % 12 == 5:
 		return Clima.Tipo.NEON
 	return _clima_desierto(n)
 
 
-## Botón del taller: desierto (0), la isla (1), el circuito de neón (2), la ruta al abismo (3), Tintalba (4), la tumba (5), la momia (6), la gran ola (7), la recta (8) o la autopista (9) para la carrera que viene
+## Botón del taller: desierto (0), la isla (1), el circuito de neón (2), la ruta al abismo (3), Tintalba (4), la tumba (5), la momia (6), la gran ola (7), la recta (8) la autopista (9) o DAKAR PURO (10) para la carrera que viene
 func _cambiar_pista(cual: int) -> void:
 	if estado != Estado.GARAJE or _preparando or carrera == null:
 		return
 	if modo == "cliente":
 		_avisar_garajes("La pista la elige quien ha creado la partida")
 		return
-	var tipo: int = [_clima_desierto(1), Clima.Tipo.COSTA, Clima.Tipo.NEON, Clima.Tipo.RUTA, Clima.Tipo.CIUDAD, Clima.Tipo.TUMBA, Clima.Tipo.MOMIA, Clima.Tipo.MAREA, Clima.Tipo.RECTA, Clima.Tipo.MEDIANOCHE][cual]
+	var tipo: int = [_clima_desierto(1), Clima.Tipo.COSTA, Clima.Tipo.NEON, Clima.Tipo.RUTA, Clima.Tipo.CIUDAD, Clima.Tipo.TUMBA, Clima.Tipo.MOMIA, Clima.Tipo.MAREA, Clima.Tipo.RECTA, Clima.Tipo.MEDIANOCHE, Clima.Tipo.DAKAR][cual]
+	Datos.dakar_puro = cual == 10
 	Datos.guardar()
 	if modo == "host":
 		_host_empezar(tipo)
@@ -934,13 +948,13 @@ func _preparar_local(tipo_forzado: int) -> void:
 	estado = Estado.CARGANDO
 	menu.visible = false
 	resultados.visible = false
-	cargando.text = {Clima.Tipo.NEON: "Encendiendo el neón…", Clima.Tipo.COSTA: "Rumbo a la isla…", Clima.Tipo.RUTA: "Bajando al abismo…", Clima.Tipo.CIUDAD: "Mojando el pincel…", Clima.Tipo.TUMBA: "Abriendo la tumba…", Clima.Tipo.MOMIA: "Despertando a la momia…", Clima.Tipo.MAREA: "Se retira la mar…", Clima.Tipo.RECTA: "Cerrando la cochera…", Clima.Tipo.MEDIANOCHE: "Apagando las luces…"}.get(tipo_forzado, "Generando desierto…")
+	cargando.text = {Clima.Tipo.NEON: "Encendiendo el neón…", Clima.Tipo.COSTA: "Rumbo a la isla…", Clima.Tipo.RUTA: "Bajando al abismo…", Clima.Tipo.CIUDAD: "Mojando el pincel…", Clima.Tipo.TUMBA: "Abriendo la tumba…", Clima.Tipo.MOMIA: "Despertando a la momia…", Clima.Tipo.MAREA: "Se retira la mar…", Clima.Tipo.RECTA: "Cerrando la cochera…", Clima.Tipo.MEDIANOCHE: "Apagando las luces…", Clima.Tipo.DAKAR: "Etapa %d: %s…" % [Datos.dakar_etapa + 1, str(Terreno.Dakar.ETAPAS[Datos.dakar_etapa][1]).left(1) + str(Terreno.Dakar.ETAPAS[Datos.dakar_etapa][1]).substr(1).to_lower()]}.get(tipo_forzado, "Generando desierto…")
 	cargando.visible = true
 	tactil.modo = "oculto"
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var tipo := tipo_forzado if tipo_forzado >= 0 else _elegir_clima(Datos.carrera_num)
-	if not await _nueva_carrera((int(OS.get_environment("PYC_SEMILLA")) if OS.get_environment("PYC_SEMILLA") != "" else randi()), tipo, _jugadores_locales(), false):
+	if not await _nueva_carrera(_semilla_para(tipo), tipo, _jugadores_locales(), false):
 		return
 	var idx: Array = []
 	for i in Datos.jugadores.size():
@@ -974,6 +988,7 @@ func _on_terminada() -> void:
 	Datos.generar_chatarra()
 	Datos.carrera_num += 1
 	var cobros := {}
+	var es_etapa: bool = carrera.terreno.tumba != null and carrera.terreno.tumba.es_dakar
 	if modo == "local":
 		for i in carrera.jugadores_coches.size():
 			var r: Dictionary = Datos.ranuras[Datos.jugadores[i]["ranura"]]
@@ -981,6 +996,8 @@ func _on_terminada() -> void:
 	else:
 		cobros[mi_indice] = _cobrar(Datos.ranuras[0], mi_indice, puestos[mi_indice])
 		Red.enviar({"t": "fin", "puestos": puestos, "texto": txt, "mercado": Datos.mercado, "num": num_carrera})
+	if es_etapa and carrera.terreno.tumba.etapa == Datos.dakar_etapa:          # corrida: la próxima vez, la siguiente
+		Datos.dakar_etapa = (Datos.dakar_etapa + 1) % Terreno.Dakar.ETAPAS.size()
 	Datos.guardar()
 	_mostrar_resultados(txt, puestos, Datos.mercado, cobros)
 
@@ -988,6 +1005,9 @@ func _on_terminada() -> void:
 func _cobrar(r: Dictionary, i: int, puesto: int) -> Dictionary:
 	var c: CocheSim = carrera.jugadores_coches[i]
 	var cb := Datos.cobro(r, puesto, carrera.n_coches, c.progreso * (0.35 if carrera.terreno.neon else (0.6 if carrera.terreno.costa or carrera.terreno.tumba != null and not carrera.terreno.tumba.es_momia else 1.0)), float(c.st.get("premio_k", 1.0)), int(c.billetes))
+	if carrera.terreno.tumba != null and carrera.terreno.tumba.es_dakar:
+		cb["controles"] = carrera.terreno.tumba.prima(c)
+		cb["total"] = int(cb["total"]) + int((cb["controles"] as Array)[1])
 	r["dinero"] = int(r["dinero"]) + int(cb["total"])
 	return cb
 
@@ -1029,7 +1049,7 @@ func _mostrar_resultados(txt: String, puestos: Array, mercado: Array, cobros: Di
 		var c3: CocheSim = carrera.jugadores_coches[ij]
 		tarjetas.append({"nombre": ("JUGADOR %d" % (ij + 1)) if modo == "local" else "TÚ", "puesto": int(puestos[ij]), "de": carrera.n_coches,
 			"desglose": [["Premio por puesto", cb["base"]], ["Patrocinadores", cb["patrocinio"]], ["Prima de salida", cb["prima"]],
-				["Por kilómetros", cb["kilometraje"]], ["Apuestas (top 10)", cb["apuestas"]]] + ([["Viajeros y ventas", cb["billetes"]]] if int(cb.get("billetes", 0)) > 0 else []),
+				["Por kilómetros", cb["kilometraje"]], ["Apuestas (top 10)", cb["apuestas"]]] + ([["Viajeros y ventas", cb["billetes"]]] if int(cb.get("billetes", 0)) > 0 else []) + ([cb["controles"]] if cb.has("controles") else []),
 			"total": cb["total"], "saldo": int(Datos.ranuras[ranura]["dinero"]), "volcadas": c3.vueltas_dadas,
 			"color": Datos.COLORES[ij % Datos.COLORES.size()]})
 	ui_r.filas = filas
@@ -1392,7 +1412,8 @@ func _host_empezar(tipo_forzado := -1) -> void:
 	for id in orden:
 		var inf: Dictionary = info_red.get(id, {})
 		coches.append({"cfg": inf.get("cfg", Datos.coche_nuevo()), "nom": _nombre_de(coches.size())})
-	var d := {"t": "preparar", "semilla": (int(OS.get_environment("PYC_SEMILLA")) if OS.get_environment("PYC_SEMILLA") != "" else randi()), "tipo": tipo_forzado if tipo_forzado >= 0 else _elegir_clima(Datos.carrera_num), "orden": orden,
+	var tipo_n: int = tipo_forzado if tipo_forzado >= 0 else _elegir_clima(Datos.carrera_num)
+	var d := {"t": "preparar", "semilla": _semilla_para(tipo_n), "tipo": tipo_n, "orden": orden,
 		"coches": coches, "rivales": Datos.rivales, "num": Datos.carrera_num + 1, "mercado": Datos.mercado,
 		"chatarra": Datos.chatarra, "n": _coches_sala()}
 	Red.enviar(d)
@@ -1679,7 +1700,7 @@ func _crear_vistas(indices: Array, n: int) -> void:
 		cam.near = 0.15
 		if carrera != null and carrera.terreno.tumba != null and carrera.terreno.tumba.es_momia:          # la ciudad, el templo y las pirámides se ven de lejos
 			cam.near = 0.25
-			cam.far = 2700.0
+			cam.far = 2700.0 if not carrera.terreno.tumba.es_dakar else 4600.0 if not Datos.graficos_bajos else 3200.0
 		if carrera != null and carrera.terreno.costa:          # la isla se ve entera
 			cam.near = 0.25
 			cam.far = 5200.0 if not Datos.graficos_bajos else 3600.0

@@ -89,6 +89,10 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	elif tipo_clima == Clima.Tipo.MEDIANOCHE:
 		n_coches = mini(n_coches, 29 + maxi(1, jugadores.size()))          # la calzada va de pretil a pretil
 		terreno.tumba = Terreno.Medianoche.new()
+	elif tipo_clima == Clima.Tipo.DAKAR:
+		terreno.tumba = Terreno.Dakar.new()
+		terreno.tumba.elige(semilla)
+		n_coches = mini(n_coches, int(terreno.tumba.s["coches"]) - 1 + maxi(1, jugadores.size()))
 	terreno.costa = tipo_clima in [Clima.Tipo.COSTA, Clima.Tipo.RUTA, Clima.Tipo.CIUDAD]
 	Terreno.Costa.cual = {Clima.Tipo.RUTA: 1, Clima.Tipo.CIUDAD: 2}.get(tipo_clima, 0)
 	add_child(terreno)
@@ -132,7 +136,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	var huecos: Array = []
 	for i in n_coches:
 		huecos.append(i)
-	var huecos_jug := [6, 7, 5, 8, 4, 9] if not terreno.costa and terreno.tumba == null else [2, 3, 1, 4, 0, 5]          # en la isla, en primera fila
+	var huecos_jug := [6, 7, 5, 8, 4, 9] if not terreno.costa and (terreno.tumba == null or terreno.tumba.es_dakar) else [2, 3, 1, 4, 0, 5]          # en la isla, en primera fila
 	for h in huecos_jug.slice(0, jugadores.size()):
 		huecos.erase(h)
 	var rng_p := RandomNumberGenerator.new()
@@ -209,7 +213,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 		var col := hueco % COLUMNAS
 		var av := -5.0 - fila * HUECO_FILA
 		var la := (col - (COLUMNAS - 1) * 0.5) * HUECO_LADO + (HUECO_LADO * 0.5 if fila % 2 == 1 else 0.0)
-		if terreno.neon or terreno.costa or terreno.tumba != null:          # seis por fila, dentro de la pista
+		if terreno.neon or terreno.costa or terreno.tumba != null and not terreno.tumba.es_dakar:          # seis por fila, dentro de la pista
 			fila = hueco / 6
 			av = -6.0 - fila * 11.0
 			la = (hueco % 6 - 2.5) * 4.9 + (1.2 if fila % 2 == 1 else -1.2)

@@ -7,6 +7,7 @@ extends Node3D
 const es_momia := true
 const es_recta := false
 const es_autopista := false
+const es_dakar := false
 const es_marea := false
 const Son := preload("res://scripts/Audio.gd")
 const NADA := Transform3D(Vector3(0.0001, 0, 0), Vector3(0, 0.0001, 0), Vector3(0, 0, 0.0001), Vector3(0, -400, 0))

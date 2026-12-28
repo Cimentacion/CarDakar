@@ -8,6 +8,7 @@ const es_momia := true          # se corre por carretera
 const es_marea := false
 const es_recta := true
 const es_autopista := false
+const es_dakar := false
 const Son := preload("res://scripts/Audio.gd")
 const ZONAS := [[-9999.0, "LA COCHERA", "COCHERA", Color(0.42, 0.40, 0.30)], [20.0, "EL ALTO DE AOKAWA", "EL ALTO", Color(0.62, 0.66, 0.62)], [540.0, "EL BOSQUE DE ABETOS", "ABETOS", Color(0.13, 0.42, 0.27)], [1240.0, "EL MIRADOR DEL LAGO", "EL LAGO", Color(0.22, 0.50, 0.80)], [1980.0, "LOS ARROZALES", "ARROZALES", Color(0.62, 0.80, 0.30)], [2770.0, "EL PUEBLO", "EL PUEBLO", Color(0.55, 0.36, 0.28)], [3480.0, "EL PUENTE ROJO", "PUENTE", Color(0.86, 0.22, 0.14)], [4000.0, "LOS MIL TORIIS", "MIL TORIIS", Color(0.95, 0.42, 0.14)], [4590.0, "EL TÚNEL DE CEREZOS", "CEREZOS", Color(0.96, 0.66, 0.80)], [5330.0, "LA RECTA DEL MAR", "AL MAR", Color(0.98, 0.80, 0.20)]]
 const PUERTA := 13.0

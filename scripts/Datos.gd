@@ -1261,6 +1261,8 @@ const ESTILOS := {
 var rivales: Array = []      # 96 pilotos fijos
 var jugadores: Array = []    # activos en pantalla partida: {"ranura", "dispositivo"}
 var carrera_num := 0
+var dakar_etapa := 0          # la etapa de DAKAR PURO que toca
+var dakar_puro := false          # se eligió DAKAR PURO: una etapa detrás de otra hasta que se cambie de mapa
 var mercado: Array = []      # compras de los rivales tras la última carrera
 var chatarra: Array = []     # 3 ofertas de la chatarrería, compartidas por todos los jugadores
 
@@ -2338,6 +2340,8 @@ func _dict_i(v) -> Dictionary:
 
 func _cargar_v4(d: Dictionary) -> void:
 	carrera_num = int(d.get("carrera_num", 0))
+	dakar_etapa = posmod(int(d.get("dakar_etapa", 0)), 13)
+	dakar_puro = bool(d.get("dakar_puro", false))
 	mercado = d.get("mercado", [])
 	chatarra = d.get("chatarra", [])
 	ranuras.clear()
@@ -2385,6 +2389,8 @@ func _dict_f(d) -> Dictionary:
 ## Partidas de versiones anteriores: se conserva el dinero y se devuelve el 70 % de lo gastado en mejoras
 func _migrar(d: Dictionary) -> void:
 	carrera_num = int(d.get("carrera_num", 0))
+	dakar_etapa = posmod(int(d.get("dakar_etapa", 0)), 13)
+	dakar_puro = bool(d.get("dakar_puro", false))
 	ranuras.clear()
 	for i in 4:
 		var viejo: Dictionary = d["ranuras"][i]
@@ -2420,7 +2426,7 @@ func _strs(a) -> Array:
 func guardar() -> void:
 	var f := FileAccess.open(RUTA, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"version": VERSION_GUARDADO, "carrera_num": carrera_num, "ranuras": ranuras,
+		f.store_string(JSON.stringify({"version": VERSION_GUARDADO, "carrera_num": carrera_num, "dakar_etapa": dakar_etapa, "dakar_puro": dakar_puro, "ranuras": ranuras,
 			"rivales": rivales, "mercado": mercado, "chatarra": chatarra}))
 
 

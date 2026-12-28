@@ -92,7 +92,8 @@ const MAPAS := [["DESIERTO", "Campo a través, con el tiempo que toque", Color(1
 	["CIRCUITO DE NEÓN", "A 400 por hora entre rascacielos", Color(1.0, 0.40, 0.85)], ["RUTA AL ABISMO", "De la playa a la fábrica bajo tierra", Color(0.40, 0.95, 0.80)],
 	["TINTALBA", "La ciudad dibujada, cuesta arriba y abajo", Color(0.98, 0.86, 0.62)], ["LA TUMBA", "El techo se hunde: métete hacia dentro", Color(0.55, 0.70, 1.0)],
 	["LA MOMIA", "Un minuto para llegar al faraón", Color(1.0, 0.62, 0.22)], ["LA GRAN OLA", "Huye hasta el faro: el agua mata", Color(0.70, 0.80, 0.86)],
-	["LA RECTA DE AOKAWA", "Todo recto y a fondo por el valle", Color(1.0, 0.45, 0.42)], ["AUTOPISTA DE MEDIANOCHE", "Un nudo de losas a oscuras, con desvíos", Color(0.62, 0.92, 0.90)]]
+	["LA RECTA DE AOKAWA", "Todo recto y a fondo por el valle", Color(1.0, 0.45, 0.42)], ["AUTOPISTA DE MEDIANOCHE", "Un nudo de losas a oscuras, con desvíos", Color(0.62, 0.92, 0.90)],
+	["DAKAR PURO", "Trece etapas de desierto, una detrás de otra", Color(1.0, 0.52, 0.14)]]
 var puede_mapa := true          # en línea, la pista la elige quien ha creado la partida
 var mapas := false
 var _mapa_sel := 0
@@ -977,7 +978,7 @@ func soltar(p: Vector2) -> void:
 func _mapa_puesto() -> int:
 	if carrera.terreno.tumba != null:
 		var tu = carrera.terreno.tumba
-		return 9 if tu.es_autopista else 8 if tu.es_recta else 7 if tu.es_marea else 6 if tu.es_momia else 5
+		return 10 if tu.es_dakar else 9 if tu.es_autopista else 8 if tu.es_recta else 7 if tu.es_marea else 6 if tu.es_momia else 5
 	if carrera.terreno.neon:
 		return 2
 	if carrera.terreno.costa:
@@ -1338,10 +1339,10 @@ func _pintar() -> void:
 		var is_: bool = carrera.terreno.costa
 		var ru: bool = carrera.clima.tipo == Clima.Tipo.RUTA
 		var tu: bool = carrera.terreno.tumba != null
-		var tp := ("MEDIANOCHE" if carrera.terreno.tumba.es_autopista else "LA RECTA DE AOKAWA" if carrera.terreno.tumba.es_recta else "LA GRAN OLA" if carrera.terreno.tumba.es_marea else "LA MOMIA" if carrera.terreno.tumba.es_momia else "LA TUMBA") if tu else "CIRCUITO DE NEÓN" if nn else ("RUTA AL ABISMO" if ru else "TINTALBA" if carrera.clima.tipo == Clima.Tipo.CIUDAD else ("LA ISLA" if is_ else "DESIERTO"))
+		var tp := ("DAKAR PURO %d/%d" % [carrera.terreno.tumba.etapa + 1, carrera.terreno.tumba.ETAPAS.size()] if tu and carrera.terreno.tumba.es_dakar else "MEDIANOCHE" if carrera.terreno.tumba.es_autopista else "LA RECTA DE AOKAWA" if carrera.terreno.tumba.es_recta else "LA GRAN OLA" if carrera.terreno.tumba.es_marea else "LA MOMIA" if carrera.terreno.tumba.es_momia else "LA TUMBA") if tu else "CIRCUITO DE NEÓN" if nn else ("RUTA AL ABISMO" if ru else "TINTALBA" if carrera.clima.tipo == Clima.Tipo.CIUDAD else ("LA ISLA" if is_ else "DESIERTO"))
 		var wp := _ancho(tp, 14) + 62.0 * e
 		_r_pista = Rect2(x_der - wp - 8.0 * e, rd.position.y + 2.0 * e, wp, rd.size.y - 4.0 * e)
-		_caja(_r_pista, (Color(0.05, 0.16, 0.17) if carrera.terreno.tumba.es_autopista else Color(0.62, 0.12, 0.12) if carrera.terreno.tumba.es_recta else Color(0.14, 0.19, 0.23) if carrera.terreno.tumba.es_marea else Color(0.40, 0.24, 0.06) if carrera.terreno.tumba.es_momia else Color(0.05, 0.12, 0.30)) if tu else Color(0.2, 0.05, 0.34) if nn else (Color(0.04, 0.26, 0.24) if ru else Color(0.03, 0.24, 0.42) if is_ else Color(0.36, 0.2, 0.07)), Color(0.35, 0.93, 1.0) if nn else (Color(0.4, 0.95, 0.8) if ru else Color(0.35, 0.85, 1.0) if is_ else Color(1.0, 0.7, 0.3)), 6.0, 1.5)
+		_caja(_r_pista, (Color(0.55, 0.24, 0.03) if carrera.terreno.tumba.es_dakar else Color(0.05, 0.16, 0.17) if carrera.terreno.tumba.es_autopista else Color(0.62, 0.12, 0.12) if carrera.terreno.tumba.es_recta else Color(0.14, 0.19, 0.23) if carrera.terreno.tumba.es_marea else Color(0.40, 0.24, 0.06) if carrera.terreno.tumba.es_momia else Color(0.05, 0.12, 0.30)) if tu else Color(0.2, 0.05, 0.34) if nn else (Color(0.04, 0.26, 0.24) if ru else Color(0.03, 0.24, 0.42) if is_ else Color(0.36, 0.2, 0.07)), Color(0.35, 0.93, 1.0) if nn else (Color(0.4, 0.95, 0.8) if ru else Color(0.35, 0.85, 1.0) if is_ else Color(1.0, 0.7, 0.3)), 6.0, 1.5)
 		_txt_en(Rect2(_r_pista.position.x + 10.0 * e, _r_pista.position.y, wp, _r_pista.size.y), tp, 14, Color.WHITE)
 		_txt_en(Rect2(_r_pista.end.x - 46.0 * e, _r_pista.position.y, 36.0 * e, _r_pista.size.y), "▼", 15, Color(1.0, 0.4, 0.85) if nn else Color(1.0, 0.8, 0.4), HORIZONTAL_ALIGNMENT_RIGHT)
 		x_der = _r_pista.position.x

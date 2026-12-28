@@ -175,6 +175,8 @@ func _que_musica() -> String:
 	if carrera.terreno.tumba != null:
 		if carrera.terreno.tumba.es_recta:
 			return "aokawa" if ResourceLoader.exists("res://sonido/m_aokawa.ogg") else "neon"
+		if carrera.terreno.tumba.es_dakar:
+			return "dakar" if ResourceLoader.exists("res://sonido/m_dakar.ogg") else "desierto"
 		if carrera.terreno.tumba.es_autopista:
 			return "medianoche" if ResourceLoader.exists("res://sonido/m_medianoche.ogg") else "abismo"
 		if carrera.terreno.tumba.es_marea:
