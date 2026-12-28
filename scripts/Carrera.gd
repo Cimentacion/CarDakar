@@ -86,6 +86,9 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	elif tipo_clima == Clima.Tipo.RECTA:
 		n_coches = mini(n_coches, 40 + maxi(1, jugadores.size()))          # los que caben en la cochera
 		terreno.tumba = Terreno.Recta.new()
+	elif tipo_clima == Clima.Tipo.MEDIANOCHE:
+		n_coches = mini(n_coches, 29 + maxi(1, jugadores.size()))          # la calzada va de pretil a pretil
+		terreno.tumba = Terreno.Medianoche.new()
 	terreno.costa = tipo_clima in [Clima.Tipo.COSTA, Clima.Tipo.RUTA, Clima.Tipo.CIUDAD]
 	Terreno.Costa.cual = {Clima.Tipo.RUTA: 1, Clima.Tipo.CIUDAD: 2}.get(tipo_clima, 0)
 	add_child(terreno)
@@ -103,7 +106,7 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 	clima.configurar(tipo_clima, semilla + 5, terreno, (jugadores.size() <= 2 or rol != "local") and not Datos.graficos_bajos)
 	await Datos.respira("clima")
 	# los faros brillan de noche y el polvo de los coches es de la arena de este mapa
-	_noche_coches = {Clima.Tipo.NOCHE: 1.0, Clima.Tipo.TORMENTA: 0.6, Clima.Tipo.ARENA: 0.45, Clima.Tipo.TUMBA: 0.5}.get(clima.tipo, 0.0)
+	_noche_coches = {Clima.Tipo.NOCHE: 1.0, Clima.Tipo.TORMENTA: 0.6, Clima.Tipo.ARENA: 0.45, Clima.Tipo.TUMBA: 0.5, Clima.Tipo.MEDIANOCHE: 0.85}.get(clima.tipo, 0.0)
 	_noche_puesta = _noche_coches
 	_polvo_coches = (terreno.mapa.get("fesh", Color(0.62, 0.48, 0.32)) as Color).lerp(terreno.mapa.get("erg", Color(0.62, 0.48, 0.32)), 0.5)
 	ModeloCoche.ambiente(_noche_coches, _polvo_coches)
@@ -270,11 +273,13 @@ func preparar(semilla: int, tipo_clima: int, jugadores: Array, es_demo: bool, ro
 			c.gasto_k = [0.32, 0.16, 0.28][Terreno.Costa.cual]
 		_meta = Terreno.Costa.meta(terreno.ruta)
 	if terreno.tumba != null:
-		_duracion = 205.0 if terreno.tumba.es_marea else 125.0 if terreno.tumba.es_recta else 60.0 if terreno.tumba.es_momia else 300.0          # en la cúpula no manda el reloj: manda el techo
+		_duracion = 205.0 if terreno.tumba.es_marea else 125.0 if terreno.tumba.es_recta else 230.0 if terreno.tumba.es_autopista else 60.0 if terreno.tumba.es_momia else 300.0          # en la cúpula no manda el reloj: manda el techo
 		_meta = terreno.tumba.meta()
 		for c: CocheSim in coches:
 			if not terreno.tumba.es_momia:
 				c.para_tumba()
+			elif terreno.tumba.es_autopista:
+				c.gasto_k = 0.10
 			elif terreno.tumba.es_marea:          # se corre a fondo todo el rato: que un depósito dé para llegar al faro
 				c.gasto_k = 0.07
 		terreno.tumba.empieza(self)

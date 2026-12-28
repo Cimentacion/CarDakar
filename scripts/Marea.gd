@@ -6,6 +6,7 @@ extends Node3D
 
 const es_momia := true          # se corre por carretera, como en el valle de la momia…
 const es_recta := false
+const es_autopista := false
 const es_marea := true          # …pero aquí persigue el agua
 const Son := preload("res://scripts/Audio.gd")
 const NADA := Transform3D(Vector3(0.0001, 0, 0), Vector3(0, 0.0001, 0), Vector3(0, 0, 0.0001), Vector3(0, -400, 0))

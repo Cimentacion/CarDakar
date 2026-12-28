@@ -3,8 +3,8 @@ extends Node3D
 ## Tiempo de la carrera: cielo, niebla, viento con rachas, remolinos de arena y rayos.
 ## También aplica sus efectos a los coches (los levanta por los aires).
 
-enum Tipo {DESPEJADO, VENDAVAL, ARENA, TORMENTA, NOCHE, NEON, COSTA, RUTA, CIUDAD, TUMBA, MOMIA, MAREA, RECTA}
-const NOMBRES := ["Despejado", "Vendaval", "Tormenta de arena", "Tormenta eléctrica", "Noche", "Circuito de neón", "La isla", "Ruta al abismo", "Tintalba", "La tumba", "La momia", "La gran ola", "Valle de Aokawa"]
+enum Tipo {DESPEJADO, VENDAVAL, ARENA, TORMENTA, NOCHE, NEON, COSTA, RUTA, CIUDAD, TUMBA, MOMIA, MAREA, RECTA, MEDIANOCHE}
+const NOMBRES := ["Despejado", "Vendaval", "Tormenta de arena", "Tormenta eléctrica", "Noche", "Circuito de neón", "La isla", "Ruta al abismo", "Tintalba", "La tumba", "La momia", "La gran ola", "Valle de Aokawa", "Autopista de medianoche"]
 # hora del día (con cielo despejado o vendaval): cambia el sol, el cielo y el largo de las sombras
 const HORAS := ["mañana", "mediodía", "tarde", "atardecer"]
 const CONSEJOS := ["Sol y calor. Ideal para correr.",
@@ -19,7 +19,8 @@ const CONSEJOS := ["Sol y calor. Ideal para correr.",
 	"Una cúpula enterrada. A cada vuelta se hunde el techo por fuera: métete hacia dentro. Tras la quinta, ¡a la torre del centro!",
 	"Un minuto para llegar a la tumba del faraón: solo los rápidos la ven. Si vuelas, ojo a las ballestas, y no te alejes del camino.",
 	"Viene la gran ola. Huye hasta el faro: quien toca el agua se queda en la mar.",
-	"Todo recto y a fondo hasta el mar. Pisa los destellos del asfalto para ir más rápido y esquiva el tráfico."]
+	"Todo recto y a fondo hasta el mar. Pisa los destellos del asfalto para ir más rápido y esquiva el tráfico.",
+	"De noche, por un nudo de autopistas que sube y baja. Hay cinco desvíos, y uno está roto: cógelo solo si vas a fondo."]
 
 var tipo := Tipo.DESPEJADO
 var hora := -1
@@ -317,6 +318,25 @@ func configurar(tp: int, semilla: int, ter: Terreno, sombras: bool) -> void:
 			amplitud_racha = 0.0
 			fuerza_sombra = 0.75
 			color_sombra = Color(0.012, 0.014, 0.018)
+		Tipo.MEDIANOCHE:
+			_cielo(Color(0.0, 0.0, 0.0), Color(0.0, 0.0, 0.0), Color(0.80, 0.90, 1.0), 0.62, Color(0.0, 0.0, 0.0), 0.0004,
+				Color(0.0, 0.0, 0.0), Color(0.0, 0.0, 0.0), 0.0)
+			sol.rotation = Vector3(deg_to_rad(-38.0), PI, 0)          # el flash: Medianoche lo pone detrás de la cámara
+			sol.shadow_enabled = false
+			entorno.background_mode = Environment.BG_COLOR
+			entorno.background_color = Color(0.004, 0.005, 0.007)
+			entorno.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+			entorno.ambient_light_color = Color(0.60, 0.74, 0.86)
+			entorno.ambient_light_energy = 0.34
+			entorno.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+			entorno.tonemap_exposure = 1.0
+			entorno.fog_enabled = false
+			_amb_base = [entorno.ambient_light_source, entorno.ambient_light_color, entorno.ambient_light_energy]
+			fuerza_base = 0.0
+			amplitud_racha = 0.0
+			fuerza_sombra = 0.75
+			color_sombra = Color(0.002, 0.003, 0.004)
+			fuerza_faros = 0.34
 		Tipo.TUMBA:
 			_cielo(Color(0.03, 0.02, 0.015), Color(0.06, 0.04, 0.025), Color(1.0, 0.80, 0.56), 0.85, Color(0.20, 0.13, 0.08), 0.0011,
 				Color(0.04, 0.03, 0.02), Color(0.06, 0.04, 0.03), 0.0)

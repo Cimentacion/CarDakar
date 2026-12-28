@@ -438,7 +438,53 @@ def aokawa():
     mz=np.stack([np.fft.irfft(np.fft.rfft(mz[:,c])*G,len(mz)) for c in(0,1)],1)
     return remata(mz,nb*B)
 
-T={'aokawa':aokawa,'abismo':abismo,'neon':neon,'desierto':desierto,'taller':taller,'piedra':piedra,'valle':valle,'costa':costa,'tinta':tinta}
+def medianoche():
+    # carretera a oscuras: guitarra con trémolo, bajo que no para, escobillas y toms, piano eléctrico y un silbido lejano. 132 pulsos, mi menor
+    bpm=132; s=60/bpm/4; B=16*s; nb=44; P={k:Pista(nb*B+6) for k in 'b c h t bajo sub twa gtr rho camp sil coro pad'.split()}
+    pA=[('e2',"g3 b3 d4 f#4"),('e2',"g3 b3 d4 f#4"),('c2',"g3 b3 c4 e4"),('b1',"f#3 a3 d#4 g4"),('e2',"g3 b3 d4 f#4"),('g2',"g3 b3 d4 a4"),('a2',"g3 a3 c4 e4"),('b1',"f#3 a3 d#4 a4")]
+    pB=[('a2',"g3 c4 e4 b4"),('a2',"g3 c4 e4 b4"),('e2',"g3 b3 d4 f#4"),('e2',"g3 b3 d4 f#4"),('f2',"a3 c4 e4 g4"),('c2',"g3 b3 c4 e4"),('f#2',"a3 c4 e4 g4"),('b1',"a3 b3 d#4 f#4")]
+    forma=['I']*4+['A']*8+['A2']*8+['B']*8+['C']*8+['A3']*8; cnt={}
+    for i,sec in enumerate(forma):
+        j=cnt.get(sec,0); cnt[sec]=j+1; t0=i*B; r,ch=(pB if sec=='B' else pA)[j%8]; r=nota(r); ch=ac(ch); fin=j==7 or sec=='I' and j==3
+        # batería: bombo a galope, caja seca en el 2 y el 4, toms de ultratumba
+        if sec=='I': d={'h':"x.-.x.-.x.-.x.-.",'b':"x.....x.x......." if j>1 else "x.......x......."}
+        elif sec=='C': d={'b':"x.....x.x.......",'w':"....x.......x..x",'u':"......x...x.....",'r':"x...x...x...x..."}
+        elif sec=='B': d={'b':"x..x..x.x..x..x.",'c':"....x.......x...",'r':"x-o-x-o-x-o-x-o-"}
+        else: d={'b':"x.....x.x.x.....",'c':"....x..'.'..x..'",'h':"x-o-x-o-x-o-x-ox" if sec!='A' else "x.o.x.o.x.o.x.o.",'m':"..-...-...-...-."}
+        if fin: d={'b':"x.....x.x...x...",'t':"....xx..........",'u':"......xx..x.....",'w':"...........xx.xx",'c':"............x.xx" if sec!='I' else "................"}
+        if j==0 and sec!='I': d=dict(d); d['p']="x..............."
+        bateria(P,t0,B,s,d,1)
+        # bajo de carretera: corcheas a la tónica, quinta y sensible
+        lin=[0,0,0,7,0,0,10,7] if sec!='B' else [0,0,7,0,12,0,7,3]
+        if fin: lin=[0,0,7,7,10,10,11,11]
+        for k,iv in enumerate(lin):
+            if sec=='I' and j<2 and k%4: continue
+            P['bajo'].pon(bajo_slap((r if r>=33 else r+12)+iv,s*1.8,False),t0+k*2*s,.82 if k%2==0 else .62)
+        P['sub'].pon(bajo_sin(r if r>=28 else r+12,B*.95),t0,.45)
+        # piano eléctrico a contratiempo y colchón
+        if sec!='I' or j>1:
+            for a,b in ((3,2.4),(6,1.6),(11,2.4)) if sec!='C' else ((0,14),): P['rho'].pon(rhodes(ch,b*s),t0+a*s,.50 if sec!='C' else .62)
+        P['pad'].pon(supersierra([m-12 for m in ch[:3]],B*.98,300 if sec!='A3' else 520,900 if sec!='A3' else 1600,.9,.3,.4),t0,.42)
+        # guitarra que rasca a lo lejos
+        if sec in('A2','B','A3'):
+            for a in ((2,6,10,14) if sec!='B' else (2,5,8,11,14)): P['gtr'].pon(twang(ch[1+(a//4)%3]+12,s*1.5),t0+a*s,.24,.6 if a%4 else -.6)
+        if sec in('I','C') or sec=='A3' and j%2:
+            for a,k in ((0,2),(3,1),(6,3),(10,2),(13,0)): P['camp'].pon(campana(ch[k]+24,1.5,.5),t0+a*s,.30,.6*np.sin(a+j))
+        if sec in('C','A3'): P['coro'].pon(coro_voz([m+(0 if sec=='C' else 12) for m in ch[-3:]],B*.97,'o'),t0,.62 if sec=='C' else .42)
+    def canta(txt,c,f,pi,v,p=0.,oc=0):
+        for a,du,ms in mel(txt):
+            for z,m in enumerate(ms): P[pi].pon(f(m+oc,du*s*.96),c*B+a*s,v*(1 if z==0 else .75),p)
+    TW=lambda m,d:twang(m,max(d,.5)); SI=lambda m,d:silbido(m,d)
+    tA="e4:3 g4:1 b4:8 a4:2 g4:2 | f#4:3 g4:1 e4:12 | e4:3 g4:1 c5:6 b4:2 g4:4 | f#4:4 d#4:4 b3:8 | e4:3 g4:1 b4:6 d5:2 e5:4 | d5:3 b4:1 g4:8 a4:4 | c5:4 b4:4 a4:4 g4:4 | f#4:6 a4:2 d#4:8"
+    tB="e5:6 d5:2 c5:4 b4:4 | c5:3 b4:1 a4:12 | b4:6 a4:2 g4:4 f#4:4 | g4:3 f#4:1 e4:12 | a4:4 c5:4 e5:4 g5:4 | f#5:4 e5:4 c5:8 | e5:3 c5:1 a4:4 c5:4 e5:4 | d#5:6 f#5:2 b4:8"
+    tC="b5:8 -:4 a5:4 | g5:12 -:4 | e5:8 g5:8 | f#5:12 -:4 | b5:8 -:4 d6:4 | b5:12 -:4 | c6:6 b5:2 a5:8 | b5:14 -:2"
+    canta(tA,4,TW,'twa',.95,-.12); canta(tA,12,TW,'twa',.95,-.12); canta(tA,12,TW,'twa',.42,.4,-12)
+    canta(tB,20,TW,'twa',1.0,-.1); canta(tC,28,SI,'sil',.60,.15); canta(tA,36,TW,'twa',.95,-.12); canta(tA,36,SI,'sil',.34,.3,12)
+    n=len(P['twa'].b); tr=(1-.42*(.5+.5*np.sin(2*np.pi*(bpm/60*2)*np.arange(n)/SR)))[:,None]          # el trémolo del amplificador
+    mz=P['b'].b*.98+P['c'].b*.62+P['h'].b*.52+rever(P['t'].b,1.8,.3)*.6+compri(P['bajo'].b,.3,3.5)*.86+P['sub'].b*.5+rever(eco(P['twa'].b*tr,s*3,.30,.22),2.4,.34)*1.15+rever(P['gtr'].b*tr,2.,.35)*.7+rever(P['rho'].b,1.6,.25)*.62+rever(eco(P['camp'].b,s*3,.5,.4),3.4,.5)*.6+rever(eco(P['sil'].b,s*4,.35,.25),3.4,.5)*.72+rever(P['coro'].b,3.6,.6)*.7+rever(P['pad'].b,2.6,.4)*.5
+    return remata(mz,nb*B)
+
+T={'medianoche':medianoche,'aokawa':aokawa,'abismo':abismo,'neon':neon,'desierto':desierto,'taller':taller,'piedra':piedra,'valle':valle,'costa':costa,'tinta':tinta}
 if __name__=='__main__':
     for k in (sys.argv[1:] or T):
         y=T[k](); guarda('m_'+k,y,4); np.save('/tmp/aud/%s.npy'%k,y.astype(np.float32))

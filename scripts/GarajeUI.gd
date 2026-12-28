@@ -92,10 +92,11 @@ const MAPAS := [["DESIERTO", "Campo a través, con el tiempo que toque", Color(1
 	["CIRCUITO DE NEÓN", "A 400 por hora entre rascacielos", Color(1.0, 0.40, 0.85)], ["RUTA AL ABISMO", "De la playa a la fábrica bajo tierra", Color(0.40, 0.95, 0.80)],
 	["TINTALBA", "La ciudad dibujada, cuesta arriba y abajo", Color(0.98, 0.86, 0.62)], ["LA TUMBA", "El techo se hunde: métete hacia dentro", Color(0.55, 0.70, 1.0)],
 	["LA MOMIA", "Un minuto para llegar al faraón", Color(1.0, 0.62, 0.22)], ["LA GRAN OLA", "Huye hasta el faro: el agua mata", Color(0.70, 0.80, 0.86)],
-	["LA RECTA DE AOKAWA", "Todo recto y a fondo por el valle", Color(1.0, 0.45, 0.42)]]
+	["LA RECTA DE AOKAWA", "Todo recto y a fondo por el valle", Color(1.0, 0.45, 0.42)], ["AUTOPISTA DE MEDIANOCHE", "Un nudo de losas a oscuras, con desvíos", Color(0.62, 0.92, 0.90)]]
 var puede_mapa := true          # en línea, la pista la elige quien ha creado la partida
 var mapas := false
 var _mapa_sel := 0
+const MC := 4          # mapas por fila (y en la hoja de fotos)
 var _r_mapas: Array = []
 var _r_mapas_x := Rect2()
 var _t_mapas: Texture2D
@@ -976,7 +977,7 @@ func soltar(p: Vector2) -> void:
 func _mapa_puesto() -> int:
 	if carrera.terreno.tumba != null:
 		var tu = carrera.terreno.tumba
-		return 8 if tu.es_recta else 7 if tu.es_marea else 6 if tu.es_momia else 5
+		return 9 if tu.es_autopista else 8 if tu.es_recta else 7 if tu.es_marea else 6 if tu.es_momia else 5
 	if carrera.terreno.neon:
 		return 2
 	if carrera.terreno.costa:
@@ -1012,13 +1013,13 @@ func _elige_mapa(i: int) -> void:
 func _mueve_mapas() -> void:
 	var antes := _mapa_sel
 	if Entrada.pulsado(dispositivo, "izq"):
-		_mapa_sel = _mapa_sel - 1 if _mapa_sel % 3 > 0 else _mapa_sel
+		_mapa_sel = _mapa_sel - 1 if _mapa_sel % MC > 0 else _mapa_sel
 	if Entrada.pulsado(dispositivo, "der"):
-		_mapa_sel = _mapa_sel + 1 if _mapa_sel % 3 < 2 else _mapa_sel
+		_mapa_sel = mini(_mapa_sel + 1, MAPAS.size() - 1) if _mapa_sel % MC < MC - 1 else _mapa_sel
 	if Entrada.pulsado(dispositivo, "arriba"):
-		_mapa_sel = maxi(_mapa_sel % 3, _mapa_sel - 3)
+		_mapa_sel = maxi(_mapa_sel % MC, _mapa_sel - MC)
 	if Entrada.pulsado(dispositivo, "abajo"):
-		_mapa_sel = mini(6 + _mapa_sel % 3, _mapa_sel + 3)
+		_mapa_sel = _mapa_sel + MC if _mapa_sel + MC < MAPAS.size() else _mapa_sel
 	if _mapa_sel != antes:
 		Son.ui("clic", 0.4)
 		lienzo.queue_redraw()
@@ -1042,12 +1043,12 @@ func _pintar_mapas() -> void:
 	for q in [Vector2(1, 1), Vector2(1, -1)]:
 		lienzo.draw_line(x0 - q * 9.0 * e, x0 + q * 9.0 * e, Color.WHITE, 3.0 * e, true)
 	var hu := 10.0 * e
-	var w := (s.x - m * 2.0 - hu * 2.0) / 3.0
+	var w := (s.x - m * 2.0 - hu * (MC - 1)) / MC
 	var h := (s.y - cab - m * 2.0 - hu * 2.0) / 3.0
 	var puesto := _mapa_puesto()
 	_r_mapas.clear()
 	for i in MAPAS.size():
-		var r := Rect2(m + (w + hu) * (i % 3), cab + m + (h + hu) * (i / 3), w, h)
+		var r := Rect2(m + (w + hu) * (i % MC), cab + m + (h + hu) * (i / MC), w, h)
 		_r_mapas.append(r)
 		var col: Color = MAPAS[i][2]
 		_caja(r, Color(0.05, 0.06, 0.09), col if i == _mapa_sel else Color(col.r, col.g, col.b, 0.40), 7.0, 3.0 if i == _mapa_sel else 1.5)
@@ -1055,11 +1056,11 @@ func _pintar_mapas() -> void:
 		var pie := 44.0 * e
 		var foto := Rect2(f.position, Vector2(f.size.x, f.size.y - pie))
 		# la foto llena su hueco sin deformarse
-		var tw := _t_mapas.get_width() / 3.0
+		var tw := _t_mapas.get_width() / float(MC)
 		var th := _t_mapas.get_height() / 3.0
 		var k := maxf(foto.size.x / tw, foto.size.y / th)
 		var tr := foto.size / k
-		lienzo.draw_texture_rect_region(_t_mapas, foto, Rect2(Vector2(tw * (i % 3), th * (i / 3)) + (Vector2(tw, th) - tr) * Vector2(0.5, 0.45), tr))
+		lienzo.draw_texture_rect_region(_t_mapas, foto, Rect2(Vector2(tw * (i % MC), th * (i / MC)) + (Vector2(tw, th) - tr) * Vector2(0.5, 0.45), tr))
 		_txt_cabe(Rect2(f.position.x + 8.0 * e, foto.end.y + 1.0 * e, f.size.x - 16.0 * e, pie * 0.52), str(MAPAS[i][0]), 17, col, HORIZONTAL_ALIGNMENT_LEFT, 0.6)
 		_txt_cabe(Rect2(f.position.x + 8.0 * e, foto.end.y + pie * 0.50, f.size.x - 16.0 * e, pie * 0.46), str(MAPAS[i][1]), 12, Color(0.78, 0.82, 0.88), HORIZONTAL_ALIGNMENT_LEFT, 0.6)
 		if i == puesto:
@@ -1337,10 +1338,10 @@ func _pintar() -> void:
 		var is_: bool = carrera.terreno.costa
 		var ru: bool = carrera.clima.tipo == Clima.Tipo.RUTA
 		var tu: bool = carrera.terreno.tumba != null
-		var tp := ("LA RECTA DE AOKAWA" if carrera.terreno.tumba.es_recta else "LA GRAN OLA" if carrera.terreno.tumba.es_marea else "LA MOMIA" if carrera.terreno.tumba.es_momia else "LA TUMBA") if tu else "CIRCUITO DE NEÓN" if nn else ("RUTA AL ABISMO" if ru else "TINTALBA" if carrera.clima.tipo == Clima.Tipo.CIUDAD else ("LA ISLA" if is_ else "DESIERTO"))
+		var tp := ("MEDIANOCHE" if carrera.terreno.tumba.es_autopista else "LA RECTA DE AOKAWA" if carrera.terreno.tumba.es_recta else "LA GRAN OLA" if carrera.terreno.tumba.es_marea else "LA MOMIA" if carrera.terreno.tumba.es_momia else "LA TUMBA") if tu else "CIRCUITO DE NEÓN" if nn else ("RUTA AL ABISMO" if ru else "TINTALBA" if carrera.clima.tipo == Clima.Tipo.CIUDAD else ("LA ISLA" if is_ else "DESIERTO"))
 		var wp := _ancho(tp, 14) + 62.0 * e
 		_r_pista = Rect2(x_der - wp - 8.0 * e, rd.position.y + 2.0 * e, wp, rd.size.y - 4.0 * e)
-		_caja(_r_pista, (Color(0.62, 0.12, 0.12) if carrera.terreno.tumba.es_recta else Color(0.14, 0.19, 0.23) if carrera.terreno.tumba.es_marea else Color(0.40, 0.24, 0.06) if carrera.terreno.tumba.es_momia else Color(0.05, 0.12, 0.30)) if tu else Color(0.2, 0.05, 0.34) if nn else (Color(0.04, 0.26, 0.24) if ru else Color(0.03, 0.24, 0.42) if is_ else Color(0.36, 0.2, 0.07)), Color(0.35, 0.93, 1.0) if nn else (Color(0.4, 0.95, 0.8) if ru else Color(0.35, 0.85, 1.0) if is_ else Color(1.0, 0.7, 0.3)), 6.0, 1.5)
+		_caja(_r_pista, (Color(0.05, 0.16, 0.17) if carrera.terreno.tumba.es_autopista else Color(0.62, 0.12, 0.12) if carrera.terreno.tumba.es_recta else Color(0.14, 0.19, 0.23) if carrera.terreno.tumba.es_marea else Color(0.40, 0.24, 0.06) if carrera.terreno.tumba.es_momia else Color(0.05, 0.12, 0.30)) if tu else Color(0.2, 0.05, 0.34) if nn else (Color(0.04, 0.26, 0.24) if ru else Color(0.03, 0.24, 0.42) if is_ else Color(0.36, 0.2, 0.07)), Color(0.35, 0.93, 1.0) if nn else (Color(0.4, 0.95, 0.8) if ru else Color(0.35, 0.85, 1.0) if is_ else Color(1.0, 0.7, 0.3)), 6.0, 1.5)
 		_txt_en(Rect2(_r_pista.position.x + 10.0 * e, _r_pista.position.y, wp, _r_pista.size.y), tp, 14, Color.WHITE)
 		_txt_en(Rect2(_r_pista.end.x - 46.0 * e, _r_pista.position.y, 36.0 * e, _r_pista.size.y), "▼", 15, Color(1.0, 0.4, 0.85) if nn else Color(1.0, 0.8, 0.4), HORIZONTAL_ALIGNMENT_RIGHT)
 		x_der = _r_pista.position.x
