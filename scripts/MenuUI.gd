@@ -14,6 +14,7 @@ signal hacer_amigo(id: int, nombre: String)
 signal cambiar_graficos
 signal nueva_partida
 signal actualizar
+signal descarga_op(que: String)
 
 const AMBAR := Color(1.0, 0.72, 0.25)
 const CREMA := Color(1.0, 0.94, 0.84)
@@ -41,7 +42,7 @@ var amigo_copiado := ""         # código de amigo encontrado en el portapapeles
 var invita := {}                # invitación en directo de un amigo: {nom, sala, t}
 var update_txt := ""            # "" = nada; si no, texto del botón de actualizar
 var update_estado := "buscando" # buscando · bajando · aldia · nueva · error
-var descarga := 0.0
+var nov: Node                   # Novedades.gd: la descarga de la versión nueva
 var tactil := false
 var pagina := "inicio"
 var sala := {}                  # lo que hay que enseñar en la sala (lo rellena Main)
@@ -233,6 +234,7 @@ func _draw() -> void:
 			"amigos": _amigos(S)
 			"sala": _sala(S)
 			"ajustes": _ajustes(S)
+			"descarga": _descarga(S)
 	_franjas(Rect2(0, 0, S.x, 7.0 * e))
 	_avisos(S)
 
@@ -346,11 +348,8 @@ func _partida_local(r: Rect2) -> void:
 
 
 func _version(r: Rect2) -> void:
-	if update_estado == "bajando":
-		_panel(r)
-		var pr := clampf(descarga, 0.0, 1.0)
-		draw_rect(Rect2(r.position + Vector2(10, 34) * e, Vector2((r.size.x - 20.0 * e) * pr, 5.0 * e)), VERDE)
-		_txt(update_txt + ("  %d %%" % int(pr * 100.0) if pr > 0.0 else ""), r.position + Vector2(12, 25) * e, 14, CREMA, r.size.x - 24.0 * e, fuente_b)
+	if nov != null and nov.activa():
+		_version_nueva(r)
 	elif update_estado == "nueva":
 		var pul := 0.5 + 0.5 * sin(_t * 4.0)
 		_boton("actualizar", r, VERDE.lerp(Color(0.5, 1, 0.5), pul * 0.4), TINTA, update_txt, "", 16)
@@ -359,6 +358,31 @@ func _version(r: Rect2) -> void:
 		_txt("v%d" % version, r.position + Vector2(12, 30) * e, 18, AMBAR, -1, fuente_b)
 		_txt({"buscando": "Buscando versión…", "aldia": "Última versión", "error": "Sin conexión", "limite": "Prueba en un rato"}.get(update_estado, ""),
 			r.position + Vector2(56, 29) * e, 14, GRIS, r.size.x - 66.0 * e)
+
+
+## El botón de abajo mientras hay versión nueva: cómo va, y al tocarlo, la página de la descarga
+func _version_nueva(r: Rect2) -> void:
+	var es: String = nov.estado
+	if es == "lista":
+		var pul := 0.5 + 0.5 * sin(_t * 4.0)
+		_boton("ir:descarga", r, VERDE.lerp(Color(0.5, 1, 0.5), pul * 0.4), TINTA, "ESTRENAR v%d" % nov.version, "", 16)
+		return
+	_rects["ir:descarga"] = r
+	_caja(r, FONDO if _pulsado != "ir:descarga" else APAGADO, Color(1, 0.72, 0.25, 0.45))
+	var pr := clampf(float(nov.hechos) / maxf(1.0, nov.total), 0.0, 1.0)
+	var col := VERDE if es in ["bajando", "montando"] else AMBAR
+	draw_rect(Rect2(r.position + Vector2(10, 35) * e, Vector2(r.size.x - 20.0 * e, 5.0 * e)), Color(1, 1, 1, 0.12))
+	draw_rect(Rect2(r.position + Vector2(10, 35) * e, Vector2((r.size.x - 20.0 * e) * pr, 5.0 * e)), col)
+	var tx: String = {"mirando": "MIRANDO v%d…", "pregunta": "BAJAR v%d", "bajando": "BAJANDO v%d", "pausa": "v%d EN PAUSA",
+		"sinred": "v%d SIN SEÑAL", "wifi": "v%d SIN WIFI", "montando": "MONTANDO v%d", "error": "v%d HA FALLADO"}.get(es, "v%d") % nov.version
+	var der := "%d %%" % int(pr * 100.0) if nov.total > 0 and es != "pregunta" else (_megas(nov.total) if nov.total > 0 else "")
+	var wd := fuente_b.get_string_size(der, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * e)).x
+	_txt(tx, r.position + Vector2(12, 25) * e, 15, CREMA, r.size.x - 30.0 * e - wd, fuente_b)
+	_txt(der, r.position + Vector2(r.size.x - 12.0 * e - wd, 25.0 * e), 15, col, -1, fuente_b)
+
+
+static func _megas(b: int) -> String:
+	return ("%.1f MB" % (b / 1.0e6)).replace(".", ",") if b < 10_000_000 else "%d MB" % roundi(b / 1.0e6)
 
 
 # ------------------------------------------------------------------ páginas de dentro
@@ -625,6 +649,62 @@ func _ajustes(S: Vector2) -> void:
 	_boton("nueva", Rect2(x + 14.0 * e, y + 64.0 * e, w - 28.0 * e, 50.0 * e), ROJO if _confirmar_nueva > 0.0 else APAGADO, Color.WHITE,
 		"¿BORRAR TODO? TOCA OTRA VEZ" if _confirmar_nueva > 0.0 else "BORRAR MI PARTIDA", "", 17)
 	_version(Rect2(x, S.y - 70.0 * e, w, 46.0 * e))
+
+
+## La versión nueva: cómo va la descarga y qué hacer con ella
+func _descarga(S: Vector2) -> void:
+	var es: String = nov.estado if nov != null else ""
+	var y0 := _cabecera(S, "VERSIÓN %d" % nov.version if es != "" else "VERSIÓN %d" % version, "Tienes la %d. Solo se baja lo que ha cambiado" % version if es != "" else "Ya tienes la última")
+	var m := 28.0 * e
+	var gap := 16.0 * e
+	var w := (S.x - m * 2.0 - gap) * 0.56
+	var x := m
+	var y := y0
+	var al := S.y - y0 - 24.0 * e
+	_panel(Rect2(x, y, w, al))
+	var pr := clampf(float(nov.hechos) / maxf(1.0, nov.total), 0.0, 1.0)
+	var col := VERDE if es in ["bajando", "montando", "lista"] else AMBAR
+	if es == "lista":
+		pr = 1.0
+	var gr := "%d %%" % int(pr * 100.0)
+	_txt(gr, Vector2(x + 24.0 * e, y + 104.0 * e), 88, col, -1, fuente_b)
+	var tx: String = {"mirando": "Mirando qué ha cambiado…", "pregunta": "Estás con datos móviles", "bajando": "Bajando", "pausa": "En pausa", "sinred": "Sin señal",
+		"wifi": "Esperando a la wifi", "montando": "Preparándola…", "lista": "Lista", "error": "No ha salido bien", "": "Nada que bajar"}.get(es, "")
+	var wg := fuente_b.get_string_size(gr, HORIZONTAL_ALIGNMENT_LEFT, -1, int(88 * e)).x + 46.0 * e
+	_txt(tx, Vector2(x + wg, y + 64.0 * e), 30, CREMA, w - wg - 16.0 * e, fuente_b)
+	var li := ""
+	if nov.total > 0 and es != "lista":
+		li = "%s de %s" % [_megas(nov.hechos), _megas(nov.total)]
+		if es == "bajando" and nov.velocidad > 2000.0:
+			var q := int((nov.total - nov.hechos) / nov.velocidad)
+			li += "  ·  %s/s  ·  %s" % [_megas(int(nov.velocidad)), "queda %d s" % q if q < 90 else "quedan %d min" % roundi(q / 60.0)]
+	elif es == "lista":
+		li = "Se cierra y se abre solo en un momento"
+	_txt(li, Vector2(x + wg, y + 96.0 * e), 18, GRIS, w - wg - 16.0 * e)
+	var rb := Rect2(x + 24.0 * e, y + 134.0 * e, w - 48.0 * e, 26.0 * e)
+	_caja(rb, Color(0, 0, 0, 0.5), Color(1, 1, 1, 0.15), 6.0)
+	if pr > 0.0:
+		_caja(Rect2(rb.position, Vector2(maxf(rb.size.y, rb.size.x * pr), rb.size.y)), col, Color(0, 0, 0, 0), 6.0)
+	if es == "bajando":          # un brillo que corre: se ve que está viva
+		var k := fmod(_t * 0.6, 1.0)
+		draw_rect(Rect2(rb.position.x + maxf(0.0, rb.size.x * pr - 60.0 * e) * k, rb.position.y + 3.0 * e, 60.0 * e * minf(1.0, pr * 8.0), rb.size.y - 6.0 * e), Color(1, 1, 1, 0.16))
+	var ex: String = {"pregunta": "Son %s. Si prefieres, déjalo para cuando tengas wifi." % _megas(nov.total - nov.hechos), "bajando": "Puedes jugar mientras. Si se va la señal, sigue sola por donde iba.",
+		"pausa": "Lo que ya ha bajado está guardado.", "sinred": "En cuanto vuelva sigue sola por donde iba. No hay que hacer nada.", "wifi": "Seguirá sola en cuanto te conectes a una wifi.",
+		"error": nov.nota, "lista": "Tu partida se queda como está. También se pone sola la próxima vez que abras el juego."}.get(es, "")
+	_txt(ex, Vector2(x + 24.0 * e, y + 194.0 * e), 17, CREMA, w - 48.0 * e)
+	var bt := Rect2(x + 24.0 * e, y + al - 112.0 * e, w - 48.0 * e, 88.0 * e)
+	match es:
+		"lista": _boton("desc:reinicia", bt, VERDE, TINTA, "ESTRENARLA YA", "", 30)
+		"pregunta": _boton("desc:adelante", bt, AMBAR, TINTA, "BAJARLA AHORA", "", 30)
+		"bajando", "sinred", "wifi": _boton("desc:pausa", bt, AZULADO, Color.WHITE, "PAUSAR", "", 30)
+		"pausa", "error": _boton("desc:sigue", bt, AMBAR, TINTA, "SEGUIR" if es == "pausa" else "OTRA VEZ", "", 30)
+	x += w + gap
+	w = S.x - m - x
+	_opciones("dwifi", Rect2(x, y, w, 132.0 * e), "CON QUÉ SE BAJA", ["WIFI Y DATOS", "SOLO WIFI"], 1 if nov.solo_wifi else 0,
+		"Con datos no gasta nada" if nov.solo_wifi else "Con datos pregunta si son más de 25 MB")
+	y += 148.0 * e
+	_opciones("dfuera", Rect2(x, y, w, 132.0 * e), "AL SALIR DEL JUEGO", ["SE ESPERA", "SIGUE BAJANDO"], 1 if nov.fuera else 0,
+		"La termina el gestor de descargas del teléfono" if nov.fuera else "Sigue cuando vuelvas a abrir el juego")
 
 
 func _opciones(id: String, r: Rect2, titulo: String, ops: Array, cual: int, nota: String) -> void:
@@ -1090,12 +1170,15 @@ func _hace(id: String) -> void:
 			inv_texto = ""
 		"no_amigo": amigo_copiado = ""
 		"actualizar": actualizar.emit()
+		"desc": descarga_op.emit(p[1])
 		"op":
 			var i := int(p[2])
 			match p[1]:
 				"graf":
 					Datos.graficos_bajos = i >= 1
 					Datos.compatible = i == 2
+				"dwifi": descarga_op.emit("wifi%d" % i)
+				"dfuera": descarga_op.emit("fuera%d" % i)
 				"luz": ModeloCoche.poner_estilo(i)
 				"mus": Datos.vol_musica = i
 				"son": Datos.vol_sonido = i

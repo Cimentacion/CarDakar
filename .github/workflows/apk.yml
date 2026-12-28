@@ -60,16 +60,27 @@ jobs:
           sed -i "s/^const VERSION_APK := .*/const VERSION_APK := $V/; s/^const FIRMA_APK := .*/const FIRMA_APK := \"$FIRMA\"/" scripts/Arranque.gd
           grep -n "^const" scripts/Arranque.gd
       - name: Exportar APK y Windows
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
           G=~/godot/Godot_v4.8-stable_linux.x86_64
           mkdir -p build/win
           $G --headless --path . --import || true
+          # lo primero, el juego entero en un .pck: de ahí salen las novedades y la lista de lo que llevará dentro el APK
+          $G --headless --path . --export-pack "Android" "$PWD/build/polvo.pck"
+          test -s build/polvo.pck
+          python3 -m pip install -q zstandard --break-system-packages || python3 -m pip install -q zstandard
+          mkdir -p /tmp/antes && cd /tmp/antes
+          gh release view novedades -R "$REPO" --json assets -q '.assets[].name' > /tmp/publicado.txt || true
+          for m in $(grep -E '^m[0-9]+\.gz$' /tmp/publicado.txt | sort -V | tail -2); do gh release download novedades -R "$REPO" -p "$m" -D /tmp/antes; done
+          cd "$GITHUB_WORKSPACE"
+          python3 pruebas/descargas/empaqueta.py build/polvo.pck "$V" "$FIRMA" "https://github.com/$REPO/releases/download/novedades/" /tmp/nov $(ls /tmp/antes/*.gz 2>/dev/null)
+          cp /tmp/nov/base_apk.bin base_apk.bin
+          sed -i 's/^include_filter=.*/include_filter="base_apk.bin"/' export_presets.cfg
           $G --headless --path . --export-debug "Android" "$PWD/build/PolvoYChatarra.apk"
           $G --headless --path . --export-release "Windows" "$PWD/build/win/PolvoYChatarra.exe"
           test -s build/PolvoYChatarra.apk
-          # el juego entero en un .pck: los móviles con un APK compatible se actualizan solo con esto
-          $G --headless --path . --export-pack "Android" "$PWD/build/polvo.pck"
-          test -s build/polvo.pck
           # firma también con el esquema antiguo (v1) para instaladores y gestores de archivos quisquillosos
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/apksigner" sign --ks firma/polvo.keystore --ks-pass pass:android --ks-key-alias androiddebugkey \
@@ -94,10 +105,23 @@ jobs:
           (cd build/win && zip -q ../PolvoYChatarra_Windows.zip *)
           # ficha de la versión en una descarga normal (la API de GitHub solo deja 60 consultas por hora a cada wifi)
           B="https://github.com/${{ github.repository }}/releases/download/latest"
-          printf '{"name": "Polvo y Chatarra v%s", "body": "firma: %s", "html_url": "https://github.com/%s/releases/latest", "assets": [{"name": "polvo.pck", "browser_download_url": "%s/polvo.pck"}, {"name": "PolvoYChatarra.apk", "browser_download_url": "%s/PolvoYChatarra.apk"}, {"name": "PolvoYChatarra_Windows.zip", "browser_download_url": "%s/PolvoYChatarra_Windows.zip"}]}' \
-            "$V" "$FIRMA" "${{ github.repository }}" "$B" "$B" "$B" > build/version.json
+          printf '{"name": "Polvo y Chatarra v%s", "body": "firma: %s", "html_url": "https://github.com/%s/releases/latest", "assets": [{"name": "polvo.pck", "browser_download_url": "%s/polvo.pck"}, {"name": "PolvoYChatarra.apk", "browser_download_url": "%s/PolvoYChatarra.apk"}, {"name": "PolvoYChatarra_Windows.zip", "browser_download_url": "%s/PolvoYChatarra_Windows.zip"}], "novedades": %s}' \
+            "$V" "$FIRMA" "${{ github.repository }}" "$B" "$B" "$B" "$(cat /tmp/nov/novedades.json)" > build/version.json
+          python3 -m json.tool build/version.json > /dev/null
+          # polvo.pck es para el actualizador de antes (v109 y anteriores): un puente de unos KB que baja lo demás a trozos
+          cp /tmp/nov/puente.pck build/polvo.pck
           cat build/version.json
           ls -la build
+      - name: Publicar los trozos nuevos
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh release view novedades -R "$REPO" > /dev/null 2>&1 || gh release create novedades -R "$REPO" --latest=false --prerelease \
+            -t "Novedades (lo usa el juego para actualizarse)" -n "Trozos de las actualizaciones. Para instalar el juego, ve a la versión más reciente."
+          for i in 1 2 3; do gh release upload novedades /tmp/nov/subir/* -R "$REPO" --clobber && break; sleep 10; done
+          gh release view novedades -R "$REPO" --json assets -q '.assets[].name' | sort > /tmp/publicado.txt
+          for f in /tmp/nov/subir/*; do grep -qx "$(basename "$f")" /tmp/publicado.txt; done
       - name: Quitar la versión anterior
         env:
           GH_TOKEN: ${{ github.token }}
@@ -118,3 +142,10 @@ jobs:
             build/polvo.pck
             build/version.json
           make_latest: true
+      - name: Tirar los trozos que ya no usa nadie
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          sort /tmp/nov/guardar.txt > /tmp/guardar.txt
+          sort /tmp/publicado.txt | comm -23 - /tmp/guardar.txt | while read -r f; do gh release delete-asset novedades "$f" -y -R "$REPO" || true; done
