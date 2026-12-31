@@ -140,6 +140,8 @@ func _tecla(k: Key) -> void:
 			_nuevos["luz"] = true
 		KEY_G:
 			_nuevos["suelta"] = true
+		KEY_R:
+			_nuevos["cable"] = true
 		KEY_H, KEY_C:
 			_nuevos["claxon"] = true
 		KEY_SPACE:
@@ -164,7 +166,7 @@ func _mando(b: JoyButton) -> void:
 			JOY_BUTTON_A:
 				_acepta()
 		return
-	var m := {JOY_BUTTON_X: "usa", JOY_BUTTON_Y: "coche", JOY_BUTTON_BACK: "mochila", JOY_BUTTON_DPAD_UP: "luz", JOY_BUTTON_B: "suelta", JOY_BUTTON_LEFT_STICK: "claxon", JOY_BUTTON_START: "menu"}
+	var m := {JOY_BUTTON_X: "usa", JOY_BUTTON_Y: "coche", JOY_BUTTON_BACK: "mochila", JOY_BUTTON_DPAD_UP: "luz", JOY_BUTTON_B: "suelta", JOY_BUTTON_DPAD_LEFT: "cable", JOY_BUTTON_LEFT_STICK: "claxon", JOY_BUTTON_START: "menu"}
 	if h.a_pie():
 		m[JOY_BUTTON_A] = "salta"
 	if m.has(b):
@@ -466,6 +468,14 @@ func _arriba() -> void:
 	draw_circle(Vector2(px2, y), 8.0 * e, CREMA)
 	draw_circle(Vector2(px2, y), 5.0 * e, ROJO)
 	_som(str(d["prox"]), Vector2(size.x * 0.5, y + 32.0 * e), 17, CREMA, w * 1.5, null, 1)
+	if not (d["carre"] as Array).is_empty():          # lejos del camino: hacia dónde queda
+		var a := float(d["carre"][0])
+		var c := Vector2(size.x * 0.5, y + 66.0 * e)
+		var u := Vector2(-sin(a), -cos(a))
+		var n := Vector2(-u.y, u.x)
+		draw_circle(c, 21.0 * e, Color(0.03, 0.035, 0.05, 0.62))
+		draw_colored_polygon(PackedVector2Array([c + u * 15.0 * e, c - u * 9.0 * e + n * 10.0 * e, c - u * 4.0 * e, c - u * 9.0 * e - n * 10.0 * e]), AMBAR)
+		_som("CARRETERA A %d m" % (int(float(d["carre"][1]) / 10.0) * 10), Vector2(size.x * 0.5, y + 106.0 * e), 16, AMBAR, -1, fb, 1)
 	for q: Array in d["nombres"]:          # el nombre del compañero encima de él
 		var p: Vector2 = q[0]
 		_som(q[1], p, 16, q[2], -1, fb, 1)
@@ -499,6 +509,13 @@ func _boton(n: String, c: Vector2, r: float, txt: String, col: Color, ico := "",
 			_caja(Rect2(c + Vector2(-k * 0.85, -k * 0.95), Vector2(k * 1.7, k * 2.0)), Color(0.78, 0.44, 0.20), Color.TRANSPARENT, k / e * 0.5)
 			_caja(Rect2(c + Vector2(-k * 0.6, k * 0.02), Vector2(k * 1.2, k * 0.82)), Color(0.93, 0.62, 0.32), Color.TRANSPARENT, k / e * 0.2)
 			draw_line(c + Vector2(-k * 0.6, -k * 0.35), c + Vector2(k * 0.6, -k * 0.35), Color(0.4, 0.2, 0.1), k * 0.14)
+		elif ico == "s:cable":
+			var k := r * 0.5
+			draw_arc(c + Vector2(0, k * 0.35), k * 0.55, -0.35, PI + 0.5, 20, col, k * 0.26, true)
+			draw_line(c + Vector2(k * 0.52, k * 0.25), c + Vector2(k * 0.52, -k * 0.35), col, k * 0.26, true)
+			draw_circle(c + Vector2(k * 0.52, -k * 0.55), k * 0.26, col)
+			draw_circle(c + Vector2(k * 0.52, -k * 0.55), k * 0.11, Color(0.05, 0.05, 0.07))
+			draw_arc(c + Vector2(k * 0.02, -k * 0.95), k * 0.5, -0.2, PI * 0.75, 12, Color(col.r, col.g, col.b, 0.7), k * 0.12, true)
 		else:
 			Icono.pintar(self, ico, Color(1, 1, 1, 0.95), Rect2(c - Vector2(r, r) * 0.62, Vector2(r, r) * 1.24))
 		if sub != "":
@@ -556,6 +573,12 @@ func _a_pie() -> void:
 			_boton("coche", Vector2(bx - 128.0 * e, by + 18.0 * e), 42.0 * e, "", AZUL, "s:tecnico", "PIEZAS")
 		if "F" in hay:
 			_boton("empuja", Vector2(bx - 108.0 * e, by - 86.0 * e), 44.0 * e, "EMPUJA", VERDE)
+		if "R" in hay:
+			var cb := ""
+			for q: Array in o.get("acc", []):
+				if q[0] == "R":
+					cb = q[1]
+			_boton("cable", Vector2(bx - 216.0 * e, by - 48.0 * e), 38.0 * e, "", AMBAR if cb != "CABLE" else CREMA, "s:cable", cb)
 		if ma != "":
 			_boton("suelta", Vector2(bx, by - 124.0 * e), 38.0 * e, "SOLTAR", GRIS)
 		_boton("mochila", Vector2(size.x - m - 34.0 * e, m + 82.0 * e), 32.0 * e, "", CREMA, "mochila", "MOCHILA")
@@ -671,8 +694,10 @@ func _coche() -> void:
 		_boton("usa", Vector2(size.x - m - 34.0 * e, m + 88.0 * e), 34.0 * e, "BAJAR", AMBAR)
 		_boton("luz", Vector2(size.x - m - 34.0 * e, m + 172.0 * e), 28.0 * e, "", CREMA, "faros_serie", "LUZ")
 		_boton("claxon", Vector2(size.x - m - 34.0 * e, m + 250.0 * e), 28.0 * e, "PIII", CREMA)
+		if str(d["cable"]) != "":
+			_boton("cable", Vector2(size.x - m - 34.0 * e, m + 330.0 * e), 32.0 * e, "", AMBAR, "s:cable", d["cable"])
 	else:
-		_som("[E] bajar    [L] luces    [H] claxon    ratón: mirar alrededor", Vector2(m, size.y - 22.0 * e), 15, Color(1, 1, 1, 0.6))
+		_som("[E] bajar    [L] luces    [H] claxon    " + ("[R] %s    " % ("cable" if d["cable"] == "CABLE" else "soltar el cable") if str(d["cable"]) != "" else "") + "ratón: mirar alrededor", Vector2(m, size.y - 22.0 * e), 15, Color(1, 1, 1, 0.6))
 
 
 func _titulo_dib() -> void:

@@ -181,10 +181,11 @@ static func _elige(rng: RandomNumberGenerator, l: Array, k: int) -> String:
 
 
 ## Lo que hay en el hueco i de un sitio ("" = nada). Sale siempre lo mismo con la misma semilla
-static func botin(semilla: int, k: int, s: int, i: int, tipo: String, g: bool) -> String:
+## n = cuántos juegan (con dos o más no hay huecos vacíos) · x = de propina (solo jugando varios: 1, 2…)
+static func botin(semilla: int, k: int, s: int, i: int, tipo: String, g: bool, n := 1, x := 0) -> String:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([semilla, k, s, i, "b"])
-	if rng.randf() < (0.16 if not g else 0.10):
+	rng.seed = hash([semilla, k, s, i, "b"]) if x == 0 else hash([semilla, k, s, i, "b", x])
+	if rng.randf() < ((0.16 if not g else 0.10) if n < 2 else 0.0) + (0.52 if x > 0 else 0.0):
 		return ""
 	var pe := mini(12, k + {"bunker": 2, "fuerte": 1, "avion": 2, "mina": 1, "taller": 1, "contenedores": 1}.get(tipo, 0))
 	var a := rng.randf()

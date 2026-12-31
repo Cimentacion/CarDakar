@@ -12,6 +12,9 @@ var despierto := {}          # id → segundos que le quedan de moverse
 var empujes := {}          # id → [dirección, fuerza, segundos]
 var quietos := {}          # id → lo que se hunde un coche sin ruedas
 var con_gente := {}          # id → true: hay alguien al volante
+var cables: Array = []          # [[coche a, coche b, punta de a (±1), punta de b, largo]…]
+var tenso := {}          # coche → cuánto tira de él un cable ahora mismo (0..1)
+var parte: Callable          # se ha partido el cable i
 var oye: Array = []          # lo que se oye: [[coche, volumen]…]
 var pista := "dakar"          # música
 
@@ -237,7 +240,7 @@ func _physics_process(dt: float) -> void:
 				c._orientar()
 			continue
 		var e: Array = empujes.get(c.id, [])
-		if con_gente.has(c.id) or not e.is_empty() or c.vel.length_squared() > 0.12 or c.volcado_t > 0.0 or not c.en_suelo:
+		if con_gente.has(c.id) or tenso.has(c.id) or not e.is_empty() or c.vel.length_squared() > 0.12 or c.volcado_t > 0.0 or not c.en_suelo:
 			despierto[c.id] = 0.8
 		elif despierto.has(c.id):
 			despierto[c.id] = float(despierto[c.id]) - dt
@@ -266,14 +269,75 @@ func _physics_process(dt: float) -> void:
 			e[2] = float(e[2]) - dt
 			if float(e[2]) <= 0.0:
 				empujes.erase(c.id)
-		elif c.en_suelo and c.gas < 0.05 and absf(c.vf) < 0.55 and c.volcado_t <= 0.0 and (c.freno > 0.05 and not c.motor_on or c.freno < 0.05):          # el freno de mano
+		elif not tenso.has(c.id) and c.en_suelo and c.gas < 0.05 and absf(c.vf) < 0.55 and c.volcado_t <= 0.0 and (c.freno > 0.05 and not c.motor_on or c.freno < 0.05):          # el freno de mano
 			c.pos.x = antes.x
 			c.pos.z = antes.z
 			c.pos.y = terreno.altura(antes.x, antes.z)
 			c.vel = Vector3.ZERO
 			c.vf = 0.0
 	_choques()
+	_tira_cables(dt)
 	mu.paso(dt)
+
+
+## Dónde se engancha un coche: s = 1 por delante, −1 por detrás
+static func argolla(c: CocheSim, s: float) -> Vector3:
+	var la: Vector2 = c.get_meta("largo", Vector2(-c.semi - c.radio_c, c.semi + c.radio_c))
+	return c.pos + c.base * Vector3(0, clampf(c.alto_total * 0.30, 0.38, 0.9), (la.y if s > 0.0 else la.x) + 0.02 * s)
+
+
+## El cable no empuja, solo tira: si se pasa de su largo, los dos coches se reparten el tirón según lo que pesan
+func _tira_cables(dt: float) -> void:
+	tenso.clear()
+	for i in cables.size():
+		var q: Array = cables[i]
+		var a: CocheSim = vivos.get(q[0])
+		var b: CocheSim = vivos.get(q[1])
+		if a == null or b == null or a.remoto and b.remoto:
+			continue
+		var pa := argolla(a, q[2])
+		var pb := argolla(b, q[3])
+		var d := pb - pa
+		var m := d.length()
+		var es := m - float(q[4])
+		if es < -0.25 or m < 0.1:
+			continue
+		var n := d / m
+		var t := clampf((es + 0.25) * 2.5, 0.05, 1.0)
+		tenso[a.id] = t
+		tenso[b.id] = t
+		if es > 5.0:
+			if parte.is_valid():
+				parte.call(i)
+			continue
+		if es <= 0.0:
+			continue
+		var ia := 0.0 if quietos.has(a.id) else 1.0 / maxf(200.0, a.masa_kg())
+		var ib := 0.0 if quietos.has(b.id) else 1.0 / maxf(200.0, b.masa_kg())
+		if ia + ib <= 0.0:
+			continue
+		var abre := (b.vel - a.vel).dot(n)
+		var j := (maxf(0.0, abre) + minf(4.0, es * 3.5)) / (ia + ib)
+		# al que remolca se le nota la mitad: si no, con un motor flojo no se saca a nadie de la arena
+		var ga := 0.5 if a.gas > 0.1 else 1.0
+		var gb := 0.5 if b.gas > 0.1 else 1.0
+		if not a.remoto:
+			_tiron(a, n * j * ia * ga, n, float(q[2]), dt)
+		if not b.remoto:
+			_tiron(b, -n * j * ib * gb, -n, float(q[3]), dt)
+
+
+## Un tirón a un coche: le cambia la velocidad y le endereza el morro (o la zaga) hacia donde tiran
+func _tiron(c: CocheSim, dv: Vector3, hacia: Vector3, punta: float, dt: float) -> void:
+	c.vel.x += dv.x
+	c.vel.z += dv.z
+	c.vf = c.vel.dot(c.adelante())
+	var v := Vector2(c.vel.x, c.vel.z).length()
+	var quiere := atan2(hacia.x, hacia.z) + (0.0 if punta > 0.0 else PI)
+	var gira := wrapf(quiere - c.yaw, -PI, PI)
+	var k := 0.25 if con_gente.has(c.id) and c.gas > 0.1 else 1.0
+	c.yaw += clampf(gira, -0.9, 0.9) * minf(1.0, v * 0.42 * k * dt)
+	despierto[c.id] = 0.8
 
 
 func _process(dt: float) -> void:
