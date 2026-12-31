@@ -128,6 +128,7 @@ func _ready() -> void:
 	amigos = Amigos.new()
 	add_child(amigos)
 	amigos.yo = _que_hago
+	amigos.quieto = func(): return estado == Estado.CARRERA or estado == Estado.HISTORIA
 	_crear_ui()
 	Red.estado.connect(func(t): l_online.text = t; _texto_lobby())
 	Datos.cargar_ajustes()

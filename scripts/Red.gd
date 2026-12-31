@@ -17,8 +17,6 @@ const PREFIJO := "polvoychatarra-v2-"
 const LETRAS := "ABCDEFGHJKLMNPQRSTUVWXYZ"
 const ICE := {"iceServers": [
 	{"urls": ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302", "stun:stun.cloudflare.com:3478"]},
-	{"urls": ["turn:openrelay.metered.ca:80", "turn:openrelay.metered.ca:443?transport=tcp"],
-		"username": "openrelayproject", "credential": "openrelayproject"},
 ]}
 
 var servidor := SERVIDOR    # TODO-TESTEO: se puede cambiar con PYC_SENAL
@@ -195,7 +193,7 @@ func _process(dt: float) -> void:
 		if not es_host and _join_t > 0.0:
 			_join_t -= dt
 			if _join_t <= 0.0 and not conexiones.has(1):
-				estado.emit("La sala %s no contesta" % codigo)
+				estado.emit("La sala %s no contesta o está llena" % codigo)
 	elif st == WebSocketPeer.STATE_CLOSED and _ws_abierto:
 		_ws_abierto = false
 		_vuelve_t = 3.0
@@ -216,11 +214,22 @@ func _enviar_ws(d: Dictionary) -> void:
 		ws.send_text(JSON.stringify(d))
 
 
-## El servidor de PeerJS solo reenvía mensajes con su formato exacto (si no, corta la conexión),
-## así que nuestros mensajes de señalización van como texto dentro de un "candidato" válido.
-func _enviar_senal(dst: String, obj: Dictionary) -> void:
-	_enviar_ws({"type": "CANDIDATE", "dst": dst, "payload": {"type": "data", "connectionId": "dc_polvo",
-		"candidate": {"candidate": JSON.stringify(obj), "sdpMid": "0", "sdpMLineIndex": 0}}})
+## El servidor de PeerJS solo admite lo que manda su propia librería: ofertas, respuestas y candidatos de WebRTC de verdad.
+## Cualquier otra cosa corta la conexión (código 1008). Quien entra hace la oferta y dice quién es en «metadata».
+static func oferta(sdp: String, cid: String, meta: Dictionary) -> Dictionary:
+	return {"sdp": {"type": "offer", "sdp": sdp}, "type": "data", "connectionId": cid, "label": cid, "reliable": true, "serialization": "json", "metadata": meta}
+
+
+static func respuesta(sdp: String, cid: String) -> Dictionary:
+	return {"sdp": {"type": "answer", "sdp": sdp}, "type": "data", "connectionId": cid}
+
+
+static func candidato(m: String, i: int, n: String, cid: String) -> Dictionary:
+	return {"candidate": {"candidate": n, "sdpMid": m, "sdpMLineIndex": i}, "type": "data", "connectionId": cid}
+
+
+static func nuevo_cid() -> String:
+	return "dc_" + Crypto.new().generate_random_bytes(8).hex_encode()
 
 
 func _senal(d: Dictionary) -> void:
@@ -236,8 +245,7 @@ func _senal(d: Dictionary) -> void:
 					estado.emit("Sala abierta: %s" % codigo)
 				_sala_puesta = true
 			else:
-				_nueva_conexion(1, PREFIJO + codigo)
-				_enviar_senal(PREFIJO + codigo, {"k": "join", "id": mi_id, "disp": disp})
+				_nueva_conexion(1, PREFIJO + codigo, nuevo_cid()).create_offer()
 				_join_t = 12.0
 				estado.emit("Llamando a la sala %s…" % codigo)
 		"ID-TAKEN":
@@ -252,54 +260,52 @@ func _senal(d: Dictionary) -> void:
 		"EXPIRE":
 			if not es_host:
 				estado.emit("No existe la sala %s" % codigo)
-		"OFFER", "ANSWER", "CANDIDATE":
-			if not pl is Dictionary:
+		"OFFER":
+			if es_host and pl is Dictionary and pl.get("sdp") is Dictionary and pl.get("metadata") is Dictionary:
+				_quiere_entrar(src, pl)
+		"ANSWER":
+			if not es_host and pl is Dictionary and pl.get("sdp") is Dictionary and conexiones.has(1) and conexiones[1]["cid"] == str(pl.get("connectionId", "")):
+				conexiones[1]["rtc"].set_remote_description("answer", str(pl["sdp"].get("sdp", "")))
+		"CANDIDATE":
+			if not pl is Dictionary or not pl.get("candidate") is Dictionary:
 				return
-			var cand = pl.get("candidate", {})
-			if cand is Dictionary and cand.has("candidate"):
-				var dentro = JSON.parse_string(str(cand["candidate"]))
-				if dentro is Dictionary:
-					pl = dentro
-			var k: String = str(pl.get("k", ""))
-			if k == "join" and es_host:
-				var id := int(pl.get("id", 0))
-				if id < 2 or conexiones.has(id):
+			for id in conexiones:
+				if conexiones[id]["cid"] == str(pl.get("connectionId", "")) and conexiones[id]["pj"] == src:
+					var c: Dictionary = pl["candidate"]
+					conexiones[id]["rtc"].add_ice_candidate(str(c.get("sdpMid", "0")), int(c.get("sdpMLineIndex", 0)), str(c.get("candidate", "")))
 					return
-				# el mismo móvil otra vez (reintento, entrada por la wifi, volvió a abrir el juego): fuera su entrada vieja
-				var dsp := str(pl.get("disp", ""))
-				if dsp != "":
-					for viejo in conexiones.keys():
-						if str(conexiones[viejo].get("disp", "")) == dsp:
-							_quitar(viejo)
-				_limpiar_pendientes()
-				if conexiones.size() >= MAX_JUGADORES - 1:
-					_enviar_senal(src, {"k": "llena"})
-					return
-				var rtc := _nueva_conexion(id, src)
-				conexiones[id]["disp"] = dsp
-				rtc.create_offer()
-			elif k == "llena":
-				estado.emit("La sala está llena (máximo %d)" % MAX_JUGADORES)
-			elif k == "sdp":
-				var id2 := 1 if not es_host else int(pl.get("id", 0))
-				if conexiones.has(id2):
-					conexiones[id2]["rtc"].set_remote_description(str(pl["t"]), str(pl["sdp"]))
-			elif k == "ice":
-				var id3 := 1 if not es_host else int(pl.get("id", 0))
-				if conexiones.has(id3):
-					conexiones[id3]["rtc"].add_ice_candidate(str(pl["m"]), int(pl["i"]), str(pl["n"]))
 
 
-func _nueva_conexion(id: int, pj: String) -> WebRTCPeerConnection:
+## Anfitrión: alguien llama a la sala
+func _quiere_entrar(src: String, pl: Dictionary) -> void:
+	var md: Dictionary = pl["metadata"]
+	var id := int(md.get("id", 0))
+	if id < 2 or conexiones.has(id):
+		return
+	# el mismo móvil otra vez (reintento, entrada por la wifi, volvió a abrir el juego): fuera su entrada vieja
+	var dsp := str(md.get("disp", ""))
+	if dsp != "":
+		for viejo in conexiones.keys():
+			if str(conexiones[viejo].get("disp", "")) == dsp:
+				_quitar(viejo)
+	_limpiar_pendientes()
+	if conexiones.size() >= MAX_JUGADORES - 1:
+		return          # llena: a él le sale «no contesta o está llena»
+	var rtc := _nueva_conexion(id, src, str(pl.get("connectionId", "")))
+	conexiones[id]["disp"] = dsp
+	rtc.set_remote_description("offer", str(pl["sdp"].get("sdp", "")))
+
+
+func _nueva_conexion(id: int, pj: String, cid: String) -> WebRTCPeerConnection:
 	var rtc := WebRTCPeerConnection.new()
 	rtc.initialize(ICE)
 	rtc.session_description_created.connect(func(t: String, sdp: String):
 		rtc.set_local_description(t, sdp)
-		_enviar_senal(pj, {"k": "sdp", "t": t, "sdp": sdp, "id": mi_id}))
+		_enviar_ws({"type": t.to_upper(), "dst": pj, "payload": oferta(sdp, cid, {"id": mi_id, "disp": disp}) if t == "offer" else respuesta(sdp, cid)}))
 	rtc.ice_candidate_created.connect(func(m: String, i: int, n: String):
-		_enviar_senal(pj, {"k": "ice", "m": m, "i": i, "n": n, "id": mi_id}))
+		_enviar_ws({"type": "CANDIDATE", "dst": pj, "payload": candidato(m, i, n, cid)}))
 	mp.add_peer(rtc, id)
-	conexiones[id] = {"rtc": rtc, "pj": pj, "t": Time.get_ticks_msec()}
+	conexiones[id] = {"rtc": rtc, "pj": pj, "cid": cid, "t": Time.get_ticks_msec()}
 	return rtc
 
 

@@ -1,5 +1,6 @@
 extends Node
-## Amigos y buscador de partidas, sin servidor propio: todo va por el mismo servidor público de salas (PeerJS) que Red.gd.
+## Amigos y buscador de partidas, sin servidor propio: se llama por el mismo servidor público de salas (PeerJS) que Red.gd
+## y lo que se cuentan va directo de un móvil al otro (el servidor solo deja pasar llamadas de WebRTC, no mensajes).
 ## - Cada jugador tiene un código de amigo fijo de 8 letras y está «de guardia» con él mientras tiene el juego abierto.
 ##   Para saber si un amigo está conectado se le pregunta; si no hay nadie con ese código, el servidor avisa.
 ## - Las salas públicas ocupan uno de los HUECOS conocidos; buscar partidas es preguntar en todos.
@@ -16,8 +17,10 @@ const MAX_AMIGOS := 40
 const LETRAS := "ABCDEFGHJKLMNPQRSTUVWXYZ"
 
 
-## Una conexión con el servidor de salas con un nombre concreto; si se corta, se vuelve a poner sola
+## Una conexión con el servidor de salas con un nombre concreto; si se corta, se vuelve a poner sola.
+## Para hablar con otro se le llama (oferta de WebRTC) y se queda abierto un canal directo con él.
 class Linea:
+	const TOPE_TUBOS := 24
 	var url := ""
 	var id := ""
 	var token := ""
@@ -27,15 +30,26 @@ class Linea:
 	var llega: Callable                         # (de, datos)
 	var nadie: Callable                         # (a quién): no está conectado
 	var al_abrir: Callable
+	var descanso := 60.0                        # segundos sin volver a llamar a quien no estaba
+	var a_la_vez := 3                           # llamadas sin contestar a un tiempo
 	var _reintento := 0.0
 	var _espera := 2.0
 	var _latido := 0.0
+	var _lleva := 0.0                           # segundos en el estado actual (conectando o abierta)
 	var _viva := false
+	var _tubos := {}                            # con quién → {rtc, dc, cid, mio, abierto, cola, t}
+	var _llamar := {}                           # a quién → cosas que decirle
+	var _ausente := {}                          # quien no estaba → segundos que faltan para volver a llamarle
 
 	func abrir(u: String, i: String, t: String) -> void:
+		_cuelga_todo()
+		if _viva and ws.get_ready_state() != WebSocketPeer.STATE_CLOSED:
+			ws.close()
+			ws = WebSocketPeer.new()
 		url = u
 		id = i
 		token = t
+		abierta = false
 		_viva = true
 		_reintento = 0.0
 		_espera = 2.0
@@ -43,11 +57,13 @@ class Linea:
 	func cerrar() -> void:
 		_viva = false
 		abierta = false
+		_cuelga_todo()
 		ws.close()
 
 	func _conecta() -> void:
 		ws = WebSocketPeer.new()
 		ocupado = false
+		_lleva = 0.0
 		ws.connect_to_url("%s?key=peerjs&id=%s&token=%s&version=1.5.4" % [url, id, token])
 		_reintento = _espera
 		_espera = minf(45.0, _espera * 1.7)
@@ -57,7 +73,9 @@ class Linea:
 			if ws.get_ready_state() != WebSocketPeer.STATE_CLOSED:
 				ws.poll()
 			return
+		_mira_tubos(dt)
 		ws.poll()
+		_lleva += dt
 		var st := ws.get_ready_state()
 		if st == WebSocketPeer.STATE_CLOSED:
 			abierta = false
@@ -66,41 +84,176 @@ class Linea:
 				_conecta()
 			return
 		if st != WebSocketPeer.STATE_OPEN:
+			if _lleva > 20.0:          # se ha quedado a medias: otra vez
+				ws = WebSocketPeer.new()
 			return
 		while _viva and ws.get_available_packet_count() > 0:
 			var d = JSON.parse_string(ws.get_packet().get_string_from_utf8())
 			if d is Dictionary:
 				_lee(d)
+		if abierta and _lleva > 20.0:          # aguanta: si algún día se corta, se vuelve enseguida
+			_espera = 2.0
 		_latido -= dt
 		if _latido <= 0.0 and _viva:
 			_latido = 5.0
 			ws.send_text("{\"type\":\"HEARTBEAT\"}")
 
 	func _lee(d: Dictionary) -> void:
+		var de := str(d.get("src", ""))
+		var pl = d.get("payload", {})
 		match str(d.get("type", "")):
 			"OPEN":
 				abierta = true
-				_espera = 2.0
+				_lleva = 0.0
 				if al_abrir.is_valid():
 					al_abrir.call()
 			"ID-TAKEN":
 				ocupado = true
 				ws.close()
 			"EXPIRE":
-				if nadie.is_valid():
-					nadie.call(str(d.get("src", "")))
+				if _tubos.has(de) and _tubos[de]["mio"] and not _tubos[de]["abierto"]:
+					_no_esta(de)
+			"OFFER":
+				if pl is Dictionary and pl.get("sdp") is Dictionary and de != "":
+					_me_llaman(de, str(pl.get("connectionId", "")), str(pl["sdp"].get("sdp", "")))
+			"ANSWER":
+				if pl is Dictionary and pl.get("sdp") is Dictionary and _es(de, pl) and _tubos[de]["mio"]:
+					_tubos[de]["rtc"].set_remote_description("answer", str(pl["sdp"].get("sdp", "")))
 			"CANDIDATE":
-				var pl = d.get("payload", {})
-				var c = pl.get("candidate", {}) if pl is Dictionary else {}
-				if c is Dictionary and c.has("candidate"):
-					var dentro = JSON.parse_string(str(c["candidate"]))
-					if dentro is Dictionary and llega.is_valid():
-						llega.call(str(d.get("src", "")), dentro)
+				if pl is Dictionary and pl.get("candidate") is Dictionary and _es(de, pl):
+					var c: Dictionary = pl["candidate"]
+					_tubos[de]["rtc"].add_ice_candidate(str(c.get("sdpMid", "0")), int(c.get("sdpMLineIndex", 0)), str(c.get("candidate", "")))
 
-	func manda(a: String, obj: Dictionary) -> void:
+	func _es(de: String, pl: Dictionary) -> bool:
+		return _tubos.has(de) and _tubos[de]["cid"] == str(pl.get("connectionId", ""))
+
+	## Decirle algo a alguien: por el canal si ya está puesto; si no, se le llama. «ya»: aunque hace poco no estuviera
+	func manda(a: String, obj: Dictionary, ya := false) -> void:
+		if _tubos.has(a):
+			var tb: Dictionary = _tubos[a]
+			if tb["abierto"]:
+				(tb["dc"] as WebRTCDataChannel).put_packet(JSON.stringify(obj).to_utf8_buffer())
+			else:
+				_apila(tb["cola"], obj)
+			return
+		if ya:
+			_ausente.erase(a)
+		if not _viva or _ausente.has(a):
+			return
+		if not _llamar.has(a):
+			_llamar[a] = []
+		_apila(_llamar[a], obj)
+
+	func _apila(cola: Array, obj: Dictionary) -> void:
+		for i in cola.size():
+			if cola[i].get("k") == obj.get("k"):
+				cola[i] = obj
+				return
+		cola.append(obj)
+
+	func _mira_tubos(dt: float) -> void:
+		for a: String in _ausente.keys():
+			_ausente[a] -= dt
+			if _ausente[a] <= 0.0:
+				_ausente.erase(a)
+		var sonando := 0
+		for a: String in _tubos.keys():
+			var tb: Dictionary = _tubos[a]
+			tb["t"] += dt
+			var rtc: WebRTCPeerConnection = tb["rtc"]
+			var dc: WebRTCDataChannel = tb["dc"]
+			rtc.poll()
+			if not _tubos.has(a) or _tubos[a] != tb:
+				continue
+			var st := dc.get_ready_state()
+			if st == WebRTCDataChannel.STATE_OPEN:
+				if not tb["abierto"]:
+					tb["abierto"] = true
+					_ausente.erase(a)
+					for o: Dictionary in tb["cola"]:
+						dc.put_packet(JSON.stringify(o).to_utf8_buffer())
+					tb["cola"] = []
+				while dc.get_available_packet_count() > 0:
+					var d = JSON.parse_string(dc.get_packet().get_string_from_utf8())
+					if d is Dictionary and llega.is_valid():
+						llega.call(a, d)
+					if not _tubos.has(a) or _tubos[a] != tb:
+						break
+			elif tb["abierto"] or rtc.get_connection_state() in [WebRTCPeerConnection.STATE_FAILED, WebRTCPeerConnection.STATE_CLOSED] or tb["t"] > 25.0:
+				if tb["abierto"]:          # estaba y se ha ido
+					_cuelga(a)
+					if nadie.is_valid():
+						nadie.call(a)
+				else:
+					_no_esta(a)
+			else:
+				sonando += int(tb["mio"])
+		for a: String in _llamar.keys():
+			if not abierta or sonando >= a_la_vez or _tubos.size() >= TOPE_TUBOS:
+				break
+			var cola: Array = _llamar[a]
+			_llamar.erase(a)
+			var rtc := _tubo(a, Red.nuevo_cid(), true, cola)
+			if rtc != null:
+				rtc.create_offer()
+			sonando += 1
+			break          # una por fotograma: crear la conexión cuesta un poco
+
+	func _tubo(a: String, cid: String, mio: bool, cola: Array) -> WebRTCPeerConnection:
+		var rtc := WebRTCPeerConnection.new()
+		if rtc.initialize(Red.ICE) != OK:
+			return null
+		var dc := rtc.create_data_channel("pyc", {"negotiated": true, "id": 1})
+		if dc == null:
+			return null
+		_tubos[a] = {"rtc": rtc, "dc": dc, "cid": cid, "mio": mio, "abierto": false, "cola": cola, "t": 0.0}
+		rtc.session_description_created.connect(func(t: String, sdp: String):
+			if not _tubos.has(a) or _tubos[a]["cid"] != cid:
+				return
+			_tubos[a]["rtc"].set_local_description(t, sdp)
+			_al_servidor({"type": t.to_upper(), "dst": a, "payload": Red.oferta(sdp, cid, {"k": "amigos"}) if t == "offer" else Red.respuesta(sdp, cid)}))
+		rtc.ice_candidate_created.connect(func(m: String, i: int, n: String):
+			if _tubos.has(a) and _tubos[a]["cid"] == cid:
+				_al_servidor({"type": "CANDIDATE", "dst": a, "payload": Red.candidato(m, i, n, cid)}))
+		return rtc
+
+	func _me_llaman(de: String, cid: String, sdp: String) -> void:
+		var cola: Array = _llamar.get(de, [])
+		_llamar.erase(de)
+		if _tubos.has(de):
+			var tb: Dictionary = _tubos[de]
+			if tb["mio"] and not tb["abierto"] and id < de:          # nos llamamos los dos a la vez: vale la del que va antes
+				return
+			cola = tb["cola"]
+			_cuelga(de)
+		elif _tubos.size() >= TOPE_TUBOS:
+			return
+		_ausente.erase(de)
+		var rtc := _tubo(de, cid, false, cola)
+		if rtc != null:
+			rtc.set_remote_description("offer", sdp)
+
+	func _no_esta(a: String) -> void:
+		_cuelga(a)
+		_ausente[a] = descanso
+		if nadie.is_valid():
+			nadie.call(a)
+
+	func _cuelga(a: String) -> void:
+		var tb: Dictionary = _tubos[a]
+		_tubos.erase(a)
+		(tb["dc"] as WebRTCDataChannel).close()
+		(tb["rtc"] as WebRTCPeerConnection).close()
+
+	func _cuelga_todo() -> void:
+		for a: String in _tubos.keys():
+			_cuelga(a)
+		_llamar.clear()
+		_ausente.clear()
+
+	func _al_servidor(d: Dictionary) -> void:
 		if abierta and ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
-			ws.send_text(JSON.stringify({"type": "CANDIDATE", "dst": a, "payload": {"type": "data", "connectionId": "dc_polvo",
-				"candidate": {"candidate": JSON.stringify(obj), "sdpMid": "0", "sdpMLineIndex": 0}}}))
+			ws.send_text(JSON.stringify(d))
 
 
 var nombre := ""
@@ -110,6 +263,7 @@ var pedidas: Array = []                         # gente que quiere ser amiga: [{
 var salas := {}                                 # salas públicas vistas: código → info + "t"
 var buscando := false
 var yo: Callable                                # → Dictionary con lo que estoy haciendo (lo pone Main)
+var quieto: Callable                            # → true mientras se corre: entonces no se llama a quien no está (él llamará al abrir el juego)
 var activo := false
 var primera_vez := false
 
@@ -137,6 +291,8 @@ func _ready() -> void:
 		if _estado.erase(c):
 			cambio.emit()
 	_guardia.al_abrir = func(): _t = 0.0
+	_busca.descanso = 10.0          # los huecos de las salas públicas se miran más a menudo
+	_busca.a_la_vez = 5
 	_busca.llega = func(_de: String, d: Dictionary):
 		if str(d.get("k", "")) == "sala":
 			_apunta_sala(d)
@@ -289,7 +445,7 @@ func solicitud(d: Dictionary) -> void:
 
 
 func _acepto(c: String, clave: String) -> void:
-	_guardia.manda(PRE + "u-" + c, {"k": "sol_ok", "cod": cod, "nom": nombre, "clave": clave})
+	_guardia.manda(PRE + "u-" + c, {"k": "sol_ok", "cod": cod, "nom": nombre, "clave": clave}, true)
 
 
 func aceptar(c: String) -> void:
@@ -343,7 +499,7 @@ func conectados() -> int:
 func invitar(c: String, sala: String) -> void:
 	var a := _busca_amigo(c)
 	if not a.is_empty():
-		_guardia.manda(PRE + "u-" + c, {"k": "inv", "cod": cod, "nom": nombre, "clave": a["clave"], "sala": sala})
+		_guardia.manda(PRE + "u-" + c, {"k": "inv", "cod": cod, "nom": nombre, "clave": a["clave"], "sala": sala}, true)
 
 
 func _me_llega(de: String, d: Dictionary) -> void:
@@ -424,7 +580,7 @@ func es_publica() -> bool:
 
 
 func _prueba_hueco() -> void:
-	_hueco.abrir(Red.servidor, PRE + "pub-%d" % ((abs(hash(cod)) + _probados) % HUECOS), _azar(12))
+	_hueco.abrir(Red.servidor, PRE + "pub-%d" % _probados, _azar(12))
 
 
 func _me_preguntan(de: String, d: Dictionary) -> void:
@@ -505,7 +661,10 @@ func _process(dt: float) -> void:
 	_t -= dt
 	if _t <= 0.0 and _guardia.abierta:
 		_t = 18.0
+		var corre: bool = quieto.is_valid() and quieto.call()
 		for a: Dictionary in amigos:
+			if corre and not _guardia._tubos.has(PRE + "u-" + str(a["cod"])):
+				continue
 			_guardia.manda(PRE + "u-" + str(a["cod"]), _ficha("estas", a) if bool(a["ok"]) else {"k": "sol", "cod": cod, "nom": nombre, "clave": a["clave"]})
 	if not buscando:
 		return
