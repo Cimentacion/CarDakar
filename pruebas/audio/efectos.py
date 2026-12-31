@@ -276,6 +276,30 @@ def _derrumbe():
     for k in range(22):          # piedras que van llegando al suelo
         d=RG.uniform(.05,2.3); m=T(.45); y=(np.sin(barre(RG.uniform(90,190),RG.uniform(34,60),.05,m))+bf(R(len(m)),200,1800,1)*.7)*cae(m,RG.uniform(.05,.12))*RG.uniform(.3,1.)*(1-d/3); i=int(d*SR); x[i:i+len(m)]+=y[:n-i]
     return rever(satura(x,1.8),2.2,.35,1600)
+# ------------------------------------------------ modo historia
+def pisada(g,d,suave,k):
+    t=T(.26); n=len(t); r=np.random.default_rng(k); x=bf(r.standard_normal(n),260,g,1)*np.minimum(1,t/suave)*cae(t,d); y=bf(r.standard_normal(n),900,5200,1)*np.minimum(1,np.maximum(0,t-.05)/.03)*cae(np.maximum(0,t-.05),.045)*.55
+    return x+y+np.sin(barre(95,52,.03,t))*cae(t,.035)*.5
+@fx
+def _paso1(): return pisada(2600,.05,.016,1)
+@fx
+def _paso2(): return pisada(2300,.055,.020,2)
+@fx
+def _paso3(): return pisada(2900,.045,.014,3)
+@fx
+def _piso1(): t=T(.2); return (bf(R(len(t)),300,2400,1)*cae(t,.018)+np.sin(barre(210,120,.02,t))*cae(t,.03)*.9)
+@fx
+def _piso2(): t=T(.2); return (bf(R(len(t)),260,2100,1)*cae(t,.020)+np.sin(barre(180,105,.02,t))*cae(t,.034)*.9)
+@fx
+def _puerta():
+    t=T(.6); n=len(t); x=bf(R(n),120,1500,1)*cae(t,.035)+np.sin(barre(130,62,.05,t))*cae(t,.09)*1.2; k=np.maximum(0,t-.045); return rever(x+np.where(t>.045,bf(R(n),1800,5200,1)*cae(k,.02)*.5+np.sin(2*np.pi*430*k)*cae(k,.05)*.25,0),.35,.12)
+@fx
+def _coge(): t=T(.3); n=len(t); return bf(R(n),700,5200,1)*np.minimum(1,t/.03)*cae(t,.06)*.6+np.where(t>.09,np.sin(2*np.pi*(620+260*np.minimum(1,(t-.09)/.05))*(t-.09))*cae(np.maximum(0,t-.09),.05),0)*.45
+@fx
+def _chorro():
+    t=T(1.5); n=len(t); g=np.zeros(n)
+    for _ in range(34): f=RG.uniform(260,760); d=RG.uniform(0,1.3); m=np.maximum(0,t-d); g+=np.where(t>d,np.sin(2*np.pi*(f*m+f*1.6*m*m*3))*cae(m,RG.uniform(.02,.05)),0)*RG.uniform(.2,.7)
+    return (bf(R(n),350,3800,1)*.35+g*.5)*np.minimum(1,t/.08)*np.minimum(1,(1.5-t)/.25)
 if __name__=='__main__':
     for k,f in F.items():
         if len(sys.argv)>1 and k not in sys.argv[1:]: continue

@@ -166,6 +166,8 @@ func _mueve_bucles(dt: float) -> void:
 # ------------------------------------------------------------------ música
 
 func _que_musica() -> String:
+	if carrera != null and is_instance_valid(carrera) and carrera.has_method("oidos"):
+		return carrera.pista if ResourceLoader.exists("res://sonido/m_%s.ogg" % carrera.pista) else "desierto"
 	if carrera == null or not is_instance_valid(carrera) or carrera.demo:
 		return "desierto" if _estado != "resultados" else "taller"
 	if carrera.estado == "espera" or carrera.estado == "fin":
@@ -295,7 +297,15 @@ func _process(dt: float) -> void:
 	_musica(dt)
 	var viva: bool = carrera != null and is_instance_valid(carrera) and not carrera.demo and carrera.estado in ["cuenta", "corriendo", "fin"]
 	var n := 0
-	if viva:
+	if viva and carrera.has_method("oidos"):          # el modo historia: mi coche y los que pasan cerca
+		for q: Array in carrera.oidos():
+			_suena_motor(n, q[0], dt, float(q[1]))
+			n += 1
+			if bool(q[2]):
+				_del_coche(q[0], float(q[1]), dt)
+			else:
+				(q[0] as CocheSim).sonidos.clear()
+	elif viva:
 		var mios: Array = carrera.jugadores_coches.filter(func(x): return not x.remoto)
 		var rep := 1.0 / sqrt(maxf(1.0, mios.size() * 1.1))
 		for c: CocheSim in mios:

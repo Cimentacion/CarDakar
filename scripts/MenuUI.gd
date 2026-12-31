@@ -15,6 +15,7 @@ signal cambiar_graficos
 signal nueva_partida
 signal actualizar
 signal descarga_op(que: String)
+signal historia(que: String)
 
 const AMBAR := Color(1.0, 0.72, 0.25)
 const CREMA := Color(1.0, 0.94, 0.84)
@@ -136,6 +137,9 @@ func ir(p: String) -> void:
 	if p == pagina:
 		return
 	pagina = p
+	if p == "historia":
+		_hist_txt = Hist.resumen_partida()
+	_confirmar_nueva = 0.0
 	_entra = 0.0
 	_rueda = 0.0
 	_rueda_v = 0.0
@@ -221,7 +225,7 @@ func _draw() -> void:
 	e = clampf(S.y / 720.0, 0.55, 2.0)
 	_rects.clear()
 	_filas = []
-	campo.visible = pagina == "partidas" and online_ok
+	campo.visible = pagina in ["partidas", "historia"] and online_ok
 	campo_amigo.visible = pagina == "amigos" and online_ok
 	campo_nombre.visible = pagina == "amigos" and online_ok
 	_lista.visible = pagina in ["partidas", "amigos"]
@@ -235,6 +239,7 @@ func _draw() -> void:
 			"sala": _sala(S)
 			"ajustes": _ajustes(S)
 			"descarga": _descarga(S)
+			"historia": _historia(S)
 	_franjas(Rect2(0, 0, S.x, 7.0 * e))
 	_avisos(S)
 
@@ -264,15 +269,17 @@ func _inicio(S: Vector2) -> void:
 	var des := (1.0 - ease(_entra, 0.3)) * -40.0 * e
 	var x := m + des
 	_boton("jugar", Rect2(x, y, w, 96.0 * e), AMBAR, TINTA, "JUGAR", "Tú solo contra %d rivales" % (Datos.n_coches() - 1), 40, "s:prima")
-	y += 106.0 * e
+	y += 104.0 * e
+	_boton("ir:historia", Rect2(x, y, w, 66.0 * e), Color(0.50, 0.22, 0.12), Color.WHITE, "MODO HISTORIA", "A pie y en coche, solo o con un amigo", 25, "", "camino")
+	y += 74.0 * e
 	var w2 := (w - 10.0 * e) * 0.5
 	var con := amigos.conectados() if amigos else 0
-	_tarjeta("ir:partidas", Rect2(x, y, w2, 104.0 * e), Color(0.13, 0.34, 0.50), "PARTIDAS", "Busca y entra", "globo", 0)
-	_tarjeta("ir:amigos", Rect2(x + w2 + 10.0 * e, y, w2, 104.0 * e), Color(0.16, 0.42, 0.27), "AMIGOS",
+	_tarjeta("ir:partidas", Rect2(x, y, w2, 92.0 * e), Color(0.13, 0.34, 0.50), "PARTIDAS", "Busca y entra", "globo", 0)
+	_tarjeta("ir:amigos", Rect2(x + w2 + 10.0 * e, y, w2, 92.0 * e), Color(0.16, 0.42, 0.27), "AMIGOS",
 		("%d conectado%s" % [con, "" if con == 1 else "s"]) if con > 0 else "Añade a los tuyos", "gente", amigos.pedidas.size() if amigos else 0)
-	y += 114.0 * e
+	y += 101.0 * e
 	_boton("crear:0", Rect2(x, y, w, 62.0 * e), AZULADO, Color.WHITE, "CREAR SALA", "Hasta %d, cada uno en su móvil" % Red.MAX_JUGADORES, 22, "", "mas")
-	y += 76.0 * e
+	y += 70.0 * e
 	if not tactil or not unidos.is_empty() or not Input.get_connected_joypads().is_empty():
 		_partida_local(Rect2(x, y, w, 96.0 * e))
 
@@ -431,6 +438,49 @@ func _partidas(S: Vector2) -> void:
 	var cw := (r.size.x - 38.0 * e) * 0.5
 	_pon_campo(campo, Rect2(r.position.x + 14.0 * e, y + 38.0 * e, cw, 54.0 * e), 26)
 	_boton("unirse", Rect2(r.position.x + 24.0 * e + cw, y + 38.0 * e, cw, 54.0 * e), VERDE, TINTA, "ENTRAR", "", 20)
+
+
+const Hist := preload("res://scripts/Historia.gd")
+
+## MODO HISTORIA: seguir, empezar, abrirlo a un amigo o entrar en el suyo
+func _historia(S: Vector2) -> void:
+	var y0 := _cabecera(S, "MODO HISTORIA", "65 kilómetros de desierto hasta el faro. Solo o con un amigo")
+	var q := _reparto(S, y0)
+	var hay := Hist.hay_partida()
+	var a: Rect2 = q[0]
+	if _hist_foto == null and ResourceLoader.exists("res://texturas/historia.jpg"):
+		_hist_foto = load("res://texturas/historia.jpg")
+	var im := _hist_foto
+	var al := minf(a.size.y - 176.0 * e, a.size.x * 9.0 / 16.0)
+	_panel(a)
+	if im != null:
+		var ts := im.get_size()
+		var k := maxf((a.size.x - 16.0 * e) / ts.x, al / ts.y)
+		var tr := Vector2((a.size.x - 16.0 * e) / k, al / k)
+		draw_texture_rect_region(im, Rect2(a.position + Vector2(8, 8) * e, Vector2(a.size.x - 16.0 * e, al)), Rect2((ts - tr) * 0.5, tr))
+	var y := a.position.y + al + 36.0 * e
+	for l: String in ["Andas en primera persona, te subes al coche y conduces en tercera.", "Busca piezas en ruinas, silos y gasolineras. Móntalas o véndelas.", "Los coches abandonados se arreglan y son tuyos.", "Cada gasolinera tiene unos litros. Cuando se acaban, se acaban.", "Vigila gasolina, aceite y agua. Cuanto más lejos llegas, más dinero."]:
+		_txt("·  " + l, Vector2(a.position.x + 18.0 * e, y), 17, CREMA, a.size.x - 36.0 * e)
+		y += 27.0 * e
+	var r: Rect2 = q[1]
+	y = r.position.y
+	if hay:
+		_boton("hist:sigue", Rect2(r.position.x, y, r.size.x, 88.0 * e), AMBAR, TINTA, "CONTINUAR", _hist_txt, 30, "s:kilometraje")
+		y += 98.0 * e
+	_boton("hist:nueva", Rect2(r.position.x, y, r.size.x, (60.0 if hay else 88.0) * e), AZULADO if hay else AMBAR, Color.WHITE if hay else TINTA, ("¿SEGURO? SE BORRA LA OTRA" if _confirmar_nueva > 0.0 else "EMPEZAR DE CERO") if hay else "EMPEZAR EL VIAJE", "", 20 if hay else 28, "", "mas")
+	y += (72.0 if hay else 100.0) * e
+	if online_ok:
+		_boton("hist:amigo", Rect2(r.position.x, y, r.size.x, 72.0 * e), Color(0.16, 0.42, 0.27), Color.WHITE, "JUGAR CON UN AMIGO", "Abre tu viaje: aparecerá a tu lado", 21, "", "gente")
+		y += 86.0 * e
+		_panel(Rect2(r.position.x, y, r.size.x, 106.0 * e))
+		_txt("¿TIENES EL CÓDIGO DE SU SALA?", Vector2(r.position.x + 14.0 * e, y + 26.0 * e), 15, GRIS, r.size.x - 28.0 * e, fuente_b)
+		var cw := (r.size.x - 38.0 * e) * 0.5
+		_pon_campo(campo, Rect2(r.position.x + 14.0 * e, y + 38.0 * e, cw, 54.0 * e), 26)
+		_boton("unirse", Rect2(r.position.x + 24.0 * e + cw, y + 38.0 * e, cw, 54.0 * e), VERDE, TINTA, "ENTRAR", "", 20)
+
+
+var _hist_txt := ""
+var _hist_foto: Texture2D
 
 
 ## Todas las salas a las que se puede entrar: amigos, wifi y públicas, sin repetir
@@ -985,6 +1035,10 @@ func _glifo(g: String, c: Vector2, k: float, col: Color) -> void:
 				var y := (i - 1) * k * 0.68
 				_d.draw_line(c + Vector2(-k, y), c + Vector2(k, y), col, gr, true)
 				_d.draw_circle(c + Vector2([0.35, -0.4, 0.1][i] * k, y), k * 0.24, col)
+		"camino":
+			_d.draw_colored_polygon(PackedVector2Array([c + Vector2(-k * 0.95, k), c + Vector2(-k * 0.2, -k), c + Vector2(k * 0.2, -k), c + Vector2(k * 0.95, k)]), col)
+			for i in 3:
+				_d.draw_line(c + Vector2(0, k * (0.85 - i * 0.62)), c + Vector2(0, k * (0.5 - i * 0.58)), Color(0.25, 0.1, 0.05), gr)
 		"mas":
 			_d.draw_line(c - Vector2(k, 0), c + Vector2(k, 0), col, gr * 1.6)
 			_d.draw_line(c - Vector2(0, k), c + Vector2(0, k), col, gr * 1.6)
@@ -1124,6 +1178,11 @@ func _hace(id: String) -> void:
 		"atras": atras()
 		"nota": online_txt = ""
 		"jugar": jugar.emit()
+		"hist":
+			if p[1] == "nueva" and Hist.hay_partida() and _confirmar_nueva <= 0.0:
+				_confirmar_nueva = 3.5
+			else:
+				historia.emit(p[1])
 		"crear": crear_sala.emit(p[1] == "1")
 		"rapida": _rapida = not _rapida
 		"unirse":

@@ -3,7 +3,7 @@ extends Node
 ## Modo local: pantalla partida 1-4 jugadores (SubViewports que comparten el mundo).
 ## Modo online: un jugador por aparato; el anfitrión mueve la IA y el reloj.
 
-enum Estado {MENU, LOBBY, CARGANDO, GARAJE, CARRERA, RESULTADOS}
+enum Estado {MENU, LOBBY, CARGANDO, GARAJE, CARRERA, RESULTADOS, HISTORIA}
 
 const VERSION := 3
 ## Se mira primero CarDakar; si no existe o no tiene releases, la release "polvo" de cartografo
@@ -63,6 +63,7 @@ const Amigos := preload("res://scripts/Amigos.gd")
 const Audio_ := preload("res://scripts/Audio.gd")
 const Novedades := preload("res://scripts/Novedades.gd")
 var amigos: Amigos
+var historia: Node          # Historia.gd: el viaje a pie y en coche
 var espera: Array = []         # anfitrión: los que han entrado con la carrera en marcha; corren en la siguiente
 var _espera_info := {}         # cliente: lo que cuenta el anfitrión mientras espero
 var _espera_t := 0.0
@@ -138,9 +139,15 @@ func _ready() -> void:
 	Red.sala_lan.connect(_on_sala_lan)
 	Red.escuchar_lan(true)
 	Red.snapshot.connect(func(b):
+		if historia != null:
+			historia.red_estado(b)
+			return
 		if modo == "cliente" and carrera and not _preparando and (estado == Estado.CARRERA or (estado == Estado.RESULTADOS and not _prep_lista)):
 			carrera.aplicar_snapshot(b))
 	Red.coche_remoto.connect(func(id, b):
+		if historia != null:
+			historia.red_coche(id, b)
+			return
 		if modo == "host" and carrera and estado == Estado.CARRERA:
 			carrera.aplicar_coche(orden.find(id), b))
 	if OS.get_environment("PYC_ECO") != "":   # TODO-TESTEO: mejoras de negocio a ese nivel
@@ -220,7 +227,9 @@ func _ready() -> void:
 		if Datos.cierre != "":
 			l_online.text = "La última vez el juego se cerró solo:\n%s%s\n%s · %d MB" % [Datos.cierre,
 				"\nTe he bajado los gráficos un punto" if Datos.cierre_bajado else "", Datos.nombre_gpu(), Datos.ram_mb()]
-		if _prueba_online == "host":
+		if OS.get_environment("PYC_HIST") != "":   # TODO-TESTEO: "nueva", "sigue" o "amigo" (anfitrión)
+			_historia(OS.get_environment("PYC_HIST"))
+		elif _prueba_online == "host":
 			_online_crear()
 		elif _prueba_online.begins_with("cliente:"):
 			_online_unirse(_prueba_online.substr(8))
@@ -288,6 +297,7 @@ func _crear_ui() -> void:
 	menu_ui.amigos = amigos
 	menu_ui.crear_sala.connect(func(publica: bool): _online_crear(publica))
 	menu_ui.unirse.connect(func(c): _online_unirse(c))
+	menu_ui.historia.connect(_historia)
 	menu_ui.publicar.connect(func(si: bool):
 		_publica = si
 		amigos.publicar(si and modo == "host")
@@ -593,6 +603,16 @@ func _actualizar() -> void:
 
 func _ir_menu() -> void:
 	Datos.fase("")
+	if historia != null:
+		if historia.ca != null:
+			historia.ca.cancelada = true
+		historia.termina()
+		audio.carrera = null
+		historia.queue_free()
+		historia = null
+		get_viewport().scaling_3d_scale = 1.0
+		if _ahorra():
+			_soltar_memoria()
 	_prep_gen += 1
 	if _montando != null:
 		_montando.cancelada = true
@@ -621,6 +641,67 @@ func _ir_menu() -> void:
 		carrera = null
 	audio.carrera = null
 	_escap_t = 0.0
+
+
+## MODO HISTORIA. que = "nueva", "sigue" o "amigo" (la partida guardada, con sala abierta); mundo = lo que manda el anfitrión
+func _historia(que: String, mundo := {}) -> void:
+	if historia != null:
+		return
+	if que == "amigo":
+		if not Red.disponible():
+			return
+		Red.crear_sala()
+		_mi_codigo = Red.codigo
+	modo = {"amigo": "host", "cliente": "cliente"}.get(que, "local")
+	if modo == "local":
+		Red.cerrar()
+	estado = Estado.CARGANDO
+	Datos.fase("MODO HISTORIA")
+	_prep_gen += 1
+	menu.visible = false
+	lobby.visible = false
+	tactil.modo = "oculto"
+	cargando.text = "Preparando el viaje…"
+	cargando.visible = true
+	_limpiar_vistas()
+	audio.carrera = null
+	if carrera != null:
+		carrera.queue_free()
+		carrera = null
+	if _ahorra():
+		_soltar_memoria()
+	await get_tree().process_frame
+	historia = preload("res://scripts/Historia.gd").new()
+	add_child(historia)
+	var h := historia
+	h.noms[Red.mi_id if modo == "cliente" else 1] = amigos.nombre
+	h.sale.connect(func(t: String):
+		Red.cerrar()
+		_ir_menu()
+		if t != "":
+			menu_ui.avisar(t)
+		if OS.get_environment("PYC_HIST_LUEGO") != "":   # TODO-TESTEO: al salir, foto del menú y una carrera normal de ese mapa
+			menu_ui.ir("historia")
+			for _i in 30:
+				await get_tree().process_frame
+			get_viewport().get_texture().get_image().save_png("%s/menu_h.png" % _captura)
+			menu_ui.ir("inicio")
+			for _i in 30:
+				await get_tree().process_frame
+			get_viewport().get_texture().get_image().save_png("%s/menu_i.png" % _captura)
+			Datos.jugadores = [{"ranura": 0, "dispositivo": "bot"}]
+			_preparar_local(int(OS.get_environment("PYC_HIST_LUEGO")))
+			while estado != Estado.GARAJE:
+				await get_tree().process_frame
+			vistas[0]["garaje"].listo = true)
+	h.comparte.connect(func(): _compartir("sala", true))
+	await h.empieza({"local": "solo", "host": "host", "cliente": "cliente"}[modo], que == "nueva" or not h.hay_partida(), mundo)
+	if historia != h or not is_instance_valid(h):
+		return
+	audio.carrera = h.ca
+	cargando.visible = false
+	estado = Estado.HISTORIA
+	get_viewport().scaling_3d_scale = 0.7 if Datos.graficos_bajos else 1.0
 
 
 ## ¿Hay que mirar por la memoria? (móviles y gráficos bajos)
@@ -1160,10 +1241,12 @@ func _nombres() -> Array:
 
 ## Lo que estoy haciendo, para los amigos y para quien busca partidas
 func _que_hago() -> Dictionary:
-	var est: String = {Estado.MENU: "EN EL MENÚ", Estado.LOBBY: "EN LA SALA", Estado.CARGANDO: "EN EL TALLER", Estado.GARAJE: "EN EL TALLER", Estado.CARRERA: "EN CARRERA", Estado.RESULTADOS: "RESULTADOS"}.get(estado, "")
+	var est: String = {Estado.HISTORIA: "EN LA HISTORIA", Estado.MENU: "EN EL MENÚ", Estado.LOBBY: "EN LA SALA", Estado.CARGANDO: "EN EL TALLER", Estado.GARAJE: "EN EL TALLER", Estado.CARRERA: "EN CARRERA", Estado.RESULTADOS: "RESULTADOS"}.get(estado, "")
 	var d := {"est": est, "v": VERSION, "sala": "", "coches": _sala_n if _sala_n > 0 else Datos.n_coches()}
 	if not Red.activo or modo == "local":
 		return d
+	if historia != null:
+		return d.merged({"sala": Red.codigo, "nom": amigos.nombre, "n": 1 + historia.gente.size(), "max": Red.MAX_JUGADORES}, true)
 	d["sala"] = Red.codigo
 	d["nom"] = _nombre_de(0) if not orden.is_empty() else ""
 	d["n"] = maxi(_vivos(), int(_espera_info.get("n", 1)))
@@ -1186,7 +1269,7 @@ func _vivos() -> int:
 
 ## Anfitrión, con la partida en marcha: los nuevos entran en la carrera siguiente. Si estamos en el taller, se prepara otra ya con ellos.
 func _atender_espera(dt: float) -> void:
-	if modo != "host" or espera.is_empty() or estado == Estado.LOBBY:
+	if modo != "host" or espera.is_empty() or estado == Estado.LOBBY or historia != null:
 		return
 	_espera_t -= dt
 	if _espera_t > 0.0:
@@ -1247,6 +1330,9 @@ func _mis_datos() -> Dictionary:
 
 
 func _on_red_conectado(id: int) -> void:
+	if historia != null and modo == "host":
+		Red.enviar({"t": "es_historia"}, id)
+		return
 	if modo == "host":
 		if _vivos() >= Red.MAX_JUGADORES:
 			Red.enviar({"t": "ocupada"}, id)
@@ -1266,6 +1352,9 @@ func _on_red_conectado(id: int) -> void:
 
 
 func _on_red_desconectado(id: int) -> void:
+	if historia != null and modo == "host":
+		historia.red_fuera(id)
+		return
 	if modo == "host":
 		if espera.has(id):
 			espera.erase(id)
@@ -1285,6 +1374,20 @@ func _on_red_desconectado(id: int) -> void:
 
 func _on_red_mensaje(de: int, d: Dictionary) -> void:
 	var t: String = d.get("t", "")
+	if t == "es_historia":          # la sala es de un viaje: se pide sitio
+		if modo == "cliente" and historia == null:
+			l_online.text = "Entrando en el viaje…"
+			_texto_lobby()
+			Red.enviar({"t": "hi", "q": "quiero", "disp": Red.disp, "nom": amigos.nombre}, 1)
+		return
+	if t == "historia":
+		if modo == "cliente" and historia == null:
+			_historia("cliente", d)
+		return
+	if historia != null:
+		if t == "hi":
+			historia.red_mensaje(de, d)
+		return
 	match t:
 		"hola":
 			if modo == "host" and info_red.has(de):
@@ -1823,7 +1926,7 @@ func _process(dt: float) -> void:
 	_lan_menu(dt)
 	_atender_espera(dt)
 	if cargando.visible:
-		_cargando_k = lerpf(_cargando_k, _montando.progreso if _montando != null and _montando.is_inside_tree() else (1.0 if carrera != null else 0.02), 1.0 - exp(-6.0 * dt))
+		_cargando_k = lerpf(_cargando_k, _montando.progreso if _montando != null and _montando.is_inside_tree() else historia.ca.progreso if historia != null and historia.ca != null else (1.0 if carrera != null else 0.02), 1.0 - exp(-6.0 * dt))
 		cargando.text = cargando.text.get_slice("   ", 0) + "   %d %%" % int(_cargando_k * 100.0)
 	else:
 		_cargando_k = 0.0
@@ -1860,6 +1963,8 @@ func _process(dt: float) -> void:
 		menu_ui.online_txt = l_online.text
 	_colocar_vistas()
 	_mover_escaparate(dt)
+	if estado == Estado.HISTORIA:
+		return
 	match estado:
 		Estado.MENU:
 			_menu_entrada()
@@ -1977,6 +2082,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventKey and ev.pressed and not ev.echo and (ev.keycode == KEY_ESCAPE or ev.keycode == KEY_BACK):
 		if estado == Estado.MENU:
 			get_tree().quit()
+		elif estado == Estado.HISTORIA:
+			pass          # lo atiende el propio viaje (abre su menú)
 		elif estado != Estado.CARGANDO:
 			if modo != "local":
 				Red.cerrar()
@@ -2660,6 +2767,8 @@ func _mirar_invitacion() -> void:
 
 
 func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST] and historia != null:
+		historia.guarda()
 	if what == NOTIFICATION_APPLICATION_PAUSED:
 		Datos.fase_pausa(true)
 	elif what == NOTIFICATION_APPLICATION_RESUMED:
@@ -2668,6 +2777,9 @@ func _notification(what: int) -> void:
 		Datos.fase("")
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:          # botón atrás de Android: vuelve de página antes que salir
 		if menu_ui != null and estado in [Estado.MENU, Estado.LOBBY] and menu_ui.atras():
+			return
+		if estado == Estado.HISTORIA:
+			historia.atras()
 			return
 		Datos.fase("")
 		get_tree().quit()

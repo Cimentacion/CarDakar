@@ -1662,16 +1662,18 @@ func potencia(cfg: Dictionary) -> Dictionary:
 	var fiab := 0.0
 	var consumo := 1.0
 	var humo := 1.0
+	var mk: Dictionary = cfg.get("mk", {})          # mejoras de taller del modo historia (en las carreras no hay)
 	for s in cfg["slots"]:
 		if s == "":
 			continue
 		var p := pieza(s)
+		var kk := 1.0 if mk.is_empty() else 1.0 + 0.35 * float(mk.get(s, 0))
 		aire += float(p.get("aire", 0.0))
-		gas += float(p.get("gas", 0.0))
+		gas += float(p.get("gas", 0.0)) * kk
 		if float(p.get("aire", 0.0)) > 0.0:
-			pct_aire += float(p.get("pct", 0.0))
+			pct_aire += float(p.get("pct", 0.0)) * kk
 		else:
-			pct_resto += float(p.get("pct", 0.0))
+			pct_resto += float(p.get("pct", 0.0)) * kk
 		add += float(p.get("add", 0.0))
 		fiab += float(p.get("fiab", 0.0))
 		consumo *= float(p.get("consumo", 1.0))
@@ -1689,6 +1691,8 @@ func potencia(cfg: Dictionary) -> Dictionary:
 	else:
 		hp *= 1.0 + float(cfg["truco"])
 	var lx := locuras_fx(cfg)
+	if not mk.is_empty():
+		hp *= 1.0 + 0.15 * float(mk.get("motor", 0))
 	hp *= maxf(0.2, 1.0 + float(lx["hp"])) * float(carroceria(cfg["carroceria"]).get("hp_x", 1.0))
 	hp = maxf(hp, float(carroceria(cfg["carroceria"]).get("hp_min", 0.0)))          # los caballos tiran aunque el motor sea de risa
 	riesgo -= float(lx["fiab"])

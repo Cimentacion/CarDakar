@@ -527,7 +527,38 @@ def dakar():
     mz=P['b'].b*.95+P['c'].b*.62+P['h'].b*.46+rever(P['perc'].b,.9,.18)*.95+compri(P['bajo'].b,.3,3.5)*.88+rever(P['gtr'].b,1.1,.20)*.80+rever(P['gt2'].b,1.0,.18)*.62+rever(eco(P['twa'].b,s*3,.30,.24),1.8,.28)*1.12+rever(P['coro'].b,2.6,.42)*.85+rever(P['pad'].b,2.6,.4)*.42
     return remata(mz,nb*B)
 
-T={'dakar':dakar,'medianoche':medianoche,'aokawa':aokawa,'abismo':abismo,'neon':neon,'desierto':desierto,'taller':taller,'piedra':piedra,'valle':valle,'costa':costa,'tinta':tinta}
+def camino():
+    # carretera vacía al atardecer: guitarra acústica que pasea, eléctrica con eco que canta poco, bajo largo, silbido y escobillas. 84 pulsos, re dórico
+    bpm=84; s=60/bpm/4; B=16*s; nb=40; P={k:Pista(nb*B+6) for k in 'ac bajo twa sil perc pad arm'.split()}; r=np.random.default_rng(12)
+    pr={'A':[('d2',"d3 a3 f4"),('d2',"d3 a3 e4"),('g2',"g3 d4 b4"),('g2',"g3 d4 a4"),('d2',"d3 a3 f4"),('c2',"c3 g3 e4"),('g2',"g3 b3 d4"),('d2',"d3 a3 f4")],
+        'B':[('a#1',"f3 a#3 d4"),('f2',"f3 c4 a4"),('c2',"e3 g3 c4"),('d2',"f3 a3 d4"),('a#1',"f3 a#3 d4"),('f2',"a3 c4 f4"),('g2',"g3 b3 d4"),('a1',"e3 a3 c#4")]}
+    forma=['I']*4+['A']*8+['A2']*8+['B']*8+['A3']*8+['O']*4; cnt={}
+    for i,sec in enumerate(forma):
+        j=cnt.get(sec,0); cnt[sec]=j+1; t0=i*B; ra,ch=pr['B' if sec=='B' else 'A'][j%8]; ra=nota(ra); ch=ac(ch)
+        # el paseo: bajo de pulgar y arpegio
+        for a,k in ((0,0),(3,1),(6,2),(8,0),(10,1),(12,2),(14,1)):
+            P['ac'].pon(acustica([ch[k]],s*5.5),t0+a*s+r.uniform(-.006,.006),(.80 if a%8==0 else .52)*r.uniform(.9,1.06),-.18)
+        if a:=(sec not in 'IO') and j%2==1: P['ac'].pon(acustica(ch,s*6,False,.03),t0+8*s,.42,.22)
+        if sec!='I' or j>1:
+            for a,iv,d in ((0,0,7),(7,7,2),(10,0,4),(14,10 if j%4==3 else 7,2)): P['bajo'].pon(bajo_dedo((ra if ra>=33 else ra+12)+iv-(12 if ra+iv>50 else 0),s*d),t0+a*s,.72 if a==0 else .5)
+        if sec in ('A2','B','A3'):
+            for a in range(16):
+                P['perc'].pon(pandero(0),t0+a*s,(.16 if a%4==2 else .07)*r.uniform(.8,1.1),.35)
+            for a,v in ((0,.5),(10,.34)): P['perc'].pon(taiko(58),t0+a*s,v*.6,0.)
+            for a in (4,12): P['perc'].pon(charles(1),t0+a*s,.10,-.25)
+        if sec in ('B','A3','O'): P['pad'].pon(cuerdas([m for m in ch],B*1.02,.5,.6),t0,.26)
+    def canta(txt,comp,f,pi,v,p=0.,oc=0):
+        for a,du,ms in mel(txt.replace('|','')):
+            for m in ms: P[pi].pon(f(m+oc,du*s*.97),comp*B+a*s,v,p)
+    TW=lambda m,d:twang(m,max(d,.5))
+    m1="-:4 a4:4 d5:6 c5:2 | a4:10 -:6 | -:4 b4:4 d5:4 e5:4 | d5:8 b4:4 g4:4 | a4:4 d5:4 f5:6 e5:2 | c5:6 d5:2 e5:4 g4:4 | b4:8 a4:4 g4:4 | a4:12 -:4"
+    m2="d5:8 f5:4 d5:4 | c5:8 a4:4 c5:4 | e5:6 d5:2 c5:4 g4:4 | a4:12 -:4 | d5:8 f5:4 g5:4 | a5:8 f5:4 c5:4 | b4:4 d5:4 g5:4 f5:4 | e5:10 -:6"
+    canta(m1,4,TW,'twa',.80,.12); canta(m1,12,TW,'twa',.86,.12); canta(m2,20,TW,'twa',.74,.12); canta(m2,20,silbido,'sil',.40,-.28,12); canta(m1,28,silbido,'sil',.52,-.18,12); canta(m1,28,TW,'twa',.46,.35,-12)
+    canta("-:4 a4:4 d5:8 | -:16 | -:4 a4:4 d5:6 c5:2 | a4:16",36,TW,'twa',.62,.12)
+    mz=rever(P['ac'].b,1.5,.22)*1.0+compri(P['bajo'].b,.3,3.)*.78+rever(eco(P['twa'].b,s*6,.36,.34),2.6,.36)*.92+rever(P['sil'].b,2.8,.42)*.62+rever(P['perc'].b,1.3,.25)*.8+rever(P['pad'].b,2.6,.4)*.55
+    return remata(mz,nb*B)
+
+T={'camino':camino,'dakar':dakar,'medianoche':medianoche,'aokawa':aokawa,'abismo':abismo,'neon':neon,'desierto':desierto,'taller':taller,'piedra':piedra,'valle':valle,'costa':costa,'tinta':tinta}
 if __name__=='__main__':
     for k in (sys.argv[1:] or T):
         y=T[k](); guarda('m_'+k,y,4); np.save('/tmp/aud/%s.npy'%k,y.astype(np.float32))

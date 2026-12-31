@@ -1,0 +1,151 @@
+"""Saca el mundo de la historia a /tmp/hi: hi_obra (edificios y texturas) y hi_00…hi_12 (suelo, cosas y sitios de cada sector)"""
+import sys, json, importlib.util, os, time
+import numpy as np
+from mundo import *
+import casas, cabina
+from kit import L, fp, giro
+import ctypes as ct
+sp = importlib.util.spec_from_file_location("exporta_dakar", aqui + "/../dakar/exporta.py"); xd = importlib.util.module_from_spec(sp); sp.loader.exec_module(xd)
+u8 = lambda a: np.clip(np.round(np.asarray(a) * 255), 0, 255).astype(np.uint8)
+
+
+# ------------------------------------------------------------------ edificios
+
+def obra():
+    b = bytearray(); d = {}; ks = {}
+    for n, f in {**casas.TODAS, **cabina.TODAS}.items():
+        k = f().cierra(128); P, N, C_, U, M, T, ao = k.m; ks[n] = k
+        v = np.zeros(len(P), bool)
+        for a, c in k.vidrio: v[a:c] = True
+        g = v[T[:, 0]]; T = np.concatenate([T[~g], T[g]]); no = int((~g).sum())          # los cristales, al final: van en otra superficie
+        o = len(b); b += P.astype("<f4").tobytes() + N.astype("<f4").tobytes() + u8(np.hstack([C_ * 0.5, ao[:, None]])).tobytes() + U.astype("<f4").tobytes()
+        m = np.stack([M[:, 0], M[:, 1] * 255, M[:, 2] * 255, M[:, 3] * 255], 1); b += np.clip(np.round(m), 0, 255).astype(np.uint8).tobytes() + T.astype("<i4").tobytes()
+        g = P.min(0), P.max(0)
+        d[n] = dict(nv=len(P), nt=len(T), no=no, o=o, cajas=[round(float(v), 3) for q in k.cajas for v in q], botin=[round(float(v), 3) for q in k.botin for v in q], serv=[[q[0]] + [round(float(v), 3) for v in q[1:]] for q in k.serv], notas=[[round(float(v), 3) for v in q] for q in k.notas], R=R_DE.get(n, 6))
+    ca = [open("/tmp/hi/capas/%02d.webp" % i, "rb").read() for i in range(len(casas.NOM))]
+    d["_capas"] = []
+    for c in ca:
+        d["_capas"].append([len(b), len(c)]); b += c
+    json.dump(d, open("/tmp/hi/obra.json", "w")); open("/tmp/hi/obra.bin", "wb").write(b); print("edificios: %d, %.2f MB" % (len(ks), len(b) / 1e6)); return ks
+
+
+# ------------------------------------------------------------------ cosas del camino
+
+def comun(p):
+    e = p.e; r = np.random.default_rng(e.sem + 900); e.controles = []
+    fin = [a - PASO for a in e.ini[1:]] + [e.meta]
+    for a0, a1 in zip(e.ini, fin):
+        a = a0 + 150.0
+        while a < a1 - 120:
+            e.controles.append([round(a, 1), e.puerta]); a += r.uniform(240, 330)
+        for s_ in (-1, 1):
+            q = np.arange(a0 + 95 + (21 if s_ > 0 else 0), a1 - 90, 42.0); x, z, g = p.ruta(q, s_ * e.estacas); p.pon("estaca", x, z, g)
+
+
+class Puestas(xd.Puestas):
+    def pon(s, t, x, z, giro=None, k=1.0, col=(1, 1, 1), hunde=0.0, radio=0.0, y=None, alto=3.0, plano=False, tumba=0.0):
+        x, z = np.atleast_1d(np.asarray(x, float)), np.atleast_1d(np.asarray(z, float)); n = len(x)
+        if n == 0: return
+        m = (z >= 0) & (z < LZ) & (np.abs(x) < XM - 20)
+        for t_, sx, sz, g, R, c, av, ys in s.e.sitios: m &= np.hypot(x - sx, z - sz) > R + (3 if t not in ("camion", "pecio") else 14)
+        if t != "estaca":
+            for zn in (0.0, LZ): m &= np.hypot(x, z - zn) > 62
+        g = lambda v: v if v is None or np.ndim(v) == 0 or (np.ndim(v) == 1 and len(np.atleast_1d(v)) == 3 and n != 3) else np.broadcast_to(np.asarray(v, float), (n,) + np.shape(v)[1:])[m]
+        co = np.asarray(col, float); co = co[m] if co.ndim == 2 else co
+        super().pon(t, x[m], z[m], g(giro), g(k), co, g(hunde), radio, g(y), alto, plano, tumba)
+
+
+xd.comun = comun; xd.Puestas = Puestas
+for E_, q in ((Bajada, "bajada"), (Volcan, "volcan"), (Canones, "laberinto")): E_.clave = q
+
+
+def sombras_de_casas(e, ks):
+    """Lo que tapa cada edificio: su propia luz por vértice y la sombra que echa en el suelo"""
+    N = e.N; o = []; so = np.array(e.luz["sol"], float)
+    for t, x, z, g, R, c, av, ys in e.sitios:
+        k = ks[t]; loc = giro(g).T @ so; P = k.m[0]; W = P @ giro(g).T + [x, 0, z]; te = np.clip(N.en(e.som, W[:, 0], W[:, 2]), 0, 1); s = k.al_sol(loc) * te; o.append(u8(s))
+        i0, i1 = int((x - 60 - N.x0) / G4), int((x + 60 - N.x0) / G4); j0, j1 = int((z - 60 - N.z0) / G4), int((z + 60 - N.z0) / G4); q = np.s_[max(0, j0):j1, max(0, i0):i1]
+        Q = np.stack([N.X[q].ravel() - x, e.h[q].ravel() - ys + 0.03, N.Z[q].ravel() - z], 1) @ giro(g); Q = np.ascontiguousarray(Q, F); nn = np.ascontiguousarray(np.tile([0, 1, 0], (len(Q), 1)), F); f = np.empty(len(Q), F); w = np.array(loc, F)
+        L.sol(fp(Q), fp(nn), len(Q), fp(w), ct.c_float(0.035), 16, ct.c_float(70.0), fp(f)); e.som[q] *= f.reshape(e.som[q].shape)
+    return o
+
+
+# ------------------------------------------------------------------ suelo
+
+def tejas(e, k):
+    N, M = e.N, e.M; e.nx, e.ny, e.nz = normales(e.h, G4); mx, my, mz = normales(e.H, G16); lista, datos = [], bytearray()
+
+    def mete(x0, z0, paso, h, so, ao, rgb, ro, nx, nz, la, bl):
+        u = np.clip(np.round((h + 450.0) * 50), 0, 65535).astype(np.uint16)
+        c0 = np.stack([(u >> 8).astype(np.uint8), (u & 255).astype(np.uint8), u8(so), u8(ao)], -1); c1 = np.dstack([u8(rgb) & 0xFE, u8(ro)])
+        c2 = np.stack([u8(nx * 0.5 + 0.5), u8(nz * 0.5 + 0.5), np.clip(np.round(la * 2 + 127.5), 0, 255).astype(np.uint8), u8(bl)], -1); lista.append([int(x0), int(z0), paso, len(datos)])
+        for c in (c0, c1, c2): datos.extend(c.astype(np.uint8).tobytes())
+    n1x, n1z = (N.nx - 1) // 32, (N.nz - 1) // 32; fina = np.zeros((n1z * 2, n1x * 2), int)
+    for j in range(n1z):
+        for i in range(n1x):
+            s = np.s_[j * 32:j * 32 + 33, i * 32:i * 32 + 33]; d = N.D[s].min()
+            if d < 290: fina[j * 2:j * 2 + 2, i * 2:i * 2 + 2] = 1 if d < 46 or e.pad[s].max() > 0.05 else 2
+    dentro = lambda z: 0 <= z < LZ + (192 if k == 12 else 0); h = e.h
+    for j in range(n1z * 2):
+        for i in range(n1x * 2):
+            z0 = N.z0 + j * 64
+            if fina[j, i] == 1 and dentro(z0):
+                a, b = j * 16, i * 16; s = np.s_[a:a + 17, b:b + 17]; hh = h[s].copy()
+                for dj, di, bo in ((0, -1, np.s_[:, 0]), (0, 1, np.s_[:, 16]), (-1, 0, np.s_[0, :]), (1, 0, np.s_[16, :])):
+                    jj, ii = j + dj, i + di
+                    if 0 <= jj < fina.shape[0] and 0 <= ii < fina.shape[1] and fina[jj, ii] == 2: v = hh[bo]; v[1::2] = (v[:-1:2] + v[2::2]) / 2; hh[bo] = v
+                mete(N.x0 + b * 4, z0, 4, hh, e.som[s], e.ao[s], e.rgb[s], e.roca[s], e.nx[s], e.nz[s], N.L[s].clip(-63, 63), e.bla[s])
+            elif fina[j, i] == 2 and i % 2 == 0 and j % 2 == 0 and dentro(z0):
+                a, b = j * 16, i * 16; s = np.s_[a:a + 33:2, b:b + 33:2]; mete(N.x0 + b * 4, z0, 8, h[s], e.som[s], e.ao[s], e.rgb[s], e.roca[s], e.nx[s], e.nz[s], N.L[s].clip(-63, 63), e.bla[s])
+    n4 = sum(1 for t in lista if t[2] == 4); n8 = len(lista) - n4
+    lejos = lambda z: dentro(z) or (k == 0 and z < 0) or (k == 12 and z >= LZ)
+    for paso, ve in ((32, 2), (128, 8)):
+        kk = paso // 16; low = minimum_filter(e.H, 3 if kk == 2 else 5)[::kk, ::kk] - (1.2 if kk == 2 else 3.0); som = gaussian_filter(e.SOM, kk * 0.5)[::kk, ::kk]; ao = gaussian_filter(e.AO, kk * 0.5)[::kk, ::kk]
+        col = np.dstack([gaussian_filter(e.RGB[..., c], kk * 0.5)[::kk, ::kk] for c in range(3)]); hs = gaussian_filter(e.H, kk * 0.45); a_, b_, c_ = normales(hs, G16); nx, nz = a_[::kk, ::kk], c_[::kk, ::kk]; ro = S(0.93, 0.75, my)[::kk, ::kk] if e.con_roca else np.zeros_like(low); D = M.D[::kk, ::kk]
+        # lo que ya está cubierto fino: hundido
+        cub = np.zeros((M.nz, M.nx), bool)
+        for j in range(n1z):
+            for i in range(n1x):
+                if fina[j * 2, i * 2]: x, z = N.x0 + i * 128, N.z0 + j * 128; a, b = int((x - M.x0) / 16), int((z - M.z0) / 16); cub[b:b + 9, a:a + 9] = True
+        from scipy.ndimage import binary_erosion
+        hon = binary_erosion(cub, np.ones((5, 5)))[::kk, ::kk]
+        for j in range(0, low.shape[0] - 16, 16):
+            for i in range(0, low.shape[1] - 16, 16):
+                z0 = M.z0 + j * paso; s = np.s_[j:j + 17, i:i + 17]; d = D[s].min()
+                if not lejos(z0) or (paso == 32 and (d > 1500 or z0 < -1000 or z0 > LZ + 1000)) or (paso == 128 and D[s].max() < 1400): continue
+                hun = 60.0 * hon[s] if paso == 32 else 45.0 * S(1400, 1150, D[s]); mete(M.x0 + i * paso, z0, paso, low[s] - hun, som[s], ao[s], col[s], ro[s], nx[s], nz[s], np.full((17, 17), 63.0), np.full((17, 17), 0.3))
+    print("  %s: tejas %d de 4 m, %d de 8 m, %d lejanas, %.2f MB" % (ORDEN[k], n4, n8, len(lista) - n4 - n8, len(datos) / 1e6), flush=True); return lista, bytes(datos)
+
+
+def saca(e, k, ks):
+    luz_casas = sombras_de_casas(e, ks)
+    if e.clave == "bajada":
+        e.mar4 = e.costa(e.N); e.h += e.ALTO
+    p = xd.cosas(e)
+    if e.clave == "bajada":
+        e.h -= e.ALTO
+        for q in p.l.values():
+            for A in q: A[:, 7] -= e.ALTO
+        for q in p.duro: q[3] -= e.ALTO
+    tl, td = tejas(e, k); b = bytearray(td); cos = []
+    for t, l in p.l.items():
+        A = np.concatenate(l); A = np.hstack([A[:, :12], np.ones((len(A), 4), F), A[:, 12:]]); c = np.floor(A[:, [3, 11]] / 256).astype(int)
+        for q in np.unique(c, axis=0):
+            m = np.all(c == q, 1); cos.append([t, int(m.sum()), len(b), float(q[0] * 256 + 128), float(A[m, 7].mean()), float(q[1] * 256 + 128)]); b += A[m].astype("<f4").tobytes()
+    si = []
+    for s, l in zip(e.sitios, luz_casas):
+        si.append([s[0], round(s[1], 2), round(s[7] - 0.03, 2), round(s[2], 2), round(s[3], 4), s[5], round(s[6], 1), len(b), len(l)]); b += np.repeat(l, 4).tobytes()
+    cam = []
+    for c, a in zip(e.caminos, e.ini):
+        i = 40 + int(a / PASO); n = len(c["p"]); y = e.N.en(e.h, c["p"][:, 0], c["p"][:, 1]); cam.append(dict(p=[round(float(v), 2) for v in c["p"].ravel()], y=[round(float(v), 2) for v in y]))
+    m = (e.N.D < 14) & (e.N.Z > 100) & (e.N.Z < LZ - 100)
+    d = dict(k=k, clave=e.clave, nom=e.nom, tejas=tl, ndat=len(td), cosas=cos, duro=[round(float(v), 2) for q in p.duro if 0 <= q[1] < LZ for v in q], sitios=si, caminos=cam, polvo=[float(v) for v in e.rgb[m].mean(0)],
+             luz={q: ([float(x) for x in np.ravel(v)] if np.ndim(v) else float(v)) for q, v in e.luz.items()}, fuegos=xd.fuegos(p), **e.extra())
+    json.dump(d, open("/tmp/hi/%02d.json" % k, "w"), default=lambda q: q.item()); open("/tmp/hi/%02d.bin" % k, "wb").write(b)
+    print("  cosas: %d en %d grupos, %d duras; total %.2f MB" % (sum(c[1] for c in cos), len(cos), len(p.duro), len(b) / 1e6), flush=True); return len(b)
+
+
+if __name__ == "__main__":
+    t0 = time.time(); ks = obra()
+    if "obra" not in sys.argv:
+        es = todo(); print("total %.1f MB en %.0f s" % (sum(saca(e, k, ks) for k, e in enumerate(es)) / 1e6, time.time() - t0))

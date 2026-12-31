@@ -127,7 +127,7 @@ void light() {
 	}
 	vec3 l = LIGHT_COLOR * ATTENUATION / PI;
 	DIFFUSE_LIGHT += l * t;
-	SPECULAR_LIGHT += l * b;
+	SPECULAR_LIGHT += l * b * SPECULAR_AMOUNT;
 }""")
 		_shader_toon = Shader.new()
 		_shader_toon.code = c
