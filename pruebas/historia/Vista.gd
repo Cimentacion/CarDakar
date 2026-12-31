@@ -65,18 +65,24 @@ func _ready() -> void:
 				var o: Vector3 = mu.de_sitio(si, Vector3(float(a[1]), 0, float(a[2])))
 				o.y = mu.piso(Vector3(o.x, si["p"].y + 0.4, o.z))
 				var gi := float(si["giro"]) + deg_to_rad(float(a[3]))
-				if a[0] in ["anda", "empuja", "carga"]:
+				if a[0] in ["anda", "empuja", "carga", "ataca", "apunta", "aire", "cae"]:
 					var g := Tipo.new()
 					add_child(g)
 					tmp.append(g)
-					g.montar(mu._m_suelto, mu._m_suelto_v, int(a[4]) if a.size() > 4 else 0)
+					g.montar(mu._m_suelto, mu._m_suelto_v, (int(a[4]) if a[4].is_valid_int() else a[4]) if a.size() > 4 else 0)
+					for m in g.get_meta("mats"):
+						mu._todos.append(m)
+					mu._luz_k = -1.0
+					if a.size() > 4 and not a[4].is_valid_int():
+						g.empuna({"bandido": "tubo", "tirador": "rifle"}[a[4]], mu._m_suelto)
+						g.golpe = float(a[6]) if a.size() > 6 else 0.0
 					g.position = o
 					g.rotation.y = gi
 					g.modo = a[0]
 					g.vel = float(a[5]) if a.size() > 5 else 0.0
 					for _i in 46:
 						g.postura(0.03)
-					if a.size() > 6:
+					if a.size() > 6 and a[4].is_valid_int():
 						var cs: Node3D = preload("res://scripts/HiCosas.gd").nodo(a[6].replace("+", ":"))
 						g.add_child(cs)
 						cs.position = Vector3(0, 0.88, 0.42)

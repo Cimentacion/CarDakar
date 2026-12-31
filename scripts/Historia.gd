@@ -10,6 +10,7 @@ const Hd := preload("res://scripts/HiDatos.gd")
 const Cosas := preload("res://scripts/HiCosas.gd")
 const Audio := preload("res://scripts/Audio.gd")
 const Extra := preload("res://scripts/HiExtra.gd")
+const Bandidos := preload("res://scripts/HiBandidos.gd")
 const RUTA := "user://historia.dat"
 const VERSION := 1
 const LZ := 4096.0
@@ -26,6 +27,7 @@ var yo := 1
 var ca          # HiCarrera
 var mu          # HiMundo
 var pn          # HiPanel
+var ban          # HiBandidos
 var ex          # HiExtra: cable, manguera y vuelta a la carretera
 var capa: CanvasLayer
 var cam: Camera3D
@@ -165,6 +167,9 @@ func empieza(rol_: String, nueva: bool, mundo := {}) -> void:
 	ex = Extra.new()
 	ex.h = self
 	add_child(ex)
+	ban = Bandidos.new()
+	ban.h = self
+	add_child(ban)
 	ca.process_mode = Node.PROCESS_MODE_INHERIT
 	ca.progreso = 1.0
 	cam.make_current()
@@ -280,6 +285,7 @@ func termina() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Cosas.suelta()
 	Mo.suelta()
+	Tipo.suelta()
 
 
 func guarda() -> void:
@@ -408,6 +414,7 @@ func _process(dt: float) -> void:
 		_oye()
 	_luces()
 	ex.paso(dt)
+	ban.paso(dt)
 	if mu.hay_suelo(p):
 		_vuelve_a_sitio(dt)
 	_red(dt)
@@ -1116,7 +1123,8 @@ func _abre_mochila() -> void:
 func _filas_viaje() -> Array:
 	var o: Array = []
 	for q: Array in _proximas(4):
-		o.append({"ico": {"gasolinera": "s:garrafa", "surtidor": "s:garrafa", "taller": "s:tecnico", "pozo": "gasolina_avion", "torre_agua": "gasolina_avion"}.get(q[0], "s:chatarra"), "t": NOM[q[0]], "s": "A %s km · %s%s" % [num(float(q[1]) / 1000.0), mu.NOMBRES[int(q[2])], q[3]]})
+		var bn: int = ban.vivos_en(int(q[2]), int(q[4]))
+		o.append({"ico": {"gasolinera": "s:garrafa", "surtidor": "s:garrafa", "taller": "s:tecnico", "pozo": "gasolina_avion", "torre_agua": "gasolina_avion"}.get(q[0], "s:chatarra"), "t": NOM[q[0]] + (" · %d bandidos" % bn if bn > 0 else ""), "s": "A %s km · %s%s" % [num(float(q[1]) / 1000.0), mu.NOMBRES[int(q[2])], q[3]]})
 	o.append({"cab": "HASTA AHORA"})
 	o.append({"ico": "s:kilometraje", "t": "%s km de camino" % num(float(Y["max"]) / 1000.0), "s": "De %s en total" % num(float(mu.acum[13]) / 1000.0)})
 	o.append({"ico": "s:chatarra", "t": "%d piezas montadas" % int(Y["piezas"]), "s": "%d € gastados" % int(Y["gastado"])})
@@ -1578,6 +1586,20 @@ func _al_volante(dt: float) -> void:
 	c.giro = 0.0 if abierto else pn.giro
 	if _prueba.has("auto"):
 		_piloto(c)
+	if _prueba.has("gas"):
+		c.gas = _prueba["gas"]
+	if _prueba.has("caza"):
+		var me := INF
+		for gr: Dictionary in ban._grupos.values():
+			for b: Dictionary in gr["l"]:
+				var d: Vector3 = b["p"] - c.pos
+				if not b["muerto"] and d.length() < me:
+					me = d.length()
+					var gi := wrapf(atan2(d.x, d.z) - c.yaw, -PI, PI)
+					c.giro = clampf(-gi * 2.2, -1.0, 1.0)
+					c.gas = 1.0
+					if absf(gi) > 0.8 and me < 16.0:          # coge carrerilla
+						c.giro = 0.0
 	c.luces_on = luz_on or _noche() > 0.2
 	if "motor" in vh["falta"] or "ruedas" in vh["falta"]:
 		c.gas = 0.0
@@ -1939,7 +1961,7 @@ func _proximas(n: int) -> Array:
 		var l: Array = plan[q]["sitios"].filter(func(s): return (int(s[3]) == c or q != k) and (q != k or float(s[4]) > aqui + 25.0))
 		l.sort_custom(func(a, b): return float(a[4]) < float(b[4]))
 		for s: Array in l:
-			o.append([s[0], suma + float(s[4]) - (aqui if q == k else 0.0), q, "" if q == k or (plan[q]["lineas"] as Array).size() < 2 else " · camino %s" % ["A", "B"][int(s[3])]])
+			o.append([s[0], suma + float(s[4]) - (aqui if q == k else 0.0), q, "" if q == k or (plan[q]["lineas"] as Array).size() < 2 else " · camino %s" % ["A", "B"][int(s[3])], (plan[q]["sitios"] as Array).find(s)])
 		var la: Array = plan[q]["largos"]
 		suma += float(la[c if q == k else 0]) - (aqui if q == k else 0.0)
 	o.sort_custom(func(a, b): return a[1] < b[1])
@@ -1964,8 +1986,8 @@ func resumen() -> Dictionary:
 	var pr := ""
 	var px := _proximas(1)
 	if not px.is_empty():
-		pr = "%s a %s" % [NOM[px[0][0]], "%s km" % num(float(px[0][1]) / 1000.0) if float(px[0][1]) >= 950.0 else "%d m" % (int(float(px[0][1]) / 10.0) * 10)]
-	return {"dinero": floorf(float(Y["dinero"])), "frac": clampf(float(Y.get("av", 0.0)) / tot, 0.0, 1.0), "marcas": ma, "otros": otros, "nombres": nombres, "prox": pr, "sala": Red.codigo if rol == "host" and gente.is_empty() else "", "carre": ex.rumbo()}
+		pr = "%s%s a %s" % [NOM[px[0][0]], " con bandidos" if ban.vivos_en(int(px[0][2]), int(px[0][4])) > 0 else "", "%s km" % num(float(px[0][1]) / 1000.0) if float(px[0][1]) >= 950.0 else "%d m" % (int(float(px[0][1]) / 10.0) * 10)]
+	return {"dinero": floorf(float(Y["dinero"])), "frac": clampf(float(Y.get("av", 0.0)) / tot, 0.0, 1.0), "marcas": ma, "otros": otros, "nombres": nombres, "prox": pr, "sala": Red.codigo if rol == "host" and gente.is_empty() else "", "carre": ex.rumbo(), "band": ban.quedan, "dano": ban.dano}
 
 
 func _oye() -> void:
@@ -2278,6 +2300,8 @@ func _pasa(d: Dictionary) -> void:
 				Audio.ui("cobro")
 		"gancho", "suelta_g", "manga":
 			ex.ha_pasado(d)
+		"atropella", "zurra", "abolla", "tiro":
+			ban.ha_pasado(d)
 		"faro":
 			E["faro"] = true
 			_enciende_haz()
@@ -2298,7 +2322,7 @@ func _red(dt: float) -> void:
 		_red_t = 1.0 / 14.0
 		var a := _abs(p)
 		var m := 1 if empuja_t > 0.0 else 2 if Y["mano"] != "" else 0 if suelo else 3
-		var o := {"i": yo, "p": a, "v": v if a_pie() else Vector3.ZERO, "y": yaw, "c": cab, "m": m, "a": coche, "h": Y["mano"], "l": luz_on, "av": Y.get("av", 0.0), "g": ex.en_mano, "gs": ex.punta, "V": _coches_net()}
+		var o := {"i": yo, "p": a, "v": v if a_pie() else Vector3.ZERO, "y": yaw, "c": cab, "m": m, "a": coche, "h": Y["mano"], "l": luz_on, "av": Y.get("av", 0.0), "g": ex.en_mano, "gs": ex.punta, "B": ban.red(), "V": _coches_net()}
 		if rol == "host":
 			var l: Array = [o]
 			for id: int in gente:
@@ -2347,6 +2371,7 @@ func _aplica(o: Dictionary) -> void:
 	g["mano"] = o["h"]
 	g["luz"] = o["l"]
 	g["av"] = o["av"]
+	ban.aplica(o.get("B", {}))
 	g["g"] = o.get("g", -1)
 	g["gs"] = o.get("gs", -1.0)
 	for q: int in o["V"]:
@@ -2452,11 +2477,11 @@ func _recibe(de: int, d: Dictionary) -> void:
 	y["coche"] = -1
 	for id: int in ca.vivos:
 		_apunta_coche(id)
+	_somos()
 	var m := E.duplicate(true)
 	m.erase("gente")
 	Red.enviar({"t": "historia", "E": m, "Y": y, "noms": _noms_n()}, de)
 	pn.avisa(noms[de] + " se une al viaje", Panel_.VERDE, "s:contactos")
-	_somos()
 	guarda()
 
 
@@ -2595,9 +2620,15 @@ func _guion(dt: float) -> void:
 		var q: PackedStringArray = _gui.pop_front()
 		match q[1]:
 			"foto":
-				get_viewport().get_texture().get_image().save_png("%s/%s.png" % [OS.get_environment("PYC_CAPTURA"), q[2]])
-			"irc", "ir":
+				get_viewport().get_texture().get_image().save_png("%s/%s.png" % [OS.get_environment("PYC_CAPTURA"), q[2] if q.size() > 2 else "f%03d" % int(_gui_t * 10)])
+			"irc", "ir", "aban":          # aban:k:lado:delante:giro — al campamento de bandidos de ese sector
 				cab = -0.06
+				if q[1] == "aban":
+					for s in plan[int(q[2])]["sitios"].size():
+						if ban.hay(int(q[2]), s) > 0:
+							q = PackedStringArray(["", "ir", q[2], str(s), q[3], q[4], q[5]])
+							print("HI ABAN ", plan[int(q[2])]["sitios"][s][0], " ", ban.hay(int(q[2]), s))
+							break
 				if q[1] == "irc":          # al sitio del coche n
 					var s: Array = _vh(int(q[2]))["sitio"]
 					q = PackedStringArray(["", "ir", str(s[0]), str(s[1]), "0", "3", "0"])
@@ -2699,6 +2730,38 @@ func _guion(dt: float) -> void:
 					var a: CocheSim = ca.vivos[e[0]]
 					var b: CocheSim = ca.vivos[e[1]]
 					print("HI CABLE %d-%d dist=%.1f largo=%.1f va=%.1f vb=%.1f giro=%.2f tenso=%s comb=%.1f/%.1f duen=%s" % [e[0], e[1], Ca.argolla(a, e[2]).distance_to(Ca.argolla(b, e[3])), e[4], a.vf, b.vf, wrapf(a.yaw - b.yaw, -PI, PI), ca.tenso, a.combustible, b.combustible, [_vh(e[0]).get("dueno"), _vh(e[1]).get("dueno")]])
+			"ban":
+				for gid: String in ban._grupos:
+					var g: Dictionary = ban._grupos[gid]
+					print("HI BAN nj=%d " % int(E.get("njug", 1)), "%s manda=%d vivos=%d a=%.0f m dano=%.2f %s" % [gid, ban._manda(g["o"]), g["l"].filter(func(b): return not b["muerto"]).size(), (g["o"] as Vector3).distance_to(p), ban.dano, g["l"].map(func(b): return "%s%s:%.0f" % [b["est"], "+" if b["muerto"] else "", (b["p"] as Vector3).distance_to(p)])])
+			"campas":
+				for a in plan.size():
+					for s in plan[a]["sitios"].size():
+						if ban.hay(a, s) > 0:
+							print("HI CAMPA %d:%d %s %d" % [a, s, plan[a]["sitios"][s][0], ban.hay(a, s)])
+			"cochea":          # cochea:id:metros delante — planta un coche mirando hacia donde miro
+				var w := p + Vector3(sin(yaw), 0, cos(yaw)) * float(q[3])
+				w.y = mu.altura(w.x, w.z)
+				var a := _abs(w)
+				_vh(int(q[2]))["falta"] = []
+				_vh(int(q[2]))["comb"] = 12.0
+				_pide({"q": "trae", "id": int(q[2]), "p": [a.x, a.y, a.z], "yaw": yaw})
+			"mata":          # todos los de por aquí menos n
+				var n := 0
+				for gid: String in ban._grupos:
+					for b: Dictionary in ban._grupos[gid]["l"]:
+						if not b["muerto"]:
+							n += 1
+							if n > int(q[2]):
+								b["muerto"] = true
+								var a := _abs(b["p"])
+								_pide({"q": "atropella", "g": gid, "i": b["i"], "v": [sin(yaw) * 11.0, 0, cos(yaw) * 11.0], "p": [a.x, a.y, a.z]})
+			"caza":
+				_prueba["caza"] = true
+			"nocaza":
+				_prueba.erase("caza")
+			"gas":
+				_prueba["gas"] = float(q[2])
 			"sinruedas":
 				var id := _coche_cerca_de(p, 60.0)
 				_vh(id)["falta"] = ["ruedas"]

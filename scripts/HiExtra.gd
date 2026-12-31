@@ -364,7 +364,7 @@ func _carretera(dt: float) -> void:
 
 
 ## A la carretera, con el coche si lo llevo o si lo tengo al lado
-func vuelve() -> void:
+func vuelve(antes := 0.0) -> void:
 	var id: int = h.coche
 	if id >= 0 and not h.conduce:
 		h.pn.avisa("Eso lo tiene que pedir el que conduce", Panel_.ROJO)
@@ -372,12 +372,12 @@ func vuelve() -> void:
 	if id < 0:
 		var u := int(h.Y.get("ult", -1))
 		var cu: CocheSim = h.ca.vivos.get(u)
-		if cu != null and cu.pos.distance_to(h.p) < 60.0 and (h._vh(u).get("asientos", []) as Array).is_empty() and not h.ca.quietos.has(u):
+		if cu != null and cu.pos.distance_to(h.p) < (60.0 if antes <= 0.0 else 170.0) and (h._vh(u).get("asientos", []) as Array).is_empty() and not h.ca.quietos.has(u):
 			id = u
 	var ce: Array = h.mu.cerca(h.p, 900001)
 	var q: Array = []
 	for i in 10:          # el primer hueco libre del camino
-		q = h.mu.camino(ce[0], ce[1], float(ce[2]) * 5.0 + i * 9.0, 2.6 if i % 2 == 0 else -2.6)
+		q = h.mu.camino(ce[0], ce[1], maxf(8.0, float(ce[2]) * 5.0 - antes) + i * 9.0, 2.6 if i % 2 == 0 else -2.6)
 		var libre := true
 		for c: CocheSim in h.ca.coches:
 			libre = libre and (c.id == id or c.pos.distance_to(q[0]) > c.semi + 6.0)

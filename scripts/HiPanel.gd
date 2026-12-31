@@ -468,6 +468,15 @@ func _arriba() -> void:
 	draw_circle(Vector2(px2, y), 8.0 * e, CREMA)
 	draw_circle(Vector2(px2, y), 5.0 * e, ROJO)
 	_som(str(d["prox"]), Vector2(size.x * 0.5, y + 32.0 * e), 17, CREMA, w * 1.5, null, 1)
+	if int(d["band"]) > 0:
+		var bx := size.x * 0.5 + w * 0.5 + 34.0 * e
+		_caja(Rect2(bx, y - 15.0 * e, 128.0 * e, 32.0 * e), Color(0.45, 0.08, 0.05, 0.72))
+		_txt("BANDIDOS  %d" % int(d["band"]), Vector2(bx + 64.0 * e, y + 6.0 * e), 16, CREMA, 120.0 * e, fb, 1)
+	if float(d["dano"]) > 0.02:          # me han dado: los bordes, en rojo
+		var k := clampf(float(d["dano"]), 0.0, 1.0) * (0.75 + 0.25 * sin(t * 9.0))
+		for i in 16:
+			var g := (16 - i) * 4.6 * e
+			draw_rect(Rect2(Vector2(g, g) * 0.5, size - Vector2(g, g)), Color(0.75, 0.05, 0.02, k * 0.022 * (i + 1) * 0.5), false, g)
 	if not (d["carre"] as Array).is_empty():          # lejos del camino: hacia dónde queda
 		var a := float(d["carre"][0])
 		var c := Vector2(size.x * 0.5, y + 66.0 * e)
