@@ -1231,6 +1231,8 @@ func _process(dt: float) -> void:
 			var dz := (q - base) * LZ
 			_losa = Vector4(0, 1, TORMENTA[0] + dz, TORMENTA[1] + dz)
 	var den := _dentro_losa(ojo)
+	if _cl != null:          # entre nubes o polvo no hay sol que dé sombra
+		_cl.fuerza_sombra = float(L["sombra"]) * (0.06 + 0.94 * exp(-_extra * 60.0)) * (1.0 - 0.8 * den)
 	if _cl != null and not Datos.compatible:
 		_cl._densidad_base = float(L["niebla"]) * 0.9 + _extra + den * 0.016
 		_cl.color_niebla = col("hor").lerp(ex_c, clampf(_extra * 60.0, 0.0, 1.0)).lerp(Color(0.45, 0.27, 0.13), den).linear_to_srgb()

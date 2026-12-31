@@ -4,6 +4,7 @@ extends Carrera
 
 const Mundo := preload("res://scripts/HiMundo.gd")
 const LZ := 4096.0
+const Mo := preload("res://scripts/HiModelos.gd")
 var mu
 var activos: Array = []          # los que se simulan en este aparato ahora mismo
 var vivos := {}          # id → CocheSim
@@ -117,8 +118,46 @@ func _visual(c: CocheSim, v: Dictionary) -> void:
 		if m is ShaderMaterial and m != ModeloCoche.material_rueda() and (m as ShaderMaterial).get_shader_parameter("medidas") != null:
 			(m as ShaderMaterial).set_shader_parameter("medidas", Vector3(-1, -1, -1))
 	quietos.erase(c.id)
-	if "ruedas" in v["falta"]:          # sobre los tambores, en el suelo
-		quietos[c.id] = float((vi["nodo"] as Node3D).get_meta("radio")) * 0.72
+	if "ruedas" in v["falta"]:          # calzado en tacos de madera
+		_calza(c, vi["nodo"])
+
+
+## Un coche sin ruedas se queda algo más bajo, con una pila de tacos de madera donde iba cada rueda
+func _calza(c: CocheSim, nodo: Node3D) -> void:
+	var baja := float(nodo.get_meta("radio")) * 0.22
+	quietos[c.id] = baja
+	var ru: Array = nodo.get_meta("ruedas", [])
+	var l: Array = ru if ru.size() <= 4 else [ru[0], ru[1], ru[ru.size() - 2], ru[ru.size() - 1]]
+	var tr: Array[Transform3D] = []
+	for k in ru.size():
+		for h: Node in (ru[k] as Node).get_children():
+			if h is Node3D:
+				(h as Node3D).visible = false
+	for piv: Node3D in l:
+		var q := piv.position
+		var alto := maxf(0.12, q.y - baja - 0.05)
+		var n := maxi(1, roundi(alto / 0.12))
+		for i in n:
+			var b := Basis(Vector3.UP, (PI * 0.5 if i % 2 else 0.0) + sin(q.x * 7.0 + q.z * 3.0 + i * 2.4) * 0.09).scaled(Vector3(1.0, alto / (n * 0.12), 1.0))
+			tr.append(Transform3D(b, Vector3(q.x * 0.90, baja + alto * i / n, q.z)))
+	if tr.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = Mo.suelta_de("g_taco")
+	mm.instance_count = tr.size()
+	for i in tr.size():
+		mm.set_instance_transform(i, tr[i])
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = mu._m_suelto
+	mi.visibility_range_end = 120.0
+	nodo.add_child(mi)
+
+
+## El que está calzado va hundido: su sombra, en el suelo y no debajo
+func _poner_sombra(c: CocheSim, tr: Transform3D, info: Dictionary) -> void:
+	super(c, tr.translated(Vector3(0, float(quietos.get(c.id, 0.0)), 0)), info)
 
 
 ## Ha cambiado lo que lleva: se vuelve a montar sin moverlo del sitio

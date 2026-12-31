@@ -1594,6 +1594,7 @@ func _camara(dt: float) -> void:
 			q.y -= 0.22
 		cam.global_transform = Transform3D(Basis(Vector3.UP, yaw + PI) * Basis(Vector3.RIGHT, cab), q)
 		cam.fov = 72.0
+		cam.v_offset = 0.0
 		_manos_pon(dt)
 		return
 	var c: CocheSim = ca.vivos[coche]
@@ -1635,6 +1636,7 @@ func _camara(dt: float) -> void:
 		q += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.10 * c.golpe
 	cam.global_transform = Transform3D(Basis.looking_at((c.pos + Vector3(0, al * 0.82, 0) + d * 3.0 - q).normalized(), Vector3.UP), q)
 	cam.fov = 66.0 + minf(16.0, absf(c.vf) * 0.22)
+	cam.v_offset = -0.13 * _cam_d if pn.tactil else 0.0          # en el móvil el cuadro va en el centro: que no tape el coche
 
 
 func _manos_nuevas() -> void:
@@ -2604,6 +2606,11 @@ func _guion(dt: float) -> void:
 				_prueba["anda"] = [Vector2(float(q[2]), float(q[3])), float(q[4])]
 			"empuja":
 				_prueba["empuja"] = float(q[2])
+			"sinruedas":
+				var id := _coche_cerca_de(p, 60.0)
+				_vh(id)["falta"] = ["ruedas"]
+				_cambia_coche(id)
+				print("HI SIN ", id, " ", _vh(id)["cfg"]["carroceria"])
 			"arregla":
 				var id := _coche_cerca_de(p, 60.0)
 				_vh(id)["falta"].clear()
@@ -2652,6 +2659,7 @@ func _guion(dt: float) -> void:
 				var c: CocheSim = ca.vivos.get(coche)
 				print("HI %s t=%.1f k=%d p=%s y-suelo=%.2f coche=%d v=%.1f comb=%.2f aceite=%.2f temp=%.2f dinero=%.1f mano=%s mochila=%s vivos=%s gente=%s max=%.0f draws=%d prims=%d fps=%d obj=%s" % [rol, _gui_t, _k_de(p), p, p.y - float(mu.altura(p.x, p.z)), coche, c.vf if c else 0.0, c.combustible if c else 0.0, _vh(coche).get("aceite", 0.0) if c else 0.0, c.temp if c else 0.0, float(Y["dinero"]), Y["mano"], Y["mochila"], ca.vivos.keys(), gente.keys(), float(Y["max"]), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), Engine.get_frames_per_second(), _obj.get("t", "-")])
 			"fin":
+				Datos.fase("")
 				get_tree().quit()
 	if _prueba.has("escala"):
 		var si: Dictionary = mu.sitio(p, 3.0)

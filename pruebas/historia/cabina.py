@@ -107,7 +107,13 @@ def linterna():
     k = K(46); k.paso = 1; k.cil((0, 0, -0.08), (0, 0, 0.06), 0.017, n=10, capa="goma", tin=(0.5, 0.5, 0.5)); k.cil((0, 0, 0.06), (0, 0, 0.10), 0.018, 0.030, 12, "metal", (0.6, 0.6, 0.6)); k.cil((0, 0, 0.100), (0, 0, 0.101), 0.026, n=12, capa="metal", tin=(1.6, 1.5, 1.2), emite=1.0); return k
 
 
+def taco():          # una hilada de los tacos de madera que calzan los coches sin ruedas: dos vigas
+    k = K(47); k.paso = 1
+    for q, l in ((-0.15, 0.46), (0.15, 0.43)): k.caja(0.01 * np.sign(q), 0, q, l, 0.118, 0.125, "madera", (1.15, 0.98, 0.80), a=0.05 * np.sign(q), sol=False)
+    return k
+
+
 # (en el coche se va en tercera persona: las cabinas de arriba no se sacan; quedan por si un día se quieren)
-TODAS = dict(linterna=linterna, g_torso=suelta("torso"), g_cadera=suelta("cadera"), g_cabeza=suelta("cabeza", "gorra"), g_brazo=suelta("brazo"), g_ante=suelta("ante"), g_mano=suelta("mano"), g_muslo=suelta("muslo"), g_pierna=suelta("pierna"))
+TODAS = dict(linterna=linterna, g_taco=taco, g_torso=suelta("torso"), g_cadera=suelta("cadera"), g_cabeza=suelta("cabeza", "gorra"), g_brazo=suelta("brazo"), g_ante=suelta("ante"), g_mano=suelta("mano"), g_muslo=suelta("muslo"), g_pierna=suelta("pierna"))
 if __name__ == "__main__":
     for n, f in TODAS.items(): k = f().cierra(32); print(n, len(k.m[0]), len(k.m[5]))

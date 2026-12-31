@@ -3,7 +3,7 @@ extends RefCounted
 ## Una cosa es un texto: "tipo:id" o "tipo:id:valor".  p = pieza de motor · n = pieza del coche · r = juego de ruedas · m = motor · c = consumible
 
 const COCHES := ["cajon", "ranchera", "utilitario", "furgo", "funebre", "pickup", "salchicha", "furgoneta_helados", "berlina31", "camion", "autobus", "prototipo",
-	"cazatormentas", "cosechadora", "ocho_ruedas", "cisterna", "tanque_ligero", "chapero", "moto_engranaje", "record_plata", "camion_cerdos", "tanque_medio", "camion_minero", "tanque_pesado"]
+	"cazatormentas", "cosechadora", "ocho_ruedas", "cisterna", "tanque_ligero", "moto_engranaje", "record_plata", "camion_cerdos", "tanque_medio", "cazacarros", "camion_minero", "tanque_pesado"]          # sin nadie dentro: están abandonados
 const NOM := {"gasolinera": "Gasolinera", "surtidor": "Surtidor", "taller": "Taller", "casa": "La casa del abuelo", "torre_agua": "Depósito de agua", "ruina": "Ruinas", "silo": "Silos", "caravana": "Caravana", "vuelco": "Camión volcado",
 	"estacion": "Estación", "pozo": "Pozo", "bunker": "Búnker", "contenedores": "Contenedores", "mina": "Mina", "motel": "Motel", "fuerte": "Fuerte", "avion": "Avión estrellado", "ermita": "Ermita", "faro": "El faro"}
 const PRIMERO := "todoterreno"
