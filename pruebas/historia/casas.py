@@ -648,3 +648,7 @@ def cruce():
 
 
 TODAS = dict(cruce=cruce, gasolinera=gasolinera, surtidor=surtidor, taller=taller, casa=casa, torre_agua=torre_agua, ruina=ruina, silo=silo, caravana=caravana, vuelco=vuelco, estacion=estacion, pozo=pozo, bunker=bunker, contenedores=contenedores, mina=mina, motel=motel, fuerte=fuerte, avion=avion, ermita=ermita, faro=faro)
+
+import casas2          # (al final: usa las ayudas de aquí)
+TODAS.update(casas2.SITIOS2)
+MUEVE = casas2.MUEVE

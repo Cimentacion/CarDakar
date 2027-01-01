@@ -11,13 +11,15 @@ const Cosas := preload("res://scripts/HiCosas.gd")
 const Audio := preload("res://scripts/Audio.gd")
 const Extra := preload("res://scripts/HiExtra.gd")
 const Bandidos := preload("res://scripts/HiBandidos.gd")
+const Ef := preload("res://scripts/HiEfecto.gd")
+const Mu := preload("res://scripts/HiMuda.gd")
 const RUTA := "user://historia.dat"
 const VERSION := 1
 const LZ := 4096.0
 const OJO := 1.62
 const NOM := Hd.NOM
 const COLORES := [Color(1.0, 0.72, 0.25), Color(0.45, 0.80, 1.0), Color(0.6, 0.95, 0.5), Color(1.0, 0.55, 0.75), Color(0.8, 0.65, 1.0), Color(0.95, 0.95, 0.6)]
-const CON_COCHE := ["casa", "ruina", "silo", "estacion", "motel", "fuerte", "mina", "bunker", "contenedores", "gasolinera", "taller", "ermita", "caravana", "torre_agua"]
+const CON_COCHE := ["casa", "ruina", "silo", "estacion", "motel", "fuerte", "mina", "bunker", "contenedores", "gasolinera", "taller", "ermita", "caravana", "torre_agua", "desguace", "petroleo", "descarrilado", "feria", "radar", "cohete", "barco"]
 
 signal sale(txt: String)
 signal comparte
@@ -121,6 +123,7 @@ func empieza(rol_: String, nueva: bool, mundo := {}) -> void:
 	await ca.prepara()
 	mu = ca.mu
 	plan = mu.plan()
+	_mide_lejos()
 	mu.quien = func(): return cam.global_position if cam != null else p
 	cam = Camera3D.new()
 	cam.near = 0.06
@@ -138,7 +141,9 @@ func empieza(rol_: String, nueva: bool, mundo := {}) -> void:
 		for c: Dictionary in (E["coches"] as Dictionary).values():
 			c["dueno"] = 1
 			c["asientos"] = []
+			c["cfg"]["hi"] = true
 		Y = E["gente"]["yo"]
+		_pon_regalos(E, float(Y.get("max", 0.0)))
 	mu.corre_origen.connect(func(k): p.z -= k * LZ; _cam_p.z -= k * LZ; _limpia_vistas())
 	var a: Array = Y["p"]
 	mu.muda(clampi(floori(float(a[2]) / LZ), 0, 12))
@@ -190,6 +195,25 @@ func empieza(rol_: String, nueva: bool, mundo := {}) -> void:
 		_prueba["si"] = true
 
 
+## A cada parada le apunta cuánto se aparta del camino y hacia qué lado queda
+func _mide_lejos() -> void:
+	for q: Dictionary in plan:
+		for s: Array in q["sitios"]:
+			if s.size() > 5:
+				continue
+			var l: PackedVector2Array = q["lineas"][int(s[3])]
+			var o := Vector2(s[1], s[2])
+			var me := INF
+			var la := 0.0
+			for i in l.size() - 1:
+				var a := Geometry2D.get_closest_point_to_segment(o, l[i], l[i + 1])
+				if a.distance_to(o) < me:
+					me = a.distance_to(o)
+					la = (l[i + 1] - l[i]).cross(o - a)
+			s.append(me)
+			s.append(1 if la < 0.0 else -1)          # +1 = a la izquierda según se va al norte
+
+
 func _mundo_nuevo() -> Dictionary:
 	randomize()
 	var s := randi() & 0xFFFFFF
@@ -217,7 +241,44 @@ func _mundo_nuevo() -> Dictionary:
 			n += 1
 			o["coches"][n + 1] = c
 	o["sig"] = n + 10
+	_pon_regalos(o, 0.0)
 	return o
+
+
+## La berlina negra, la cosechadora y el camión: en el desguace que hay nada más salir. En una partida ya empezada, en la próxima parada
+func _pon_regalos(e: Dictionary, av: float) -> void:
+	if e.has("regalos"):
+		return
+	e["regalos"] = true
+	var k := 0
+	var s := -1
+	if av < 700.0:
+		for i in plan[0]["sitios"].size():
+			if plan[0]["sitios"][i][0] == "desguace":
+				s = i
+	else:
+		var q := av
+		while k < 12 and q > float(plan[k]["largo"]):
+			q -= float(plan[k]["largo"])
+			k += 1
+		var me := INF
+		var k0 := k
+		for kk in [k0, mini(k0 + 1, 12)]:
+			for i in plan[kk]["sitios"].size():
+				var x: Array = plan[kk]["sitios"][i]
+				var d := float(x[4]) + (float(plan[k0]["largo"]) if kk > k0 else 0.0) - q
+				if int(x[3]) == 0 and d > 120.0 and d < me and x[0] != "faro":
+					me = d
+					k = kk
+					s = i
+			if s >= 0:
+				break
+	for n in 3:
+		var c := Hd.regalo(n)
+		c["sitio"] = [k, s, false] + ([[-9.5, 17.5, 1.25], [0.6, 18.0, 1.5], [10.4, 18.4, 1.7]][n] if av < 700.0 else [])
+		c["dueno"] = 1
+		c["asientos"] = []
+		e["coches"][901 + n] = c
 
 
 func _yo_nuevo() -> Dictionary:
@@ -341,6 +402,13 @@ func _vh(id: int) -> Dictionary:
 
 func mia(id: int) -> bool:
 	return int(_vh(id).get("dueno", 1)) == yo
+
+
+func _justo(s: Array) -> Array:
+	var si: Dictionary = mu.sec[int(s[0])]["sitios"][int(s[1])]
+	var o: Vector3 = mu.de_sitio(si, Vector3(s[3], 0.0, s[4]))
+	o.y = mu.altura(o.x, o.z)
+	return [o, float(si["giro"]) + float(s[5])]
 
 
 ## Un hueco despejado y llano al lado de un sitio, siempre el mismo
@@ -499,6 +567,21 @@ func _anda(dt: float) -> void:
 	var m: Vector2 = pn.mueve
 	if not _hace_f.is_null() and _hace_que != "gasolina":
 		m = Vector2.ZERO
+	if _prueba.has("ruta") and not (_prueba["ruta"] as Array).is_empty():
+		var w: Vector3 = _prueba["ruta"][0]
+		var d := Vector2(w.x - p.x, w.z - p.z)
+		yaw = atan2(d.x, d.y)
+		m = Vector2(0, 1)
+		if w.y > 0.0:          # a saltos
+			m.y = clampf(d.length() * 0.5, 0.12, 0.42)
+			if suelo:
+				pn._nuevos["salta"] = true
+		_prueba["rt"] = float(_prueba["rt"]) + dt
+		if d.length() < 0.22 or float(_prueba["rt"]) > 6.0:
+			var si: Dictionary = mu.sitio(p, 9.0)
+			print("HI RUTA quedan %d%s  y=%.2f %s dano=%.2f" % [(_prueba["ruta"] as Array).size() - 1, " ATASCADO" if d.length() >= 0.22 else "", p.y - float(si["p"].y) if not si.is_empty() else p.y, mu.a_sitio(si, p) if not si.is_empty() else p, ban.dano])
+			_prueba["ruta"].pop_front()
+			_prueba["rt"] = 0.0
 	var g: bool = Y["mano"] != ""
 	var vmax := 6.0 if pn.corre and not g else 3.5 if not g else (3.0 if not pn.corre else 4.0)
 	# empujar un coche
@@ -582,6 +665,10 @@ func _anda(dt: float) -> void:
 			if v.y < -6.0:
 				_baja_ojo += 0.14
 				Audio.en("golpe1", p, 0.4)
+			if v.y < -9.6:          # más de tres metros y medio: duele; de veinte no se levanta nadie
+				_baja_ojo += 0.25
+				Audio.ui("golpe3", 0.7)
+				ban.duele((-v.y - 9.6) / 11.5, "caida")
 			v.y = 0.0
 			suelo = true
 	_baja_ojo = lerpf(_baja_ojo, 0.0, 1.0 - exp(-12.0 * dt))
@@ -687,7 +774,13 @@ func _texto_de(q: Dictionary) -> Dictionary:
 	match q["tipo"]:
 		"botin":
 			var c: String = q["c"]
-			return {"t": Hd.nombre(c), "s": Hd.desc(c), "acc": [["E", "COGER"]], "f": _coge.bind(q["cl"], c)}
+			var o := {"t": Hd.nombre(c), "s": Hd.desc(c), "acc": [["E", "COGER"]], "f": _coge.bind(q["cl"], c)}
+			var mi := _mi_coche()
+			if mi >= 0 and not c.begins_with("c:"):
+				var ef := Ef.de(_vh(mi), c)
+				o["e"] = "En tu coche: " + (str(ef["txt"]) if ef["bien"] else str(ef["no"]))
+				o["ec"] = _col_efecto(ef)
+			return o
 		"nota":
 			return {"t": "Un papel escrito", "s": "", "acc": [["E", "LEER"]], "f": _lee_nota.bind(q["cl"])}
 		"tienda":
@@ -746,13 +839,60 @@ func _texto_de(q: Dictionary) -> Dictionary:
 					s = "%s L de gasolina" % num(c.combustible if c != null else float(vh["comb"]))
 			else:
 				f = _abre_coche.bind(id)
-				acc.append(["E", "MIRAR"])
+				acc.append(["E", "MIRAR" if _vecino(id) < 0 else "MUDARME"])
 			acc.append(["Q", "PIEZAS"])
 			if not "ruedas" in vh["falta"]:
 				acc.append(["F", "EMPUJAR"])
 				acc.append(["R", ex.texto(id)])
-			return {"t": n, "s": s, "acc": acc, "f": f}
+			var ve := _vecino(id) if ma == "" and oc.is_empty() else -1
+			var o := {"t": n, "s": s, "acc": acc, "f": f}
+			if ve >= 0 and id != int(Y.get("ult", -1)):
+				o["e"] = "En PIEZAS › MUDANZA le pasas todo lo del otro coche"
+				o["ec"] = Panel_.AMBAR
+			return o
 	return {}
+
+
+## Mi coche: el último que he llevado o, si no, el que más cerca esté
+func _mi_coche() -> int:
+	var u := int(Y.get("ult", -1))
+	if E["coches"].has(u):
+		return u
+	return _coche_cerca_de(p, 200.0)
+
+
+static func _col_efecto(ef: Dictionary) -> Color:
+	if not ef["bien"]:
+		return Panel_.GRIS
+	return Panel_.VERDE.lightened(0.15) if int(ef["mejor"]) > 0 else (Color(1.0, 0.55, 0.42) if int(ef["mejor"]) < 0 else Panel_.CREMA)
+
+
+## Los otros coches que hay al lado, sin nadie dentro (para la mudanza): el mío, el primero
+func _vecinos(id: int) -> Array:
+	var c: CocheSim = ca.vivos.get(id)
+	if c == null:
+		return []
+	var mio := int(Y.get("ult", -1))
+	if mio < 0 and rol != "cliente":
+		mio = 1
+	var l: Array = []
+	for x: CocheSim in ca.coches:
+		var d := x.pos.distance_to(c.pos)
+		if x.id != id and d < 34.0 and (_vh(x.id).get("asientos", []) as Array).is_empty():
+			l.append([d - (1000.0 if x.id == mio else 0.0), x.id])
+	l.sort_custom(func(a, b): return a[0] < b[0])
+	return l.map(func(q): return q[1])
+
+
+func _vecino(id: int) -> int:
+	var l := _vecinos(id)
+	return -1 if l.is_empty() else (l[0] if not _muda_de in l else _muda_de)
+
+
+var _muda_de := -1          # de qué coche se está sacando, si se ha elegido otro a mano
+
+func _nom_coche(id: int) -> String:
+	return str(Datos.carroceria(str(_vh(id)["cfg"]["carroceria"]))["nombre"])
 
 
 func _coche_cerca_de(q: Vector3, r: float) -> int:
@@ -889,6 +1029,8 @@ func _usa_en(id: int, c: String, gasta: Callable) -> void:
 		return
 	_empieza_a("monta", {"m": 4.0, "r": 3.2, "p": 1.6, "n": 2.2}[q[0]], func():
 		var v2 := _vh(id)
+		var antes: Dictionary = v2["cfg"].duplicate(true)
+		var ef := Ef.de(v2, c)
 		var r2 := Hd.monta(v2, c)
 		if not r2[0]:
 			return
@@ -897,7 +1039,7 @@ func _usa_en(id: int, c: String, gasta: Callable) -> void:
 		_sobra(r2[2])
 		Y["piezas"] = int(Y["piezas"]) + 1
 		Audio.ui("compra")
-		pn.avisa("Puesto: " + Hd.nombre(c), Panel_.VERDE, Hd.icono(c))
+		pn.ficha("Puesto: " + Hd.nombre(c), Hd.icono(c), Ef.filas(antes, v2["cfg"]), str(ef["consejo"]) if str(ef["consejo"]) != "" else Hd.desc(c))
 		pn.refresca())
 
 
@@ -985,7 +1127,7 @@ func _coge_agua(_si: Dictionary) -> void:
 
 func _tanque(cl: String, k: int, i: int, tipo: String) -> float:
 	if not E["tanque"].has(cl):
-		return Hd.litros(int(E["semilla"]), k, i, tipo)
+		return Hd.litros(int(E["semilla"]), k, i, tipo, int(E.get("njug", 1)))
 	return float(E["tanque"][cl])
 
 
@@ -1067,12 +1209,22 @@ func _filas_mias(id: int) -> Array:
 	for q: Array in llevo:
 		var c: String = q[0]
 		var b: Array = []
+		var ef := Ef.de(_vh(id), c) if con and not c.begins_with("c:") else {}
 		if con:
 			b.append(["USAR" if c.begins_with("c:") else "PONER", _usa_mio.bind(id, c, q[1]), not c.begins_with("c:chatarra"), Panel_.VERDE])
 			b.append(["GUARDAR", _guarda_mio.bind(id, c, q[1]), (_vh(id).get("malet", []) as Array).size() < Hd.cap_maletero(_vh(id)), Panel_.AZUL])
 		b.append(["TIRAR", _tira_mio.bind(c, q[1]), true, Color(0.35, 0.37, 0.42)])
-		o.append({"ico": Hd.icono(c), "t": Hd.nombre(c), "s": ("En brazos · " if q[1] == "mano" else "") + Hd.desc(c), "b": b})
+		o.append(_con_efecto({"ico": Hd.icono(c), "t": Hd.nombre(c), "s": ("En brazos · " if q[1] == "mano" else "") + Hd.desc(c), "b": b}, ef))
 	return o
+
+
+static func _con_efecto(f: Dictionary, ef: Dictionary) -> Dictionary:
+	if not ef.is_empty():
+		f["e"] = str(ef["txt"]) if ef["bien"] else str(ef["no"])
+		f["ec"] = _col_efecto(ef)
+		if str(ef["corto"]) != "" and ef["bien"]:
+			f["s"] = ef["corto"]
+	return f
 
 
 func _quita_mio(c: String, de: String) -> bool:
@@ -1122,9 +1274,9 @@ func _abre_mochila() -> void:
 
 func _filas_viaje() -> Array:
 	var o: Array = []
-	for q: Array in _proximas(4):
+	for q: Array in _proximas(6):
 		var bn: int = ban.vivos_en(int(q[2]), int(q[4]))
-		o.append({"ico": {"gasolinera": "s:garrafa", "surtidor": "s:garrafa", "taller": "s:tecnico", "pozo": "gasolina_avion", "torre_agua": "gasolina_avion"}.get(q[0], "s:chatarra"), "t": NOM[q[0]] + (" · %d bandidos" % bn if bn > 0 else ""), "s": "A %s km · %s%s" % [num(float(q[1]) / 1000.0), mu.NOMBRES[int(q[2])], q[3]]})
+		o.append({"ico": {"gasolinera": "s:garrafa", "surtidor": "s:garrafa", "descarrilado": "s:garrafa", "petroleo": "s:garrafa", "taller": "s:tecnico", "pozo": "gasolina_avion", "torre_agua": "gasolina_avion"}.get(q[0], "s:chatarra"), "t": NOM[q[0]] + (" · %d bandidos" % bn if bn > 0 else ""), "s": "A %s km · %s%s%s" % [num(float(q[1]) / 1000.0), mu.NOMBRES[int(q[2])], q[3], " · fuera del camino, a la " + ("izquierda" if int(q[6]) > 0 else "derecha") if float(q[5]) > 70.0 else ""]})
 	o.append({"cab": "HASTA AHORA"})
 	o.append({"ico": "s:kilometraje", "t": "%s km de camino" % num(float(Y["max"]) / 1000.0), "s": "De %s en total" % num(float(mu.acum[13]) / 1000.0)})
 	o.append({"ico": "s:chatarra", "t": "%d piezas montadas" % int(Y["piezas"]), "s": "%d € gastados" % int(Y["gastado"])})
@@ -1147,8 +1299,12 @@ func _ensena_nota(n: int) -> void:
 
 
 func _abre_coche(id: int) -> void:
-	var n := str(Datos.carroceria(str(_vh(id)["cfg"]["carroceria"]))["nombre"]).to_upper()
-	pn.abre({"tit": n, "sub": func(): return _ficha(id), "pest": ["LO QUE LLEVO", "MALETERO", "COCHE"], "filas": func(i: int) -> Array:
+	_muda_de = -1
+	var n := _nom_coche(id).to_upper()
+	var ve := _vecino(id)
+	# al lado de otro coche y sin ser el mío: lo que se quiere casi siempre es mudarse
+	var pri := 3 if ve >= 0 and id != int(Y.get("ult", -1)) and Y["mano"] == "" else 0
+	pn.abre({"tit": n, "sub": func(): return _ficha(id), "pest": ["LO QUE LLEVO", "MALETERO", "COCHE", "MUDANZA"], "filas": func(i: int) -> Array:
 		if ca.vivos.get(id) == null:
 			return [{"txt": "El coche ya no está aquí."}]
 		match i:
@@ -1157,14 +1313,16 @@ func _abre_coche(id: int) -> void:
 				return o if not o.is_empty() else [{"txt": "No llevas nada encima. Lo que encuentres por ahí se puede montar aquí mismo, sin taller."}]
 			1:
 				return _filas_maletero(id)
-		return _filas_coche(id)})
+			3:
+				return _filas_muda(id)
+		return _filas_coche(id)}, pri)
 
 
 func _ficha(id: int) -> String:
 	var vh := _vh(id)
 	var st := Datos.stats(vh["cfg"])
 	var fa := Hd.texto_falta(vh)
-	return (fa + " · " if fa != "" else "") + "%d CV · tope %d km/h · depósito %s L" % [int(st["hp"]), int(st["top_kmh"]), num(float(st["deposito"]))]
+	return (fa + " · " if fa != "" else "") + "%d CV · tope %d km/h · depósito %s L · gasta %s L/km" % [int(st["hp"]), int(st["top_kmh"]), num(float(st["deposito"])), num(Ef.lkm(st))]
 
 
 func _filas_maletero(id: int) -> Array:
@@ -1173,7 +1331,7 @@ func _filas_maletero(id: int) -> Array:
 	var o: Array = [{"cab": "%d de %d huecos" % [l.size(), Hd.cap_maletero(vh)]}]
 	for i in l.size():
 		var c: String = l[i]
-		o.append({"ico": Hd.icono(c), "t": Hd.nombre(c), "s": Hd.desc(c), "b": [["USAR" if c.begins_with("c:") else "PONER", _usa_malet.bind(id, c), not c.begins_with("c:chatarra"), Panel_.VERDE], ["COGER", _saca_malet.bind(id, c), _cabe(c), Panel_.AZUL]]})
+		o.append(_con_efecto({"ico": Hd.icono(c), "t": Hd.nombre(c), "s": Hd.desc(c), "b": [["USAR" if c.begins_with("c:") else "PONER", _usa_malet.bind(id, c), not c.begins_with("c:chatarra"), Panel_.VERDE], ["COGER", _saca_malet.bind(id, c), _cabe(c), Panel_.AZUL]]}, Ef.de(vh, c) if not c.begins_with("c:") else {}))
 	return o
 
 
@@ -1204,14 +1362,75 @@ func _filas_coche(id: int) -> Array:
 		if s == "":
 			o.append({"ico": "s:slot", "t": "Hueco libre", "s": ""})
 		else:
-			o.append({"ico": s, "t": str(Datos.pieza(s)["nombre"]) + Hd.romanos(Hd.mk(cfg, s)), "s": str(Datos.pieza(s)["desc"]), "b": [["QUITAR", _quita_pieza.bind(id, "p:" + str(s)), _cabe("p:" + str(s)), Panel_.ROJO]]})
+			o.append({"ico": s, "t": str(Datos.pieza(s)["nombre"]) + Hd.romanos(Hd.mk(cfg, s)), "s": str(Datos.pieza(s)["desc"]), "e": _aporta(vh, "p:" + str(s))[0], "ec": _aporta(vh, "p:" + str(s))[1], "b": [["QUITAR", _quita_pieza.bind(id, "p:" + str(s)), _cabe("p:" + str(s)), Panel_.ROJO]]})
 	o.append({"cab": "LO DEMÁS"})
 	for k: String in cfg["niv"]:
 		var n := int(cfg["niv"][k])
 		if n > 0:
 			var d := Datos.nivel_def(k)
-			o.append({"ico": k, "t": str(d["nombre"]) + (" · nivel %d de %d" % [n, int(d["max"])] if int(d["max"]) > 1 else ""), "s": str(d["desc"]), "b": [["QUITAR", _quita_pieza.bind(id, "n:" + k), _cabe("n:" + k), Panel_.ROJO]] if int(d["max"]) == 1 else []})
+			o.append({"ico": k, "t": str(d["nombre"]) + (" · nivel %d de %d" % [n, int(d["max"])] if int(d["max"]) > 1 else ""), "s": str(d["desc"]), "e": _aporta(vh, "n:" + k)[0], "ec": _aporta(vh, "n:" + k)[1], "b": [["QUITAR", _quita_pieza.bind(id, "n:" + k), _cabe("n:" + k), Panel_.ROJO]] if int(d["max"]) == 1 else []})
 	return o
+
+
+static func _aporta(vh: Dictionary, que: String) -> Array:
+	var s := Ef.aporta(vh, que)
+	return ["Da: " + str(s[0]) if s[0] != "" else "", Panel_.VERDE.lightened(0.15) if s[1] >= 0 else Color(1.0, 0.55, 0.42)]
+
+
+# ---- mudanza
+
+func _filas_muda(id: int) -> Array:
+	var o := _vecino(id)
+	if o < 0:
+		return [{"txt": "Acerca el otro coche (a menos de 25 metros) y desde aquí le pasas a este todo lo que lleve: motor, ruedas, piezas, gasolina y maletero."}]
+	_apunta_coche(id)
+	_apunta_coche(o)
+	var l := Mu.lista(_vh(o), _vh(id))
+	var r: Array = []
+	if l.is_empty():
+		r.append({"ico": "s:repuesto", "t": "Nada que pasar", "s": "%s no tiene nada mejor que este coche" % _nom_coche(o)})
+	else:
+		r.append({"ico": "s:repuesto", "t": "Pasarlo todo a este coche", "s": "Saca de: %s. Se queda con lo mejor de los dos" % _nom_coche(o), "b": [["PASAR TODO", _muda.bind(id, o, ""), true, Panel_.VERDE]]})
+	for x: int in _vecinos(id):
+		if x != o:
+			r.append({"ico": "s:chatarra", "t": _nom_coche(x), "s": "También está al lado", "b": [["SACAR DE ESTE", func(): _muda_de = x; pn.refresca(), true, Panel_.AZUL]]})
+	if not l.is_empty():
+		r.append({"cab": "O DE UNO EN UNO"})
+	for q: Array in l:
+		r.append({"ico": q[1], "t": q[2], "s": q[3], "b": [["PASAR", _muda.bind(id, o, q[0]), true, Panel_.AZUL]]})
+	return r
+
+
+func _muda(id: int, o: int, que: String) -> void:
+	_empieza_a("muda", 4.5 if que == "" else 1.8, func():
+		if ca.vivos.get(id) == null or ca.vivos.get(o) == null or _pend.has("muda"):
+			return
+		_apunta_coche(id)
+		_apunta_coche(o)
+		var va := _vh(o).duplicate(true)
+		var vb := _vh(id).duplicate(true)
+		var viejo: Dictionary = va["cfg"].duplicate(true)
+		var antes: Dictionary = vb["cfg"].duplicate(true)
+		var falta: bool = not (vb["falta"] as Array).is_empty()
+		var n := 1
+		if que == "":
+			n = Mu.todo(va, vb)
+		else:
+			Mu.haz(va, vb, que)
+		_pide({"q": "muda", "id": id, "o": o, "vb": _lleva(vb), "va": _lleva(va)})
+		Audio.ui("compra")
+		_muda_de = o          # se queda en el que se estaba vaciando
+		if que == "":
+			Y["ult"] = id
+			Y["piezas"] = int(Y["piezas"]) + n
+			pn.ficha("Mudanza hecha: %d cosas" % n, "s:repuesto", Ef.filas(viejo, vb["cfg"]), "Comparado con tu coche de antes" if Hd.texto_falta(vb) == "" else Hd.texto_falta(vb))
+		else:
+			pn.ficha("Pasado", "s:repuesto", Ef.filas(antes, vb["cfg"]) if not falta else [], ""))
+
+
+## Lo que viaja por la red cuando cambian dos coches a la vez
+static func _lleva(vh: Dictionary) -> Dictionary:
+	return {"cfg": vh["cfg"], "falta": vh["falta"], "dano": vh.get("dano", [0.0, 0.0, 0.0, 0.0]), "fuera": vh.get("fuera", [false, false, false, false]), "malet": vh.get("malet", []), "comb": vh["comb"], "aceite": vh["aceite"], "agua": vh["agua"]}
 
 
 func _quita_pieza(id: int, que: String) -> void:
@@ -1242,7 +1461,8 @@ func _abre_tienda(si: Dictionary, i: int) -> void:
 				var cl := "%d:%d:%d" % [k, i, j]
 				if E["vendido"].has(cl):
 					continue
-				o.append({"ico": Hd.icono(c), "t": Hd.nombre(c), "s": Hd.desc(c) if _cabe(c) else "No te cabe: %s" % ("suelta lo que llevas en brazos" if Hd.grande(c) else "la mochila está llena"), "b": [["%d €" % pr, _compra.bind(cl, c, pr), float(Y["dinero"]) >= pr and _cabe(c)]]})
+				var mi := _mi_coche()
+				o.append(_con_efecto({"ico": Hd.icono(c), "t": Hd.nombre(c), "s": Hd.desc(c) if _cabe(c) else "No te cabe: %s" % ("suelta lo que llevas en brazos" if Hd.grande(c) else "la mochila está llena"), "b": [["%d €" % pr, _compra.bind(cl, c, pr), float(Y["dinero"]) >= pr and _cabe(c)]]}, Ef.de(_vh(mi), c) if mi >= 0 and not c.begins_with("c:") else {}))
 			if o.is_empty():
 				o.append({"txt": "No queda nada en los estantes."})
 			return o
@@ -1319,7 +1539,6 @@ func _filas_mejora(id: int) -> Array:
 		if int(cfg["niv"][k]) > 0 and int(Datos.nivel_def(k)["max"]) > 1:
 			l.append("n:" + k)
 	var o: Array = [{"cab": "Solo se mejora lo que ya lleva puesto"}]
-	var st := Datos.stats(cfg)
 	for c: String in l:
 		var pr := Hd.mejora(cfg, c)
 		var q := Hd.parte(c)
@@ -1333,18 +1552,9 @@ func _filas_mejora(id: int) -> Array:
 			continue
 		var ce := cfg.duplicate(true)
 		Hd.sube(ce, c)
-		o.append({"ico": Hd.icono(c), "t": n, "s": _cambio(st, Datos.stats(ce)), "b": [["%d €" % pr, _mejora.bind(id, c, pr), float(Y["dinero"]) >= pr]]})
+		var fi := Ef.filas(cfg, ce)
+		o.append({"ico": Hd.icono(c), "t": n, "s": str(Hd.def(c).get("desc", "")), "e": Ef.linea(fi) if not fi.is_empty() else "Aquí no cambia nada: gástalo en otra cosa", "ec": Panel_.VERDE.lightened(0.15) if not fi.is_empty() else Color(1.0, 0.55, 0.42), "b": [["%d €" % pr, _mejora.bind(id, c, pr), float(Y["dinero"]) >= pr and not fi.is_empty()]]})
 	return o
-
-
-## Qué cambia, en números
-static func _cambio(a: Dictionary, b: Dictionary) -> String:
-	var o: Array = []
-	for q: Array in [["hp", "%+d CV", 1.0, 0.5], ["top_kmh", "%+d km/h de tope", 1.0, 0.5], ["deposito", "%+d L de depósito", 1.0, 0.5], ["grip_arena", "%+d agarre en arena", 100.0, 0.5], ["grip_duro", "%+d agarre en pista", 100.0, 0.5], ["susp", "%+d suspensión", 1.0, 0.3], ["umbral_vuelco", "%+d contra vuelcos", 10.0, 0.5], ["giro_resp", "%+d dirección", 10.0, 0.5], ["arena", "%+d %% menos atascos", -100.0, 0.5], ["embrague", "%+d salida", 1.0, 0.3], ["bajos", "%+d bajos", 1.0, 0.3], ["masa_kg", "%+d kg", 1.0, 0.5], ["cda", "%+d %% menos aire", -100.0, 0.5]]:
-		var d := (float(b[q[0]]) - float(a[q[0]])) * float(q[2])
-		if absf(d) > float(q[3]):
-			o.append(str(q[1]) % roundi(d))
-	return " · ".join(o.slice(0, 3)) if not o.is_empty() else "Un poco mejor en todo"
 
 
 func _mejora(id: int, c: String, pr: int) -> void:
@@ -1352,9 +1562,11 @@ func _mejora(id: int, c: String, pr: int) -> void:
 		return
 	_empieza_a("mejora", 1.2, func():
 		_paga(pr)
+		var antes: Dictionary = _vh(id)["cfg"].duplicate(true)
 		Hd.sube(_vh(id)["cfg"], c)
 		_cambia_coche(id)
 		Audio.ui("compra")
+		pn.ficha("Mejorado: " + str(Hd.def(c)["nombre"]), Hd.icono(c), Ef.filas(antes, _vh(id)["cfg"]), "")
 		pn.refresca())
 
 
@@ -1412,11 +1624,11 @@ func _menu() -> void:
 	pn.abre({"tit": "HISTORIA", "sub": "Se guarda solo" if rol != "cliente" else "La partida es de " + str(noms.get(1, "tu amigo")), "pest": ["VIAJE", "AMIGOS", "OPCIONES"], "filas": func(i: int) -> Array:
 		match i:
 			0:
-				return [{"ico": "remolcador", "t": "Volver a la carretera", "s": "Gratis: te deja en el punto más cercano del camino, con tu coche si lo llevas", "b": [["VOLVER", func(): pn.cierra(); ex.vuelve(), true, Panel_.VERDE]]}] + _filas_viaje()
+				return [{"ico": "remolcador", "t": "Volver a la carretera", "s": "Gratis: te deja en el punto más cercano del camino, con tu coche si lo llevas", "b": [["VOLVER", func(): pn.cierra(); ex.vuelve(), true, Panel_.VERDE]]},
+				{"ico": "s:garrafa", "t": "Me he quedado tirado: pedir ayuda por radio", "s": "Te llevan con tu coche a la última parada, con 4 litros. Cuesta la cuarta parte de tu dinero", "b": [["PEDIR", _ayuda, true, Panel_.ROJO]]}]+ _filas_viaje()
 			1:
 				return _filas_amigos()
-		return [{"ico": "remolcador", "t": "Pedir ayuda por radio", "s": "Te llevan con tu coche a la última parada, con 4 litros. Cuesta la cuarta parte de tu dinero", "b": [["PEDIR", _ayuda, true, Panel_.ROJO]]},
-			{"ico": "faros_serie", "t": "Gráficos: " + ("bajos" if Datos.graficos_bajos else "altos"), "s": "Cambia del todo al volver a entrar", "b": [["CAMBIAR", func(): Datos.graficos_bajos = not Datos.graficos_bajos; Datos.guardar_ajustes(); _escala(); pn.refresca(), true]]},
+		return [{"ico": "faros_serie", "t": "Gráficos: " + ("bajos" if Datos.graficos_bajos else "altos"), "s": "Cambia del todo al volver a entrar", "b": [["CAMBIAR", func(): Datos.graficos_bajos = not Datos.graficos_bajos; Datos.guardar_ajustes(); _escala(); pn.refresca(), true]]},
 			{"ico": "altavoces", "t": "Música: " + str(Audio.NOMBRE_VOL[Datos.vol_musica]), "s": "", "b": [["CAMBIAR", func(): Datos.vol_musica = (Datos.vol_musica + 1) % 4; _volumen(); pn.refresca(), true]]},
 			{"ico": "altavoces", "t": "Sonido: " + str(Audio.NOMBRE_VOL[Datos.vol_sonido]), "s": "", "b": [["CAMBIAR", func(): Datos.vol_sonido = (Datos.vol_sonido + 1) % 4; _volumen(); pn.refresca(), true]]},
 			{"ico": "s:volver", "t": "Guardar y salir", "s": "", "b": [["SALIR", func(): sale.emit(""), true, Panel_.ROJO]]}]})
@@ -1493,7 +1705,7 @@ func _ayuda() -> void:
 	if id >= 0 and not _vh(id).is_empty() and (_vh(id).get("asientos", []) as Array).is_empty():
 		var a := _abs(h[0])
 		_pide({"q": "trae", "id": id, "p": [a.x, a.y, a.z], "yaw": h[1]})
-		_pide({"q": "suma", "id": id, "k": "comb", "n": 4.0})
+		_pide({"q": "suma", "id": id, "k": "comb", "n": maxf(0.0, 4.0 - float(_vh(id).get("comb", 0.0)))})
 
 
 # ------------------------------------------------------------------ en el coche
@@ -1567,6 +1779,31 @@ func _sale() -> void:
 
 var _km_ant := 0.0
 var _seco := 0.0
+var _lkm := [-1, 0.0, 0.0, 0.0, 0.0]          # lo que gasta de verdad: [coche, media L/km, km de la cuenta, litros de la cuenta, litros que había]
+
+## Kilómetros que quedan con lo que hay en el depósito, según lo que se está gastando
+func autonomia() -> float:
+	var c: CocheSim = ca.vivos.get(coche)
+	if c == null:
+		return -1.0
+	if int(_lkm[0]) != coche:
+		_lkm = [coche, Ef.lkm(c.st), 0.0, 0.0, c.combustible]
+	return c.combustible / maxf(0.1, float(_lkm[1]))
+
+
+func _cuenta_gasto(c: CocheSim, dt: float) -> void:
+	autonomia()
+	var g := float(_lkm[4]) - c.combustible
+	_lkm[4] = c.combustible
+	if g < 0.0 or g > 0.5:          # le han echado (o sacado)
+		return
+	_lkm[3] = float(_lkm[3]) + g
+	_lkm[2] = float(_lkm[2]) + absf(c.vf) * dt / 1000.0
+	if float(_lkm[2]) > 0.12:
+		_lkm[1] = lerpf(float(_lkm[1]), clampf(float(_lkm[3]) / float(_lkm[2]), 0.4, 30.0), 0.22)
+		_lkm[2] = 0.0
+		_lkm[3] = 0.0
+
 
 func _al_volante(dt: float) -> void:
 	var c: CocheSim = ca.vivos.get(coche)
@@ -1607,6 +1844,7 @@ func _al_volante(dt: float) -> void:
 		c.motor_on = true
 		c.suena("herramienta", 0.35, 0.7)
 	# aceite y agua: sin ellos el motor se calienta y acaba rompiéndose
+	_cuenta_gasto(c, dt)
 	if c.motor_on:
 		var km := absf(c.vf) * dt / 1000.0
 		vh["aceite"] = maxf(0.0, float(vh["aceite"]) - km * Hd.AGUANTE * (4.0 if c.temp > 1.0 else 1.0))
@@ -1808,7 +2046,7 @@ func _coches_cerca(todos := false) -> void:
 			var s: Array = vh["sitio"]
 			if absi(int(s[0]) - k0) > 1 or not mu.sec.has(int(s[0])):
 				continue
-			var h := _hueco(int(s[0]), int(s[1]), id, 1.1, 1.5, bool(s[2]))
+			var h := _hueco(int(s[0]), int(s[1]), id, 1.1, 1.5, bool(s[2])) if s.size() < 6 else _justo(s)
 			var a := _abs(h[0])
 			vh["p"] = [a.x, a.y, a.z]
 			vh["yaw"] = h[1]
@@ -1898,7 +2136,7 @@ func _botin_cerca() -> void:
 			var i: int = quiere[cl][1]
 			var b: PackedFloat32Array = si["mo"]["botin"]
 			var x: int = quiere[cl][2]
-			c = Hd.botin(int(E["semilla"]), int(si["k"]), int(cl.get_slice(":", 1)), i, str(si["tipo"]), b[i * 5 + 4] > 0.5, nj, x)
+			c = Hd.botin(int(E["semilla"]), int(si["k"]), int(cl.get_slice(":", 1)), i, str(si["tipo"]), int(b[i * 5 + 4]), nj, x)
 			if c == "":
 				_vacios[cl + "/%d" % nj] = 1
 				continue
@@ -1961,11 +2199,19 @@ func _proximas(n: int) -> Array:
 		var l: Array = plan[q]["sitios"].filter(func(s): return (int(s[3]) == c or q != k) and (q != k or float(s[4]) > aqui + 25.0))
 		l.sort_custom(func(a, b): return float(a[4]) < float(b[4]))
 		for s: Array in l:
-			o.append([s[0], suma + float(s[4]) - (aqui if q == k else 0.0), q, "" if q == k or (plan[q]["lineas"] as Array).size() < 2 else " · camino %s" % ["A", "B"][int(s[3])], (plan[q]["sitios"] as Array).find(s)])
+			o.append([s[0], suma + float(s[4]) - (aqui if q == k else 0.0), q, "" if q == k or (plan[q]["lineas"] as Array).size() < 2 else " · camino %s" % ["A", "B"][int(s[3])], (plan[q]["sitios"] as Array).find(s), float(s[5]), int(s[6])])
 		var la: Array = plan[q]["largos"]
 		suma += float(la[c if q == k else 0]) - (aqui if q == k else 0.0)
 	o.sort_custom(func(a, b): return a[1] < b[1])
 	return o.slice(0, n)
+
+
+## Metros hasta la próxima parada que tiene (o podría tener) gasolina
+func _a_gasolina(px: Array) -> float:
+	for q: Array in px:
+		if q[0] in ["gasolinera", "surtidor", "descarrilado", "cisterna"] and _tanque("%d:%d" % [int(q[2]), int(q[4])], int(q[2]), int(q[4]), str(q[0])) > 0.5:
+			return float(q[1])
+	return 1e9
 
 
 func resumen() -> Dictionary:
@@ -1984,10 +2230,13 @@ func resumen() -> Dictionary:
 		if (int(g.get("coche", -1)) < 0 or int(g["coche"]) != coche) and not cam.is_position_behind(w) and d < 3000.0:
 			nombres.append([cam.unproject_position(w), str(noms.get(id, "")) + ("" if d < 60.0 else "  %d m" % (int(d / 10.0) * 10)), co])
 	var pr := ""
-	var px := _proximas(1)
+	var px := _proximas(9)
 	if not px.is_empty():
 		pr = "%s%s a %s" % [NOM[px[0][0]], " con bandidos" if ban.vivos_en(int(px[0][2]), int(px[0][4])) > 0 else "", "%s km" % num(float(px[0][1]) / 1000.0) if float(px[0][1]) >= 950.0 else "%d m" % (int(float(px[0][1]) / 10.0) * 10)]
-	return {"dinero": floorf(float(Y["dinero"])), "frac": clampf(float(Y.get("av", 0.0)) / tot, 0.0, 1.0), "marcas": ma, "otros": otros, "nombres": nombres, "prox": pr, "sala": Red.codigo if rol == "host" and gente.is_empty() else "", "carre": ex.rumbo(), "band": ban.quedan, "dano": ban.dano}
+		if float(px[0][5]) > 70.0:
+			pr += " · fuera, a la " + ("izquierda" if int(px[0][6]) > 0 else "derecha")
+	var au := autonomia() if not a_pie() else -1.0
+	return {"auton": au, "corto": au >= 0.0 and (px.is_empty() or au * 1000.0 < _a_gasolina(px) + 150.0), "dinero": floorf(float(Y["dinero"])), "frac": clampf(float(Y.get("av", 0.0)) / tot, 0.0, 1.0), "marcas": ma, "otros": otros, "nombres": nombres, "prox": pr, "sala": Red.codigo if rol == "host" and gente.is_empty() else "", "carre": ex.rumbo(), "band": ban.quedan, "dano": ban.dano}
 
 
 func _oye() -> void:
@@ -2123,6 +2372,10 @@ func _decide(de: int, d: Dictionary) -> void:
 		"saca":
 			if not d["c"] in _vh(d["id"]).get("malet", []):
 				return
+		"muda":
+			for q: int in [int(d["id"]), int(d["o"])]:
+				if _vh(q).is_empty() or not (_vh(q).get("asientos", []) as Array).is_empty():
+					return
 		"sube":
 			var a: Array = _vh(d["id"]).get("asientos", [])
 			if de in a or a.size() >= 4:
@@ -2272,6 +2525,14 @@ func _pasa(d: Dictionary) -> void:
 					c.net_ok = false
 				if int(a[0]) == yo:
 					conduce = true
+		"muda":
+			var ot := int(d["o"])
+			for q: Array in [[id, d["vb"]], [ot, d["va"]]]:
+				_apunta_coche(q[0])
+				var w := _vh(q[0])
+				for k: String in q[1]:
+					w[k] = q[1][k] if not (q[1][k] is Dictionary or q[1][k] is Array) else q[1][k].duplicate(true)
+				ca.rehace(q[0], w)
 		"trae":
 			vh["p"] = d["p"]
 			vh["yaw"] = d["yaw"]
@@ -2739,6 +3000,39 @@ func _guion(dt: float) -> void:
 					for s in plan[a]["sitios"].size():
 						if ban.hay(a, s) > 0:
 							print("HI CAMPA %d:%d %s %d" % [a, s, plan[a]["sitios"][s][0], ban.hay(a, s)])
+			"vh":          # vh:id — lo que sabe este móvil de ese coche
+				var c: Dictionary = _vh(int(q[2]))
+				var f: Dictionary = c["cfg"]
+				print("HI VH %s %s motor=%s rueda=%s piezas=%s niv=%s comb=%.1f aceite=%.2f malet=%s falta=%s" % [rol, q[2], f.get("motor"), f.get("ruedas"), f.get("piezas"), (f["niv"] as Dictionary).keys().filter(func(z): return int(f["niv"][z]) > 0).map(func(z): return "%s%d" % [z, int(f["niv"][z])]), float(c["comb"]), float(c["aceite"]), c.get("malet", []), c["falta"]])
+			"tri":          # lo que más pesa de lo que hay delante
+				var l := []
+				var pl := cam.get_frustum()
+				for mi: Node in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+					var g := mi as GeometryInstance3D
+					if not g.is_visible_in_tree():
+						continue
+					var me: Mesh = mi.mesh if mi is MeshInstance3D else (mi.multimesh.mesh if mi is MultiMeshInstance3D and mi.multimesh != null else null)
+					if me == null:
+						continue
+					var bb := g.global_transform * g.get_aabb()
+					if pl.any(func(z: Plane): return z.distance_to(bb.get_support(-z.normal)) > 0.0):
+						continue
+					var di := bb.get_center().distance_to(cam.global_position)
+					if g.visibility_range_end > 0.0 and di > g.visibility_range_end:
+						continue
+					var n := 0
+					for s in me.get_surface_count():
+						var ar: Array = me.surface_get_arrays(s)
+						n += ((ar[Mesh.ARRAY_INDEX] as PackedInt32Array).size() if ar[Mesh.ARRAY_INDEX] != null else (ar[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
+					var ve: int = 1 if mi is MeshInstance3D else (mi.multimesh.visible_instance_count if mi.multimesh.visible_instance_count >= 0 else mi.multimesh.instance_count)
+					l.append([n * ve, "%s/%s/%s %d x%d s%d %s %.0fm" % [g.get_parent().get_parent().name if g.get_parent().get_parent() else "", g.get_parent().name, g.name, n, ve, me.get_surface_count(), "sombra" if g.cast_shadow else "", di]])
+				l.sort_custom(func(a, b): return a[0] > b[0])
+				var tot := 0
+				for z in l:
+					tot += int(z[0])
+				print("HI TRI total %d en %d" % [tot, l.size()])
+				for z in l.slice(0, 22):
+					print("HI TRI ", z)
 			"cochea":          # cochea:id:metros delante — planta un coche mirando hacia donde miro
 				var w := p + Vector3(sin(yaw), 0, cos(yaw)) * float(q[3])
 				w.y = mu.altura(w.x, w.z)
@@ -2811,6 +3105,39 @@ func _guion(dt: float) -> void:
 				print("HI BOTIN ", l.map(func(x): return x + "=" + str(_vistas[x]["c"])))
 			"da_faro":
 				_pide({"q": "faro"})
+			"sinban":
+				_prueba["sinban"] = true
+			"ruta":          # ruta:k:sitio:x,z|x,z… — va andando de punto a punto (en coordenadas del sitio)
+				var si: Dictionary = mu.sec[int(q[2])]["sitios"][int(q[3])]
+				var l: Array = []
+				for w in q[4].split("|"):          # x,z,s = llega a saltos
+					var u: Vector3 = mu.de_sitio(si, Vector3(float(w.get_slice(",", 0)), 0, float(w.get_slice(",", 1))))
+					u.y = float(w.get_slice_count(",") > 2)
+					l.append(u)
+				p = Vector3(l[0].x, mu.altura(l[0].x, l[0].z), l[0].z)
+				p.y = mu.piso(p + Vector3(0, 0.3, 0), 0.5)
+				_prueba["ruta"] = l.slice(1)
+				_prueba["rt"] = 0.0
+			"gasto":          # gasto:k:metros:carrocería:motor — planta ese coche en el camino, lleno, y me sube
+				var w: Array = mu.camino(int(q[2]), 0, float(q[3]), 0.0)
+				p = w[0]
+				var a := _abs(w[0])
+				var vh := _vh(1)
+				vh["falta"] = []
+				if q.size() > 5:
+					var c := Datos.coche_nuevo(q[4])
+					c["motor"] = q[5]
+					c["hi"] = true
+					c["niv"]["caja"] = 7
+					c["garrafas"] = []
+					vh["cfg"] = c
+				vh["comb"] = 8.0
+				vh["aceite"] = 1.0
+				vh["agua"] = 1.0
+				_pide({"q": "trae", "id": 1, "p": [a.x, a.y, a.z], "yaw": w[1]})
+			"cuenta":
+				var c: CocheSim = ca.vivos.get(1)
+				print("HI GASTO t=%.0f km=%.3f comb=%.2f media=%.2f kmh=%.0f teor=%.2f autonomia=%.1f" % [_gui_t, float(Y["km"]), c.combustible, float(_lkm[1]), c.kmh(), Ef.lkm(c.st), autonomia()])
 			"di":
 				var c: CocheSim = ca.vivos.get(coche)
 				print("HI %s t=%.1f k=%d p=%s y-suelo=%.2f coche=%d v=%.1f comb=%.2f aceite=%.2f temp=%.2f dinero=%.1f mano=%s mochila=%s vivos=%s gente=%s max=%.0f draws=%d prims=%d fps=%d obj=%s" % [rol, _gui_t, _k_de(p), p, p.y - float(mu.altura(p.x, p.z)), coche, c.vf if c else 0.0, c.combustible if c else 0.0, _vh(coche).get("aceite", 0.0) if c else 0.0, c.temp if c else 0.0, float(Y["dinero"]), Y["mano"], Y["mochila"], ca.vivos.keys(), gente.keys(), float(Y["max"]), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), Engine.get_frames_per_second(), _obj.get("t", "-")])

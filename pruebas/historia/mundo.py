@@ -22,21 +22,24 @@ ORDEN = ["Camello", "Leones", "Rayos", "Laberinto", "Sierra", "Nubes", "Muralla"
 ABRE = {0: [0], 1: [520, -560], 2: [560, -430], 3: [430, -520], 4: [-560, 520], 5: [160], 6: [600, -520], 7: [-560, 600], 8: [620, -620], 9: [-520, 560], 10: [480, -560], 11: [0, -820], 12: [260, -420]}
 
 # sitios: (tipo, camino, por dónde (0..1), lado (+1 izquierda), radio de la explanada)
-R_DE = {"casa": 34, "gasolinera": 34, "taller": 32, "silo": 32, "ruina": 28, "fuerte": 36, "avion": 34, "contenedores": 30, "estacion": 32, "mina": 30, "bunker": 30, "motel": 36, "vuelco": 20, "pozo": 24, "faro": 40, "torre_agua": 24, "caravana": 22, "surtidor": 22, "ermita": 26}
+R_DE = {"casa": 34, "gasolinera": 34, "taller": 32, "silo": 32, "ruina": 28, "fuerte": 36, "avion": 34, "contenedores": 30, "estacion": 32, "mina": 30, "bunker": 30, "motel": 36, "vuelco": 20, "pozo": 24, "faro": 40, "torre_agua": 24, "caravana": 22, "surtidor": 22, "ermita": 26,
+        "barco": 30, "petroleo": 27, "feria": 26, "coloso": 25, "cohete": 26, "ballena": 28, "radar": 24, "descarrilado": 27, "desguace": 25}
+# (el orden no se toca: las partidas guardadas apuntan a cada sitio por su número; lo nuevo, al final)
+# un quinto número = cuántos metros más lejos del camino está
 SITIOS = {
-    0: [("casa", 0, 0.0, 1), ("torre_agua", 0, 0.30, -1), ("ruina", 0, 0.52, 1), ("surtidor", 0, 0.76, -1)],
-    1: [("taller", 0, 0.0, 1), ("caravana", 0, 0.34, 1), ("silo", 0, 0.68, -1), ("ruina", 1, 0.28, -1), ("vuelco", 1, 0.50, 1), ("surtidor", 1, 0.74, -1)],
-    2: [("gasolinera", 0, 0.0, 1), ("estacion", 0, 0.40, -1), ("pozo", 0, 0.74, 1), ("bunker", 1, 0.36, 1), ("contenedores", 1, 0.70, -1)],
-    3: [("taller", 0, 0.0, -1), ("mina", 0, 0.38, 1), ("ruina", 0, 0.70, -1), ("ermita", 1, 0.34, -1), ("surtidor", 1, 0.66, 1)],
-    4: [("motel", 0, 0.0, 1), ("mina", 0, 0.42, -1), ("surtidor", 0, 0.72, 1), ("fuerte", 1, 0.40, 1), ("vuelco", 1, 0.66, -1)],
-    5: [("taller", 0, 0.0, -1), ("ermita", 0, 0.26, 1), ("bunker", 0, 0.52, -1), ("pozo", 0, 0.78, 1)],
-    6: [("gasolinera", 0, 0.0, 1), ("avion", 0, 0.40, 1), ("silo", 0, 0.72, -1), ("contenedores", 1, 0.32, -1), ("caravana", 1, 0.62, 1)],
-    7: [("taller", 0, 0.0, 1), ("ruina", 0, 0.34, -1), ("pozo", 0, 0.70, 1), ("avion", 1, 0.46, -1), ("surtidor", 1, 0.76, 1)],
-    8: [("gasolinera", 0, 0.0, -1), ("estacion", 0, 0.45, 1), ("vuelco", 0, 0.74, -1), ("silo", 1, 0.36, -1), ("torre_agua", 1, 0.68, 1)],
-    9: [("taller", 0, 0.0, 1), ("fuerte", 0, 0.42, -1), ("caravana", 0, 0.72, 1), ("motel", 1, 0.36, 1), ("surtidor", 1, 0.70, -1)],
-    10: [("gasolinera", 0, 0.0, 1), ("bunker", 0, 0.38, 1), ("ruina", 0, 0.70, -1), ("silo", 1, 0.34, 1), ("contenedores", 1, 0.68, -1)],
-    11: [("taller", 0, 0.0, -1), ("mina", 0, 0.70, 1), ("surtidor", 0, 0.88, -1), ("ermita", 1, 0.40, -1), ("vuelco", 1, 0.70, 1)],
-    12: [("gasolinera", 0, 0.0, 1), ("torre_agua", 0, 0.62, -1), ("caravana", 1, 0.44, 1), ("ruina", 1, 0.70, -1), ("faro", 0, 1.0, 1)],
+    0: [("casa", 0, 0.0, 1), ("torre_agua", 0, 0.30, -1), ("ruina", 0, 0.52, 1), ("surtidor", 0, 0.76, -1), ("desguace", 0, 0.15, 1), ("ballena", 0, 0.64, -1, 70)],
+    1: [("taller", 0, 0.0, 1), ("caravana", 0, 0.34, 1), ("feria", 0, 0.68, -1), ("descarrilado", 1, 0.28, -1), ("vuelco", 1, 0.50, 1), ("surtidor", 1, 0.74, -1), ("coloso", 0, 0.52, 1, 60)],
+    2: [("gasolinera", 0, 0.0, 1), ("estacion", 0, 0.40, -1), ("radar", 0, 0.74, 1), ("bunker", 1, 0.36, 1), ("petroleo", 1, 0.70, -1)],
+    3: [("taller", 0, 0.0, -1), ("mina", 0, 0.38, 1), ("coloso", 0, 0.70, -1), ("ermita", 1, 0.34, -1), ("surtidor", 1, 0.66, 1)],
+    4: [("motel", 0, 0.0, 1), ("cohete", 0, 0.42, -1), ("surtidor", 0, 0.72, 1), ("fuerte", 1, 0.40, 1), ("desguace", 1, 0.66, -1)],
+    5: [("taller", 0, 0.0, -1), ("ermita", 0, 0.26, 1), ("radar", 0, 0.52, -1), ("pozo", 0, 0.78, 1)],
+    6: [("gasolinera", 0, 0.0, 1), ("avion", 0, 0.40, 1), ("petroleo", 0, 0.72, -1), ("barco", 1, 0.32, -1), ("caravana", 1, 0.62, 1), ("contenedores", 1, 0.80, -1)],
+    7: [("taller", 0, 0.0, 1), ("coloso", 0, 0.34, -1), ("pozo", 0, 0.70, 1), ("avion", 1, 0.46, -1), ("surtidor", 1, 0.76, 1), ("ballena", 0, 0.52, 1, 60)],
+    8: [("gasolinera", 0, 0.0, -1), ("barco", 0, 0.45, 1), ("cohete", 0, 0.74, -1), ("ballena", 1, 0.36, -1), ("torre_agua", 1, 0.68, 1), ("vuelco", 0, 0.24, 1), ("silo", 1, 0.52, 1)],
+    9: [("taller", 0, 0.0, 1), ("fuerte", 0, 0.42, -1), ("descarrilado", 0, 0.72, 1), ("motel", 1, 0.36, 1), ("surtidor", 1, 0.70, -1), ("feria", 1, 0.54, 1), ("barco", 0, 0.58, -1, 80)],
+    10: [("gasolinera", 0, 0.0, 1), ("bunker", 0, 0.38, 1), ("feria", 0, 0.70, -1), ("petroleo", 1, 0.34, 1), ("contenedores", 1, 0.68, -1), ("radar", 1, 0.52, -1, 40)],
+    11: [("taller", 0, 0.0, -1), ("mina", 0, 0.70, 1), ("surtidor", 0, 0.88, -1), ("coloso", 1, 0.40, -1), ("desguace", 1, 0.70, 1)],
+    12: [("gasolinera", 0, 0.0, 1), ("torre_agua", 0, 0.62, -1), ("descarrilado", 1, 0.44, 1), ("barco", 1, 0.70, -1), ("faro", 0, 1.0, 1), ("caravana", 0, 0.34, -1)],
 }
 
 
@@ -179,7 +182,8 @@ def curvas_de(p):
 def sitios_de(k, cams, antes=None):
     """[(tipo, x, z, giro, radio, camino, av)] del sector k, con la puerta mirando al camino"""
     o = []
-    for t, c, f, la in SITIOS[k]:
+    for t, c, f, la, *mas in SITIOS[k]:
+        lej = mas[0] if mas else 0.0
         p = cams[c]["p"]; R = R_DE[t]; n = len(p) - 1
         if f in (0.0, 1.0):
             if f == 1.0:
@@ -197,7 +201,16 @@ def sitios_de(k, cams, antes=None):
         _, kk = curvas_de(p); kk = gaussian_filter1d(np.abs(kk), 6)
         i0 = int(f * n); r = np.arange(i0 - 26, i0 + 27); i = int(r[np.argmin(kk[r] + np.abs(r - i0) * 2e-5)])
         d = p[i + 2] - p[i - 2]; d /= np.hypot(*d)
-        q = p[i] + np.array([d[1], -d[0]]) * la * (R + 11.0)
+        libre = lambda q: min(np.hypot(*(w["p"] - q).T).min() for w in cams) - R; q = p[i] + np.array([d[1], -d[0]]) * la * (R + 11.0 + lej)
+        if libre(q) < 7.0 or lej:          # que no pise ningún camino, ni el suyo al volver ni el otro
+            me = None
+            for s_ in (la, -la):
+                for di in range(-60, 61, 6):
+                    for ex in ((0, 6, 12, 20) if not lej else (lej - 20, lej, lej + 20)):
+                        m = int(np.clip(i + di, 30, n - 30)); e_ = p[m + 2] - p[m - 2]; e_ /= np.hypot(*e_); w = p[m] + np.array([e_[1], -e_[0]]) * s_ * (R + 11.0 + ex); l = libre(w); no = max(0, 9.0 + lej * 0.8 - l) * 8 + abs(di) * 0.15 + abs(ex - lej) * 0.1 + (4 if s_ != la else 0)
+                        if me is None or no < me[0]: me = (no, w, m)
+            q, i = me[1], me[2]
+        print("    %-12s camino %d a %4.0f m, queda a %.0f m de cualquier camino" % (t, c, i * PASO, libre(q)))
         o.append([t, float(q[0]), float(q[1]), float(np.arctan2(p[i, 0] - q[0], p[i, 1] - q[1])), R, c, i * PASO])
     for s in o:
         if s[3] is None:

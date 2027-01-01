@@ -35,6 +35,7 @@ func con_cable(id: int) -> Dictionary:
 
 
 func paso(dt: float) -> void:
+	_peligros(dt)
 	_pon_cables(dt)
 	_pon_sueltos(dt)
 	_pon_mangas(dt)
@@ -323,6 +324,35 @@ func al_bidon(id: int) -> void:
 		h.Y["mano"] = "c:garrafa:%.1f" % (Hd.valor(m) + x)
 		h.pn.avisa("Sacados %s L" % h.num(x), Panel_.VERDE, "s:garrafa")
 		h.pn.refresca(), "chorro")
+
+
+# ------------------------------------------------------------------ sitios que queman
+
+var _quema_t := 0.0
+
+func _peligros(dt: float) -> void:
+	_quema_t -= dt
+	var si: Dictionary = h.mu.sitio(h.p, 8.0)
+	if si.is_empty():
+		return
+	for q: Array in si["mo"]["serv"]:
+		if str(q[0]) != "arde":
+			continue
+		var w: Vector3 = h.mu.de_sitio(si, Vector3(q[1], q[2], q[3]))
+		var m := Vector2(w.x - h.p.x, w.z - h.p.z).length()
+		var r := float(q[4])
+		if m > r + 4.0:
+			continue
+		if h.a_pie():
+			if m < r and h.p.y < w.y + 7.0:
+				h.ban.duele(dt * lerpf(0.14, 1.1, clampf((r - m) / (r - 1.5), 0.0, 1.0)), "fuego")
+				if _quema_t <= 0.0:
+					_quema_t = 5.0
+					h.pn.avisa("¡Quema! No te acerques más", Panel_.ROJO, "", 2.0)
+		else:
+			var c: CocheSim = h.ca.vivos.get(h.coche)
+			if c != null and h.conduce:
+				c.temp = minf(1.25, c.temp + dt * 0.10 * clampf((r + 4.0 - m) / 5.0, 0.0, 1.0))
 
 
 # ------------------------------------------------------------------ volver a la carretera

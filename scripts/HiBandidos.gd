@@ -7,7 +7,7 @@ const Panel_ := preload("res://scripts/HiPanel.gd")
 const Audio := preload("res://scripts/Audio.gd")
 const Hd := preload("res://scripts/HiDatos.gd")
 const LZ := 4096.0
-const DONDE := ["fuerte", "contenedores", "mina", "bunker", "ruina", "silo", "vuelco", "estacion", "avion", "caravana"]
+const DONDE := ["fuerte", "contenedores", "mina", "bunker", "ruina", "silo", "vuelco", "estacion", "avion", "caravana", "desguace", "petroleo", "barco", "radar", "feria", "descarrilado"]
 const VIVE := 250.0          # a esta distancia se despiertan
 const VE := 58.0
 const CORREA := 105.0          # lo más que se alejan de su sitio
@@ -92,6 +92,8 @@ func _muertos() -> Dictionary:
 # ------------------------------------------------------------------ cada fotograma
 
 func paso(dt: float) -> void:
+	if h._prueba.has("sinban"):   # TODO-TESTEO
+		return
 	_mira_t -= dt
 	if _mira_t <= 0.0:
 		_mira_t = 0.4
@@ -558,9 +560,42 @@ func _premio(gid: String, p: Vector3, v: Vector3) -> void:
 			var a := randf() * TAU
 			var q := p + Vector3(sin(a), 0, cos(a)) * (2.2 + i)
 			q.y = mu.piso(Vector3(q.x, p.y + 0.4, q.z), 0.5)
-			var c := Hd.botin(randi() & 0xFFFFFF, k, 0, i, "fuerte", i == 0, 2)
+			var c := Hd.botin(randi() & 0xFFFFFF, k, 0, i, "fuerte", 3 if i == 0 and randf() < 0.6 else int(i == 0), 2)
 			if c != "":
 				h._tira(c, q)
+
+
+## Me hago daño yo solo: una caída o el fuego
+func duele(n: float, causa: String) -> void:
+	if n <= 0.0 or not h.a_pie():
+		return
+	dano += n
+	_dano_t = 3.0
+	if dano >= 1.0:
+		_descalabrado(causa)
+
+
+## De una caída o de una quemadura se sale peor de dinero, pero nadie te roba: despiertas junto a tu coche
+func _descalabrado(causa: String) -> void:
+	dano = 0.0
+	var n := int(float(h.Y["dinero"]) * 0.1)
+	h._paga(n)
+	h.Y["gastado"] = int(h.Y["gastado"]) - n
+	if h.Y["mano"] != "":
+		h._suelta_mano()
+	var c: CocheSim = h.ca.vivos.get(int(h.Y.get("ult", -1)))
+	if c != null and c.pos.distance_to(h.p) < 140.0:
+		var w := c.pos + c.izquierda() * (c.radio_c + 0.7)
+		w.y = h.mu.piso(Vector3(w.x, c.pos.y + 0.7, w.z), 0.5)
+		h.p = w
+		h.yaw = c.yaw
+		h.v = Vector3.ZERO
+		h.suelo = true
+	else:
+		h.ex.vuelve()
+	h._negro = 2.4
+	h.pn.titulo("Menuda caída" if causa == "caida" else "Te has quemado", "Curarte te ha costado %d €" % n)
+	Audio.ui("pierde", 0.7)
 
 
 ## Me han tumbado: me espabilo en la carretera, sin parte del dinero y sin lo que llevaba en brazos

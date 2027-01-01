@@ -5,6 +5,8 @@ from mundo import *
 import casas, cabina
 from kit import L, fp, giro
 import ctypes as ct
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 sp = importlib.util.spec_from_file_location("exporta_dakar", aqui + "/../dakar/exporta.py"); xd = importlib.util.module_from_spec(sp); sp.loader.exec_module(xd)
 u8 = lambda a: np.clip(np.round(np.asarray(a) * 255), 0, 255).astype(np.uint8)
 
@@ -13,15 +15,18 @@ u8 = lambda a: np.clip(np.round(np.asarray(a) * 255), 0, 255).astype(np.uint8)
 
 def obra():
     b = bytearray(); d = {}; ks = {}
-    for n, f in {**casas.TODAS, **cabina.TODAS}.items():
+    for n, f in {**casas.TODAS, **casas.MUEVE, **cabina.TODAS}.items():
         k = f().cierra(128); P, N, C_, U, M, T, ao = k.m; ks[n] = k
         v = np.zeros(len(P), bool)
         for a, c in k.vidrio: v[a:c] = True
-        g = v[T[:, 0]]; T = np.concatenate([T[~g], T[g]]); no = int((~g).sum())          # los cristales, al final: van en otra superficie
+        g = v[T[:, 0]]; Q = T[~g]; ar = np.linalg.norm(np.cross(P[Q[:, 1]] - P[Q[:, 0]], P[Q[:, 2]] - P[Q[:, 0]]), axis=1) / 2
+        _, w = np.unique(np.round(P * 500).astype(np.int64), axis=0, return_inverse=True); w = w.ravel(); W = w[Q]; m_ = int(w.max()) + 1          # de lejos, los cacharros (trozos sueltos pequeños) ni se dibujan: van al final de la lista
+        tr = connected_components(coo_matrix((np.ones(len(W) * 2), (np.r_[W[:, 0], W[:, 1]], np.r_[W[:, 1], W[:, 2]])), (m_, m_)), directed=False)[1][W[:, 0]]; at = np.bincount(tr, ar)[tr]; te = [at >= 3.0, (at < 3.0) & (at >= 0.45), at < 0.45]
+        T = np.concatenate([Q[q] for q in te] + [T[g]]); no = int((~g).sum()); lo = [int(te[0].sum()), int((te[0] | te[1]).sum())]          # los cristales, al final: van en otra superficie
         o = len(b); b += P.astype("<f4").tobytes() + N.astype("<f4").tobytes() + u8(np.hstack([C_ * 0.5, ao[:, None]])).tobytes() + U.astype("<f4").tobytes()
         m = np.stack([M[:, 0], M[:, 1] * 255, M[:, 2] * 255, M[:, 3] * 255], 1); b += np.clip(np.round(m), 0, 255).astype(np.uint8).tobytes() + T.astype("<i4").tobytes()
         g = P.min(0), P.max(0)
-        d[n] = dict(nv=len(P), nt=len(T), no=no, o=o, cajas=[round(float(v), 3) for q in k.cajas for v in q], botin=[round(float(v), 3) for q in k.botin for v in q], serv=[[q[0]] + [round(float(v), 3) for v in q[1:]] for q in k.serv], notas=[[round(float(v), 3) for v in q] for q in k.notas], R=R_DE.get(n, 6))
+        d[n] = dict(nv=len(P), nt=len(T), no=no, l=lo, o=o, cajas=[round(float(v), 3) for q in k.cajas for v in q], botin=[round(float(v), 3) for q in k.botin for v in q], serv=[[q[0]] + [round(float(v), 3) for v in q[1:]] for q in k.serv], notas=[[round(float(v), 3) for v in q] for q in k.notas], R=R_DE.get(n, 6))
     ca = [open("/tmp/hi/capas/%02d.webp" % i, "rb").read() for i in range(len(casas.NOM))]
     d["_capas"] = []
     for c in ca:

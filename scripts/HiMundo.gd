@@ -141,6 +141,13 @@ func _abre(k: int, r: Resource) -> void:
 				dur[q] = l
 	d["dur"] = dur
 	_poste(d)
+	var pru := OS.get_environment("PYC_SITIO").split(":", false)   # TODO-TESTEO: k:i:tipo
+	if pru.size() == 3 and int(pru[0]) == k:
+		var q: Dictionary = d["sitios"][int(pru[1])]
+		q["tipo"] = pru[2]
+		q["sol"] = PackedByteArray()
+		q["sol"].resize((Mo.obra().get_meta("c_" + pru[2])["v"] as PackedVector3Array).size() * 4)
+		q["sol"].fill(235)
 	for si: Dictionary in d["sitios"]:
 		var mo: Dictionary = Mo.obra().get_meta("c_" + str(si["tipo"]))
 		si["mo"] = mo
@@ -321,6 +328,22 @@ func _bloque(d: Dictionary, k: Vector3i, lista: Array) -> void:
 	d["nodo"].add_child(mi)
 
 
+## Las matas son hojas sueltas: de lejos (y siempre, con los gráficos bajos) se pinta una de cada dos
+func _menos_hojas(m: Mesh) -> ArrayMesh:
+	var a := m.surface_get_arrays(0)
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var me := PackedInt32Array()
+	for i in range(0, ix.size(), 3):
+		if (ix[i] / 6) % 2 == 0:          # seis vértices por hoja
+			me.append_array(ix.slice(i, i + 3))
+	var o := ArrayMesh.new()
+	if _baja:
+		a[Mesh.ARRAY_INDEX] = me
+	o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {} if _baja else {0.05: me}, m.surface_get_format(0) & ~0xFFF & ~Mesh.ARRAY_FLAG_USE_2D_VERTICES)
+	o.custom_aabb = m.get_aabb()
+	return o
+
+
 func _grupo(d: Dictionary, q: Array) -> void:
 	var nom: String = q[0]
 	var mm := MultiMesh.new()
@@ -343,11 +366,148 @@ func _grupo(d: Dictionary, q: Array) -> void:
 func _levanta(d: Dictionary, si: Dictionary) -> void:
 	var mi := Mo.nodo(Mo.malla(si["mo"], si["sol"]), _m_casa, _m_vid)
 	mi.transform = Transform3D(si["b"], si["p"])
+	mi.visibility_range_end = maxf(1100.0, mi.mesh.get_aabb().size.y * 220.0) * (0.75 if _baja else 1.0)          # más allá no llega a cuatro puntos de alto
 	d["nodo"].add_child(mi)
 	si["nodo"] = mi
+	_partes(d, si, mi)
 	if si["tipo"] == "cruce":
 		_letras_poste(d, si, mi)
 	si["sol"] = PackedByteArray()
+
+
+## Lo que se mueve de un sitio (la noria, los balancines, el plato del radiotelescopio) y el pozo que arde
+func _partes(d: Dictionary, si: Dictionary, padre: Node3D) -> void:
+	for q: Array in si["mo"]["serv"]:
+		var t := str(q[0])
+		var p := Vector3(q[1], q[2], q[3])
+		if t.begins_with("mov_"):
+			var mo: Dictionary = Mo.obra().get_meta("c_" + t)
+			var n := Mo.nodo(Mo.malla(mo, _sol_lleno(mo)), _m_casa, _m_vid)
+			n.position = p
+			n.rotation.y = float(q[4])
+			padre.add_child(n)
+			var e := {"n": n, "t": t, "g": float(q[4]), "f": fmod(p.x * 1.7 + p.z, 6.0), "k": int(d["k"])}
+			if t == "mov_noria":          # las barcas cuelgan: no giran con la rueda
+				var mb: Dictionary = Mo.obra().get_meta("c_mov_barca")
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.mesh = Mo.malla(mb, _sol_lleno(mb))
+				mm.instance_count = 12
+				var mi := MultiMeshInstance3D.new()
+				mi.multimesh = mm
+				mi.material_override = _m_casa
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mi.position = p
+				mi.custom_aabb = AABB(Vector3(-13, -14, -3), Vector3(26, 28, 6))
+				padre.add_child(mi)
+				e["b"] = mm
+			_moviles.append(e)
+		elif t == "arde":
+			var ll := MeshInstance3D.new()
+			ll.mesh = _malla_llama()
+			ll.material_override = _mat_llama()
+			ll.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			ll.position = p
+			padre.add_child(ll)
+			var w: Vector3 = (si["p"] as Vector3) + (si["b"] as Basis) * p
+			d["fuegos"].append([w.x, w.y + 3.0, w.z, 0])
+			d["columna"] = (d.get("columna", []) as Array) + [[w + Vector3(0, 4.0, 0), 50.0, 0.0, Color(0, 0, 0)], [w + Vector3(0.5, 8.0, 0.5), 84.0, 0.0, Color(0.03, 0, 0)]]
+
+
+static func _sol_lleno(mo: Dictionary) -> PackedByteArray:
+	if not mo.has("sol1"):
+		var so := PackedByteArray()
+		so.resize((mo["v"] as PackedVector3Array).size() * 4)
+		so.fill(235)
+		mo["sol1"] = so
+	return mo["sol1"]
+
+
+var _moviles: Array = []
+
+func _mueve_partes(ti: float) -> void:
+	_moviles = _moviles.filter(func(e): return is_instance_valid(e["n"]))
+	var o := ojo_en()
+	for e: Dictionary in _moviles:
+		var n: Node3D = e["n"]
+		if not n.is_inside_tree() or n.global_position.distance_squared_to(o) > 420.0 * 420.0:
+			continue
+		var a := ti + float(e["f"])
+		match e["t"]:
+			"mov_balancin":
+				n.rotation.x = 0.22 * sin(a * 1.15)
+			"mov_plato":
+				n.rotation.y = float(e["g"]) + a * 0.05
+			"mov_noria":
+				var g := a * 0.11 + 0.05 * sin(a * 0.9)
+				n.rotation.z = -g
+				var mm: MultiMesh = e["b"]
+				for i in 12:
+					var q := TAU * i / 12.0 + g
+					mm.set_instance_transform(i, Transform3D(Basis(Vector3(0, 0, 1), 0.10 * sin(a * 1.3 + i * 1.7)), Vector3(sin(q) * 10.6, cos(q) * 10.6, 0)))
+
+
+static var _mll: ArrayMesh
+static var _mal: ShaderMaterial
+static func _malla_llama() -> ArrayMesh:
+	if _mll != null:
+		return _mll
+	var v := PackedVector3Array()
+	var u := PackedVector2Array()
+	var t := PackedInt32Array()
+	for q in 3:          # tres telas cruzadas
+		var a := PI * q / 3.0
+		var d := Vector3(cos(a), 0, sin(a)) * 3.4
+		var o := v.size()
+		for y in 9:
+			for x in 2:
+				v.append(d * (x * 2.0 - 1.0) + Vector3(0, y / 8.0 * 17.0, 0))
+				u.append(Vector2(x, y / 8.0))
+		for y in 8:
+			var i := o + y * 2
+			t.append_array([i, i + 1, i + 3, i, i + 3, i + 2])
+	var ar := []
+	ar.resize(Mesh.ARRAY_MAX)
+	ar[Mesh.ARRAY_VERTEX] = v
+	ar[Mesh.ARRAY_TEX_UV] = u
+	ar[Mesh.ARRAY_INDEX] = t
+	_mll = ArrayMesh.new()
+	_mll.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar)
+	_mll.custom_aabb = AABB(Vector3(-5, -1, -5), Vector3(10, 20, 10))
+	return _mll
+
+
+func _mat_llama() -> ShaderMaterial:
+	if _mal != null:
+		return _mal
+	var s := Shader.new()
+	s.code = """shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabled, fog_disabled;
+uniform sampler2D ruido : repeat_enable, filter_linear_mipmap;
+void vertex() {
+	VERTEX.xz += vec2(sin(TIME * 2.3 + UV.y * 5.0), cos(TIME * 1.9 + UV.y * 4.0)) * UV.y * UV.y * 0.9;
+}
+void fragment() {
+	float y = UV.y;
+	float x = UV.x * 2.0 - 1.0;
+	float n = texture(ruido, vec2(UV.x * 0.7 + 0.13, y * 0.75 - TIME * 0.95)).r;
+	float m = texture(ruido, vec2(UV.x * 1.6, y * 1.7 - TIME * 1.7)).r;
+	float r = (n * 0.65 + m * 0.35) * 2.0 - 1.0;
+	float an = mix(0.12, 0.92, smoothstep(0.0, 0.42, y)) * (1.0 - 0.80 * smoothstep(0.42, 1.0, y));
+	float f = 1.0 - smoothstep(an * 0.18, an, abs(x + r * 0.55 * y) + 0.22 * abs(r) * y);
+	f *= smoothstep(-0.35, 0.45, r * 1.5 + 1.05 - y * 1.55);
+	f *= smoothstep(0.0, 0.03, y);
+	vec3 c = mix(vec3(0.62, 0.05, 0.005), vec3(1.0, 0.30, 0.02), smoothstep(0.08, 0.45, f));
+	c = mix(c, vec3(1.0, 0.72, 0.18), smoothstep(0.45, 0.80, f - 0.25 * y));
+	c = mix(c, vec3(1.0, 0.95, 0.62), smoothstep(0.80, 1.0, f - 0.35 * y));
+	ALBEDO = c;
+	ALPHA = clamp(smoothstep(0.02, 0.40, f), 0.0, 1.0) * 0.96;
+}
+"""
+	_mal = ShaderMaterial.new()
+	_mal.shader = s
+	_mal.set_shader_parameter("ruido", _tex("res://texturas/i_ruido.png"))
+	return _mal
 
 
 ## Lo especial de cada desierto: mar de nubes, mar, lava, humos, bengalas
@@ -391,10 +551,12 @@ func _remata(d: Dictionary) -> void:
 			l.append([Vector3(float(ce[0]) + cos(a) * 70.0, float(ce[3]) - 46.0, float(ce[1]) + sin(a) * 70.0), 330.0 + 60.0 * (k % 3), 0.0])
 	for si: Dictionary in d["sitios"]:
 		for q: Array in si["mo"]["serv"]:
-			if str(q[0]) == "fuego":
+			if str(q[0]) in ["fuego", "antorcha"]:
 				var p: Vector3 = (si["p"] as Vector3) + (si["b"] as Basis) * Vector3(q[1], q[2], q[3])
 				d["fuegos"].append([p.x, p.y + 0.3, p.z, 0])
-				l.append([p, 3.2, 0.0])
+				if str(q[0]) == "fuego":          # bajo techo, sin humo
+					l.append([p, 3.2, 0.0])
+	l.append_array(d.get("columna", []))
 	if not l.is_empty():
 		_humos_en(no, l)
 	var h: Array = []
@@ -427,7 +589,7 @@ func _halos_en(no: Node3D, h: Array) -> void:
 func _humos_en(no: Node3D, h: Array) -> void:
 	var l: Array = []
 	for i in h.size():
-		l.append([h[i][0], Color.WHITE, Color(h[i][1], i * 0.61, h[i][2], 0)])
+		l.append([h[i][0], h[i][3] if h[i].size() > 3 else Color.WHITE, Color(h[i][1], i * 0.61, h[i][2], 0)])
 	_cuelga(no, l, "humo", _malla_cuadro(true))
 
 
@@ -1065,7 +1227,9 @@ func _tel() -> ShaderMaterial:
 func montar(baja: bool) -> void:
 	_baja = baja or Datos.graficos_bajos
 	_prepara_red()
-	_mallas = (load("res://modelos/dk_obra.res") as Resource).get_meta("mallas")
+	_mallas = ((load("res://modelos/dk_obra.res") as Resource).get_meta("mallas") as Dictionary).duplicate()
+	for nom: String in ["tufo", "mata"]:
+		_mallas[nom] = _menos_hojas(_mallas[nom])
 	await Datos.respira("piezas")
 	_m_casa = Mo.material("casa", _baja)
 	_m_vid = Mo.material("cristal", _baja)
@@ -1209,6 +1373,7 @@ func _process(dt: float) -> void:
 	var ojo := ojo_en()
 	var z := ojo.z / LZ + base
 	_pon_luz(z)
+	_mueve_partes(ti)
 	monta_mas(2600)
 	var d := _de(ojo.z)
 	var cl: String = d.get("clave", "")

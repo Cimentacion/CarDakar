@@ -5,6 +5,7 @@ extends Carrera
 const Mundo := preload("res://scripts/HiMundo.gd")
 const LZ := 4096.0
 const Mo := preload("res://scripts/HiModelos.gd")
+const Ef := preload("res://scripts/HiEfecto.gd")
 var mu
 var activos: Array = []          # los que se simulan en este aparato ahora mismo
 var vivos := {}          # id → CocheSim
@@ -91,7 +92,7 @@ func _ajusta(c: CocheSim, v: Dictionary) -> void:
 	c.combustible = minf(float(v["comb"]), float(c.st["deposito"]))
 	c.motor_on = false
 	c.temp = 0.3
-	c.gasto_k = Mundo.GASTO
+	c.gasto_k = Ef.gasto_k(c.st)
 	c.st["desgaste_k"] = float(c.st["desgaste_k"]) * 0.22          # las ruedas tienen que durar un viaje, no una carrera
 	var d: Array = v.get("dano", [0.0, 0.0, 0.0, 0.0])
 	var f: Array = v.get("fuera", [false, false, false, false])

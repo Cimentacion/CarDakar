@@ -1206,8 +1206,10 @@ void fragment() {
 	float e = 1.0 - abs(u.x - 0.5) * 2.0;
 	float a = smoothstep(0.10, 0.62, n * 0.75 + e * 0.75 - 0.42 - 0.25 * u.y) * smoothstep(0.0, 0.5, e) * smoothstep(1.0, 0.30, u.y) * smoothstep(0.0, 0.08, u.y);
 	vec3 o = cielo * 1.5 + luz * 0.42 + rebote * mix(2.6, 0.4, u.y);
+	float neg = 1.0 - COLOR.r;          // humo negro
+	o = mix(o, o * 0.035 + vec3(0.30, 0.09, 0.015) * smoothstep(0.16, 0.0, u.y), neg);
 	ALBEDO = sale(o * bru.a + bru.rgb);
-	ALPHA = a * al * COLOR.a * 0.75;
+	ALPHA = clamp(a * al * COLOR.a * mix(0.75, 1.25, neg), 0.0, 1.0);
 }
 "
 

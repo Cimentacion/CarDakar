@@ -435,7 +435,7 @@ const PIEZAS := [
 	{"id": "compresor", "nombre": "Compresor volumétrico", "icono": "compresor", "aire": 0.9, "gas": 0.0,
 		"pct": 20.0, "peso": 15, "precio": 650, "desc": "Como un turbo pero sin retraso y sin riesgos."},
 	{"id": "intercooler", "nombre": "Intercooler", "icono": "intercooler", "aire": 0.3, "gas": 0.0, "pct": 4.0,
-		"peso": 8, "precio": 200, "fiab": 0.05, "desc": "Enfría el aire: más fiable con turbos."},
+		"peso": 8, "precio": 200, "fiab": 0.05, "fx": {"frio": 1.12}, "desc": "Enfría el aire: más fiable con turbos."},
 	{"id": "bujias", "nombre": "Bujías de iridio", "icono": "bujia", "aire": 0.0, "gas": 0.0, "pct": 3.0,
 		"peso": 0.3, "precio": 40, "fiab": 0.01, "desc": "Chispa buena."},
 	{"id": "levas", "nombre": "Árbol de levas afilado", "icono": "levas", "aire": 0.0, "gas": 0.0, "pct": 8.0,
@@ -443,7 +443,7 @@ const PIEZAS := [
 	{"id": "culata", "nombre": "Culata pulida", "icono": "culata", "aire": 0.1, "gas": 0.1, "pct": 10.0,
 		"peso": 5, "precio": 400, "desc": "+10 % y respira mejor."},
 	{"id": "radiador", "nombre": "Radiador grande", "icono": "radiador", "aire": 0.0, "gas": 0.0, "pct": 0.0,
-		"peso": 7, "precio": 150, "fiab": 0.07, "desc": "Mucho menos riesgo de romper el motor trucado."},
+		"peso": 7, "precio": 150, "fiab": 0.07, "fx": {"frio": 1.25}, "desc": "Mucho menos riesgo de romper el motor trucado."},
 	{"id": "escape", "nombre": "Escape libre", "icono": "escape", "aire": 0.15, "gas": 0.0, "pct": 4.0, "peso": 6,
 		"precio": 70, "humo": 1.8, "desc": "Más humo. Muchísimo más humo. Y algo de empuje."},
 	# raras de la chatarrería
@@ -1680,6 +1680,10 @@ func potencia(cfg: Dictionary) -> Dictionary:
 		humo *= float(p.get("humo", 1.0))
 	var mezcla := aire / gas
 	var uso_aire := clampf(gas / aire, 0.0, 1.0)
+	if cfg.get("hi", false):          # modo historia: con lo que se encuentra, toda pieza tiene que dar algo aunque la mezcla no sea la buena
+		uso_aire = maxf(uso_aire, 0.45)
+		pct_aire += 5.0 * (aire - 1.0 - float(m.get("aire", 0.0))) / (1.0 + 0.5 * (aire - 1.0))
+		pct_resto += 9.0 * (gas - 1.0) / (1.0 + 0.5 * (gas - 1.0))
 	var hp := float(m["hp"]) * (1.0 + pct_aire * uso_aire / 100.0 + pct_resto / 100.0) + add
 	if mezcla < 0.75:
 		consumo *= 0.75 / mezcla

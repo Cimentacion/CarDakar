@@ -27,7 +27,7 @@ func _init() -> void:
 		for i in nv:
 			var k := o + nv * 24 + i * 4
 			c.append(Color8(b[k], b[k + 1], b[k + 2], b[k + 3]))
-		r.set_meta("c_" + n, {"v": v, "n": no, "u": u, "c": c, "m": b.slice(o + nv * 36, o + nv * 40), "t": b.slice(o + nv * 40, o + nv * 40 + int(e["nt"]) * 12).to_int32_array(), "no": int(e["no"]),
+		r.set_meta("c_" + n, {"v": v, "n": no, "u": u, "c": c, "m": b.slice(o + nv * 36, o + nv * 40), "t": b.slice(o + nv * 40, o + nv * 40 + int(e["nt"]) * 12).to_int32_array(), "no": int(e["no"]), "l": e.get("l", []),
 			"cajas": PackedFloat32Array(e["cajas"]), "botin": PackedFloat32Array(e["botin"]), "serv": e["serv"], "notas": e["notas"], "R": float(e["R"])})
 	print("obra ", ResourceSaver.save(r, "res://modelos/hi_obra.res", ResourceSaver.FLAG_COMPRESS))
 	if solo == "obra":

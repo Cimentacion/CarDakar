@@ -32,6 +32,7 @@ var _dedos := {}          # índice → {que, ini, pos}
 # avisos
 var _avisos: Array = []          # [texto, color, segundos, icono]
 var _titulo := ["", "", 0.0]
+var _baja_tit := 0.0          # con la flecha de la carretera encima, el título baja
 var negro := 0.0          # 1 = pantalla en negro
 # panel abierto
 var panel := {}          # {tit, sub, pest: [..], filas: Callable(int) -> Array, cierra: Callable}
@@ -45,6 +46,8 @@ var _arr := {}
 var _caja_l := Rect2()
 var _d: CanvasItem
 var _lista: Control          # las filas se dibujan aquí, recortadas
+var _fic: Control          # la ficha de «antes → ahora» va por encima de todo
+var _ficha := {}          # {tit, ico, filas, nota, t}
 var _hecho := -1.0          # progreso 0..1 de lo que se está haciendo (−1 = nada)
 
 
@@ -62,6 +65,11 @@ func _ready() -> void:
 	_lista.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lista.draw.connect(_filas_dib)
 	add_child(_lista)
+	_fic = Control.new()
+	_fic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_fic.draw.connect(_ficha_dib)
+	add_child(_fic)
 	tactil = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile") or OS.get_environment("PYC_MOVIL") != ""
 
 
@@ -114,6 +122,9 @@ func _input(ev: InputEvent) -> void:
 
 
 func _tecla(k: Key) -> void:
+	if not _ficha.is_empty() and t - float(_ficha["ini"]) > 0.4 and k in [KEY_E, KEY_ENTER, KEY_SPACE, KEY_ESCAPE]:
+		_ficha["t"] = minf(float(_ficha["t"]), 0.3)
+		return
 	if not panel.is_empty():
 		match k:
 			KEY_ESCAPE, KEY_BACK, KEY_TAB, KEY_B:
@@ -241,6 +252,10 @@ func _sigue(dt: float) -> void:
 
 
 func _baja(i: int, p: Vector2) -> void:
+	if not _ficha.is_empty() and t - float(_ficha["ini"]) > 0.4:          # un toque y fuera
+		_ficha["t"] = minf(float(_ficha["t"]), 0.3)
+		if not panel.is_empty():
+			return
 	if not panel.is_empty():
 		_arr = {"i": i, "p": p, "y": p.y, "roll": _roll, "movido": false}
 		_dedos[i] = {"que": "panel", "ini": p, "pos": p}
@@ -371,6 +386,49 @@ func avisa(txt: String, col := CREMA, ico := "", dur := 2.8) -> void:
 		_avisos.pop_front()
 
 
+## Lo que ha cambiado: filas = [[nombre, antes, ahora, +1 mejor / −1 peor, …]…]
+func ficha(tit: String, ico: String, filas: Array, nota := "") -> void:
+	_ficha = {"tit": tit, "ico": ico, "filas": filas.slice(0, 6), "nota": nota, "t": 6.5, "ini": t}
+
+
+func _ficha_dib() -> void:
+	if _ficha.is_empty():
+		return
+	_d = _fic
+	var f := _ficha
+	var a := smoothstep(0.0, 0.18, t - float(f["ini"])) * smoothstep(0.0, 0.35, float(f["t"]))
+	var W := minf(size.x - 40.0 * e, 620.0 * e)
+	var fi: Array = f["filas"]
+	var nl := 0.0
+	if str(f["nota"]) != "":
+		nl = fu.get_multiline_string_size(f["nota"], HORIZONTAL_ALIGNMENT_LEFT, W - 48.0 * e, int(16 * e)).y + 14.0 * e
+	var H := (78.0 + maxi(1, fi.size()) * 37.0 + 12.0) * e + nl
+	var r := Rect2((size.x - W) * 0.5, size.y * 0.5 - H * 0.5 - (1.0 - a) * 24.0 * e, W, H)
+	_caja(r, Color(0.05, 0.057, 0.072, 0.965 * a), Color(AMBAR.r, AMBAR.g, AMBAR.b, 0.8 * a), 14.0)
+	Icono.pintar(_fic, f["ico"], Color(1, 1, 1, a), Rect2(r.position + Vector2(18, 13) * e, Vector2(50, 50) * e))
+	_txt(f["tit"], r.position + Vector2(80, 47) * e, 25, Color(CREMA.r, CREMA.g, CREMA.b, a), W - 100.0 * e, fb)
+	var y := r.position.y + 78.0 * e
+	if fi.is_empty():
+		_txt("No cambia nada que se note en este coche", Vector2(r.position.x + 24.0 * e, y + 25.0 * e), 19, Color(GRIS.r, GRIS.g, GRIS.b, a), W - 48.0 * e)
+		y += 37.0 * e
+	for i in fi.size():
+		var q: Array = fi[i]
+		var k := smoothstep(0.0, 0.22, t - float(f["ini"]) - 0.16 - i * 0.07) * a          # van entrando de una en una
+		var c: Color = VERDE.lightened(0.18) if int(q[3]) > 0 else Color(1.0, 0.45, 0.33)
+		_d.draw_rect(Rect2(r.position.x + 16.0 * e, y, W - 32.0 * e, 33.0 * e), Color(1, 1, 1, 0.045 * k))
+		_txt(q[0], Vector2(r.position.x + 26.0 * e, y + 23.5 * e), 18.5, Color(CREMA.r, CREMA.g, CREMA.b, k), W * 0.44, null)
+		_txt(q[1], Vector2(r.position.x + W * 0.665, y + 23.5 * e), 18.5, Color(GRIS.r, GRIS.g, GRIS.b, k), W * 0.17, null, 2)
+		var ax := r.position.x + W * 0.70
+		var ay := y + 17.0 * e
+		_d.draw_line(Vector2(ax - 10.0 * e, ay), Vector2(ax + 5.0 * e, ay), Color(c.r, c.g, c.b, k), 3.0 * e)
+		_d.draw_colored_polygon(PackedVector2Array([Vector2(ax + 13.0 * e, ay), Vector2(ax + 3.0 * e, ay - 7.0 * e), Vector2(ax + 3.0 * e, ay + 7.0 * e)]), Color(c.r, c.g, c.b, k))
+		_txt(q[2], Vector2(r.position.x + W * 0.74, y + 25.0 * e), 22, Color(c.r, c.g, c.b, k), W * 0.22, fb)
+		y += 37.0 * e
+	if nl > 0.0:
+		_d.draw_multiline_string(fu, Vector2(r.position.x + 24.0 * e, y + 22.0 * e), f["nota"], HORIZONTAL_ALIGNMENT_LEFT, W - 48.0 * e, int(16 * e), -1, Color(AMBAR.r, AMBAR.g, AMBAR.b, 0.95 * a))
+	_d = self
+
+
 func titulo(a: String, b := "") -> void:
 	_titulo = [a, b, 5.0]
 
@@ -388,6 +446,11 @@ func _process(dt: float) -> void:
 		q[4] = minf(1.0, float(q[4]) + dt * 6.0)
 	_avisos = _avisos.filter(func(q): return q[2] > 0.0)
 	_titulo[2] = maxf(0.0, float(_titulo[2]) - dt)
+	if not _ficha.is_empty():
+		_ficha["t"] = float(_ficha["t"]) - dt
+		if float(_ficha["t"]) <= 0.0:
+			_ficha = {}
+		_fic.queue_redraw()
 	queue_redraw()
 
 
@@ -468,6 +531,8 @@ func _arriba() -> void:
 	draw_circle(Vector2(px2, y), 8.0 * e, CREMA)
 	draw_circle(Vector2(px2, y), 5.0 * e, ROJO)
 	_som(str(d["prox"]), Vector2(size.x * 0.5, y + 32.0 * e), 17, CREMA, w * 1.5, null, 1)
+	if float(d["auton"]) >= 0.0:          # hasta dónde se llega con lo que queda
+		_som("Con esa gasolina: %s km" % h.num(float(d["auton"])) + (" · no llega a la siguiente" if d["corto"] else ""), Vector2(size.x * 0.5, y + 54.0 * e), 16, Color(1.0, 0.50, 0.38) if d["corto"] else GRIS, w * 1.6, fb if d["corto"] else null, 1)
 	if int(d["band"]) > 0:
 		var bx := size.x * 0.5 + w * 0.5 + 34.0 * e
 		_caja(Rect2(bx, y - 15.0 * e, 128.0 * e, 32.0 * e), Color(0.45, 0.08, 0.05, 0.72))
@@ -477,6 +542,7 @@ func _arriba() -> void:
 		for i in 16:
 			var g := (16 - i) * 4.6 * e
 			draw_rect(Rect2(Vector2(g, g) * 0.5, size - Vector2(g, g)), Color(0.75, 0.05, 0.02, k * 0.022 * (i + 1) * 0.5), false, g)
+	_baja_tit = 0.0 if (d["carre"] as Array).is_empty() else 62.0
 	if not (d["carre"] as Array).is_empty():          # lejos del camino: hacia dónde queda
 		var a := float(d["carre"][0])
 		var c := Vector2(size.x * 0.5, y + 66.0 * e)
@@ -544,6 +610,9 @@ func _a_pie() -> void:
 		if str(o.get("s", "")) != "":
 			_som(str(o["s"]), Vector2(c.x, y + 23.0 * e), 16, GRIS, size.x * 0.6, null, 1)
 			y += 22.0 * e
+		if str(o.get("e", "")) != "":          # lo que haría en tu coche
+			_som(str(o["e"]), Vector2(c.x, y + 25.0 * e), 18, o.get("ec", VERDE), size.x * 0.62, fb, 1)
+			y += 26.0 * e
 		var l: Array = o.get("acc", [])          # [[tecla, texto]…]
 		if not tactil:
 			var tx := ""
@@ -686,7 +755,7 @@ func _coche() -> void:
 		_som("Alterna GAS y FRENO, o baja y empuja", Vector2(size.x * 0.5, size.y * 0.40 + 28.0 * e), 18, CREMA, -1, null, 1)
 	elif d["conduce"] and float(d["comb"]) <= 0.01:
 		_som("SIN GASOLINA", Vector2(size.x * 0.5, size.y * 0.40), 30, ROJO, -1, fb, 1)
-		_som("Baja y empuja, o échale un bidón", Vector2(size.x * 0.5, size.y * 0.40 + 28.0 * e), 18, CREMA, -1, null, 1)
+		_som("Baja y empuja, échale un bidón o pide ayuda en el menú", Vector2(size.x * 0.5, size.y * 0.40 + 28.0 * e), 18, CREMA, -1, null, 1)
 	elif go > 0.0 and float(d["kmh"]) > go:
 		_som("LAS RUEDAS NO AGUANTAN ESTA VELOCIDAD", Vector2(size.x * 0.5, size.y * 0.36), 20, ROJO, size.x * 0.7, fb, 1)
 	if d["ruedas"] > 0:
@@ -714,7 +783,7 @@ func _titulo_dib() -> void:
 	if q <= 0.0 or not panel.is_empty():
 		return
 	var a := smoothstep(0.0, 1.0, q) * smoothstep(5.0, 4.3, q)
-	var y := size.y * 0.24
+	var y := size.y * 0.24 + _baja_tit * e
 	_som(str(_titulo[0]).to_upper(), Vector2(size.x * 0.5, y), 46, Color(CREMA.r, CREMA.g, CREMA.b, a), size.x * 0.8, fb, 1)
 	draw_line(Vector2(size.x * 0.5 - 90.0 * e * a, y + 14.0 * e), Vector2(size.x * 0.5 + 90.0 * e * a, y + 14.0 * e), Color(AMBAR.r, AMBAR.g, AMBAR.b, a), 3.0 * e)
 	_som(str(_titulo[1]), Vector2(size.x * 0.5, y + 40.0 * e), 19, Color(1, 1, 1, a * 0.9), size.x * 0.8, null, 1)
@@ -796,7 +865,7 @@ func _alto_fila(f: Dictionary) -> float:
 		return fu.get_multiline_string_size(f["txt"], HORIZONTAL_ALIGNMENT_LEFT, _caja_l.size.x - 30.0 * e, int(19 * e)).y + 26.0 * e
 	if f.has("cab"):
 		return 34.0 * e
-	return 66.0 * e
+	return (86.0 if str(f.get("e", "")) != "" else 66.0) * e
 
 
 func _fila(f: Dictionary, r: Rect2, nb: int) -> int:
@@ -816,7 +885,7 @@ func _fila(f: Dictionary, r: Rect2, nb: int) -> int:
 	for i in range(bs.size() - 1, -1, -1):
 		var b: Array = bs[i]
 		var bw := maxf(92.0 * e, fb.get_string_size(b[0], HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * e)).x + 24.0 * e)
-		var q := Rect2(bx - bw, r.position.y + 9.0 * e, bw, r.size.y - 18.0 * e)
+		var q := Rect2(bx - bw, r.position.y + (r.size.y - 42.0 * e) * 0.5, bw, 42.0 * e)
 		var col: Color = (b[3] if b.size() > 3 else AMBAR) if b[2] else Color(0.22, 0.24, 0.28)
 		_caja(q, col)
 		_txt(b[0], q.get_center() + Vector2(0, 6.0 * e), 17, (TINTA if col.get_luminance() > 0.42 else Color.WHITE) if b[2] else Color(1, 1, 1, 0.45), bw - 8.0 * e, fb, 1)
@@ -828,7 +897,7 @@ func _fila(f: Dictionary, r: Rect2, nb: int) -> int:
 		var ex := r.end.x - 8.0 * e
 		for j in range(bs.size() - 1, i - 1, -1):
 			bw = maxf(92.0 * e, fb.get_string_size(bs[j][0], HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * e)).x + 24.0 * e)
-			q = Rect2(ex - bw, r.position.y + 9.0 * e, bw, r.size.y - 18.0 * e)
+			q = Rect2(ex - bw, r.position.y + (r.size.y - 42.0 * e) * 0.5, bw, 42.0 * e)
 			ex -= bw + 8.0 * e
 		_rects.append([q, b[1], b[2], true])
 		if nb == _sel and not tactil:
@@ -838,6 +907,8 @@ func _fila(f: Dictionary, r: Rect2, nb: int) -> int:
 	if str(f.get("s", "")) != "":
 		_txt(f["t"], Vector2(x, r.position.y + 25.0 * e), 19, f.get("c", CREMA), w, fb)
 		_txt(f["s"], Vector2(x, r.position.y + 46.0 * e), 14.5, GRIS, w)
+		if str(f.get("e", "")) != "":
+			_txt(f["e"], Vector2(x, r.position.y + 68.0 * e), 16.5, f.get("ec", VERDE.lightened(0.15)), w, fb)
 	else:
 		_txt(f["t"], Vector2(x, r.position.y + 37.0 * e), 19, f.get("c", CREMA), w, fb)
 	return nb

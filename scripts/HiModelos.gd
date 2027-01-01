@@ -132,7 +132,15 @@ static func malla(d: Dictionary, sol := PackedByteArray()) -> ArrayMesh:
 	var no := int(d["no"]) * 3
 	var m := ArrayMesh.new()
 	a[Mesh.ARRAY_INDEX] = t.slice(0, no)
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, BAND2 if not sol.is_empty() else BAND1)
+	# de lejos, sin los cacharros: la lista va de los triángulos grandes a los pequeños
+	var l: Array = d.get("l", [])
+	var lo := {}
+	if l.size() == 2 and no > 9000:
+		if int(l[1]) * 3 < no * 0.9:
+			lo[0.14] = t.slice(0, int(l[1]) * 3)
+		if int(l[0]) > 200:
+			lo[0.50] = t.slice(0, int(l[0]) * 3)
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], lo, BAND2 if not sol.is_empty() else BAND1)
 	if t.size() > no:
 		a[Mesh.ARRAY_INDEX] = t.slice(no)
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, BAND2 if not sol.is_empty() else BAND1)

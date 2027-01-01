@@ -60,7 +60,7 @@ func _ready() -> void:
 			cam.rotation = Vector3(-0.08, float(si["giro"]) + deg_to_rad(float(q[5])) + PI, 0)
 		elif q[0] == "e":          # e:k:sitio:coche,x,z,giro;tio…: escena con coche y gente en un sitio; cámara x,y,z → mira x,y,z
 			var si: Dictionary = mu.sec[k]["sitios"][int(q[2])]
-			for w in q[3].split("|"):
+			for w in q[3].split("|", false):
 				var a := w.split(",")
 				var o: Vector3 = mu.de_sitio(si, Vector3(float(a[1]), 0, float(a[2])))
 				o.y = mu.piso(Vector3(o.x, si["p"].y + 0.4, o.z))

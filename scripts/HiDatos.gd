@@ -5,7 +5,8 @@ extends RefCounted
 const COCHES := ["cajon", "ranchera", "utilitario", "furgo", "funebre", "pickup", "salchicha", "furgoneta_helados", "berlina31", "camion", "autobus", "prototipo",
 	"cazatormentas", "cosechadora", "ocho_ruedas", "cisterna", "tanque_ligero", "moto_engranaje", "record_plata", "camion_cerdos", "tanque_medio", "cazacarros", "camion_minero", "tanque_pesado"]          # sin nadie dentro: están abandonados
 const NOM := {"gasolinera": "Gasolinera", "surtidor": "Surtidor", "taller": "Taller", "casa": "La casa del abuelo", "torre_agua": "Depósito de agua", "ruina": "Ruinas", "silo": "Silos", "caravana": "Caravana", "vuelco": "Camión volcado",
-	"estacion": "Estación", "pozo": "Pozo", "bunker": "Búnker", "contenedores": "Contenedores", "mina": "Mina", "motel": "Motel", "fuerte": "Fuerte", "avion": "Avión estrellado", "ermita": "Ermita", "faro": "El faro"}
+	"estacion": "Estación", "pozo": "Pozo", "bunker": "Búnker", "contenedores": "Contenedores", "mina": "Mina", "motel": "Motel", "fuerte": "Fuerte", "avion": "Avión estrellado", "ermita": "Ermita", "faro": "El faro",
+	"barco": "Carguero varado", "petroleo": "Pozo en llamas", "feria": "Parque abandonado", "coloso": "El coloso", "cohete": "El cohete", "ballena": "Esqueleto gigante", "radar": "Radiotelescopio", "descarrilado": "Tren descarrilado", "desguace": "Desguace"}
 const PRIMERO := "todoterreno"
 const COLORES := [["c83a24", "e8e2d0"], ["d8b04a", "5a3a22"], ["3f6f8f", "e8e2d0"], ["6f8a4a", "e0d6b8"], ["a8482a", "2a2a2c"], ["8a8f94", "3a3d42"], ["b8683a", "f0e4c8"], ["4a5a3a", "8a7a58"]]
 const NO := ["enganche_doble", "enganche_seis", "remolcador", "premio", "morro_rebufo", "drs", "confeti", "pegatinas", "cometa", "autorreparacion", "gato", "gato_boxes", "escoba", "corte_inyeccion", "kebab", "aceite_freir", "gasolina_avion"]
@@ -120,7 +121,7 @@ static func precio(c: String) -> int:
 		"c":
 			if q[1] in ["chatarra", "dinero"]:
 				return int(valor(c))
-			return int(CONSUMO[q[1]][2]) + (int(valor(c) * 1.6) if q[1] == "garrafa" else 0)
+			return int(CONSUMO[q[1]][2]) + (int(valor(c) * 9.0) if q[1] == "garrafa" else 0)
 		"n":
 			return maxi(10, int(def(c).get("base", 30)) * (3 if int(def(c).get("max", 1)) > 1 else 1))
 		"r":
@@ -182,19 +183,28 @@ static func _elige(rng: RandomNumberGenerator, l: Array, k: int) -> String:
 
 ## Lo que hay en el hueco i de un sitio ("" = nada). Sale siempre lo mismo con la misma semilla
 ## n = cuántos juegan (con dos o más no hay huecos vacíos) · x = de propina (solo jugando varios: 1, 2…)
-static func botin(semilla: int, k: int, s: int, i: int, tipo: String, g: bool, n := 1, x := 0) -> String:
+## q = cómo es el hueco: 0 cosa pequeña, 1 grande, 2 premio (lo mejor del sitio, donde cuesta llegar), 3 bidón con gasolina
+static func botin(semilla: int, k: int, s: int, i: int, tipo: String, q: int, n := 1, x := 0) -> String:
+	var g := q == 1
 	var rng := RandomNumberGenerator.new()
+	if q >= 2:
+		rng.seed = hash([semilla, k, s, i, "p", x])
+		if x > 0 and rng.randf() < 0.45:
+			return ""
+		if q == 3:
+			return "c:garrafa:%d" % roundi(rng.randf_range(2.8, 5.6) * (1.0 if k < 6 else 0.75))
+		return _elige(rng, _bolsa(rng.randf() < 0.45), mini(13, k + 4)) if rng.randf() < 0.72 else "c:dinero:%d" % int((90.0 + 45.0 * k) * rng.randf_range(0.8, 1.3))
 	rng.seed = hash([semilla, k, s, i, "b"]) if x == 0 else hash([semilla, k, s, i, "b", x])
 	if rng.randf() < ((0.16 if not g else 0.10) if n < 2 else 0.0) + (0.52 if x > 0 else 0.0):
 		return ""
-	var pe := mini(12, k + {"bunker": 2, "fuerte": 1, "avion": 2, "mina": 1, "taller": 1, "contenedores": 1}.get(tipo, 0))
+	var pe := mini(12, k + {"bunker": 2, "fuerte": 1, "avion": 2, "mina": 1, "taller": 1, "contenedores": 1, "desguace": 1, "barco": 1, "cohete": 2, "radar": 2, "coloso": 1, "petroleo": 1}.get(tipo, 0))
 	var a := rng.randf()
 	if tipo == "casa" and k == 0:          # el principio: lo justo para salir
-		return ["c:aceite", "c:dinero:40", "c:agua", "p:filtro", "c:kit", "n:embrague"][i % 6] if not g else ["c:garrafa:10", "n:caja", "c:rueda", "r:mixtas"][i % 4]
+		return ["c:aceite", "c:dinero:40", "c:agua", "p:filtro", "c:kit", "n:embrague"][i % 6] if not g else ["c:garrafa:4", "n:caja", "c:rueda", "r:mixtas"][i % 4]
 	if g:
-		var bid := {"gasolinera": 0.42, "surtidor": 0.5, "silo": 0.34, "vuelco": 0.34, "caravana": 0.30}.get(tipo, 0.22) as float
-		if a < bid:
-			return "c:garrafa:%d" % [20, 20, 15, 10, 8, 5][rng.randi() % 6]
+		var bid := {"gasolinera": 0.30, "surtidor": 0.34, "silo": 0.26, "vuelco": 0.26, "caravana": 0.24, "descarrilado": 0.30, "petroleo": 0.34}.get(tipo, 0.17) as float
+		if a < bid:          # casi todos los bidones están a medias o secos (pero sirven para llevar)
+			return "c:garrafa:%d" % [0, 0, 1, 2, 2, 3, 4, 6][rng.randi() % 8]
 		if a < bid + 0.10:
 			return "c:rueda"
 		if a < bid + 0.24:
@@ -224,17 +234,28 @@ static func botin(semilla: int, k: int, s: int, i: int, tipo: String, g: bool, n
 	return _elige(rng, _bolsa(false), pe)
 
 
-## Litros que le quedan al tanque de una gasolinera la primera vez que se llega
-static func litros(semilla: int, k: int, s: int, tipo: String) -> float:
+## Litros que le quedan al tanque de una gasolinera la primera vez que se llega. n = cuántos juegan
+## No sobra: con lo de los tanques solo se llega a medias, y el resto hay que buscarlo en bidones y en los sitios peligrosos
+static func litros(semilla: int, k: int, s: int, tipo: String, n := 1) -> float:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([semilla, k, s, "t"])
-	if tipo == "surtidor":
-		return roundf(rng.randf_range(12.0, 38.0))
-	return roundf(rng.randf_range(32.0, 95.0) * (1.0 + 0.05 * k))
+	var a := rng.randf()
+	var b := rng.randf()
+	var l := 0.0
+	match tipo:
+		"surtidor":
+			l = lerpf(5.0, 10.0, b) if a > 0.22 or k == 0 else 0.0
+		"cisterna", "descarrilado":
+			l = lerpf(6.0, 11.0, b)
+		_:
+			l = lerpf(9.0, 16.0, b)
+	if k == 0:
+		l = maxf(l, 7.0)
+	return roundf(l * (1.0 if k < 6 else 0.82) * (1.0 + 0.65 * (clampi(n, 1, 4) - 1)))
 
 
 static func litro(k: int) -> float:
-	return 1.60 + 0.08 * k
+	return 3.20 + 0.35 * k
 
 
 static func por_km(k: int) -> int:
@@ -245,7 +266,7 @@ static func por_km(k: int) -> int:
 static func tienda(semilla: int, k: int, s: int) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([semilla, k, s, "v"])
-	var o: Array = ["c:aceite", "c:aceite", "c:agua", "c:agua", "c:garrafa:0", "c:rueda", "c:kit"]
+	var o: Array = ["c:aceite", "c:aceite", "c:agua", "c:agua", "c:garrafa:0", "c:garrafa:5", "c:rueda", "c:kit"]
 	for _i in 3:
 		o.append(_elige(rng, _bolsa(false), k + 1))
 	for _i in 2:
@@ -265,7 +286,8 @@ static func coche_inicial(n := 0) -> Dictionary:
 	c["niv"]["caja"] = 5
 	c["niv"]["deposito"] = 1
 	c["garrafas"] = []
-	return {"cfg": c, "comb": 6.5, "aceite": 0.55, "agua": 0.6, "falta": [], "mal": []}
+	c["hi"] = true
+	return {"cfg": c, "comb": 6.0, "aceite": 0.55, "agua": 0.6, "falta": [], "mal": []}
 
 
 ## Un coche abandonado: qué es, qué lleva y qué le falta
@@ -278,6 +300,7 @@ static func abandonado(semilla: int, n: int, k: int) -> Dictionary:
 	c["c1"] = co[0]
 	c["c2"] = co[1]
 	c["garrafas"] = []
+	c["hi"] = true
 	var i := clampi(int(k * 0.95 + rng.randf_range(0.0, 1.8)), 0, MOTORES.size() - 1)
 	var kg := float(Datos.carroceria(id)["peso"])
 	while i < MOTORES.size() - 1 and float(Datos.motor(MOTORES[i])["hp"]) < kg * 0.022:          # que al menos se mueva
@@ -302,7 +325,30 @@ static func abandonado(semilla: int, n: int, k: int) -> Dictionary:
 		c["ruedas"] = "mixtas" if k < 4 else ["mixtas", "taco", "all_terrain", "rally"][rng.randi() % 4]
 		c["desgaste"] = rng.randf_range(0.2, 0.6)
 	c["roto"] = falta.is_empty() and rng.randf() < 0.6
-	return {"cfg": c, "comb": rng.randf_range(0.0, 3.0), "aceite": rng.randf_range(0.0, 0.35), "agua": rng.randf_range(0.0, 0.3), "falta": falta, "mal": []}
+	return {"cfg": c, "comb": rng.randf_range(0.0, 2.2), "aceite": rng.randf_range(0.0, 0.35), "agua": rng.randf_range(0.0, 0.3), "falta": falta, "mal": []}
+
+
+## Los que se dejan cerca del principio: enteros, listos para llevárselos, pero casi secos
+const REGALOS := [["berlina31", "cuatro16", "radios_clasicas", "0d0d10", "0d0d10"], ["cosechadora", "seis30", "", "3f7d34", "d8b030"], ["camion", "diesel25", "taco", "b0702a", "e8e2d0"]]
+
+static func regalo(n: int) -> Dictionary:
+	var q: Array = REGALOS[n]
+	var c := Datos.coche_nuevo(q[0])
+	c["c1"] = q[3]
+	c["c2"] = q[4]
+	c["garrafas"] = []
+	c["hi"] = true
+	c["motor"] = q[1]
+	var sl: Array = []
+	sl.resize(int(Datos.motor(q[1])["slots"]))
+	sl.fill("")
+	c["slots"] = sl
+	c["niv"]["caja"] = 6
+	c["niv"]["deposito"] = 2
+	if q[2] != "":
+		c["ruedas"] = q[2]
+		c["desgaste"] = 0.15
+	return {"cfg": c, "comb": [1.6, 0.8, 1.0][n], "aceite": 0.5, "agua": 0.5, "falta": [], "mal": []}
 
 
 static func cap_mochila() -> int:
