@@ -952,7 +952,7 @@ func _premio(gid: String, p: Vector3, v: Vector3) -> void:
 			var q := p + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6))
 			q.y = mu.piso(Vector3(q.x, p.y + 0.4, q.z), 0.5)
 			h._tira("c:balas:1" if randf() < 0.7 else "c:cartuchos:1", q)
-		if vivos_en(k, int(gid.get_slice(":", 1))) == 0:
+		if gid.get_slice_count(":") < 3 and vivos_en(k, int(gid.get_slice(":", 1))) == 0:          # (la ciudad no se acaba de limpiar nunca)
 			h._paga(-(250 + 60 * k))
 			h.pn.titulo("Ya descansan", "+%d €" % (250 + 60 * k))
 			Audio.ui("gana", 0.6)

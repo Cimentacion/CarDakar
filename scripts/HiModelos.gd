@@ -97,13 +97,13 @@ void fragment() {
 	bool chapa = COLOR.a < 0.5;
 	vec3 c = COLOR.rgb * t.rgb;
 	float m = man(lo * 2.3 + pin * 40.0) * 0.65 + man(lo * 7.0) * 0.35;
-	if (chapa) { c = pow(c * 0.55 + 0.45, vec3(1.4)) * pin; }
+	if (chapa) { c = pow(c * 0.5 + 0.5, vec3(1.2)) * pin * 1.25; }
 	else { c = mix(c, vec3(0.30, 0.29, 0.27), 0.16); }
 	float ox = smoothstep(0.64, 0.78, m + 0.16 * smoothstep(0.75, 0.2, lo.y)) * (chapa ? 0.9 : 0.25);
 	c = mix(c, vec3(0.34, 0.17, 0.09) * (0.7 + 0.7 * t.g), ox);
 	vec3 n = normalize(nor);
 	if (!FRONT_FACING) { n = -n; c *= 0.35; }
-	float pol = clamp(0.06 + 0.50 * smoothstep(0.35, 0.95, n.y) + 0.35 * smoothstep(0.7, 0.15, lo.y) + 0.35 * (m - 0.5), 0.0, 0.85);
+	float pol = clamp(0.12 + 0.50 * smoothstep(0.35, 0.95, n.y) + 0.35 * smoothstep(0.7, 0.15, lo.y) + 0.35 * (m - 0.5), 0.0, 0.85);
 	c = mix(c, vec3(0.62, 0.51, 0.38), pol);
 	vec3 l = da_luz(n, dasol, 0.75 * mix(0.45, 1.0, smoothstep(-0.1, 0.9, lo.y))) + cielo * 0.14 + rebote * 0.12;
 	if (faros + fuegos > 0) { l += lampara(mun, n); }

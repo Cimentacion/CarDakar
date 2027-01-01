@@ -78,6 +78,19 @@ def fachada(k, lado, w, d, y0, nf, hf, capa, tin, nb=None, paso=None, du=None, d
     with k.en(0, y0, 0, [0, pi / 2, pi, -pi / 2][lado]): k.rect((-L_ / 2, 0, (d if lado % 2 == 0 else w) / 2), (L_, 0, 0), (0, nf * hf, 0), capa, tin, paso=max(paso, 2.5), uv=(du, dv - nf * .5, du + nb * .5, dv))
 
 
+# lo que puede haber en cada vano de los bajos: (capa, columna, fila, cuántas veces)
+VANOS = [("bajos", 0, 0, .06), ("bajos", 1, 0, .20), ("bajos", 1, 1, .24), ("bajos2", 0, 0, .18), ("bajos2", 1, 0, .07), ("bajos2", 0, 1, .06), ("bajos2", 1, 1, .19)]
+
+
+def bajos(k, w, d, h, tin, nb=None):
+    """La planta baja, vano a vano: así no sale la misma pintada tres veces seguidas. Un portal por casa"""
+    nb = nb or max(1, int(round(w / 3.3))); a = w / nb; po = int(k.r.integers(nb)); ant = None
+    for i in range(nb):
+        q = ("bajos", 0, 1) if i == po else ant
+        while q == ant and i != po: q = VANOS[int(k.r.choice(len(VANOS), p=[v[3] for v in VANOS]))][:3]
+        ant = q; k.rect((-w / 2 + i * a, 0, d / 2), (a, 0, 0), (0, h, 0), q[0], tin, paso=6, uv=(q[1] * .5 + .002, q[2] * .5 + .002, q[1] * .5 + .498, q[2] * .5 + .498))
+
+
 def lisa(k, lado, w, d, y0, h, capa, tin, paso=4.0):
     """Un paño ciego. La textura va al doble de tamaño y con manchas de tono, para que no se note que se repite"""
     L_ = w if lado % 2 == 0 else d; e = ESC[capa]; g = e * ({"yeso": 1.9, "adobe": 1.9, "chapa": 3.4, "chapa_ox": 4.2}.get(capa, 1) if h > 4 else 1); u0 = k.r.random()
@@ -125,7 +138,7 @@ def toldo(k, x, y, z, w, f, tin):
 
 def casa_vieja(k, b):
     r = k.r; w, d = b["w"], b["d"]; calle = b["lado"] != 0; nf = int(r.choice([1, 2, 2, 3])) if calle else int(r.choice([0, 1, 1, 2])); h0, hf = 3.5, 3.15; H = h0 + nf * hf; t = tinte(TONO["viejo"][r.integers(8)]); nb = max(2, int(round(w / 3.1)))
-    fachada(k, 0, w, d, 0, 1, h0, ["bajos", "bajos2"][r.integers(2)] if calle else "viejo", [c * 1.05 for c in t], nb=nb)
+    bajos(k, w, d, h0, [c * 1.05 for c in t], nb) if calle else fachada(k, 0, w, d, 0, 1, h0, "viejo", t, nb=nb)
     if nf: fachada(k, 0, w, d, h0, nf, hf, "viejo", [c * 1.1 for c in t], nb=nb)
     fachada(k, 2, w, d, 0, nf + 1, H / (nf + 1), "viejo", [c * .95 for c in t])
     for s in (1, 3): lisa(k, s, w, d, 0, H, ["yeso", "yeso", "medianera", "adobe"][r.integers(4)], [c * .92 for c in t])
@@ -151,7 +164,7 @@ def bloque(k, b, norte=False):
     r = k.r; w, d = b["w"], b["d"]; nf = int(r.integers(3, 7) if norte else r.integers(4, 9)); nf = max(2, nf - 2) if b["lado"] == 0 else nf; h0, hf = 3.8, 3.0; H = h0 + nf * hf; t = tinte(TONO["norte" if norte else "bloques"][r.integers(5)]); ca = ["pisos_a", "pisos_b"][int(r.random() < .42)]
     if norte and r.random() < .25: ca = "oficina"
     t2 = (1, 1, 1) if ca == "pisos_b" else t
-    fachada(k, 0, w, d, 0, 1, h0, ["bajos", "bajos2"][r.integers(2)], t); fachada(k, 0, w, d, h0, nf, hf, ca, t2)
+    bajos(k, w, d, h0, t); fachada(k, 0, w, d, h0, nf, hf, ca, t2)
     lisa(k, 2, w, d, 0, h0, "yeso", [c * .9 for c in t], 6); fachada(k, 2, w, d, h0, nf, hf, ca, [c * .96 for c in t2])
     for s in (1, 3):
         if r.random() < .45: lisa(k, s, w, d, 0, h0, "yeso", [c * .9 for c in t], 6); fachada(k, s, w, d, h0, nf, hf, ca, [c * .97 for c in t2])
@@ -167,7 +180,7 @@ def local(k, b):
     """Comercio de las afueras: caja de chapa con frente de cristal"""
     r = k.r; w, d = b["w"], b["d"]; H = r.uniform(5, 7.5); t = [(.95, .93, .88), (.75, .32, .25), (.35, .5, .6), (.9, .75, .4), (.5, .6, .5)][r.integers(5)]
     for s in (1, 2, 3): lisa(k, s, w, d, 0, H, "chapa", t, 5)
-    fachada(k, 0, w, d, 0, 1, 3.4, ["bajos", "bajos2"][r.integers(2)], (1, 1, 1)); lisa(k, 0, w, d, 3.4, H - 3.4, "chapa", t, 5); k.caja(0, 3.35, d / 2 + .6, w, .2, 1.2, "metal", (.6, .6, .6), sol=False, paso=5, caras="xXYyZ"); k.choque(0, -1.3, 0, w, H + 1.3, d); falda(k, w, d)
+    bajos(k, w, d, 3.4, (1, 1, 1)); lisa(k, 0, w, d, 3.4, H - 3.4, "chapa", t, 5); k.caja(0, 3.35, d / 2 + .6, w, .2, 1.2, "metal", (.6, .6, .6), sol=False, paso=5, caras="xXYyZ"); k.choque(0, -1.3, 0, w, H + 1.3, d); falda(k, w, d)
     k.rect((-w / 2, H - .3, d / 2), (w, 0, 0), (0, 0, -d), "chapa_ox", (.7, .68, .64), paso=6)
     for _ in range(r.integers(1, 4)): k.caja(r.uniform(-.35, .35) * w, H - .3, r.uniform(-.35, .35) * d, 1.8, 1.2, 1.4, "metal", (.7, .7, .68), sol=False, paso=4, caras="xXYzZ")
     return H
