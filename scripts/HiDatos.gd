@@ -6,7 +6,10 @@ const COCHES := ["cajon", "ranchera", "utilitario", "furgo", "funebre", "pickup"
 	"cazatormentas", "cosechadora", "ocho_ruedas", "cisterna", "tanque_ligero", "moto_engranaje", "record_plata", "camion_cerdos", "tanque_medio", "cazacarros", "camion_minero", "tanque_pesado"]          # sin nadie dentro: están abandonados
 const NOM := {"gasolinera": "Gasolinera", "surtidor": "Surtidor", "taller": "Taller", "casa": "La casa del abuelo", "torre_agua": "Depósito de agua", "ruina": "Ruinas", "silo": "Silos", "caravana": "Caravana", "vuelco": "Camión volcado",
 	"estacion": "Estación", "pozo": "Pozo", "bunker": "Búnker", "contenedores": "Contenedores", "mina": "Mina", "motel": "Motel", "fuerte": "Fuerte", "avion": "Avión estrellado", "ermita": "Ermita", "faro": "El faro",
-	"barco": "Carguero varado", "petroleo": "Pozo en llamas", "feria": "Parque abandonado", "coloso": "El coloso", "cohete": "El cohete", "ballena": "Esqueleto gigante", "radar": "Radiotelescopio", "descarrilado": "Tren descarrilado", "desguace": "Desguace"}
+	"barco": "Carguero varado", "petroleo": "Pozo en llamas", "feria": "Parque abandonado", "coloso": "El coloso", "cohete": "El cohete", "ballena": "Esqueleto gigante", "radar": "Radiotelescopio", "descarrilado": "Tren descarrilado", "desguace": "Desguace",
+	"pueblo": "Las Ánimas", "polvorin": "Polvorín militar", "palacio": "Hotel Oriente", "convoy": "Convoy perdido"}
+## Los que quedan muy apartados: lo mejor del desierto, y nadie te asegura la gasolina de la vuelta
+const LEJOS := ["pueblo", "polvorin", "palacio", "convoy"]
 const PRIMERO := "todoterreno"
 const COLORES := [["c83a24", "e8e2d0"], ["d8b04a", "5a3a22"], ["3f6f8f", "e8e2d0"], ["6f8a4a", "e0d6b8"], ["a8482a", "2a2a2c"], ["8a8f94", "3a3d42"], ["b8683a", "f0e4c8"], ["4a5a3a", "8a7a58"]]
 const NO := ["enganche_doble", "enganche_seis", "remolcador", "premio", "morro_rebufo", "drs", "confeti", "pegatinas", "cometa", "autorreparacion", "gato", "gato_boxes", "escoba", "corte_inyeccion", "kebab", "aceite_freir", "gasolina_avion"]
@@ -17,7 +20,12 @@ const GRANDES := ["suspension", "deposito", "aleron", "antivuelco", "lastre", "c
 const CONSUMO := {
 	"aceite": ["Lata de aceite", "Sube el aceite del motor", 18, "aceite_freir"], "agua": ["Garrafa de agua", "Para el radiador", 6, "gasolina_avion"], "garrafa": ["Bidón de gasolina", "", 8, "s:garrafa"],
 	"rueda": ["Rueda de repuesto", "Cambia una rueda rota", 45, "s:repuesto"], "kit": ["Caja de herramientas", "Arregla el motor y los golpes. Se gasta", 90, "s:tecnico"],
-	"chatarra": ["Chatarra", "Para venderla", 0, "s:chatarra"], "dinero": ["Dinero", "", 0, "s:dinero"]}
+	"chatarra": ["Chatarra", "Para venderla", 0, "s:chatarra"], "dinero": ["Dinero", "", 0, "s:dinero"],
+	"balas": ["Balas", "Para el revólver y el rifle", 24, "a:balas"], "cartuchos": ["Cartuchos", "Para la escopeta", 38, "a:cartuchos"]}
+## Las armas: nombre, qué dice, precio, lo que le cabe y qué munición gasta
+const ARMAS := {"revolver": ["Revólver", "Seis tiros. Con dos en el cuerpo o uno en la cabeza cae cualquiera", 320, 6, "balas"],
+	"escopeta": ["Escopeta de dos cañones", "De cerca no falla. De lejos, ni la intentes", 480, 2, "cartuchos"],
+	"rifle": ["Rifle de palanca", "El que más lejos llega. Uno basta casi siempre", 760, 7, "balas"]}
 const MK_MAX := 3
 const AGUANTE := 0.018          # aceite que se va por kilómetro
 
@@ -71,7 +79,12 @@ static func nombre(c: String) -> String:
 				return "Chatarra (%d €)" % int(valor(c))
 			"dinero":
 				return "%d €" % int(valor(c))
+			"balas", "cartuchos":
+				var n := int(valor(c))
+				return "%d %s" % [n, str(q[1]) if n != 1 else str(q[1]).left(-1)]
 		return CONSUMO[q[1]][0]
+	if q[0] == "a":
+		return ARMAS[q[1]][0]
 	var n := str(def(c).get("nombre", c))
 	if q[0] == "r":
 		n = "4 ruedas: " + n
@@ -88,6 +101,9 @@ static func desc(c: String) -> String:
 	var q := parte(c)
 	if q[0] == "c":
 		return CONSUMO[q[1]][1] if q[1] != "garrafa" else "Échalo en el depósito o llénalo en un surtidor (20 L)"
+	if q[0] == "a":
+		var n := int(valor(c))
+		return str(ARMAS[q[1]][1]) + (" · %d dentro" % n if n > 0 else " · está vacío" if q[1] != "escopeta" else " · está vacía")
 	var d := def(c)
 	if q[0] == "m":
 		return "%d CV · %d huecos para piezas · %d kg" % [int(d["hp"]), int(d["slots"]), int(d["peso"])]
@@ -98,6 +114,8 @@ static func desc(c: String) -> String:
 
 static func icono(c: String) -> String:
 	var q := parte(c)
+	if q[0] == "a":
+		return "a:" + q[1]
 	return {"p": "", "n": "", "r": "r:", "m": "m:"}[q[0]] + q[1] if q[0] != "c" else str(CONSUMO[q[1]][3])
 
 
@@ -121,7 +139,11 @@ static func precio(c: String) -> int:
 		"c":
 			if q[1] in ["chatarra", "dinero"]:
 				return int(valor(c))
+			if q[1] in ["balas", "cartuchos"]:
+				return int(CONSUMO[q[1]][2]) * int(valor(c))
 			return int(CONSUMO[q[1]][2]) + (int(valor(c) * 9.0) if q[1] == "garrafa" else 0)
+		"a":
+			return int(ARMAS[q[1]][2])
 		"n":
 			return maxi(10, int(def(c).get("base", 30)) * (3 if int(def(c).get("max", 1)) > 1 else 1))
 		"r":
@@ -187,22 +209,33 @@ static func _elige(rng: RandomNumberGenerator, l: Array, k: int) -> String:
 static func botin(semilla: int, k: int, s: int, i: int, tipo: String, q: int, n := 1, x := 0) -> String:
 	var g := q == 1
 	var rng := RandomNumberGenerator.new()
+	var apartado := tipo in LEJOS
 	if q >= 2:
 		rng.seed = hash([semilla, k, s, i, "p", x])
+		if q == 4:          # un arma colgada
+			if x > 0:
+				return ""
+			var ar := rng.randf()
+			var id := "revolver" if ar < 0.34 else "escopeta" if ar < 0.72 else "rifle"
+			return "a:%s:%d" % [id, rng.randi_range(1, 2 if id == "escopeta" else 3)]
+		if q == 5:          # munición: con suerte, para un apuro
+			if rng.randf() < (0.25 if x == 0 else 0.7):
+				return ""
+			return "c:balas:%d" % rng.randi_range(1, 3) if rng.randf() < 0.62 else "c:cartuchos:%d" % rng.randi_range(1, 2)
 		if x > 0 and rng.randf() < 0.45:
 			return ""
 		if q == 3:
 			return "c:garrafa:%d" % roundi(rng.randf_range(2.8, 5.6) * (1.0 if k < 6 else 0.75))
-		return _elige(rng, _bolsa(rng.randf() < 0.45), mini(13, k + 4)) if rng.randf() < 0.72 else "c:dinero:%d" % int((90.0 + 45.0 * k) * rng.randf_range(0.8, 1.3))
+		return _elige(rng, _bolsa(rng.randf() < 0.45), mini(13, k + (4 if not apartado else 6))) if rng.randf() < (0.72 if not apartado else 0.85) else "c:dinero:%d" % int((90.0 + 45.0 * k) * rng.randf_range(0.8, 1.3))
 	rng.seed = hash([semilla, k, s, i, "b"]) if x == 0 else hash([semilla, k, s, i, "b", x])
 	if rng.randf() < ((0.16 if not g else 0.10) if n < 2 else 0.0) + (0.52 if x > 0 else 0.0):
 		return ""
-	var pe := mini(12, k + {"bunker": 2, "fuerte": 1, "avion": 2, "mina": 1, "taller": 1, "contenedores": 1, "desguace": 1, "barco": 1, "cohete": 2, "radar": 2, "coloso": 1, "petroleo": 1}.get(tipo, 0))
+	var pe := mini(12, k + {"bunker": 2, "fuerte": 1, "avion": 2, "mina": 1, "taller": 1, "contenedores": 1, "desguace": 1, "barco": 1, "cohete": 2, "radar": 2, "coloso": 1, "petroleo": 1, "pueblo": 2, "polvorin": 4, "palacio": 4, "convoy": 3}.get(tipo, 0))
 	var a := rng.randf()
 	if tipo == "casa" and k == 0:          # el principio: lo justo para salir
 		return ["c:aceite", "c:dinero:40", "c:agua", "p:filtro", "c:kit", "n:embrague"][i % 6] if not g else ["c:garrafa:4", "n:caja", "c:rueda", "r:mixtas"][i % 4]
 	if g:
-		var bid := {"gasolinera": 0.30, "surtidor": 0.34, "silo": 0.26, "vuelco": 0.26, "caravana": 0.24, "descarrilado": 0.30, "petroleo": 0.34}.get(tipo, 0.17) as float
+		var bid := {"gasolinera": 0.30, "surtidor": 0.34, "silo": 0.26, "vuelco": 0.26, "caravana": 0.24, "descarrilado": 0.30, "petroleo": 0.34, "pueblo": 0.14, "polvorin": 0.10, "palacio": 0.08, "convoy": 0.22}.get(tipo, 0.17) as float
 		if a < bid:          # casi todos los bidones están a medias o secos (pero sirven para llevar)
 			return "c:garrafa:%d" % [0, 0, 1, 2, 2, 3, 4, 6][rng.randi() % 8]
 		if a < bid + 0.10:
@@ -221,6 +254,8 @@ static func botin(semilla: int, k: int, s: int, i: int, tipo: String, q: int, n 
 		if a < bid + 0.46:
 			return "c:chatarra:%d" % (int(rng.randf_range(20.0, 60.0) * (1.0 + pe * 0.35)))
 		return _elige(rng, _bolsa(true), pe)
+	if a > 0.970 and k > 0:          # en un cajón, con suerte, una o dos
+		return "c:balas:%d" % (1 + rng.randi() % 2) if rng.randf() < 0.65 else "c:cartuchos:1"
 	if a < 0.10:
 		return "c:aceite"
 	if a < 0.17:
@@ -271,6 +306,10 @@ static func tienda(semilla: int, k: int, s: int) -> Array:
 		o.append(_elige(rng, _bolsa(false), k + 1))
 	for _i in 2:
 		o.append(_elige(rng, _bolsa(true), k + 1))
+	if rng.randf() < 0.55:          # lo que tuviera el tendero debajo del mostrador
+		o.append("c:balas:2" if rng.randf() < 0.6 else "c:cartuchos:2")
+	if k > 0 and rng.randf() < 0.22:
+		o.append(["a:revolver:0", "a:escopeta:0", "a:rifle:0"][rng.randi() % 3])
 	return o
 
 

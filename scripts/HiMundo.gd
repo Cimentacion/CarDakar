@@ -4,6 +4,7 @@ extends "res://scripts/Dakar.gd"
 
 const Mo := preload("res://scripts/HiModelos.gd")
 const Hd := preload("res://scripts/HiDatos.gd")
+const Ag := preload("res://scripts/HiAgua.gd")
 const LZ := 4096.0
 const N := 13
 const NOMBRES := ["Hierba de camello", "Los leones de barro", "El wadi de los rayos", "El laberinto rojo", "La sierra negra", "El puerto de las nubes", "La muralla de polvo", "El mar de dunas", "El salar", "El desierto blanco", "La noche del erg", "El volcán", "La gran bajada"]
@@ -182,26 +183,69 @@ func _poste(d: Dictionary) -> void:
 		return
 
 
-func _letras_poste(d: Dictionary, si: Dictionary, mi: Node3D) -> void:
-	si["p"].y = altura(si["p"].x, si["p"].z + (int(d["k"]) - base) * LZ)
-	mi.position.y = si["p"].y
-	var k: int = d["k"]
-	var iz: int = si["iz"]
+const AVISA := {"pueblo": "NO HAGÁIS RUIDO", "polvorin": "ZONA MILITAR · PROHIBIDO EL PASO", "palacio": "CERRADO POR REFORMA", "convoy": "SE BUSCA. RECOMPENSA"}
+
+## Donde sale la pista de un sitio lejano, un cartel: qué hay, a cuánto y hacia qué lado
+func _poste_pista(d: Dictionary, q: Array) -> void:
+	var s: Array = q[1]
+	var a := Vector2(s[0], s[2])
+	var me := INF
+	var ru := Vector2(0, 1)
+	for c: Dictionary in d["caminos"]:
+		var l: PackedVector2Array = c["p"]
+		for i in range(1, l.size() - 1):
+			var m := l[i].distance_squared_to(a)
+			if m < me:
+				me = m
+				ru = (l[i + 1] - l[i - 1]).normalized()
+	var v := (Vector2(s[3], s[4]) - a).normalized()
+	var iz := ru.cross(v) < 0.0          # hacia dónde tuerce
+	var n := Vector2(ru.y, -ru.x) * (1.0 if iz else -1.0)          # a la izquierda según se va al norte es +x
+	var p := a + n * 8.0 - ru * 15.0
+	var mo: Dictionary = Mo.obra().get_meta("c_cruce")
+	var mi := Mo.nodo(Mo.malla(mo, _sol_lleno(mo)), _m_casa, _m_vid)
+	mi.transform = Transform3D(Basis(Vector3.UP, atan2(ru.x, ru.y) + (0.22 if iz else -0.22)), Vector3(p.x, altura(p.x, p.y + (int(d["k"]) - base) * LZ), p.y))
+	mi.visibility_range_end = 700.0
+	d["nodo"].add_child(mi)
+	_rotula(mi, [str(Hd.NOM[q[0]]).to_upper(), ("◄   %s km" if iz else "%s km   ►") % ("%.1f" % (float(q[2]) / 1000.0)).replace(".", ","), str(AVISA[q[0]])])
+
+
+## Antes de cada río, otro: lo que cubre por el camino y dónde queda el vado
+func _poste_rio(d: Dictionary, r: Dictionary) -> void:
+	var m: Dictionary = r["m"]
+	for c: Dictionary in d["caminos"]:
+		var l: PackedVector2Array = c["p"]
+		for i in range(8, l.size() - 2):
+			var q := (l[i].x - float(m["x0"])) / 16.0
+			var j := floori(q)
+			if j < 0 or j >= int(m["n"]) - 1 or l[i].y < float(m["z"][j]) - float(m["w"][j]):
+				continue
+			if l[i].y > float(m["z"][j]) + float(m["w"][j]):
+				break
+			var hon := 0.0          # lo más hondo que va a encontrar por el camino
+			for k in range(i, mini(l.size(), i + 70)):
+				hon = maxf(hon, float(r["y"]) - float(c["y"][k]))
+			var a := l[i - 7]
+			var ru := (l[i - 6] - l[i - 8]).normalized()
+			var n := Vector2(-ru.y, ru.x)          # a la derecha del camino
+			var p := a + n * 7.0
+			var mo: Dictionary = Mo.obra().get_meta("c_cruce")
+			var mi := Mo.nodo(Mo.malla(mo, _sol_lleno(mo)), _m_casa, _m_vid)
+			mi.transform = Transform3D(Basis(Vector3.UP, atan2(ru.x, ru.y) - 0.20), Vector3(p.x, altura(p.x, p.y + (int(d["k"]) - base) * LZ), p.y))
+			mi.visibility_range_end = 500.0
+			d["nodo"].add_child(mi)
+			var va := roundi(float(r["vado"]) / 10.0) * 10
+			_rotula(mi, ["AGUA", "POR AQUÍ CUBRE %d cm" % (roundi(hon * 20.0) * 5), ("◄   VADO A %d m" % va if int(r["lado"]) > 0 else "VADO A %d m   ►" % va) if va > 0 else "SIN PARAR"])
+			break
+
+
+func _rotula(mi: Node3D, te: Array) -> void:
 	for f in 3:
-		var t := "EL FARO  %d km" % int((float(acum[N]) - float(acum[k])) / 1000.0)
-		if f > 0:
-			var c := iz if f == 1 else 1 - iz
-			var q: Array = _pl[k]["sitios"].filter(func(x): return int(x[3]) == c and float(x[4]) > 200.0)
-			q.sort_custom(func(x, y): return float(x[4]) < float(y[4]))
-			var o: Array = []
-			for x: Array in q.slice(0, 3):
-				o.append(str(Hd.NOM[x[0]]))
-			t = ("◄  " if f == 1 else "") + " · ".join(o) + ("  ►" if f == 2 else "")
+		var t: String = te[f]
 		var e := Label3D.new()
 		e.text = t
 		e.font_size = 64
 		e.outline_size = 0
-		e.pixel_size = 0.0034 if f > 0 else 0.0042
 		e.modulate = Color(0.10, 0.08, 0.07) if f > 0 else Color(0.98, 0.93, 0.80)
 		e.double_sided = false
 		e.width = 960.0
@@ -210,7 +254,27 @@ func _letras_poste(d: Dictionary, si: Dictionary, mi: Node3D) -> void:
 		e.visibility_range_end = 130.0
 		mi.add_child(e)
 		var w := e.font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x if e.font != null else ThemeDB.fallback_font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x
-		e.pixel_size = minf(e.pixel_size, (3.1 if f > 0 else 2.2) / maxf(1.0, w))
+		e.pixel_size = minf(0.0034 if f > 0 else 0.0042, (3.1 if f > 0 else 2.2) / maxf(1.0, w))
+
+
+func _letras_poste(d: Dictionary, si: Dictionary, mi: Node3D) -> void:
+	si["p"].y = altura(si["p"].x, si["p"].z + (int(d["k"]) - base) * LZ)
+	mi.position.y = si["p"].y
+	var k: int = d["k"]
+	var iz: int = si["iz"]
+	var te: Array = []
+	for f in 3:
+		var t := "EL FARO  %d km" % int((float(acum[N]) - float(acum[k])) / 1000.0)
+		if f > 0:
+			var c := iz if f == 1 else 1 - iz
+			var q: Array = _pl[k]["sitios"].filter(func(x): return int(x[3]) == c and float(x[4]) > 200.0 and not x[0] in Hd.LEJOS)
+			q.sort_custom(func(x, y): return float(x[4]) < float(y[4]))
+			var o: Array = []
+			for x: Array in q.slice(0, 3):
+				o.append(str(Hd.NOM[x[0]]))
+			t = ("◄  " if f == 1 else "") + " · ".join(o) + ("  ►" if f == 2 else "")
+		te.append(t)
+	_rotula(mi, te)
 
 
 var _pl: Array = []
@@ -252,6 +316,9 @@ func _pasos_de(d: Dictionary) -> Array:
 	for q: Array in d["cosas"]:
 		o.append([d["k"], _grupo.bind(d, q)])
 	for si: Dictionary in d["sitios"]:
+		var tz: Array = si["mo"].get("tz", [])
+		for i in tz.size():
+			o.append([d["k"], _levanta_trozo.bind(d, si, i)])
 		o.append([d["k"], _levanta.bind(d, si)])
 	o.append([d["k"], _remata.bind(d)])
 	return o
@@ -363,10 +430,21 @@ func _grupo(d: Dictionary, q: Array) -> void:
 	d["nodo"].add_child(mi)
 
 
-func _levanta(d: Dictionary, si: Dictionary) -> void:
-	var mi := Mo.nodo(Mo.malla(si["mo"], si["sol"]), _m_casa, _m_vid)
+func _levanta_trozo(d: Dictionary, si: Dictionary, i: int) -> void:
+	var mi := Mo.nodo(Mo.trozo(si["mo"], si["sol"], i), _m_casa, _m_vid)
 	mi.transform = Transform3D(si["b"], si["p"])
-	mi.visibility_range_end = maxf(1100.0, mi.mesh.get_aabb().size.y * 220.0) * (0.75 if _baja else 1.0)          # más allá no llega a cuatro puntos de alto
+	mi.visibility_range_end = 2600.0 * (0.75 if _baja else 1.0)
+	d["nodo"].add_child(mi)
+
+
+func _levanta(d: Dictionary, si: Dictionary) -> void:
+	var mi: MeshInstance3D
+	if not (si["mo"].get("tz", []) as Array).is_empty():          # ya está montado a trozos
+		mi = MeshInstance3D.new()
+	else:
+		mi = Mo.nodo(Mo.malla(si["mo"], si["sol"]), _m_casa, _m_vid)
+		mi.visibility_range_end = maxf(1100.0, mi.mesh.get_aabb().size.y * 220.0) * (0.75 if _baja else 1.0)          # más allá no llega a cuatro puntos de alto
+	mi.transform = Transform3D(si["b"], si["p"])
 	d["nodo"].add_child(mi)
 	si["nodo"] = mi
 	_partes(d, si, mi)
@@ -402,6 +480,26 @@ func _partes(d: Dictionary, si: Dictionary, padre: Node3D) -> void:
 				padre.add_child(mi)
 				e["b"] = mm
 			_moviles.append(e)
+		elif t == "pecio":          # un coche muerto: el modelo de lejos de los de verdad, descolorido
+			var n := MultiMeshInstance3D.new()
+			var mm := MultiMesh.new()
+			var ti: String = PECIOS[absi(hash([roundi(p.x * 3.0), roundi(p.z * 3.0)])) % PECIOS.size()]
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_custom_data = true
+			mm.use_colors = true
+			mm.mesh = ModeloCoche.malla_ia(ti)
+			mm.instance_count = 1
+			mm.set_instance_transform(0, Transform3D(Basis(Vector3.UP, float(q[4])) * Basis(Vector3.BACK, sin(p.x * 7.0) * 0.05), p - Vector3(0, 0.16, 0)))
+			mm.set_instance_custom_data(0, Color(PECIO_COL[absi(hash(p.z)) % PECIO_COL.size()] + 0.0, 12.0, 1.0, 0.0))
+			mm.set_instance_color(0, Color(0.66, 0.50, 0.38))
+			n.multimesh = mm
+			if _m_pecio == null:
+				_m_pecio = ModeloCoche.material_ia().duplicate()
+				_m_pecio.set_shader_parameter("suciedad", 2.2)
+			n.material_override = _m_pecio
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.visibility_range_end = 320.0
+			padre.add_child(n)
 		elif t == "arde":
 			var ll := MeshInstance3D.new()
 			ll.mesh = _malla_llama()
@@ -412,6 +510,11 @@ func _partes(d: Dictionary, si: Dictionary, padre: Node3D) -> void:
 			var w: Vector3 = (si["p"] as Vector3) + (si["b"] as Basis) * p
 			d["fuegos"].append([w.x, w.y + 3.0, w.z, 0])
 			d["columna"] = (d.get("columna", []) as Array) + [[w + Vector3(0, 4.0, 0), 50.0, 0.0, Color(0, 0, 0)], [w + Vector3(0.5, 8.0, 0.5), 84.0, 0.0, Color(0.03, 0, 0)]]
+
+
+const PECIOS := ["utilitario", "ranchera", "furgo", "pickup", "utilitario", "berlina31", "ranchera"]
+const PECIO_COL := [7, 10, 1, 12, 14, 0, 3]          # de la paleta de los coches
+var _m_pecio: ShaderMaterial
 
 
 static func _sol_lleno(mo: Dictionary) -> PackedByteArray:
@@ -541,7 +644,14 @@ func _remata(d: Dictionary) -> void:
 				mi.custom_aabb = AABB(Vector3(-6000, -100, -400), Vector3(12000, 1200, 800))
 				no.add_child(mi)
 				d["telon"].append(mi)
+	Ag.monta(self, d)
+	for q: Array in d["s"].get("sendas", []):
+		_poste_pista(d, q)
+	for q: Dictionary in d["s"].get("agua", []):
+		_poste_rio(d, q)
 	var l: Array = []
+	for q: Array in d["s"].get("bocas", []):
+		l.append([Vector3(q[0], float(q[1]) + 0.6, q[2]), 9.0, 0.0])
 	if cl == "volcan":
 		for q: Array in d["s"]["vapor2"]:
 			l.append([Vector3(q[0], float(q[2]) + 1.0, q[1]), 13.0, 0.0])
@@ -1008,6 +1118,69 @@ func piso(p: Vector3, escalon := 0.42) -> float:
 	return h
 
 
+## Lo lejos que llega una línea recta antes de dar en un muro o en el suelo (o max_ si no da en nada)
+func rayo(o: Vector3, d: Vector3, max_: float) -> float:
+	var me := max_
+	for k: int in sec:
+		var dz := (k - base) * LZ
+		for si: Dictionary in sec[k]["sitios"]:
+			var c: Vector3 = (si["p"] as Vector3) + Vector3(0, 0, dz)
+			var w := Vector2(c.x - o.x, c.z - o.z)
+			var R := float(si["R"]) + 4.0
+			if w.length() > max_ + R:
+				continue
+			var e := Vector2(d.x, d.z)
+			var tt := clampf(w.dot(e) / maxf(0.0001, e.length_squared()), 0.0, max_)
+			if (e * tt - w).length() > R:
+				continue
+			var a := a_sitio(si, o)
+			var b: Vector3 = (si["bi"] as Basis) * d
+			var q: PackedFloat32Array = si["mo"]["cajas"]
+			for i in range(0, q.size(), 7):
+				var ex := q[i] - a.x
+				var ez := q[i + 2] - a.z
+				var pr := q[i + 3] + q[i + 5]
+				var di := ex * b.x + ez * b.z          # lo que queda a un lado se descarta pronto
+				if di < -pr or di > me + pr or absf(ex * b.z - ez * b.x) > pr + 0.01:
+					continue
+				var co := cos(q[i + 6])
+				var se := sin(q[i + 6])
+				var lo := Vector3(-ex * co + ez * se, a.y - q[i + 1], -ex * se - ez * co)
+				var ld := Vector3(b.x * co - b.z * se, b.y, b.x * se + b.z * co)
+				var t0 := 0.0
+				var t1 := me
+				for j in 3:
+					var h := q[i + 3 + j]
+					if absf(ld[j]) < 0.00001:
+						if absf(lo[j]) > h:
+							t1 = -1.0
+							break
+						continue
+					var u := (-h - lo[j]) / ld[j]
+					var v := (h - lo[j]) / ld[j]
+					t0 = maxf(t0, minf(u, v))
+					t1 = minf(t1, maxf(u, v))
+					if t0 > t1:
+						break
+				if t0 <= t1 and t0 < me:
+					me = t0
+	var s := 0.0          # y el suelo
+	while s < me:
+		var n := minf(me, s + 1.5 + s * 0.03)
+		var p := o + d * n
+		if altura(p.x, p.z) > p.y:
+			for _i in 6:
+				var m := (s + n) * 0.5
+				p = o + d * m
+				if altura(p.x, p.z) > p.y:
+					n = m
+				else:
+					s = m
+			return n
+		s = n
+	return me
+
+
 ## Empuja fuera de los muros un círculo de radio r que va de y0 a y1. Devuelve la posición corregida (en el mundo)
 func aparta(p: Vector3, r: float, y0: float, y1: float) -> Vector3:
 	var si := sitio(p, 2.0)
@@ -1092,6 +1265,9 @@ func _suelo_de(d: Dictionary) -> ShaderMaterial:
 	m.set_shader_parameter("pista", PIEL[d["clave"]][6])
 	m.set_shader_parameter("centella", 0.0 if _baja else PIEL[d["clave"]][7])
 	m.set_shader_parameter("lava", 1.0 if d["clave"] == "volcan" else 0.0)
+	var cl: Array = d["s"].get("calor", [])
+	if not cl.is_empty():
+		m.set_shader_parameter("calor", Vector3(1.0, cl[0][0], cl[0][1]))
 	m.set_shader_parameter("playa", MAR_Y + 0.2 if d["clave"] == "bajada" else -999.0)
 	if d["clave"] == "volcan":
 		var ce: Array = d["s"]["centro"]
@@ -1171,6 +1347,16 @@ varying vec3 nor;")
 	return vec4(re, r, smoothstep(mj.x, mj.y, dat.w + (m2 - 0.5) * 0.12));
 }
 void vertex() {")
+	i = c.rfind("	ALBEDO = sale(o * bru.a + bru.rgb);")
+	c = c.substr(0, i) + "	if (calor.x > 0.0) {
+		float zc = mun.z - borde.x;
+		float ca = smoothstep(calor.y - 140.0, calor.y + 140.0, zc) * (1.0 - smoothstep(calor.z - 140.0, calor.z + 140.0, zc));
+		float on = texture(ruido, vec2(mun.x * 0.006 + reloj * 0.05, mun.z * 0.0045 - reloj * 0.03)).r + 0.4 * texture(ruido, mun.xz * 0.021 + vec2(reloj * 0.11, 0.0)).r;
+		float es = smoothstep(0.045, 0.012, -v.y) * smoothstep(55.0, 130.0, d) * smoothstep(900.0, 300.0, d) * smoothstep(0.62, 0.86, on) * smoothstep(0.90, 0.985, n.y);          // el espejismo
+		o = mix(o, aire(normalize(vec3(v.x, 0.10 + 0.10 * on, v.z))), es * ca * 0.62);
+	}
+" + c.substr(i)
+	c = c.replace("uniform vec2 borde = vec2(0.0);", "uniform vec2 borde = vec2(0.0);\nuniform vec3 calor = vec3(0.0);")
 	_cod = c
 	return c
 
@@ -1285,6 +1471,8 @@ func ambiente(cl: Clima, en: Environment, so: DirectionalLight3D, sky: Sky) -> v
 
 
 ## Mezcla la luz de dos sectores según por dónde va el ojo (z desde el principio del mundo, en sectores)
+var _luz_ca := 0.0
+
 func _pon_luz(z: float) -> void:
 	var k := clampi(floori(z), 0, N - 1)
 	var f := (z - k) * LZ
@@ -1297,15 +1485,22 @@ func _pon_luz(z: float) -> void:
 		o = k + 1
 		w = 0.5 * smoothstep(LZ - 420.0, LZ, f)
 	var c := k + w * (o - k)
-	if absf(c - _luz_k) < 0.0008:
+	var ca := float(Ag.calor(self, ojo_en())[0])
+	if absf(c - _luz_k) < 0.0008 and absf(ca - _luz_ca) < 0.012:
 		return
 	_luz_k = c
+	_luz_ca = ca
 	var a: Dictionary = luces[k]
 	var b: Dictionary = luces[o]
 	L = {}
 	for q: String in a:
 		L[q] = a[q] * (1.0 - w) + b[q] * w
 	L["sol"] = (L["sol"] as Vector3).normalized()
+	if ca > 0.001:
+		var hl: Vector3 = L["hor"]
+		L["hor"] = hl.lerp(Vector3(1.12, 0.66, 0.36) * (hl.x + hl.y + hl.z) * 0.36, 0.55 * ca)
+		L["luz"] = (L["luz"] as Vector3) * Vector3(1.0, 1.0 - 0.07 * ca, 1.0 - 0.18 * ca)
+		L["niebla"] = float(L["niebla"]) * (1.0 + 0.7 * ca)
 	var lu: Vector3 = L["luz"]
 	var ce: Vector3 = L["cielo"]
 	var ho: Vector3 = L["hor"]

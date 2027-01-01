@@ -651,4 +651,6 @@ TODAS = dict(cruce=cruce, gasolinera=gasolinera, surtidor=surtidor, taller=talle
 
 import casas2          # (al final: usa las ayudas de aquí)
 TODAS.update(casas2.SITIOS2)
+import casas3
+TODAS.update(casas3.SITIOS3)
 MUEVE = casas2.MUEVE

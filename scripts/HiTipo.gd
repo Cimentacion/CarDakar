@@ -16,13 +16,14 @@ const ABRE := 0.733038          # los brazos se esculpen abiertos 42 grados
 static var _sombra: StandardMaterial3D
 static var _gente: Resource
 static var _mallas := {}
+static var _pocas := {}
 static var _sh: Shader
 static var _pieles := {}
 var es: Skeleton3D
 var mi: MeshInstance3D
 var so: MeshInstance3D
 var arma: Node3D
-var modo := "anda"          # anda, empuja, carga, aire, ataca, apunta, cae, muerto
+var modo := "anda"          # anda, empuja, carga, aire, ataca, apunta, cae, muerto, zombi, muerde
 var vel := 0.0          # metros por segundo hacia delante (con signo)
 var mira := 0.0          # cabeceo de la cabeza
 var golpe := 0.0          # 0..1: por dónde va el garrotazo
@@ -32,11 +33,18 @@ var _n := {}          # hueso → número
 var _t := 0.0
 var _arma_t := Transform3D()
 var _suelta_arma := false
+var raro := 0.0          # a cada zombi le falla una cosa distinta (0..1)
+var largo := false          # el arma se coge con las dos manos
+var carga := 0.0          # segundos que lleva recargando (para mover las manos)
+var _lejos := false
+var _des := 0.0
+var _que := ""
 
 
 static func suelta() -> void:
 	_gente = null
 	_mallas.clear()
+	_pocas.clear()
 	_pieles.clear()
 	_sh = null
 
@@ -49,6 +57,10 @@ static func _res() -> Resource:
 
 ## La piel de uno: el mismo material de las cosas sueltas, pero con su textura; el alfa dice dónde se tiñe la ropa
 static func piel(que: String, tinta := Color.WHITE) -> ShaderMaterial:
+	return piel_de(que, _res().get_meta(que)["piel"], tinta)
+
+
+static func piel_de(que: String, foto: PackedByteArray, tinta := Color.WHITE, lado := 512) -> ShaderMaterial:
 	if _sh == null:
 		var b: ShaderMaterial = Mo.material("suelto", Datos.graficos_bajos)
 		var s := Shader.new()
@@ -57,9 +69,9 @@ static func piel(que: String, tinta := Color.WHITE) -> ShaderMaterial:
 		_sh = Datos.cache_shader(s)
 	if not _pieles.has(que):
 		var i := Image.new()
-		i.load_webp_from_buffer(_res().get_meta(que)["piel"])
-		if Datos.graficos_bajos or Datos.compatible:
-			i.resize(512, 512, Image.INTERPOLATE_BILINEAR)
+		i.load_webp_from_buffer(foto)
+		if (Datos.graficos_bajos or Datos.compatible) and i.get_width() > lado:
+			i.resize(lado, lado, Image.INTERPOLATE_BILINEAR)
 		i.generate_mipmaps()
 		_pieles[que] = ImageTexture.create_from_image(i)
 	var m := ShaderMaterial.new()
@@ -79,9 +91,56 @@ static func _malla(que: String) -> ArrayMesh:
 	return _mallas[que]
 
 
+## La de lejos: solo los vértices que usa el tercer nivel de detalle (mover huesos cuesta por vértice, no por triángulo)
+static func _malla_poca(que: String) -> ArrayMesh:
+	if not _pocas.has(que):
+		var d: Dictionary = _res().get_meta(que)
+		var a: Array = d["a"]
+		var ks: Array = (d["lod"] as Dictionary).keys()
+		ks.sort()
+		var t: PackedInt32Array = d["lod"][ks[mini(1, ks.size() - 1)]]
+		var nv: int = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		var va := PackedInt32Array()
+		va.resize(nv)
+		va.fill(-1)
+		var us := PackedInt32Array()
+		var t2 := PackedInt32Array()
+		t2.resize(t.size())
+		for i in t.size():
+			var q := t[i]
+			if va[q] < 0:
+				va[q] = us.size()
+				us.append(q)
+			t2[i] = va[q]
+		var o := []
+		o.resize(Mesh.ARRAY_MAX)
+		for w in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_COLOR, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS, Mesh.ARRAY_CUSTOM0]:
+			var s = a[w]
+			var n: int = s.size() / nv
+			var r = s.duplicate()
+			r.resize(us.size() * n)
+			for i in us.size():
+				for j in n:
+					r[i * n + j] = s[us[i] * n + j]
+			o[w] = r
+		o[Mesh.ARRAY_INDEX] = t2
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, o, [], {}, Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+		m.custom_aabb = _malla(que).custom_aabb
+		_pocas[que] = m
+	return _pocas[que]
+
+
+func lejos(si: bool) -> void:
+	if si != _lejos:
+		_lejos = si
+		mi.mesh = _malla_poca(_que) if si else _malla(_que)
+
+
 ## quien: número de jugador, o el nombre del cuerpo. mat: si se da, se usa ese (los bandidos lo comparten)
 func montar(_op: ShaderMaterial, _cr: ShaderMaterial, quien = 0, mat: ShaderMaterial = null) -> void:
 	var que: String = quien if quien is String else QUIEN[int(quien) % QUIEN.size()]
+	_que = que
 	if mat == null:
 		mat = piel(que, CAMISAS[int(quien) % CAMISAS.size()] if not quien is String else Color.WHITE)
 	set_meta("mats", [mat])
@@ -147,6 +206,24 @@ func empuna(que: String, mat: Material) -> void:
 	_arma_t = arma.transform
 
 
+## Lo mismo con un arma de las de primera persona (o nada). tipo: llave, revolver, escopeta o rifle
+func coge(no: Node3D, tipo: String) -> void:
+	if arma != null:
+		arma.get_parent().queue_free()
+		arma = null
+	_suelta_arma = false
+	if no == null:
+		return
+	largo = tipo in ["escopeta", "rifle"]
+	var b := BoneAttachment3D.new()
+	b.bone_name = "mano_d"
+	es.add_child(b)
+	b.add_child(no)
+	arma = no
+	arma.transform = Transform3D(Basis(Vector3.RIGHT, 1.45), Vector3(0.012, -0.085, 0.0)) if tipo == "llave" else Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.015, -0.075, 0.0))
+	_arma_t = arma.transform
+
+
 func _a(nom: String, v: Vector3, dt: float) -> void:
 	_k[nom] = (_k.get(nom, v) as Vector3).lerp(v, 1.0 - exp(-11.0 * dt))
 	es.set_bone_pose_rotation(_n[nom], Quaternion.from_euler(_k[nom]))
@@ -183,8 +260,49 @@ static func _cuelga(hacia: Vector3, detras: Vector3) -> Basis:
 	return Basis(y.cross(z), y, z)
 
 
+## Los del pueblo: arrastran una pierna, van torcidos y con los brazos por delante. Con «golpe» se echan encima
+func _zombi(dt: float) -> void:
+	var v := absf(vel)
+	_des = move_toward(_des, float(v > 0.75), dt * (1.6 if v > 0.75 else 0.5))
+	var co := smoothstep(2.4, 4.2, v)
+	_f = fposmod(_f + dt * (0.0 if v < 0.08 else 2.3 + 1.9 * v), TAU)
+	var a := clampf(v / 0.9, 0.0, 1.0) * (0.34 + 0.42 * co)
+	var s := sin(_f)
+	var c := cos(_f)
+	var coja := 1.0 if raro < 0.5 else -1.0          # de qué pierna cojea
+	var va := sin(_t * 1.15 + raro * 20.0)
+	var vb := sin(_t * 0.73 + raro * 47.0)
+	var mu := smoothstep(0.15, 0.55, golpe) * (1.0 - smoothstep(0.70, 1.0, golpe)) if modo == "muerde" else 0.0
+	var inc := 0.14 + 0.12 * raro + 0.20 * co + 0.28 * mu
+	var lad := (raro - 0.5) * 0.30 + 0.05 * va
+	_a("cadera", Vector3(inc * 0.3, s * 0.10 * a, 0.10 * c * a * coja), dt)
+	_a("torso", Vector3(inc * 0.5 + 0.02 * vb, -s * 0.10 * a, lad * 0.6), dt)
+	_a("pecho", Vector3(inc * 0.6, 0.10 * vb, lad * 0.6), dt)
+	for q in [["i", 1.0], ["d", -1.0]]:
+		var ma: bool = q[1] == coja and co < 0.5
+		var m: float = s * q[1]
+		var cc: float = c * q[1]
+		var ms := -m * a * (0.55 if ma else 1.0) - inc * 0.35 + (0.10 if ma else 0.0)
+		var pi_ := 0.16 + maxf(0.0, cc) * a * (0.35 if ma else 1.5) + 0.25 * co
+		_a("muslo_" + q[0], Vector3(ms, (0.25 if ma else 0.0) * q[1], 0.05 * q[1]), dt * 1.6)
+		_a("pierna_" + q[0], Vector3(pi_, 0, 0), dt * 1.6)
+		_a("pie_" + q[0], Vector3(clampf(-(ms + pi_ + inc * 0.3) + (0.45 if ma else 0.3) * maxf(0.0, cc) * a, -0.5, 0.75), 0, 0), dt * 1.6)
+		var lev := 0.85 + 0.35 * sin(raro * 31.0 + q[1]) + 0.10 * sin(_t * 1.9 + q[1] * 2.0 + raro * 9.0)          # cada brazo a su altura
+		if modo == "zombi":          # solo levanta los brazos cuando va a por alguien
+			lev *= 0.22 + 0.78 * _des
+		_a("brazo_" + q[0], Vector3(-lev - 0.75 * mu - 0.4 * co, 0, (0.06 - 0.16 * mu) * q[1]), dt)
+		_a("ante_" + q[0], Vector3(-0.45 - 0.25 * sin(_t * 1.4 + q[1] + raro * 13.0) + 0.25 * mu, 0, 0), dt)
+		_a("mano_" + q[0], Vector3(0.55 - 0.9 * mu, 0, 0), dt)
+	var ca := es.get_bone_pose_position(_n["cadera"])
+	es.set_bone_pose_position(_n["cadera"], Vector3(0, lerpf(ca.y, 0.915 - 0.035 * absf(s) * a, 1.0 - exp(-16.0 * dt)), 0))
+	_a("cabeza", Vector3(-inc * 0.9 + 0.25 * vb * (1.0 - mu), 0.16 * va, -lad * 1.2 + 0.22 * sin(raro * 17.0)), dt)
+
+
 func postura(dt: float) -> void:
 	_t += dt
+	if modo == "zombi" or modo == "muerde":
+		_zombi(dt)
+		return
 	var v := absf(vel)
 	var co := smoothstep(2.6, 5.2, v)          # corre
 	_f = fposmod(_f + signf(vel) * dt * (0.0 if v < 0.15 else 2.6 + 1.05 * v + 1.2 * co), TAU)
@@ -220,7 +338,9 @@ func postura(dt: float) -> void:
 		gi = lerpf(-0.55, 0.65, smoothstep(0.45, 0.75, golpe))
 		to += Vector3(lerpf(-0.12, 0.30, smoothstep(0.45, 0.75, golpe)), gi, 0)
 	elif modo == "apunta":
-		to += Vector3(0.05, -0.62, 0)
+		to += Vector3(0.05, -0.62 if largo or arma == null or not arma.has_meta("corta") else -0.18, 0)
+	elif modo == "recarga":
+		to += Vector3(0.16, -0.20, 0)
 	_a("torso", to * 0.5, dt * (3.0 if modo == "ataca" else 1.0))
 	_a("pecho", to * 0.5, dt * (3.0 if modo == "ataca" else 1.0))
 	for q in [["i", 1.0], ["d", -1.0]]:
@@ -257,7 +377,12 @@ func postura(dt: float) -> void:
 			_a("ante_d", Vector3(lerpf(-1.35, -0.25, g), 0, 0), dt * 4.0)
 			_a("mano_d", Vector3(lerpf(0.2, -0.3, g), 0, 0), dt * 4.0)
 		elif modo == "apunta":
-			_ik(q[0], Vector3(-0.13, 1.37, 0.17) if q[1] < 0.0 else Vector3(-0.02, 1.40, 0.44), Vector3(-0.8 if q[1] < 0.0 else 0.5, -1.0, -0.1), dt)
+			if arma != null and arma.has_meta("corta"):          # el revólver, con los brazos por delante
+				_ik(q[0], Vector3(-0.05, 1.42, 0.52) if q[1] < 0.0 else Vector3(0.01, 1.375, 0.50), Vector3(-0.8 if q[1] < 0.0 else 0.8, -1.0, -0.1), dt)
+			else:
+				_ik(q[0], Vector3(-0.13, 1.37, 0.17) if q[1] < 0.0 else Vector3(-0.02, 1.40, 0.44), Vector3(-0.8 if q[1] < 0.0 else 0.5, -1.0, -0.1), dt)
+		elif modo == "recarga":          # el arma a la altura del pecho y la otra mano va y viene
+			_ik(q[0], Vector3(-0.12, 1.20, 0.26) if q[1] < 0.0 else Vector3(0.06 + 0.05 * sin(carga * 6.3), 1.20 - 0.14 * maxf(0.0, sin(carga * 6.3)), 0.36), Vector3(-0.8 if q[1] < 0.0 else 0.8, -1.0, -0.1), dt)
 		elif arma != null and q[1] < 0.0:          # con el arma en la mano: el brazo algo doblado
 			_a("brazo_d", Vector3(0.10 + m * a * 0.5, 0, -0.16), dt * 2.0)
 			_a("ante_d", Vector3(-0.75 - 0.5 * co, 0, 0), dt * 2.0)
@@ -267,9 +392,9 @@ func postura(dt: float) -> void:
 	var ca := es.get_bone_pose_position(_n["cadera"])
 	es.set_bone_pose_position(_n["cadera"], Vector3(0, lerpf(ca.y, y, 1.0 - exp(-16.0 * dt)), 0))
 	_a("cabeza", Vector3(clampf(-mira, -0.7, 0.7) - to.x - inc * 0.35, -to.y * 0.9, 0), dt)
-	if modo == "apunta" and arma != null:          # el cañón, siempre hacia donde mira
+	if modo in ["apunta", "recarga"] and arma != null:          # el cañón, siempre hacia donde mira
 		var gm := es.get_bone_global_pose(_n["mano_d"])
-		arma.transform = gm.affine_inverse() * Transform3D(Basis(Vector3.RIGHT, -mira), gm * Vector3(0, -0.075, 0) + Vector3(0, 0.05, 0))
+		arma.transform = gm.affine_inverse() * Transform3D(Basis(Vector3.RIGHT, -mira if modo == "apunta" else -0.45), gm * Vector3(0, -0.075, 0) + Vector3(0, 0.05 if not arma.has_meta("corta") else 0.0, 0))
 		_suelta_arma = true
 	elif _suelta_arma:
 		_suelta_arma = false

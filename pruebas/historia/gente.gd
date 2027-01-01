@@ -2,7 +2,7 @@ extends SceneTree
 ## /tmp/gente/* → modelos/hi_gente.res (cuerpos con esqueleto, su textura y las armas)
 func _init() -> void:
 	var r := Resource.new()
-	for n in ["viajero", "veterano", "mecanico", "bandido", "tirador"]:
+	for n in ["viajero", "veterano", "mecanico", "bandido", "tirador", "zombi", "zombi_m", "zombi_p"]:
 		var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("/tmp/gente/%s.json" % n))
 		var b := FileAccess.get_file_as_bytes("/tmp/gente/%s.bin" % n)
 		var nv := int(j["nv"])

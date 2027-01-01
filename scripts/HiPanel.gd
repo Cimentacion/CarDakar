@@ -25,6 +25,8 @@ var gas := 0.0
 var freno := 0.0
 var giro := 0.0
 var corre := false
+var _apunta := false          # en el móvil, apuntar se queda puesto
+var _gat := false
 var _botones := {}          # nombre → [centro, radio, texto, color, icono]
 var _pulsados := {}          # nombre → true mientras se pulsa
 var _nuevos := {}          # nombre → true: recién pulsado
@@ -110,6 +112,11 @@ func _input(ev: InputEvent) -> void:
 		if ev.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			if ev.pressed:
 				_roll += (70.0 if ev.button_index == MOUSE_BUTTON_WHEEL_DOWN else -70.0) * e
+			if ev.pressed and panel.is_empty() and h.a_pie():
+				_nuevos["arma" if ev.button_index == MOUSE_BUTTON_WHEEL_DOWN else "arma_a"] = true
+		elif ev.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and panel.is_empty() and h.a_pie():
+			if ev.pressed:
+				_nuevos["fuego"] = true
 		elif ev.button_index == MOUSE_BUTTON_LEFT:
 			if ev.pressed:
 				_baja(-1, ev.position)
@@ -151,8 +158,12 @@ func _tecla(k: Key) -> void:
 			_nuevos["luz"] = true
 		KEY_G:
 			_nuevos["suelta"] = true
-		KEY_R:
-			_nuevos["cable"] = true
+		KEY_R:          # con un arma en la mano y sin un coche delante, recarga
+			_nuevos["recarga" if h.a_pie() and h.arm.sacada() and not h.objetivo().get("acc", []).any(func(q): return q[0] == "R") else "cable"] = true
+		KEY_X:
+			_nuevos["arma"] = true
+		KEY_1, KEY_2, KEY_3, KEY_4:
+			_nuevos["arma%d" % (k - KEY_0)] = true
 		KEY_H, KEY_C:
 			_nuevos["claxon"] = true
 		KEY_SPACE:
@@ -180,6 +191,8 @@ func _mando(b: JoyButton) -> void:
 	var m := {JOY_BUTTON_X: "usa", JOY_BUTTON_Y: "coche", JOY_BUTTON_BACK: "mochila", JOY_BUTTON_DPAD_UP: "luz", JOY_BUTTON_B: "suelta", JOY_BUTTON_DPAD_LEFT: "cable", JOY_BUTTON_LEFT_STICK: "claxon", JOY_BUTTON_START: "menu"}
 	if h.a_pie():
 		m[JOY_BUTTON_A] = "salta"
+		m[JOY_BUTTON_RIGHT_SHOULDER] = "arma"
+		m[JOY_BUTTON_LEFT_SHOULDER] = "recarga"
 	if m.has(b):
 		_nuevos[m[b]] = true
 
@@ -191,7 +204,7 @@ func _sigue(dt: float) -> void:
 	freno = 0.0
 	giro = 0.0
 	corre = false
-	for n in ["usa", "empuja"]:
+	for n in ["usa", "empuja", "apunta"]:
 		_pulsados.erase(n)
 	if not panel.is_empty():
 		return
@@ -207,6 +220,8 @@ func _sigue(dt: float) -> void:
 		_pulsados["usa"] = true
 	if K.call(KEY_F):
 		_pulsados["empuja"] = true
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or _apunta and h.arm.sacada():
+		_pulsados["apunta"] = true
 	for id in Input.get_connected_joypads():
 		var ax := Input.get_joy_axis(id, JOY_AXIS_LEFT_X)
 		var ay := Input.get_joy_axis(id, JOY_AXIS_LEFT_Y)
@@ -223,9 +238,18 @@ func _sigue(dt: float) -> void:
 			if Input.is_joy_button_pressed(id, JOY_BUTTON_A):
 				gas = 1.0
 		else:
-			corre = corre or Input.get_joy_axis(id, JOY_AXIS_TRIGGER_LEFT) > 0.4 or mueve.length() > 0.97
+			var ar: bool = h.arm.sacada()
+			corre = corre or Input.get_joy_axis(id, JOY_AXIS_TRIGGER_LEFT) > 0.4 and not ar or mueve.length() > 0.97
+			if ar and Input.get_joy_axis(id, JOY_AXIS_TRIGGER_LEFT) > 0.4:
+				_pulsados["apunta"] = true
 			if Input.get_joy_axis(id, JOY_AXIS_TRIGGER_RIGHT) > 0.4:
-				_pulsados["empuja"] = true
+				if not ar:
+					_pulsados["empuja"] = true
+				elif not _gat:
+					_nuevos["fuego"] = true
+				_gat = true
+			else:
+				_gat = false
 		if Input.is_joy_button_pressed(id, JOY_BUTTON_X):
 			_pulsados["usa"] = true
 	for d: Dictionary in _dedos.values():
@@ -265,6 +289,8 @@ func _baja(i: int, p: Vector2) -> void:
 		if p.distance_to(b[0]) < float(b[1]) * 1.22:
 			_dedos[i] = {"que": "b:" + n, "ini": p, "pos": p}
 			_nuevos[n] = true
+			if n == "apunta":
+				_apunta = not _apunta
 			return
 	if h.a_pie() and p.x < size.x * 0.42 and tactil:
 		_dedos[i] = {"que": "joy", "ini": p, "pos": p}
@@ -277,7 +303,7 @@ func _arrastra(i: int, p: Vector2, r: Vector2) -> void:
 		return
 	var d: Dictionary = _dedos[i]
 	d["pos"] = p
-	if d["que"] == "mira":
+	if d["que"] in ["mira", "b:fuego"]:          # con el dedo en el gatillo también se gira
 		mira += r / e * 0.0056
 	elif d["que"] == "panel" and _arr.get("i", -9) == i:
 		if absf(p.y - float(_arr["y"])) > 12.0 * e:
@@ -535,8 +561,8 @@ func _arriba() -> void:
 		_som("Con esa gasolina: %s km" % h.num(float(d["auton"])) + (" · no llega a la siguiente" if d["corto"] else ""), Vector2(size.x * 0.5, y + 54.0 * e), 16, Color(1.0, 0.50, 0.38) if d["corto"] else GRIS, w * 1.6, fb if d["corto"] else null, 1)
 	if int(d["band"]) > 0:
 		var bx := size.x * 0.5 + w * 0.5 + 34.0 * e
-		_caja(Rect2(bx, y - 15.0 * e, 128.0 * e, 32.0 * e), Color(0.45, 0.08, 0.05, 0.72))
-		_txt("BANDIDOS  %d" % int(d["band"]), Vector2(bx + 64.0 * e, y + 6.0 * e), 16, CREMA, 120.0 * e, fb, 1)
+		_caja(Rect2(bx, y - 15.0 * e, 128.0 * e, 32.0 * e), Color(0.45, 0.08, 0.05, 0.72) if not d["z"] else Color(0.14, 0.26, 0.10, 0.78))
+		_txt("%s  %d" % ["BANDIDOS" if not d["z"] else "ZOMBIS", int(d["band"])], Vector2(bx + 64.0 * e, y + 6.0 * e), 16, CREMA, 120.0 * e, fb, 1)
 	if float(d["dano"]) > 0.02:          # me han dado: los bordes, en rojo
 		var k := clampf(float(d["dano"]), 0.0, 1.0) * (0.75 + 0.25 * sin(t * 9.0))
 		for i in 16:
@@ -599,11 +625,47 @@ func _boton(n: String, c: Vector2, r: float, txt: String, col: Color, ico := "",
 		_txt(txt, c + Vector2(0, r * 0.26), r / e * 0.62 if txt.length() < 3 else r / e * 0.40, col, r * 1.7, fb, 1)
 
 
+## Lo que queda: las de dentro, dibujadas una a una, y las del bolsillo
+func _municion(a: Dictionary) -> void:
+	var m := 24.0 * e
+	var p := Vector2(m + 330.0 * e, size.y - m - 30.0 * e) if tactil else Vector2(size.x - m - 190.0 * e, size.y - m - 34.0 * e)
+	Icono.pintar(self, str(a["ico"]), Color.WHITE, Rect2(p + Vector2(-70.0, -36.0) * e, Vector2(64, 64) * e))
+	if int(a["n"]) < 0:
+		_som(str(a["nom"]), p + Vector2(4.0, 6.0) * e, 17, CREMA, -1, fb)
+		return
+	var ca: bool = a["muni"] == "a:cartuchos"
+	for i in int(a["cap"]):
+		var q := p + Vector2(8.0 + i * (17.0 if ca else 13.0), -14.0) * e
+		var on := i < int(a["n"])
+		var w := (11.0 if ca else 7.0) * e
+		if ca:
+			draw_rect(Rect2(q - Vector2(w * 0.5, 9.0 * e), Vector2(w, 16.0 * e)), Color(0.80, 0.20, 0.14) if on else Color(0, 0, 0, 0.45))
+			draw_rect(Rect2(q + Vector2(-w * 0.5, 7.0 * e), Vector2(w, 6.0 * e)), Color(0.92, 0.72, 0.34) if on else Color(0, 0, 0, 0.45))
+		else:
+			draw_rect(Rect2(q + Vector2(-w * 0.5, -3.0 * e), Vector2(w, 15.0 * e)), Color(0.92, 0.72, 0.34) if on else Color(0, 0, 0, 0.45))
+			draw_circle(q + Vector2(0, -3.0 * e), w * 0.5, Color(0.70, 0.62, 0.55) if on else Color(0, 0, 0, 0.45))
+	_som("+%d" % int(a["res"]) if int(a["res"]) > 0 else "no quedan más", p + Vector2(4.0, 20.0) * e, 19 if int(a["res"]) > 0 else 14, CREMA if int(a["res"]) > 0 else Color(1.0, 0.55, 0.42), -1, fb)
+
+
 func _a_pie() -> void:
 	var c := size * 0.5
 	var o: Dictionary = h.objetivo()
-	draw_circle(c, 3.2 * e, Color(0, 0, 0, 0.45))
-	draw_circle(c, 2.0 * e, Color(1, 1, 1, 0.9) if o.is_empty() else AMBAR)
+	var ar: Dictionary = h.arm.cuadro()
+	if ar.is_empty() or float(ar["abre"]) <= 0.0:
+		draw_circle(c, 3.2 * e, Color(0, 0, 0, 0.45))
+		draw_circle(c, 2.0 * e, Color(1, 1, 1, 0.9) if o.is_empty() else AMBAR)
+	elif float(ar["zoom"]) < 0.75:          # la cruz se abre lo que se abre el tiro
+		var co := Color(1.0, 0.34, 0.22) if ar["mira"] else Color(1, 1, 1, 0.9)
+		var g := tan(float(ar["abre"])) / tan(deg_to_rad(h.cam.fov * 0.5)) * size.y * 0.5 + 5.0 * e
+		for i in 4:
+			var u := Vector2.RIGHT.rotated(i * PI * 0.5)
+			draw_line(c + u * g, c + u * (g + 10.0 * e), Color(0, 0, 0, 0.5), 4.6 * e)
+			draw_line(c + u * (g + 1.0 * e), c + u * (g + 9.0 * e), co, 2.4 * e)
+		draw_circle(c, 1.7 * e, co)
+	elif ar["mira"]:
+		draw_arc(c, 15.0 * e, 0, TAU, 30, Color(1.0, 0.34, 0.22, 0.75), 2.0 * e, true)
+	if not ar.is_empty():
+		_municion(ar)
 	var y := c.y + 58.0 * e
 	if not o.is_empty():
 		_som(str(o["t"]), Vector2(c.x, y), 23, CREMA, size.x * 0.6, fb, 1)
@@ -661,6 +723,16 @@ func _a_pie() -> void:
 			_boton("suelta", Vector2(bx, by - 124.0 * e), 38.0 * e, "SOLTAR", GRIS)
 		_boton("mochila", Vector2(size.x - m - 34.0 * e, m + 82.0 * e), 32.0 * e, "", CREMA, "mochila", "MOCHILA")
 		_boton("luz", Vector2(size.x - m - 34.0 * e, m + 168.0 * e), 28.0 * e, "", CREMA, "faros_serie", "LUZ")
+		if ma == "":
+			_boton("arma", Vector2(size.x - m - 34.0 * e, m + 254.0 * e), 31.0 * e, "", AMBAR if not ar.is_empty() else CREMA, h.arm.icono(), "ARMA")
+		if not ar.is_empty():
+			_boton("fuego", Vector2(bx - 8.0 * e, by - 158.0 * e), 56.0 * e, "", ROJO, "a:fuego" if int(ar["n"]) >= 0 else "a:llave")
+			if int(ar["n"]) >= 0:
+				_boton("apunta", Vector2(bx - 118.0 * e, by - 190.0 * e), 34.0 * e, "", AMBAR if _apunta else CREMA, "a:mira")
+				if ar["pued"]:
+					_boton("recarga", Vector2(bx - 196.0 * e, by - 136.0 * e), 34.0 * e, "", CREMA, str(ar["muni"]), "CARGAR")
+		else:
+			_apunta = false
 
 
 # ------------------------------------------------------------------ el cuadro del coche
@@ -750,7 +822,26 @@ func _coche() -> void:
 		else:
 			q = c + Vector2(-R - r - 16.0 * e - (i / 2) * (r * 2.0 + 16.0 * e), R - r - (1 - i % 2) * (r * 2.0 + 14.0 * e))
 		_reloj(q, r, l[i][1], l[i][0], l[i][2], l[i][3], l[i][4])
-	if d["conduce"] and d["atasco"]:
+	if float(d["ca"]) > 0.15:          # lo que hace fuera
+		var q := c + (Vector2(R + r * 3.0 + 30.0 * e, -r - 22.0 * e) if tactil else Vector2(-R - r - 16.0 * e - (r * 2.0 + 16.0 * e), -r * 2.0 - 34.0 * e))
+		_som("%d° FUERA" % int(d["grados"]), q, 17, Color(1.0, 0.62, 0.26).lerp(Color(1.0, 0.36, 0.16), 0.5 + 0.5 * sin(t * 4.0)), -1, fb, 1)
+	if float(d["hondo"]) > 0.04 and float(d["ahogado"]) <= 0.0:          # el agua: por dónde llega y hasta dónde aguanta
+		var w2 := 210.0 * e
+		var q := Vector2((size.x - w2) * 0.5, size.y * 0.30)
+		var mal := float(d["hondo"]) > float(d["aguanta"])
+		var mx2 := maxf(float(d["aguanta"]), float(d["hondo"])) * 1.25
+		_caja(Rect2(q - Vector2(12, 26) * e, Vector2(w2 + 24.0 * e, 58.0 * e)), Color(0.03, 0.05, 0.07, 0.66))
+		_txt("AGUA %d cm · aguanta %d" % [int(float(d["hondo"]) * 100.0), int(float(d["aguanta"]) * 100.0)], Vector2(size.x * 0.5, q.y - 5.0 * e), 16, CREMA if not mal else Color(1.0, 0.55, 0.42), w2, fb, 1)
+		draw_rect(Rect2(q + Vector2(0, 8.0 * e), Vector2(w2, 12.0 * e)), Color(1, 1, 1, 0.16))
+		draw_rect(Rect2(q + Vector2(0, 8.0 * e), Vector2(w2 * float(d["hondo"]) / mx2, 12.0 * e)), AZUL if not mal else ROJO)
+		var xx := q.x + w2 * float(d["aguanta"]) / mx2
+		draw_line(Vector2(xx, q.y + 4.0 * e), Vector2(xx, q.y + 24.0 * e), AMBAR, 3.0 * e)
+		if float(d["traga"]) > 0.02:
+			draw_rect(Rect2(q + Vector2(0, 23.0 * e), Vector2(w2 * clampf(float(d["traga"]), 0.0, 1.0), 4.0 * e)), Color(1.0, 0.3, 0.2, 0.6 + 0.4 * sin(t * 16.0)))
+	if float(d["ahogado"]) > 0.0:
+		_som("MOTOR AHOGADO", Vector2(size.x * 0.5, size.y * 0.40), 30, AZUL, -1, fb, 1)
+		_som("Baja y empújalo a lo seco, o que te saquen con el cable" if float(d["hondo"]) > 0.14 else "Escurriendo el agua… %d s" % ceili(float(d["ahogado"]) * 7.0), Vector2(size.x * 0.5, size.y * 0.40 + 28.0 * e), 18, CREMA, -1, null, 1)
+	elif d["conduce"] and d["atasco"]:
 		_som("ATASCADO", Vector2(size.x * 0.5, size.y * 0.40), 30, ROJO, -1, fb, 1)
 		_som("Alterna GAS y FRENO, o baja y empuja", Vector2(size.x * 0.5, size.y * 0.40 + 28.0 * e), 18, CREMA, -1, null, 1)
 	elif d["conduce"] and float(d["comb"]) <= 0.01:

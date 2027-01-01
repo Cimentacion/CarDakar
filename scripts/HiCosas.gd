@@ -6,6 +6,7 @@ const E3 := preload("res://scripts/Motor3D.gd")
 const P := preload("res://scripts/Piezas.gd")
 const MP := preload("res://scripts/ModelosPiezas.gd")
 const Hd := preload("res://scripts/HiDatos.gd")
+const Armas := preload("res://scripts/HiArmas.gd")
 static var _hechos := {}          # cosa → [Mesh, Material, escala, centro]
 static var _mat: ShaderMaterial
 
@@ -63,6 +64,8 @@ static func tam(c: String) -> float:
 	match q[0]:
 		"m":
 			return 0.85
+		"a":
+			return 0.32
 		"p":
 			return 0.34
 		"c":
@@ -74,6 +77,8 @@ static func tam(c: String) -> float:
 static func nodo(c: String) -> Node3D:
 	var n := Node3D.new()
 	var q := Hd.parte(c)
+	if q[0] == "a" or q[0] == "c" and q[1] in ["balas", "cartuchos"]:
+		return Armas.suelta_en_el_suelo(q[1], int(Hd.valor(c)))
 	if q[0] == "r":
 		var vis := str(Datos.ruedas(q[1]).get("visual", ""))
 		var m: Mesh = ModeloCoche.malla_rueda_tipo(q[1] if ModeloCoche.NEUMATICOS.has(q[1]) else (vis if vis != "" else "normal"))

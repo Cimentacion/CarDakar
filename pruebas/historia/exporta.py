@@ -19,14 +19,22 @@ def obra():
         k = f().cierra(128); P, N, C_, U, M, T, ao = k.m; ks[n] = k
         v = np.zeros(len(P), bool)
         for a, c in k.vidrio: v[a:c] = True
-        g = v[T[:, 0]]; Q = T[~g]; ar = np.linalg.norm(np.cross(P[Q[:, 1]] - P[Q[:, 0]], P[Q[:, 2]] - P[Q[:, 0]]), axis=1) / 2
-        _, w = np.unique(np.round(P * 500).astype(np.int64), axis=0, return_inverse=True); w = w.ravel(); W = w[Q]; m_ = int(w.max()) + 1          # de lejos, los cacharros (trozos sueltos pequeños) ni se dibujan: van al final de la lista
-        tr = connected_components(coo_matrix((np.ones(len(W) * 2), (np.r_[W[:, 0], W[:, 1]], np.r_[W[:, 1], W[:, 2]])), (m_, m_)), directed=False)[1][W[:, 0]]; at = np.bincount(tr, ar)[tr]; te = [at >= 3.0, (at < 3.0) & (at >= 0.45), at < 0.45]
-        T = np.concatenate([Q[q] for q in te] + [T[g]]); no = int((~g).sum()); lo = [int(te[0].sum()), int((te[0] | te[1]).sum())]          # los cristales, al final: van en otra superficie
+        cel = np.zeros(len(P), int)
+        if R_DE.get(n, 0) > 40:          # lo muy grande va partido en trozos de 30 m: así no se dibuja entero cuando solo se ve una calle
+            a = 0
+            for q in k.P: me = q[:, [0, 2]].mean(0); cel[a:a + len(q)] = int(np.floor((me[0] + 75) / 30)) * 100 + int(np.floor((me[1] + 75) / 30)); a += len(q)
+            pe = np.argsort(cel, kind="stable"); inv = np.empty(len(pe), int); inv[pe] = np.arange(len(pe)); P, N, C_, U, M, ao, v, cel = (q[pe] for q in (P, N, C_, U, M, ao, v, cel)); T = inv[T]; k.m = (P, N, C_, U, M, T, ao)
+        ar = np.linalg.norm(np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]), axis=1) / 2
+        _, w = np.unique(np.round(P * 500).astype(np.int64), axis=0, return_inverse=True); w = w.ravel(); W = w[T]; m_ = int(w.max()) + 1          # de lejos, los cacharros (trozos sueltos pequeños) ni se dibujan: van al final de la lista
+        tr = connected_components(coo_matrix((np.ones(len(W) * 2), (np.r_[W[:, 0], W[:, 1]], np.r_[W[:, 1], W[:, 2]])), (m_, m_)), directed=False)[1][W[:, 0]]; at = np.bincount(tr, ar)[tr]
+        cl = np.where(v[T[:, 0]], 3, np.where(at >= 3.0, 0, np.where(at >= 0.45, 1, 2))); ct_ = cel[T[:, 0]]; od = np.lexsort((cl, ct_)); T, cl, ct_ = T[od], cl[od], ct_[od]; tz = []          # los cristales, al final: van en otra superficie
+        for c in np.unique(ct_):
+            i0, i1 = np.searchsorted(ct_, [c, c + 1]); v0, v1 = np.searchsorted(cel, [c, c + 1]); q = cl[i0:i1]; tz.append([int(v0), int(v1 - v0), int(i0), int(i1 - i0), int((q < 3).sum()), int((q < 1).sum()), int((q < 2).sum())])
+        no, lo = (tz[0][4], tz[0][5:7]) if len(tz) == 1 else (len(T), [])
         o = len(b); b += P.astype("<f4").tobytes() + N.astype("<f4").tobytes() + u8(np.hstack([C_ * 0.5, ao[:, None]])).tobytes() + U.astype("<f4").tobytes()
         m = np.stack([M[:, 0], M[:, 1] * 255, M[:, 2] * 255, M[:, 3] * 255], 1); b += np.clip(np.round(m), 0, 255).astype(np.uint8).tobytes() + T.astype("<i4").tobytes()
         g = P.min(0), P.max(0)
-        d[n] = dict(nv=len(P), nt=len(T), no=no, l=lo, o=o, cajas=[round(float(v), 3) for q in k.cajas for v in q], botin=[round(float(v), 3) for q in k.botin for v in q], serv=[[q[0]] + [round(float(v), 3) for v in q[1:]] for q in k.serv], notas=[[round(float(v), 3) for v in q] for q in k.notas], R=R_DE.get(n, 6))
+        d[n] = dict(nv=len(P), nt=len(T), no=no, l=lo, tz=tz if len(tz) > 1 else [], o=o, cajas=[round(float(v), 3) for q in k.cajas for v in q], botin=[round(float(v), 3) for q in k.botin for v in q], serv=[[q[0]] + [round(float(v), 3) for v in q[1:]] for q in k.serv], notas=[[round(float(v), 3) for v in q] for q in k.notas], R=R_DE.get(n, 6))
     ca = [open("/tmp/hi/capas/%02d.webp" % i, "rb").read() for i in range(len(casas.NOM))]
     d["_capas"] = []
     for c in ca:
@@ -52,7 +60,9 @@ class Puestas(xd.Puestas):
         x, z = np.atleast_1d(np.asarray(x, float)), np.atleast_1d(np.asarray(z, float)); n = len(x)
         if n == 0: return
         m = (z >= 0) & (z < LZ) & (np.abs(x) < XM - 20)
-        for t_, sx, sz, g, R, c, av, ys in s.e.sitios: m &= np.hypot(x - sx, z - sz) > R + (3 if t not in ("camion", "pecio") else 14)
+        for t_, sx, sz, g, R, c, av, ys, _ in s.e.sitios: m &= np.hypot(x - sx, z - sz) > R + (3 if t not in ("camion", "pecio") else 14)
+        if t not in ("estaca", "junco"): m &= (s.e.N.en(s.e.hondo, x, z) < -0.30) & (s.e.N.en(s.e.sen, x, z) < 0.05)
+        t = "mata" if t == "junco" else t
         if t != "estaca":
             for zn in (0.0, LZ): m &= np.hypot(x, z - zn) > 62
         g = lambda v: v if v is None or np.ndim(v) == 0 or (np.ndim(v) == 1 and len(np.atleast_1d(v)) == 3 and n != 3) else np.broadcast_to(np.asarray(v, float), (n,) + np.shape(v)[1:])[m]
@@ -64,12 +74,21 @@ xd.comun = comun; xd.Puestas = Puestas
 for E_, q in ((Bajada, "bajada"), (Volcan, "volcan"), (Canones, "laberinto")): E_.clave = q
 
 
+def orillas(p):
+    """Juncos en las orillas y estacas a los lados de las pistas"""
+    e = p.e; r = np.random.default_rng(e.sem + 950)
+    for q in e.vados:
+        x = r.uniform(-XM + 40, XM - 40, 1500); w = q["w"] * (1 + 0.20 * np.sin(x / 170 + ORDEN.index(e.ORD)) + 0.10 * np.sin(x / 61 + 2 * ORDEN.index(e.ORD))); z = eje_rio(x, q["zc"], ORDEN.index(e.ORD), q["ri"]) + r.choice([-1, 1], len(x)) * (w + r.uniform(-4, 5, len(x))); d = e.N.en(e.hondo, x, z); ca = np.min([np.abs(x - c) for c in q["xc"]], 0); m = (d > -0.55) & (d < 0.22) & (ca > 9) & (np.sin(x / 23) + r.uniform(-1, 1, len(x)) > -.2) & ((ca < 420) | (r.random(len(x)) < .35)); g = r.uniform(.75, 1.15, (m.sum(), 1)) * np.array([.42, .62, .22]); p.pon("junco", x[m], z[m], None, r.uniform(1.2, 2.6, m.sum()), g)
+    for t, q, y, ys in e.sendas:
+        for i in range(14, len(q) - 20, 20): v = q[i + 1] - q[i]; v /= np.hypot(*v); s = 1 if (i // 20) % 2 else -1; p.pon("estaca", q[i, 0] + v[1] * 5.2 * s, q[i, 1] - v[0] * 5.2 * s, np.arctan2(v[0], v[1]))
+
+
 def sombras_de_casas(e, ks):
     """Lo que tapa cada edificio: su propia luz por vértice y la sombra que echa en el suelo"""
     N = e.N; o = []; so = np.array(e.luz["sol"], float)
-    for t, x, z, g, R, c, av, ys in e.sitios:
+    for t, x, z, g, R, c, av, ys, _ in e.sitios:
         k = ks[t]; loc = giro(g).T @ so; P = k.m[0]; W = P @ giro(g).T + [x, 0, z]; te = np.clip(N.en(e.som, W[:, 0], W[:, 2]), 0, 1); s = k.al_sol(loc) * te; o.append(u8(s))
-        i0, i1 = int((x - 60 - N.x0) / G4), int((x + 60 - N.x0) / G4); j0, j1 = int((z - 60 - N.z0) / G4), int((z + 60 - N.z0) / G4); q = np.s_[max(0, j0):j1, max(0, i0):i1]
+        ra = max(60, R + 32); i0, i1 = int((x - ra - N.x0) / G4), int((x + ra - N.x0) / G4); j0, j1 = int((z - ra - N.z0) / G4), int((z + ra - N.z0) / G4); q = np.s_[max(0, j0):j1, max(0, i0):i1]
         Q = np.stack([N.X[q].ravel() - x, e.h[q].ravel() - ys + 0.03, N.Z[q].ravel() - z], 1) @ giro(g); Q = np.ascontiguousarray(Q, F); nn = np.ascontiguousarray(np.tile([0, 1, 0], (len(Q), 1)), F); f = np.empty(len(Q), F); w = np.array(loc, F)
         L.sol(fp(Q), fp(nn), len(Q), fp(w), ct.c_float(0.035), 16, ct.c_float(70.0), fp(f)); e.som[q] *= f.reshape(e.som[q].shape)
     return o
@@ -89,7 +108,7 @@ def tejas(e, k):
     for j in range(n1z):
         for i in range(n1x):
             s = np.s_[j * 32:j * 32 + 33, i * 32:i * 32 + 33]; d = N.D[s].min()
-            if d < 290: fina[j * 2:j * 2 + 2, i * 2:i * 2 + 2] = 1 if d < 46 or e.pad[s].max() > 0.05 else 2
+            if d < 290 or e.pad[s].max() > 0.05 or np.max(np.asarray(e.cerca_s)[s] if np.ndim(e.cerca_s) else 0) > 0.05 or (e.hondo[s].max() > -2 and d < 420): fina[j * 2:j * 2 + 2, i * 2:i * 2 + 2] = 1 if d < 46 or e.pad[s].max() > 0.05 or (e.hondo[s].max() > -1 and d < 260) else 2
     dentro = lambda z: 0 <= z < LZ + (192 if k == 12 else 0); h = e.h
     # donde acaba lo fino, sus bordes van rectos de 32 en 32 m: los mismos puntos que lo gordo, para que no quede escalón
     hay = lambda j, i: 0 <= i < fina.shape[1] and (not 0 <= j < fina.shape[0] or fina[j, i] > 0)
@@ -132,11 +151,28 @@ def tejas(e, k):
     print("  %s: tejas %d de 4 m, %d de 8 m, %d lejanas, %.2f MB" % (ORDEN[k], n4, n8, len(lista) - n4 - n8, len(datos) / 1e6), flush=True); return lista, bytes(datos)
 
 
+def malla_rio(e, k, r):
+    """La lámina de agua: filas cada 16 m de un lado a otro, con lo hondo que está cada punto"""
+    N = e.N; x = np.arange(-XM + 16, XM - 15, 16.0); w = r["w"] * (1 + 0.20 * np.sin(x / 170 + k) + 0.10 * np.sin(x / 61 + 2 * k)) + 9; zc = eje_rio(x, r["zc"], k, r["ri"]); t = np.array([-1, -.8, -.5, 0, .5, .8, 1.0]); X = np.repeat(x[:, None], 7, 1); Z = zc[:, None] + w[:, None] * t
+    d = r["y"] - N.en(e.h, X.ravel(), Z.ravel()); return dict(x0=float(x[0]), n=len(x), z=[round(float(v), 1) for v in zc], w=[round(float(v), 1) for v in w], d=[round(float(v), 2) for v in np.clip(d, -1, 2.5)])
+
+
+def bocas(e, k):
+    """Donde quema, chorros de vapor que salen del suelo, a los lados de los caminos"""
+    o = []; r = np.random.default_rng(700 + k)
+    for z0, z1, _ in CALOR.get(k, []):
+        for _ in range(900):
+            if len(o) >= 16: break
+            x, z = r.uniform(-900, 900), r.uniform(z0 + 60, z1 - 60); d = float(e.N.en(e.N.D, np.array([x]), np.array([z]))[0])
+            if 11 < d < 75 and float(e.N.en(e.pad, np.array([x]), np.array([z]))[0]) < .01 and all(np.hypot(x - q[0], z - q[2]) > 70 for q in o): o.append([round(x, 1), round(float(e.N.en(e.h, np.array([x]), np.array([z]))[0]), 2), round(z, 1)])
+    return o
+
+
 def saca(e, k, ks):
     luz_casas = sombras_de_casas(e, ks)
     if e.clave == "bajada":
         e.mar4 = e.costa(e.N); e.h += e.ALTO
-    p = xd.cosas(e)
+    e.ORD = ORDEN[k]; e.cerca_s = getattr(e, "cerca_s", 0); p = xd.cosas(e); orillas(p)
     if e.clave == "bajada":
         e.h -= e.ALTO
         for q in p.l.values():
@@ -155,6 +191,7 @@ def saca(e, k, ks):
         i = 40 + int(a / PASO); n = len(c["p"]); y = e.N.en(e.h, c["p"][:, 0], c["p"][:, 1]); cam.append(dict(p=[round(float(v), 2) for v in c["p"].ravel()], y=[round(float(v), 2) for v in y]))
     m = (e.N.D < 14) & (e.N.Z > 100) & (e.N.Z < LZ - 100)
     d = dict(k=k, clave=e.clave, nom=e.nom, tejas=tl, ndat=len(td), cosas=cos, duro=[round(float(v), 2) for q in p.duro if 0 <= q[1] < LZ for v in q], sitios=si, caminos=cam, polvo=[float(v) for v in e.rgb[m].mean(0)],
+             agua=[dict(y=round(r["y"], 3), vado=r["vado"], lado=r["lado"], xc=[round(v, 1) for v in r["xc"]], m=malla_rio(e, k, r)) for r in e.vados], calor=CALOR.get(k, []), bocas=bocas(e, k), sendas=[[t, [round(float(v), 1) for v in (q[0, 0], y[0], q[0, 1], q[8, 0], q[8, 1])], round(float(len(q) * 2.5))] for t, q, y, ys in e.sendas],
              luz={q: ([float(x) for x in np.ravel(v)] if np.ndim(v) else float(v)) for q, v in e.luz.items()}, fuegos=xd.fuegos(p), **e.extra())
     json.dump(d, open("/tmp/hi/%02d.json" % k, "w"), default=lambda q: q.item()); open("/tmp/hi/%02d.bin" % k, "wb").write(b)
     print("  cosas: %d en %d grupos, %d duras; total %.2f MB" % (sum(c[1] for c in cos), len(cos), len(p.duro), len(b) / 1e6), flush=True); return len(b)

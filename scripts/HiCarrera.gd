@@ -259,7 +259,7 @@ func _physics_process(dt: float) -> void:
 		if not e.is_empty() and c.en_suelo and c.volcado_t <= 0.0:
 			var f := c.adelante()
 			var s := signf(float(e[0]))
-			var cu := clampf(1.0 - s * c.base.z.y * 3.0, 0.0, 1.6)          # cuesta arriba, menos; muy arriba, nada
+			var cu := clampf(1.0 - s * c.base.z.y * 3.0, 0.45 if c.pos.distance_squared_to(c.get_meta("rio", Vector3.INF)) < 900.0 else 0.0, 1.6)          # cuesta arriba, menos; muy arriba, nada (salvo para salir del río)
 			c.vf = move_toward(c.vf, s * float(e[1]) * cu, 3.0 * dt)
 			c.vel.x = f.x * c.vf
 			c.vel.z = f.z * c.vf
@@ -349,6 +349,9 @@ func _process(dt: float) -> void:
 		m.set_shader_parameter("sol", clima.sol.global_basis.z.normalized())
 		m.set_shader_parameter("tinte", Vector3(clima.color_sombra.r, clima.color_sombra.g, clima.color_sombra.b))
 	_process_real(dt)
+	for c: CocheSim in coches:          # en el agua no hay polvo
+		if float(c.get_meta("agua", 0.0)) > 0.05 and c.jugador < visuales.size() and visuales[c.jugador] != null:
+			(visuales[c.jugador]["polvo"] as GPUParticles3D).emitting = false
 
 
 func oidos() -> Array:

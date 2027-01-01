@@ -438,6 +438,10 @@ func vuelve(antes := 0.0) -> void:
 			var a: Vector3 = h._abs(q[0])
 			h._pide({"q": "trae", "id": id, "p": [a.x, a.y, a.z], "yaw": q[1]})
 		h.p = (q[0] as Vector3) + Vector3(cos(q[1]), 0, -sin(q[1])) * 3.0
+		for _i in 6:          # si ya hay alguien ahí, un poco más atrás
+			for id2: int in h.gente:
+				if h.gente[id2].has("p") and (h._loc(h.gente[id2]["p"]) as Vector3).distance_to(h.p) < 1.2:
+					h.p -= Vector3(sin(q[1]), 0, cos(q[1])) * 1.3
 		h.p.y = h.mu.piso(h.p + Vector3(0, 1.0, 0))
 		h.v = Vector3.ZERO
 		h.yaw = q[1]

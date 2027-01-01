@@ -173,6 +173,25 @@ def piel_c(tono, canas=0.0, pelo_c=(.16, .11, .08), sucia=0.0, sombra=.45):
         if sucia: o = pon(o, sucia * np.clip(fbm(p, 24, 3, 7) + .15, 0, 1), (.30, .21, .14))
         return np.clip(o, 0, 1), np.zeros(len(p))
     return c
+def piel_z(tono=(.50, .53, .42), ojera=.8, sucia=.5, pelo_c_=(.10, .08, .06)):
+    """Piel de los que no se han ido del pueblo: gris verdosa, con venas, los ojos blancos y la boca negra"""
+    b = piel_c(tono, 0, pelo_c_, sucia, .15); T = np.asarray(tono, float)
+    def c(p, n):
+        o, t = b(p, n); q = a_cabeza(p); x, y, z = np.abs(q[:, 0]), q[:, 1], q[:, 2]; cab = p[:, 1] > 1.50
+        v = np.abs(fbm(p, 34, 3, 11)); o = pon(o, .42 * np.exp(-(v / .05) ** 2), T * [.55, .58, .72]); m = np.clip(fbm(p, 15, 3, 21) * 1.5 - .35, 0, 1); o = pon(o, .55 * m, (.25, .17, .15)); o = pon(o, .30 * np.clip(fbm(p, 9, 2, 31), 0, 1), T * [.72, .80, .60])
+        o = pon(o, cab * ojera * np.exp(-(((x - .032) / .024) ** 2 + ((y - .196) / .020) ** 2)) * (z > .05), (.10, .07, .07))
+        ex, ey = x - .0312, y - .1984; ab = .0066 * np.sqrt(np.clip(1 - (ex / .0142) ** 2, 0, 1)); e = (np.abs(ey) < ab) & (z > .070) & (np.abs(ex) < .0142); o = pon(o, e * cab * 1.0, (.90, .90, .78)); o = pon(o, (e & (np.hypot(ex, ey) < .0042)) * cab * .55, (.55, .62, .60)); o = pon(o, (e & (np.hypot(ex, ey) < .0016)) * cab * .9, (.10, .10, .10))
+        bo = cab * np.exp(-((x / .034) ** 2 + ((y - .116) / .026) ** 2)) * (z > .055); o = pon(o, .80 * bo * np.clip(.75 + .6 * fbm(p, 70, 2, 3), 0, 1), (.13, .05, .045)); return np.clip(o, 0, 1), t
+    return c
+def rotos(f, s, um=.42, fr=13):          # la misma prenda, con agujeros y los bajos comidos
+    def g(p): return np.maximum(f(p), (fbm(p * [1, .8, 1], fr, 2, s) - um) * .045)
+    return g
+def mugre(c0, s, col=(.16, .09, .07), k=.6):
+    def c(p, n): o, t = c0(p, n); m = np.clip(fbm(p, 9, 3, s) * 1.7 - .25, 0, 1); o = pon(o, k * m, col); return o, t * (1 - .5 * m)
+    return c
+def boca(p): return elip(p, (0, .114, .098), (.0200, .0165, .026))
+
+
 def pelo_c(col): return lambda p, n: (np.clip(np.asarray(col, float)[None] * (1 + .16 * np.sin(np.arctan2(p[:, 0], p[:, 2] + .02) * 90 + p[:, 1] * 160 + 3 * fbm(p, 30, 2)) + .28 * fbm(p, 120, 2) + .15 * fbm(p, 25, 2))[:, None], 0, 1), np.zeros(len(p)))
 def bota_c(col): 
     def c(p, n): o, t = cuero(col, 0, .4)(p, n); s = .6 * ss_(p[:, 1], .16, .03) + .25 * np.clip(fbm(p, 20, 2), 0, 1); la = (np.abs(np.abs(p[:, 0]) - .108) < .026) & (np.sin((p[:, 1] - .108) * 2 * np.pi / .026) > .72) & (p[:, 2] > .035) & (p[:, 1] > .1); return pon(pon(o, la * .8, (.70, .62, .46)), s, (.50, .38, .25)), t
@@ -267,6 +286,28 @@ def figura(n):
             y = p[:, 1]; k = np.clip((1.0 - y) / .52, 0, 1); an = np.arctan2(p[:, 0], p[:, 2]); r = np.sqrt((p[:, 0] / (.168 + .075 * k)) ** 2 + ((p[:, 2] + .010 + .030 * k) / (.126 + .090 * k)) ** 2); d = (np.abs(r - 1 - .05 * k * np.sin(an * 9 + 1.5 * np.sin(an * 2))) * (.13 + .06 * k)) - .0058; bajo = .47 + .035 * np.sin(an * 11) * np.sin(an * 5 + 1) + .02 * np.sin(an * 23); return np.maximum(np.maximum(d, np.maximum(y - 1.01, bajo - y)), -np.maximum(np.abs(p[:, 0]) - .030 - .085 * k, -p[:, 2])) * .8
         mete("faldon", fal, tela((.55, .46, .34), None, 0.0, suc=.8), "faldon", 0, (-.32, .40, -.34, .32, 1.05, .30)); mete("pelo", cab(lambda q: pelo(q, .035)), pelo_c(PELO), "cabeza", 0, H_); mete("bufanda", cab(bufanda), tela((.46, .16, .11), None, 0.0, suc=.3), "pecho", 0, H_); mete("embozo", cab(lambda q: embozo(q, cara(q, .6, 1.1))), tela((.46, .16, .11), None, 0.0, suc=.3), "cabeza", 0, H_)
         mete("sombrero", cab(sombrero), cuero((.23, .17, .12), 0, .5), "cabeza", 0, H_); mete("cinta", cab(cinta), cuero((.50, .40, .24)), "cabeza", 0, H_); mete("canana", lambda p: np.maximum(np.abs((np.sqrt((p[:, 0] / .172) ** 2 + ((p[:, 2] + .004) / .130) ** 2) - 1) * .14) - .009, np.abs(p[:, 1] - .965 + .12 * p[:, 0]) - .022), lambda p, n: (pon(cuero((.24, .15, .09))(p, n)[0], (np.sin(np.arctan2(p[:, 0], p[:, 2]) * 34) > .1) * .9, (.68, .52, .25)), np.zeros(len(p))), "ropa", .15)
+    # --- los del pueblo
+    if n in ("zombi", "zombi_m", "zombi_p"):
+        Z = {"zombi": (.50, .53, .42), "zombi_m": (.56, .55, .47), "zombi_p": (.46, .50, .44)}[n]; pz = piel_z(Z)
+        mete("torso_z", lambda p: np.maximum(np.maximum(tronco(p, .95) + .004, .93 - p[:, 1]), p[:, 1] - 1.50), pz, "pecho"); mete("brazos", brazos(lambda q: u(capas(q, [(0, 0, 0, .050), (0, -.10, .004, .046), (0, -.20, .003, .040), (0, -.285, 0, .035), (0, -.36, .003, .037), (0, -.50, 0, .026)], .03), elip(q, (0, -.11, .020), (.030, .065, .024)), .02)), pz, "ropa", 0.0, B_)
+        mete("manos", brazos(lambda q: u(dedos(a_mano(q), .34, .45), capas(q, [(0, -.495, 0, .028), (0, -.555, 0, .029)], .02), .012)), pz, "ropa", 0.0, B_)
+        mete("cara", cab(lambda q: res(cara(q, 1.1 if n != "zombi_m" else .8, 1.0), boca(q), .006)), pz, "cabeza", .10, H_)
+    if n == "zombi":          # un jornalero: camisa de cuadros hecha jirones, tirantes y cuatro pelos
+        b = chaqueta((.5, .2, .15), 1.0, .955, (.006, .060), manga_h=.33, cos=None, colf=mugre(cuadros((.46, .17, .12), (.62, .52, .40), .8), 41), solapa=True); F["chaqueta"] = (rotos(F["chaqueta"][0], 5, .30), *F["chaqueta"][1:]); pantalones((.30, .27, .22), .98, False); F["pantalon"] = (rotos(F["pantalon"][0], 9, .46, 11), mugre(F["pantalon"][1], 17), *F["pantalon"][2:]); mete("piernas", lambda p: pantalon(p, .86, .10) + .006, pz, "ropa", 0.0, P_); calza((.24, .17, .11), .20)
+        mete("tirantes", lambda p: np.minimum(*[banda(b(p), .009, np.abs(np.abs(p[:, 0] - s * .075) - .0) - .016, .99 - p[:, 1]) for s in s2]), cuero((.22, .15, .10)), "ropa", 0.0, T_); mete("pelo", cab(lambda q: np.maximum(pelo(q, .01), (np.abs(fbm(q, 60, 2, 8)) - .22) * .03 + .012 * (q[:, 1] > .27))), pelo_c((.20, .17, .14)), "cabeza", 0, H_)
+    if n == "zombi_m":          # una vecina: vestido largo roto y melena
+        b = chaqueta((.5, .5, .6), .93, .95, None, manga_h=.24, colf=mugre(tela((.52, .44, .58), lambda p: np.abs(p[:, 1] - 1.06), 1.0, suc=.35), 23), solapa=False); F["chaqueta"] = (rotos(F["chaqueta"][0], 15, .36), *F["chaqueta"][1:]); mete("piernas", lambda p: pantalon(p, .80, .04) + .004, pz, "ropa", 0.0, P_)
+        def fal(p):
+            y = p[:, 1]; k = np.clip((1.02 - y) / .62, 0, 1); an = np.arctan2(p[:, 0], p[:, 2]); r = np.sqrt((p[:, 0] / (.150 + .110 * k)) ** 2 + ((p[:, 2] + .006) / (.116 + .110 * k)) ** 2); d = np.abs(r - 1 - .07 * k * np.sin(an * 8 + 1.5 * np.sin(an * 3))) * (.12 + .08 * k) - .0062; bajo = .36 + .05 * np.sin(an * 9) * np.sin(an * 4 + 1) + .035 * np.sin(an * 21); return np.maximum(np.maximum(d, np.maximum(y - 1.03, bajo - y)), (fbm(p, 12, 2, 6) - .40) * .05) * .8
+        mete("faldon", fal, mugre(tela((.52, .44, .58), None, 1.0, suc=.7), 29), "faldon", 0, (-.34, .28, -.34, .34, 1.06, .34)); mete("cinto", cinturon, cuero((.20, .13, .08)), "ropa", .05); calza((.20, .15, .12), .14)
+        def mel(p):
+            y = p[:, 1]; an = np.arctan2(p[:, 0], p[:, 2] + .012); r = np.sqrt((p[:, 0] / (.090 + .018 * np.clip((.2 - y) / .2, 0, 1))) ** 2 + ((p[:, 2] + .016) / .104) ** 2 + (np.maximum(0, y - .215) / .100) ** 2); d = (r - 1) * .09 - .004 + .0045 * np.sin(an * 26 + y * 30) + .003 * np.sin(an * 57); ca = np.maximum(p[:, 2] - .020 - .10 * np.maximum(0, y - .24) * 6 - .016 * np.sin(y * 40), 0); return np.maximum(np.maximum(d, -.055 + .05 * np.sin(an * 17) - y), ca * 1.0 - .002) * .8
+        mete("melena", cab(mel), pelo_c((.13, .10, .08)), "cabeza", 0, (-.24, 1.38, -.26, .24, 1.92, .24))
+    if n == "zombi_p":          # uno de los guardias: guerrera azul, correaje y gorra de plato
+        b = chaqueta((.17, .22, .32), 1.05, .90, (.004, .045), manga_h=.50, colf=mugre(tela((.17, .23, .34), lambda p: np.minimum(np.abs(np.abs(p[:, 0]) - .012), np.abs(np.abs(p[:, 0]) - .10) + (np.abs(p[:, 1] - 1.28) > .05)), .5, suc=.4), 51)); F["chaqueta"] = (rotos(F["chaqueta"][0], 25, .52), *F["chaqueta"][1:]); pantalones((.20, .22, .28), 1.02, False); F["pantalon"] = (rotos(F["pantalon"][0], 33, .58, 10), mugre(F["pantalon"][1], 37), *F["pantalon"][2:]); mete("piernas", lambda p: pantalon(p, .86, .10) + .006, pz, "ropa", 0.0, P_); calza((.10, .09, .08), .32)
+        mete("bandolera", lambda p: banda(b(p), .010, np.abs(p[:, 0] * .72 + (p[:, 1] - 1.24) * .70) - .017, .98 - p[:, 1]), cuero((.16, .10, .07)), "ropa", .1, T_); mete("botones", lambda p: np.min([np.linalg.norm(p - V(.012, y, .128 + .012 * np.sin((y - .9) * 4)), axis=1) - .0085 for y in (.98, 1.06, 1.14, 1.22)], 0), liso((.72, .60, .30), 60, .1), "pecho", .6, T_)
+        def go(p): r = np.sqrt((p[:, 0] / .112) ** 2 + ((p[:, 2] + .006) / .128) ** 2); y = p[:, 1] - .262 - .18 * (p[:, 2] + .006); pl = np.maximum((r - 1) * .11, np.abs(y - .030) - .014) - .005; ba = np.maximum(np.maximum(np.sqrt((p[:, 0] / .0915) ** 2 + ((p[:, 2] + .006) / .110) ** 2) * .1 - .1, np.abs(y) - .026), -np.sqrt((p[:, 0] / .084) ** 2 + ((p[:, 2] + .006) / .102) ** 2) * .1 + .1 - .02); vi = np.maximum(np.abs(p[:, 1] - (.244 - .42 * np.maximum(0, p[:, 2] - .09) - 2.6 * p[:, 0] ** 2)) - .0040, np.maximum(np.hypot(p[:, 0] / .080, (p[:, 2] - .085) / .080) * .08 - .08, .075 - p[:, 2])); return u(np.minimum(pl, vi * .8), ba, .006)
+        mete("gorra_p", cab(go), lambda p, n: (lambda o: (pon(o[0], ((a_cabeza(p)[:, 2] > .085) & (a_cabeza(p)[:, 1] < .256)).astype(float), (.05, .05, .06)), o[1]))(mugre(tela((.15, .20, .30), None, .5, suc=.2), 61)(p, n)), "cabeza", .15, H_); mete("pelo", cab(lambda q: pelo(q, .0)), pelo_c((.10, .08, .07)), "cabeza", 0, H_)
     return F
 
 
@@ -284,11 +325,15 @@ def campo(F, p, quien=False, bs=200000):
     return (o, w) if quien else o
 
 
-def teje(F, lo, hi, h, caras):
+def teje(F, lo, hi, h, caras, agg=4.0):
     lo, hi = np.array(lo, float), np.array(hi, float); H = h * 4; n = np.ceil((hi - lo) / H).astype(int) + 1; g = np.stack(np.meshgrid(*[lo[i] + np.arange(n[i]) * H for i in range(3)], indexing="ij"), -1); dc = campo(F, g.reshape(-1, 3)).reshape(n)
     from scipy.ndimage import zoom, map_coordinates
     m = (n - 1) * 4 + 1; ij = np.stack(np.meshgrid(*[np.arange(k) / 4 for k in m], indexing="ij"), 0); d = map_coordinates(dc, ij.reshape(3, -1), order=1).reshape(m); ce = np.abs(d) < H * 1.3; idx = np.argwhere(ce); d[ce] = campo(F, lo + idx * h)
-    v, t, _, _ = measure.marching_cubes(d, 0.0); v = v * h + lo; t = t[:, ::-1]; c = fs.simplify(v.astype(np.float32), t.astype(np.int32), target_count=caras, agg=4.0); return c[0].astype(float), c[1]
+    v, t, _, _ = measure.marching_cubes(d, 0.0); v = v * h + lo; t = t[:, ::-1]; c = (v.astype(np.float32), t.astype(np.int32))
+    for a in ([agg] if agg >= 4 else [1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6]):          # poco a poco, las puntas finas aguantan
+        c = fs.simplify(c[0], c[1], target_count=caras, agg=a)
+        if len(c[1]) <= caras * 1.05: break
+    return c[0].astype(float), c[1]
 
 
 def normal(F, p, e=.0016):
@@ -347,6 +392,6 @@ def hace(n, lado=1024, cu=6200, cc=3600):
     b = P.astype("<f4").tobytes() + N.astype("<f4").tobytes() + uv.astype("<f4").tobytes() + np.clip(.35 + .65 * aov, 0, 1).astype("<f4").tobytes() + bri[w].astype("<f4").tobytes() + o4.astype("<i4").tobytes() + w4.astype("<f4").tobytes() + T.astype("<i4").tobytes(); open("/tmp/gente/%s.bin" % n, "wb").write(b); json.dump(dict(nv=len(P), nt=len(T)), open("/tmp/gente/%s.json" % n, "w")); print("  hecho %s en %.0f s" % (n, time.time() - t0), flush=True)
 
 
-TODOS = ["viajero", "veterano", "mecanico", "bandido", "tirador"]
+TODOS = ["viajero", "veterano", "mecanico", "bandido", "tirador", "zombi", "zombi_m", "zombi_p"]
 if __name__ == "__main__":
     for n in (sys.argv[1:] or TODOS): hace(n)

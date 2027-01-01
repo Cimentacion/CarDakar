@@ -23,24 +23,34 @@ ABRE = {0: [0], 1: [520, -560], 2: [560, -430], 3: [430, -520], 4: [-560, 520], 
 
 # sitios: (tipo, camino, por dónde (0..1), lado (+1 izquierda), radio de la explanada)
 R_DE = {"casa": 34, "gasolinera": 34, "taller": 32, "silo": 32, "ruina": 28, "fuerte": 36, "avion": 34, "contenedores": 30, "estacion": 32, "mina": 30, "bunker": 30, "motel": 36, "vuelco": 20, "pozo": 24, "faro": 40, "torre_agua": 24, "caravana": 22, "surtidor": 22, "ermita": 26,
-        "barco": 30, "petroleo": 27, "feria": 26, "coloso": 25, "cohete": 26, "ballena": 28, "radar": 24, "descarrilado": 27, "desguace": 25}
+        "barco": 30, "petroleo": 27, "feria": 26, "coloso": 25, "cohete": 26, "ballena": 28, "radar": 24, "descarrilado": 27, "desguace": 25,
+        "pueblo": 62, "polvorin": 32, "palacio": 32, "convoy": 27}
 # (el orden no se toca: las partidas guardadas apuntan a cada sitio por su número; lo nuevo, al final)
 # un quinto número = cuántos metros más lejos del camino está
 SITIOS = {
-    0: [("casa", 0, 0.0, 1), ("torre_agua", 0, 0.30, -1), ("ruina", 0, 0.52, 1), ("surtidor", 0, 0.76, -1), ("desguace", 0, 0.15, 1), ("ballena", 0, 0.64, -1, 70)],
-    1: [("taller", 0, 0.0, 1), ("caravana", 0, 0.34, 1), ("feria", 0, 0.68, -1), ("descarrilado", 1, 0.28, -1), ("vuelco", 1, 0.50, 1), ("surtidor", 1, 0.74, -1), ("coloso", 0, 0.52, 1, 60)],
-    2: [("gasolinera", 0, 0.0, 1), ("estacion", 0, 0.40, -1), ("radar", 0, 0.74, 1), ("bunker", 1, 0.36, 1), ("petroleo", 1, 0.70, -1)],
+    0: [("casa", 0, 0.0, 1), ("torre_agua", 0, 0.30, -1), ("ruina", 0, 0.52, 1), ("surtidor", 0, 0.76, -1), ("desguace", 0, 0.15, 1), ("ballena", 0, 0.64, -1, 70), ("convoy", 0, 0.42, -1, 980)],
+    1: [("taller", 0, 0.0, 1), ("caravana", 0, 0.34, 1), ("feria", 0, 0.68, -1), ("descarrilado", 1, 0.28, -1), ("vuelco", 1, 0.50, 1), ("surtidor", 1, 0.74, -1), ("coloso", 0, 0.52, 1, 60), ("pueblo", 0, 0.43, 1, 640)],
+    2: [("gasolinera", 0, 0.0, 1), ("estacion", 0, 0.40, -1), ("radar", 0, 0.74, 1), ("bunker", 1, 0.36, 1), ("petroleo", 1, 0.70, -1), ("polvorin", 1, 0.20, -1, 760)],
     3: [("taller", 0, 0.0, -1), ("mina", 0, 0.38, 1), ("coloso", 0, 0.70, -1), ("ermita", 1, 0.34, -1), ("surtidor", 1, 0.66, 1)],
     4: [("motel", 0, 0.0, 1), ("cohete", 0, 0.42, -1), ("surtidor", 0, 0.72, 1), ("fuerte", 1, 0.40, 1), ("desguace", 1, 0.66, -1)],
     5: [("taller", 0, 0.0, -1), ("ermita", 0, 0.26, 1), ("radar", 0, 0.52, -1), ("pozo", 0, 0.78, 1)],
-    6: [("gasolinera", 0, 0.0, 1), ("avion", 0, 0.40, 1), ("petroleo", 0, 0.72, -1), ("barco", 1, 0.32, -1), ("caravana", 1, 0.62, 1), ("contenedores", 1, 0.80, -1)],
-    7: [("taller", 0, 0.0, 1), ("coloso", 0, 0.34, -1), ("pozo", 0, 0.70, 1), ("avion", 1, 0.46, -1), ("surtidor", 1, 0.76, 1), ("ballena", 0, 0.52, 1, 60)],
-    8: [("gasolinera", 0, 0.0, -1), ("barco", 0, 0.45, 1), ("cohete", 0, 0.74, -1), ("ballena", 1, 0.36, -1), ("torre_agua", 1, 0.68, 1), ("vuelco", 0, 0.24, 1), ("silo", 1, 0.52, 1)],
-    9: [("taller", 0, 0.0, 1), ("fuerte", 0, 0.42, -1), ("descarrilado", 0, 0.72, 1), ("motel", 1, 0.36, 1), ("surtidor", 1, 0.70, -1), ("feria", 1, 0.54, 1), ("barco", 0, 0.58, -1, 80)],
-    10: [("gasolinera", 0, 0.0, 1), ("bunker", 0, 0.38, 1), ("feria", 0, 0.70, -1), ("petroleo", 1, 0.34, 1), ("contenedores", 1, 0.68, -1), ("radar", 1, 0.52, -1, 40)],
+    6: [("gasolinera", 0, 0.0, 1), ("avion", 0, 0.40, 1), ("petroleo", 0, 0.72, -1), ("barco", 1, 0.32, -1), ("caravana", 1, 0.62, 1), ("contenedores", 1, 0.80, -1), ("convoy", 0, 0.62, 1, 640)],
+    7: [("taller", 0, 0.0, 1), ("coloso", 0, 0.34, -1), ("pozo", 0, 0.70, 1), ("avion", 1, 0.46, -1), ("surtidor", 1, 0.76, 1), ("ballena", 0, 0.52, 1, 60), ("palacio", 1, 0.28, 1, 540)],
+    8: [("gasolinera", 0, 0.0, -1), ("barco", 0, 0.45, 1), ("cohete", 0, 0.74, -1), ("ballena", 1, 0.36, -1), ("torre_agua", 1, 0.68, 1), ("vuelco", 0, 0.24, 1), ("silo", 1, 0.52, 1), ("polvorin", 1, 0.20, -1, 520)],
+    9: [("taller", 0, 0.0, 1), ("fuerte", 0, 0.42, -1), ("descarrilado", 0, 0.72, 1), ("motel", 1, 0.36, 1), ("surtidor", 1, 0.70, -1), ("feria", 1, 0.54, 1), ("barco", 0, 0.58, -1, 80), ("pueblo", 1, 0.72, 1, 620)],
+    10: [("gasolinera", 0, 0.0, 1), ("bunker", 0, 0.38, 1), ("feria", 0, 0.70, -1), ("petroleo", 1, 0.34, 1), ("contenedores", 1, 0.68, -1), ("radar", 1, 0.52, -1, 40), ("convoy", 0, 0.54, 1, 620)],
     11: [("taller", 0, 0.0, -1), ("mina", 0, 0.70, 1), ("surtidor", 0, 0.88, -1), ("coloso", 1, 0.40, -1), ("desguace", 1, 0.70, 1)],
-    12: [("gasolinera", 0, 0.0, 1), ("torre_agua", 0, 0.62, -1), ("descarrilado", 1, 0.44, 1), ("barco", 1, 0.70, -1), ("faro", 0, 1.0, 1), ("caravana", 0, 0.34, -1)],
+    12: [("gasolinera", 0, 0.0, 1), ("torre_agua", 0, 0.62, -1), ("descarrilado", 1, 0.44, 1), ("barco", 1, 0.70, -1), ("faro", 0, 1.0, 1), ("caravana", 0, 0.34, -1), ("palacio", 0, 0.46, 1, 600)],
 }
+
+
+# ríos y charcas que cortan el paso: (centro z, medio ancho, hondo en el camino, a cuántos metros del camino está el vado, hacia qué lado)
+RIOS = {0: [(3560.0, 20.0, 0.62, 95.0, 1)], 2: [(2240.0, 24.0, 0.95, 150.0, -1)], 4: [(2130.0, 22.0, 1.05, 170.0, 1)], 8: [(3420.0, 130.0, 0.50, 0.0, 1)], 10: [(1905.0, 26.0, 1.15, 180.0, 1)], 12: [(3440.0, 46.0, 0.80, 120.0, -1)]}
+# tramos donde aprieta el calor: (desde z, hasta z, grados que marca el termómetro)
+CALOR = {1: [(1750.0, 2850.0, 51)], 3: [(1500.0, 2700.0, 54)], 7: [(900.0, 3150.0, 58)], 9: [(1000.0, 1900.0, 53)], 11: [(1100.0, 3500.0, 63)]}
+
+
+def eje_rio(x, zc, k, i): x = np.asarray(x, float); return zc + 46 * np.sin(x / 210.0 + k * 1.7 + i) + 21 * np.sin(x / 83.0 + k * 2.9)
 
 
 # ------------------------------------------------------------------ trazado
@@ -207,7 +217,7 @@ def sitios_de(k, cams, antes=None):
             for s_ in (la, -la):
                 for di in range(-60, 61, 6):
                     for ex in ((0, 6, 12, 20) if not lej else (lej - 20, lej, lej + 20)):
-                        m = int(np.clip(i + di, 30, n - 30)); e_ = p[m + 2] - p[m - 2]; e_ /= np.hypot(*e_); w = p[m] + np.array([e_[1], -e_[0]]) * s_ * (R + 11.0 + ex); l = libre(w); no = max(0, 9.0 + lej * 0.8 - l) * 8 + abs(di) * 0.15 + abs(ex - lej) * 0.1 + (4 if s_ != la else 0)
+                        m = int(np.clip(i + di, 30, n - 30)); e_ = p[m + 2] - p[m - 2]; e_ /= np.hypot(*e_); w = p[m] + np.array([e_[1], -e_[0]]) * s_ * (R + 11.0 + ex); l = libre(w); no = max(0, 9.0 + lej * 0.8 - l) * 8 + sum(max(0, R + r_[1] + 60 - abs(w[1] - eje_rio(w[0], r_[0], k, n_))) * 20 for n_, r_ in enumerate(RIOS.get(k, []))) + max(0, abs(w[0]) + R + 70 - XM) * 20 + abs(di) * 0.15 + abs(ex - lej) * 0.1 + (4 if s_ != la else 0)
                         if me is None or no < me[0]: me = (no, w, m)
             q, i = me[1], me[2]
         print("    %-12s camino %d a %4.0f m, queda a %.0f m de cualquier camino" % (t, c, i * PASO, libre(q)))
@@ -243,6 +253,17 @@ class Volcan(etapas.Volcan):
 
 
 CLASE = {"Laberinto": Canones, "Bajada": Bajada, "Volcan": Volcan}
+
+
+MONTON = {"convoy": ((-3.6, 9.4, 3.6, 4.6, .95), (5.2, -.6, 3.4, 4.8, 1.05), (-2.8, -10.6, 4.4, 4.2, 1.25), (7.6, -19.6, 4.0, 4.0, 1.1), (1.6, 21.6, 3.2, 2.4, .6), (-9.6, 23.6, 3.0, 2.4, .8), (-12.0, -9.0, 4.0, 3.6, .9))}
+
+
+def montones(t, h, N, x, z, g, ys):
+    """La arena que se ha comido lo que hay en un sitio (en metros del propio sitio)"""
+    if t not in MONTON: return h
+    c, s = np.cos(g), np.sin(g); dx, dz = N.X - x, N.Z - z; a = dx * c - dz * s; b = dx * s + dz * c
+    for mx, mz, rx, rz, al in MONTON[t]: q = np.sqrt(((a - mx) / rx) ** 2 + ((b - mz) / rz) ** 2); h = np.where(q < 1, np.maximum(h, ys - 0.25 + (al + 0.25) * np.cos(np.clip(q, 0, 1) * np.pi / 2) ** 2), h)
+    return h.astype(F)
 
 
 def crudo(k, cs):
@@ -302,6 +323,15 @@ def crudo(k, cs):
                 y = mez(y, y[int(s[6] / PASO)], 1 - S(s[4] + 6, s[4] + 80, np.abs(b - s[6])))
         i = 40 + int(a / PASO)
         yr[i:i + len(p)] = y
+    e.vados = []
+    for ri, (zc, w, pro, vado, lado) in enumerate(RIOS.get(k, [])):          # todos los caminos cruzan un río a la misma altura: la del agua
+        cru = []
+        for j, (p, a) in enumerate(zip(ps, ini)):
+            dz = p[:, 1] - eje_rio(p[:, 0], zc, k, ri); m = int(np.argmin(np.abs(dz))); cru.append((j, m, float(yr[40 + int(a / PASO) + m])))
+        ya = min(c[2] for c in cru) - 0.45
+        for j, m, _ in cru:
+            p, a = ps[j], ini[j]; i = 40 + int(a / PASO); b = np.abs(p[:, 1] - eje_rio(p[:, 0], zc, k, ri)); b = np.where(np.abs(np.arange(len(p)) - m) * PASO < w + 420, b, 9e3); yr[i:i + len(p)] = mez(yr[i:i + len(p)], ya + 0.25, 1 - S(w + 14, w + 150, b))
+        e.vados.append(dict(y=ya, zc=zc, w=w, pro=pro, xc=[float(ps[j][m, 0]) for j, m, _ in cru], vado=vado, lado=lado, ri=ri))
     e.r, e.av, e.meta = r_, av_, meta_
     if aro:
         e.aro = aro
@@ -325,13 +355,38 @@ def crudo(k, cs):
     kb = e.borde(N); e.llano = 1 - kb
     h = mez(y + e.cama(N), h, kb)
     h = np.asarray(e.retoca(N, h, y), F)
+    # los ríos: el cauce, con su vado a un lado del camino
+    e.hondo = np.full_like(h, -9.0)
+    for r in e.vados:
+        w = r["w"] * (1 + 0.20 * np.sin(N.X / 170 + k) + 0.10 * np.sin(N.X / 61 + 2 * k)); q = np.abs(N.Z - eje_rio(N.X, r["zc"], k, r["ri"])) + N.n(1 / 30, 2, 0.5, 91) * 3.0; pr = r["pro"] * (1 + 0.16 * N.n(1 / 70, 2, 0.5, 92)) * 1.12
+        for xc in r["xc"]:
+            pr = mez(pr, r["pro"], np.exp(-((N.X - xc) / 30) ** 2))
+            if r["vado"]: pr = mez(pr, 0.24, np.exp(-((N.X - xc - r["lado"] * r["vado"]) / 15) ** 2))
+        fo = r["y"] - pr * np.clip(1 - (q / w) ** 2, 0, 1) ** 0.6 + 0.10 * N.n(1 / 9, 2, 0.5, 93) * np.clip(1 - q / w, 0, 1); ori = r["y"] + 0.04 + 0.45 * S(w, w + 26, q)
+        h = mez(np.where(q < w, fo, ori), h, S(w + 8, w + 74, q)).astype(F); e.hondo = np.maximum(e.hondo, np.where(q < w + 14, r["y"] - h, -9.0)).astype(F)
     # explanadas: una por sitio y otra, mayor, en cada cruce
-    e.pad = np.zeros_like(h)
-    for t, x, z, g, R, c, av in e.sitios:
-        ys = float(np.interp(ini[c] + av, e.av, yr)); d = np.hypot(N.X - x, N.Z - z) + N.n(1 / 26, 2, 0.5, 61) * 2.6
-        q = 1 - S(R, R + (30 if n not in ("Laberinto", "Nubes") else 15), d)
+    e.pad = np.zeros_like(h); e.sen = np.zeros_like(h); e.sendas = []
+    for s in e.sitios:          # los que están lejos llevan una pista desde el camino, para no perderse
+        t, x, z, g, R, c, av = s[:7]
+        if float(N.en(N.D, np.array([x]), np.array([z]))[0]) < 200: continue
+        p = ps[c]; i = int(np.clip(round(av / PASO) - 90, 46, len(p) - 60)); a = p[i];          # la pista sale medio kilómetro antes y va al bies
+        b = np.array([x + np.sin(g) * (R - 6), z + np.cos(g) * (R - 6)]); L_ = np.hypot(*(b - a)); n_ = int(L_ / 2.5); u = np.linspace(0, 1, n_ + 1); v = (b - a) / L_; o = np.array([v[1], -v[0]])
+        q = a + u[:, None] * (b - a) + o * (np.sin(u * np.pi * 2.3 + k) * np.sin(u * np.pi))[:, None] * L_ * 0.085; d = np.hypot(N.X - x, N.Z - z); ys = float(np.mean(h[d < R])); ya = float(yr[40 + int(ini[c] / PASO) + i]); y = N.en(h, q[:, 0], q[:, 1]).astype(float)
+        y[0] = ya; y[-1] = ys; y = gaussian_filter1d(y, 16, mode="nearest"); y = mez(ya, y, S(0, 45, u * L_)); y = mez(y, ys, S(L_ - 70, L_ - 12, u * L_))
+        for _ in range(3):          # ninguna cuesta de más del 20 %
+            for w in (range(1, n_ + 1), range(n_ - 1, -1, -1)):
+                for m in w: m0 = m - 1 if w.step > 0 else m + 1; y[m] = min(max(y[m], y[m0] - 0.5), y[m0] + 0.5)
+        from scipy.spatial import cKDTree
+        cj = (N.X > q[:, 0].min() - 70) & (N.X < q[:, 0].max() + 70) & (N.Z > q[:, 1].min() - 70) & (N.Z < q[:, 1].max() + 70); dd, ii = cKDTree(q).query(np.stack([N.X[cj], N.Z[cj]], 1)); W = (1 - S(4.0, 50.0, dd)) * S(5, 20, N.D[cj]); h[cj] = mez(h[cj], y[ii] + 0.06 * N.n(1 / 12, 2, 0.5, 95)[cj], W)
+        e.sen[cj] = np.maximum(e.sen[cj], 1 - S(2.2, 5.5, dd + 0.8 * N.n(1 / 14, 2, 0.5, 96)[cj])); w = np.zeros_like(h); w[cj] = 1 - S(30, 60, dd); e.cerca_s = np.maximum(getattr(e, "cerca_s", 0), w); e.sendas.append([t, q, y, ys]); s.append(None); s[-1] = ("lejos", ys)
+        print("    pista a %s: %.0f m, cuesta máxima %.0f %%" % (t, L_, np.abs(np.diff(y)).max() / 2.5 * 100))
+    for s_ in e.sitios:
+        t, x, z, g, R, c, av = s_[:7]; lej = len(s_) > 7
+        ys = s_.pop()[1] if lej else float(np.interp(ini[c] + av, e.av, yr)); d = np.hypot(N.X - x, N.Z - z) + N.n(1 / 26, 2, 0.5, 61) * 2.6
+        q = 1 - S(R, R + (90 if lej else 30 if n not in ("Laberinto", "Nubes") else 15), d)
         h = mez(h, ys + N.n(1 / 30, 2, 0.5, 62) * 0.10 * S(R * 0.72, R, d), q); e.pad = np.maximum(e.pad, 1 - S(R - 2, R + 5, d))
-        s_ = next(s for s in e.sitios if s[0] == t and s[1] == x); s_.append(ys)
+        h = montones(t, h, N, x, z, g, ys)
+        s_.append(ys); s_.append(lej)
     for z in (0.0, LZ):
         yn = (e.ALTO if z == 0 else 3.0) if n == "Bajada" else 0.0
         d = np.hypot(N.X, N.Z - z) + N.n(1 / 34, 2, 0.5, 63) * 5
@@ -343,10 +398,19 @@ def crudo(k, cs):
     p = e.pad[..., None]
     gris = e.rgb * np.array([0.80, 0.77, 0.74], F) * (0.92 + 0.10 * N.n(1 / 9, 3, 0.55, 66)[..., None])
     e.rgb = e.rgb * (1 - p * 0.75) + gris * p * 0.75; e.bla = np.where(e.pad > 0.05, e.bla * (1 - e.pad) + 0.05 * e.pad, e.bla); e.roca = e.roca * (1 - e.pad)
+    # la pista se ve pisada; las orillas, oscuras y con verde; donde quema, la tierra va tostada
+    e.rgb = e.rgb * (1 - 0.20 * e.sen[..., None]); e.bla = e.bla * (1 - e.sen) + 0.10 * e.sen; e.roca = e.roca * (1 - e.sen)
+    mo = S(-0.55, 0.02, e.hondo)[..., None]; e.rgb = e.rgb * (1 - mo) + e.rgb * np.array([0.50, 0.47, 0.42], F) * mo; ve = (S(-0.75, -0.30, e.hondo) * (1 - S(-0.18, 0.0, e.hondo)) * np.clip(0.55 + N.n(1 / 16, 3, 0.55, 94), 0, 1))[..., None]; e.rgb = e.rgb * (1 - ve * 0.7) + np.array([0.15, 0.20, 0.06], F) * ve * 0.7; e.bla = np.where(e.hondo > -0.4, e.bla * 0.4 + 0.12, e.bla); e.roca = np.where(e.hondo > -0.3, 0, e.roca)
+    e.calor = np.zeros(N.nz, F); zz = N.z0 + np.arange(N.nz) * N.g
+    for z0, z1, _ in CALOR.get(k, []): e.calor = np.maximum(e.calor, S(z0 - 140, z0 + 140, zz) * (1 - S(z1 - 140, z1 + 140, zz)))
+    ca = e.calor[:, None] * np.clip(0.75 + 0.45 * N.n(1 / 110, 3, 0.55, 97), 0, 1); lu = e.rgb.mean(-1, keepdims=True); e.rgb = e.rgb * (1 - ca[..., None] * 0.62) + lu * np.array([1.02, 0.56, 0.34], F) * 0.72 * ca[..., None] * 0.62
+    e.rgb = np.asarray(e.rgb, F); e.bla = np.asarray(e.bla, F); e.roca = np.asarray(e.roca, F)
     if n == "Bajada":
         e.h -= e.ALTO; e.H -= e.ALTO; e.yr = e.yr - e.ALTO
         for s in e.sitios:
-            s[-1] -= e.ALTO
+            s[-2] -= e.ALTO
+        for r in e.vados: r["y"] -= e.ALTO
+        for s in e.sendas: s[2] = s[2] - e.ALTO
     print("  %s: %.0f s" % (n, time.time() - t0), flush=True)
     return e
 
@@ -379,12 +443,12 @@ def funde(es):
         for z, yn in ((0.0, 0.0), (LZ, 0.0 if k < 12 else 3.0 - e.ALTO)):
             d = np.hypot(N.X, N.Z - z) + N.n(1 / 34, 2, 0.5, 63, wz=k * LZ) * 5; h = mez(h, yn, 1 - S(40, 110, d))
         for j, dz in ((k - 1, -LZ), (k, 0.0), (k + 1, LZ)):
-            for t, x, z, g, R, c, av, ys in (es[j].sitios if 0 <= j < len(es) else []):
+            for t, x, z, g, R, c, av, ys, lej in (es[j].sitios if 0 <= j < len(es) else []):
                 z = z + dz
                 if z < -200 or z > LZ + 200: continue
                 d = np.hypot(N.X - x, N.Z - z) + N.n(1 / 26, 2, 0.5, 61, wz=k * LZ) * 2.6
                 if j != k or z < 100: ys = 0.0 if j != k and dz > 0 or (j == k and z < 100) else ys
-                h = mez(h, ys, 1 - S(R, R + (30 if ORDEN[j] not in ("Laberinto", "Nubes") else 15), d)); e.pad = np.maximum(e.pad, 1 - S(R - 2, R + 5, d))
+                h = mez(h, ys, 1 - S(R, R + (90 if lej else 30 if ORDEN[j] not in ("Laberinto", "Nubes") else 15), d)); h = montones(t, h, N, x, z, g, ys); e.pad = np.maximum(e.pad, 1 - S(R - 2, R + 5, d))
         e.h = h.astype(F); ro = e.roca * (1 - e.pad); e.roca = ro.astype(F)
         # la gorda lleva lo que ha quedado en la fina
         ix = ((M.X - N.x0) / G4).round().astype(int); iz = ((M.Z - N.z0) / G4).round().astype(int)

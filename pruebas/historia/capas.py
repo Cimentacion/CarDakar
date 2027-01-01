@@ -6,7 +6,7 @@ from scipy.ndimage import gaussian_filter
 from PIL import Image, ImageDraw, ImageFont
 TX = os.path.dirname(os.path.abspath(__file__)) + "/../../texturas/"
 SALE = "/tmp/hi/capas"; os.makedirs(SALE, exist_ok=True)
-NOM = ["adobe", "yeso", "hormigon", "chapa", "chapa_ox", "metal", "tabla", "madera", "ladrillo", "teja", "cemento", "baldosa", "bloques", "letreros", "goma", "lona", "cristal", "carton", "papeles", "oxido", "paja", "piel", "relojes"]
+NOM = ["adobe", "yeso", "hormigon", "chapa", "chapa_ox", "metal", "tabla", "madera", "ladrillo", "teja", "cemento", "baldosa", "bloques", "letreros", "goma", "lona", "cristal", "carton", "papeles", "oxido", "paja", "piel", "relojes", "letreros2"]
 
 
 def lee(n):
@@ -58,6 +58,12 @@ LETRAS = {
 PINTA = {"GASOLINA": ("b3271c", "f4ead2"), "TALLER": ("1f4f8a", "f4ead2"), "AGUA": ("2b7f9e", "ffffff"), "MOTEL": ("e0a526", "3a1a10"), "ACEITE": ("20603a", "f4e6a0"),
          "MINA 7": ("4a3a28", "e8d8b0"), "PELIGRO": ("e8b818", "1a1a1a"), "ÚLTIMA GASOLINA": ("e9dcc0", "a5281c"), "SIN COBERTURA": ("3a3f46", "d8d8d0"), "BAR": ("7a1f3a", "ffe9c8"),
          "APEADERO": ("1d3f66", "ffffff"), "CERRADO": ("a5281c", "ffffff"), "EL FARO": ("f0ece0", "1f4f8a"), "ZONA MILITAR": ("50583a", "e8e4cc")}
+LETRAS2 = {
+    "LAS ÁNIMAS": (0, 0, 1, .125), "CANTINA": (0, .125, .5, .25), "CUARTEL": (.5, .125, 1, .25), "ARMERÍA": (0, .25, .5, .375), "FARMACIA": (.5, .25, 1, .375),
+    "NO ENTRÉIS": (0, .375, .625, .5), "VADO": (.625, .375, 1, .5), "POLVORÍN": (0, .5, .5, .625), "GARAJE": (.5, .5, 1, .625), "ULTRAMARINOS": (0, .625, 1, .75),
+    "AGUA HONDA": (0, .75, .625, .875), "SALIDA": (.625, .75, 1, .875), "HOTEL ORIENTE": (0, .875, .625, 1), "HORNO": (.625, .875, 1, 1)}
+PINTA2 = {"LAS ÁNIMAS": ("3b2a1c", "e9d8ae"), "CANTINA": ("7a1f1a", "f0d58a"), "CUARTEL": ("1f3a5a", "e8e4d4"), "ARMERÍA": ("2c2f2a", "d8b866"), "FARMACIA": ("1f6b45", "f2f0e4"), "NO ENTRÉIS": ("d9cfae", "7a130f"), "VADO": ("20508a", "ffffff"),
+          "POLVORÍN": ("4a5236", "e6dfb8"), "GARAJE": ("c98a1f", "20140a"), "ULTRAMARINOS": ("e7dcc0", "1f4a6b"), "AGUA HONDA": ("e8b818", "141414"), "SALIDA": ("1f5a3a", "ffffff"), "HOTEL ORIENTE": ("1d4a52", "f0cf7a"), "HORNO": ("a5281c", "ffe08a")}
 PAPEL = {"calendario": (0, 0, .25, .5), "cartel1": (.25, 0, .5, .5), "cartel2": (.5, 0, .75, .5), "mapa": (.75, 0, 1, .5), "nota": (0, .5, .25, 1), "reloj": (.25, .5, .5, .75), "nevera": (.5, .5, .75, 1), "tele": (.25, .75, .5, 1), "panel": (.75, .5, 1, .75), "teclado": (.75, .75, 1, 1)}
 
 
@@ -101,18 +107,19 @@ def hace():
     a = mez(a, col(0.34, 0.30, 0.26), j); sucio = S(0.0, 1.8, ruido(26, 1, 40, 1.0)); a = mez(a, col(0.72, 0.58, 0.40), sucio * 0.5); o["baldosa"] = (np.clip(a, 0, 1), np.clip(0.62 - j * 0.3 + ruido(27, 3, 60, 1) * 0.02, 0, 1))
     a = nivela(lee("mo_bloques"), 0.52); o["bloques"] = (a, relieve(a, 1.8))
     # letreros pintados a mano sobre chapa
-    im = Image.new("RGB", (1024, 1024)); d = ImageDraw.Draw(im)
-    for t, (x0, y0, x1, y1) in LETRAS.items():
-        b = [int(v * 1024) for v in (x0, y0, x1, y1)]; f, l = PINTA[t]
-        d.rectangle(b, fill=rgb(f)); g = 5; d.rectangle((b[0] + g, b[1] + g, b[2] - g - 1, b[3] - g - 1), outline=rgb(l), width=4)
-        ta = 96
-        while True:
-            fu = fuente(ta); w = d.textlength(t, font=fu)
-            if w < (b[2] - b[0]) - 44: break
-            ta -= 3
-        d.text(((b[0] + b[2]) / 2, (b[1] + b[3]) / 2), t, font=fu, fill=rgb(l), anchor="mm")
-    a = np.asarray(im.resize((N, N), Image.LANCZOS)).astype(F) / 255
-    c, h = oxida(a * (0.90 + 0.05 * ruido(31, 1, 30, 1.0))[..., None], np.full((N, N), 0.6, F), S(1.2, 2.2, ruido(32, 2, 60, 1.0)) * 0.8, 33); o["letreros"] = (np.clip(mez(c, col(0.80, 0.68, 0.50), S(0.4, 2.2, ruido(34, 1, 20, 1.0)) * 0.3), 0, 1), h)
+    for cual, LE, PI, sm in (("letreros", LETRAS, PINTA, 0), ("letreros2", LETRAS2, PINTA2, 100)):
+        im = Image.new("RGB", (1024, 1024)); d = ImageDraw.Draw(im)
+        for t, (x0, y0, x1, y1) in LE.items():
+            b = [int(v * 1024) for v in (x0, y0, x1, y1)]; f, l = PI[t]
+            d.rectangle(b, fill=rgb(f)); g = 5; d.rectangle((b[0] + g, b[1] + g, b[2] - g - 1, b[3] - g - 1), outline=rgb(l), width=4)
+            ta = 96
+            while True:
+                fu = fuente(ta); w = d.textlength(t, font=fu)
+                if w < (b[2] - b[0]) - 44: break
+                ta -= 3
+            d.text(((b[0] + b[2]) / 2, (b[1] + b[3]) / 2), t, font=fu, fill=rgb(l), anchor="mm")
+        a = np.asarray(im.resize((N, N), Image.LANCZOS)).astype(F) / 255
+        c, h = oxida(a * (0.90 + 0.05 * ruido(31 + sm, 1, 30, 1.0))[..., None], np.full((N, N), 0.6, F), S(1.2, 2.2, ruido(32 + sm, 2, 60, 1.0)) * 0.8, 33); o[cual] = (np.clip(mez(c, col(0.80, 0.68, 0.50), S(0.4, 2.2, ruido(34 + sm, 1, 20, 1.0)) * 0.3), 0, 1), h)
     n = ruido(41, 20, 220, 0.3); o["goma"] = (np.clip(col(0.30, 0.30, 0.31) * (1 + 0.12 * n + 0.10 * ruido(42, 1, 10, 1))[..., None], 0, 1), np.clip(0.5 + n * 0.05, 0, 1))
     te = 0.5 + 0.25 * (np.sin(xx * 2 * np.pi * 128) * np.sin(yy * 2 * np.pi * 128)); pl = ruido(43, 1, 8, 1.6); o["lona"] = (np.clip(col(0.70, 0.68, 0.62) * (0.92 + 0.08 * pl + 0.06 * (te - 0.5))[..., None], 0, 1), np.clip(0.5 + pl * 0.10 + (te - 0.5) * 0.08, 0, 1))
     po = np.clip(0.42 + 0.22 * ruido(44, 1, 30, 1.1), 0.06, 0.95); g = cv2.resize(cv2.imread(TX + "r_grietas.png", 0), (N, N)).astype(F) / 255

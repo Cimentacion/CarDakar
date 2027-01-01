@@ -2,6 +2,7 @@ extends RefCounted
 ## MODO HISTORIA: qué cambia en un coche al ponerle algo, dicho en números que se entienden.
 
 const Hd := preload("res://scripts/HiDatos.gd")
+const Ag := preload("res://scripts/HiAgua.gd")
 
 ## Lo que se enseña: [clave, nombre largo, nombre corto, unidad, por cuánto se multiplica, +1 si más es mejor, lo mínimo que merece la pena contar]
 const QUE := [
@@ -24,6 +25,7 @@ const QUE := [
 	["salida", "Empujón de los primeros 4 s", "Salida", " %", 100.0, 1, 1.0],
 	["frio", "Refrigeración", "Refrigera", " %", 100.0, 1, 1.0],
 	["_calor", "Se calienta", "Calor", " %", 100.0, -1, 1.0],
+	["_vado", "Agua que puede cruzar", "Vadeo", " cm", 100.0, 1, 1.0],
 	["blindaje", "Daño que recibe", "Daño", " %", 100.0, -1, 1.0],
 	["fuga_k", "Riesgo de agujero en el depósito", "Fugas", " %", 100.0, -1, 1.0],
 	["desgaste_k", "Desgaste de las ruedas", "Desgaste", " %", 100.0, -1, 1.0],
@@ -42,7 +44,7 @@ const QUE := [
 	["masa_kg", "Peso", "Peso", " kg", 1.0, -1, 0.5]]
 
 ## Lo que antes se quiere saber
-const PESA := {"Potencia": 2.6, "Velocidad punta": 3.0, "Gasto": 1.6, "Depósito": 2.0, "Se va solo": 0.5, "Desgaste de las ruedas": 0.6, "Agarre en arena": 1.4, "Lo zarandea el viento": 0.35}
+const PESA := {"Potencia": 2.6, "Velocidad punta": 3.0, "Gasto": 1.6, "Depósito": 2.0, "Se va solo": 0.5, "Desgaste de las ruedas": 0.6, "Agarre en arena": 1.4, "Lo zarandea el viento": 0.35, "Agua que puede cruzar": 0.6}
 
 static var _guarda := {}
 
@@ -75,6 +77,7 @@ static func numeros(cfg: Dictionary) -> Dictionary:
 	st["_auton"] = float(st["deposito"]) / float(st["_lkm"])
 	st["_luz"] = float(st.get("luz", 0.5)) * 30.0
 	st["_calor"] = (1.0 + maxf(0.0, float(st["mezcla"]) - 1.3) * 0.8) * float(st.get("calor_k", 1.0))
+	st["_vado"] = Ag.vadeo(cfg, st)
 	return st
 
 

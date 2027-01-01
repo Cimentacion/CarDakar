@@ -2,11 +2,11 @@
 +z es la fachada (mira al camino), +y arriba. Las unidades son metros"""
 import numpy as np, ctypes as ct, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from capas import NOM, LETRAS, PAPEL, RELOJ
+from capas import NOM, LETRAS, LETRAS2, PAPEL, RELOJ
 F = np.float32
 CAPA = {n: i for i, n in enumerate(NOM)}
 ESC = {"adobe": 2.6, "yeso": 3.2, "hormigon": 4.0, "chapa": 1.5, "chapa_ox": 1.5, "metal": 1.8, "tabla": 1.1, "madera": 1.0, "ladrillo": 2.3, "teja": 3.0, "cemento": 4.5, "baldosa": 1.7, "bloques": 2.7,
-       "goma": 0.7, "lona": 1.6, "cristal": 1.6, "carton": 0.6, "oxido": 1.6, "paja": 1.0, "piel": 0.4, "letreros": 1.0, "papeles": 1.0, "relojes": 1.0}
+       "goma": 0.7, "lona": 1.6, "cristal": 1.6, "carton": 0.6, "oxido": 1.6, "paja": 1.0, "piel": 0.4, "letreros": 1.0, "letreros2": 1.0, "papeles": 1.0, "relojes": 1.0}
 L = ct.CDLL("/tmp/hi/rayos.so")
 fp = lambda a: a.ctypes.data_as(ct.POINTER(ct.c_float))
 B = (1.0, 1.0, 1.0)
@@ -194,10 +194,10 @@ class K:
 
     def letrero(s, t, w, h, x=0, y=0, z=0, a=0.0, dos=False, emite=0.0, gr=0.05):
         """Centrado en x, y"""
-        u = LETRAS[t]; e = 0.004; u = (u[0] + e, u[1] + e, u[2] - e, u[3] - e)
+        u = LETRAS[t] if t in LETRAS else LETRAS2[t]; ca = "letreros" if t in LETRAS else "letreros2"; e = 0.004; u = (u[0] + e, u[1] + e, u[2] - e, u[3] - e)
         with s.en(x, y - h / 2, z, a):
-            s.rect((-w / 2, 0, gr / 2), (w, 0, 0), (0, h, 0), "letreros", B, uv=u, emite=emite, paso=2.5); s.caja(0, 0, 0, w, h, gr * 0.98, "metal", (0.35, 0.34, 0.32), sol=False, caras="xXyY" + ("" if dos else "z"), paso=3)
-            if dos: s.rect((w / 2, 0, -gr / 2), (-w, 0, 0), (0, h, 0), "letreros", B, uv=u, emite=emite, paso=2.5)
+            s.rect((-w / 2, 0, gr / 2), (w, 0, 0), (0, h, 0), ca, B, uv=u, emite=emite, paso=2.5); s.caja(0, 0, 0, w, h, gr * 0.98, "metal", (0.35, 0.34, 0.32), sol=False, caras="xXyY" + ("" if dos else "z"), paso=3)
+            if dos: s.rect((w / 2, 0, -gr / 2), (-w, 0, 0), (0, h, 0), ca, B, uv=u, emite=emite, paso=2.5)
 
     def reloj(s, t, w, h, x, y, z, a=0.0, emite=0.10):
         u = RELOJ[t]

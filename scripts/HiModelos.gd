@@ -135,8 +135,8 @@ static func malla(d: Dictionary, sol := PackedByteArray()) -> ArrayMesh:
 	# de lejos, sin los cacharros: la lista va de los triángulos grandes a los pequeños
 	var l: Array = d.get("l", [])
 	var lo := {}
-	if l.size() == 2 and no > 9000:
-		if int(l[1]) * 3 < no * 0.9:
+	if l.size() == 2 and no > 6000:
+		if int(l[1]) > 60 and int(l[1]) * 3 < no * 0.9:
 			lo[0.14] = t.slice(0, int(l[1]) * 3)
 		if int(l[0]) > 200:
 			lo[0.50] = t.slice(0, int(l[0]) * 3)
@@ -145,6 +145,17 @@ static func malla(d: Dictionary, sol := PackedByteArray()) -> ArrayMesh:
 		a[Mesh.ARRAY_INDEX] = t.slice(no)
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, BAND2 if not sol.is_empty() else BAND1)
 	return m
+
+
+## Un trozo de lo muy grande (el pueblo): [vértice, cuántos, triángulo, cuántos, opacos, grandes, medianos]
+static func trozo(d: Dictionary, sol: PackedByteArray, i: int) -> ArrayMesh:
+	var q: Array = d["tz"][i]
+	var a := int(q[0])
+	var b := a + int(q[1])
+	var t: PackedInt32Array = (d["t"] as PackedInt32Array).slice(int(q[2]) * 3, (int(q[2]) + int(q[3])) * 3)
+	for k in t.size():
+		t[k] -= a
+	return malla({"v": (d["v"] as PackedVector3Array).slice(a, b), "n": (d["n"] as PackedVector3Array).slice(a, b), "u": (d["u"] as PackedVector2Array).slice(a, b), "c": (d["c"] as PackedColorArray).slice(a, b), "m": (d["m"] as PackedByteArray).slice(a * 4, b * 4), "t": t, "no": q[4], "l": [q[5], q[6]]}, sol.slice(a * 4, b * 4))
 
 
 static func nodo(m: ArrayMesh, opaco: Material, cristal: Material) -> MeshInstance3D:

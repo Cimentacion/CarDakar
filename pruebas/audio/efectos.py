@@ -300,6 +300,66 @@ def _chorro():
     t=T(1.5); n=len(t); g=np.zeros(n)
     for _ in range(34): f=RG.uniform(260,760); d=RG.uniform(0,1.3); m=np.maximum(0,t-d); g+=np.where(t>d,np.sin(2*np.pi*(f*m+f*1.6*m*m*3))*cae(m,RG.uniform(.02,.05)),0)*RG.uniform(.2,.7)
     return (bf(R(n),350,3800,1)*.35+g*.5)*np.minimum(1,t/.08)*np.minimum(1,(1.5-t)/.25)
+def eco_(x,seg=2.0,mez=.35): return rever(x,seg,mez,3200)
+def metal(t,fs,d,a=1.): return sum(np.sin(2*np.pi*f*t+i)*cae(t,d/(1+.25*i))/(1+.5*i) for i,f in enumerate(fs))*a
+def tic(seg,t0,fs,d,ru=.5,a=1.,lo=1500,hi=9000):
+    t=T(seg); m=np.maximum(0,t-t0); on=t>=t0; return on*(metal(m,fs,d)*.5+bf(R(len(t)),lo,hi,1)*cae(m,d*.45)*ru)*a
+@fx
+def _tiro_rev(): t=T(.7); n=len(t); x=bf(R(n),180,9000,1)*cae(t,.014)*2.2+bf(R(n),90,1400,1)*cae(t,.07)*1.1+np.sin(barre(260,58,.018,t))*cae(t,.075)*1.7; return eco_(satura(x,2.8),1.7,.30)
+@fx
+def _tiro_esc(): t=T(.9); n=len(t); x=bf(R(n),120,6500,1)*cae(t,.030)*2.0+bf(R(n),60,700,1)*cae(t,.14)*1.7+np.sin(barre(170,38,.03,t))*cae(t,.16)*2.1; return eco_(satura(x,3.2),2.1,.36)
+@fx
+def _tiro_rif(): t=T(.8); n=len(t); x=bf(R(n),500,12000,1)*cae(t,.008)*2.6+bf(R(n),160,2600,1)*cae(t,.06)*1.2+np.sin(barre(380,66,.012,t))*cae(t,.07)*1.5; y=satura(x,2.6); z=np.r_[np.zeros(int(.16*SR)),y][:n]*.16; return eco_(y+bf(z,200,2400,1),2.6,.38)
+@fx
+def _seco(): return tic(.22,.0,(2300,3650,5200),.012,.9)+tic(.22,.05,(1700,2900),.016,.4,.5)
+@fx
+def _abre_arma(): return rever(tic(.5,.0,(1450,2380,3900),.022,.8)+tic(.5,.10,(820,1630,2710,4100),.05,.5,.9)+bf(R(int(.5*SR)),2500,7000,1)*np.exp(-((T(.5)-.06)/.03)**2)*.18,.4,.15)
+@fx
+def _cierra_arma(): return rever(tic(.5,.0,(610,1240,2230,3600),.045,1.0,1.2,700,8000)+tic(.5,.035,(1900,3100,5000),.018,.7),.4,.16)
+@fx
+def _mete_bala(): return bf(R(int(.3*SR)),1800,6500,1)*np.exp(-((T(.3)-.04)/.025)**2)*.25+tic(.3,.07,(2100,3300,4700),.016,.8)+tic(.3,.115,(1250,2500),.02,.4,.6)
+@fx
+def _palanca(): return rever(tic(.55,.0,(1100,1900,3300),.02,.9)+bf(R(int(.55*SR)),1200,6000,1)*np.exp(-((T(.55)-.08)/.04)**2)*.30+tic(.55,.22,(720,1480,2600,4200),.04,1.,1.15,800,8000),.4,.15)
+@fx
+def _vainas():
+    o=np.zeros(int(.9*SR))
+    for d,a in((.02,1.),(.10,.7),(.17,.8),(.29,.45),(.37,.3),(.52,.2)): o+=tic(.9,d,(RG.uniform(3100,4300),RG.uniform(5200,6800),RG.uniform(7600,8800)),.045,.15,a)
+    return rever(o,.5,.2)
+@fx
+def _zas(): t=T(.32); n=len(t); k=np.exp(-((t-.11)/.055)**2); return bf(R(n),400,2600,1)*k+bf(R(n),2200,6000,1)*k*k*.5
+@fx
+def _tunda(): t=T(.35); n=len(t); return satura(np.sin(barre(190,62,.02,t))*cae(t,.06)*1.5+bf(R(n),140,1500,1)*cae(t,.03)*1.3+metal(t,(980,1710,2650),.03,.35),1.8)
+@fx
+def _carne(): t=T(.3); n=len(t); return satura(np.sin(barre(150,55,.02,t))*cae(t,.05)*1.4+bf(R(n),120,900,1)*cae(t,.04)*1.5+bf(R(n),900,3000,1)*cae(t,.012)*.5,1.6)
+def gemido(f0,seg,forma,ronco=.5,sube=0.):
+    """una garganta rota: pulso irregular, aire y formantes que se mueven"""
+    n=int(seg*SR); t=np.arange(n)/SR; k=t/seg; vib=1+.05*np.sin(2*np.pi*5.3*t)+.035*np.interp(t,np.linspace(0,seg,int(seg*18)+2),RG.standard_normal(int(seg*18)+2)); f=f0*(1+sube*k-.18*k*k)*vib; fa=np.cumsum(f)/SR; s=((fa%1)**3-.25)*2; s*=1+.8*ronco*np.interp(t,np.linspace(0,seg,int(seg*46)+2),RG.standard_normal(int(seg*46)+2)); s+=.35*((fa*.5%1)<.08); air=bf(R(n),300,4200,1)*.55*ronco; y=np.zeros(n); bl=int(.03*SR); w=np.hanning(bl*2)
+    for i in range(0,n-bl*2,bl):
+        q=(i+bl)/n; tr=(s[i:i+2*bl]+air[i:i+2*bl])*w
+        for (a,b,g,an) in forma: fc=a+(b-a)*q; y[i:i+2*bl]+=bf(tr,fc*(1-an),fc*(1+an),1)*g
+    return rever(satura(y/np.abs(y).max()*1.3,1.8)*np.minimum(1,t/.12)*np.minimum(1,(seg-t)/.30),.9,.22)
+@fx
+def _zombi1(): return gemido(88,1.7,((520,700,1.,.16),(900,1080,.7,.14),(2400,2300,.25,.12)),.7,.1)
+@fx
+def _zombi2(): return gemido(112,1.25,((420,640,1.,.18),(1150,920,.6,.14),(2600,2500,.3,.12)),.9,.35)
+@fx
+def _zombi3(): return gemido(74,2.1,((610,430,1.,.16),(1000,780,.7,.15),(2300,2150,.2,.12)),.8,-.1)
+@fx
+def _zombi_a(): return gemido(140,.8,((560,780,1.,.2),(1350,1500,.9,.16),(2700,2900,.55,.14)),1.2,.5)
+@fx
+def _chapuzon():
+    t=T(1.1); n=len(t); g=np.zeros(n)
+    for _ in range(46): f=RG.uniform(300,1100); d=RG.uniform(.04,.7); m=np.maximum(0,t-d); g+=np.where(t>d,np.sin(2*np.pi*(f*m+f*2.2*m*m*3))*cae(m,RG.uniform(.012,.04)),0)*RG.uniform(.1,.5)*cae(d,.5)
+    return bf(R(n),250,5200,1)*np.minimum(1,t/.015)*cae(t,.20)*1.1+bf(R(n),1800,8000,1)*np.exp(-((t-.22)/.13)**2)*.35+g*.5+np.sin(barre(130,45,.05,t))*cae(t,.10)*.7
+@fx
+def _ahoga():          # el motor traga agua: tose, gorgotea y se para
+    t=T(1.9); n=len(t); x=np.zeros(n)
+    for d,a in((.0,1.),(.11,.9),(.21,1.),(.35,.7),(.50,.9),(.72,.6),(1.02,.45)):
+        m=np.maximum(0,t-d); on=t>=d; x+=on*(np.sin(2*np.pi*(74-18*d)*m)*cae(m,.05)*1.3+bf(R(n),160,1900,1)*cae(m,.035)*.9)*a
+    for _ in range(40): f=RG.uniform(140,520); d=RG.uniform(.2,1.5); m=np.maximum(0,t-d); x+=np.where(t>d,np.sin(2*np.pi*(f*m+f*1.9*m*m*3))*cae(m,RG.uniform(.03,.07)),0)*RG.uniform(.1,.5)
+    return rever(satura(x,1.5)+bf(R(n),2600,8000,1)*np.exp(-((t-.95)/.4)**2)*.16,.5,.15)
+@fx
+def _vadea(): t=T(.42); n=len(t); return bf(R(n),350,3600,1)*np.exp(-((t-.10)/.07)**2)+bf(R(n),900,5200,1)*np.exp(-((t-.24)/.06)**2)*.35+np.sin(2*np.pi*(300*t+900*t*t))*cae(t,.06)*.35
 if __name__=='__main__':
     for k,f in F.items():
         if len(sys.argv)>1 and k not in sys.argv[1:]: continue
