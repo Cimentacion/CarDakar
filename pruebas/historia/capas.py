@@ -6,7 +6,8 @@ from scipy.ndimage import gaussian_filter
 from PIL import Image, ImageDraw, ImageFont
 TX = os.path.dirname(os.path.abspath(__file__)) + "/../../texturas/"
 SALE = "/tmp/hi/capas"; os.makedirs(SALE, exist_ok=True)
-NOM = ["adobe", "yeso", "hormigon", "chapa", "chapa_ox", "metal", "tabla", "madera", "ladrillo", "teja", "cemento", "baldosa", "bloques", "letreros", "goma", "lona", "cristal", "carton", "papeles", "oxido", "paja", "piel", "relojes", "letreros2"]
+NOM = ["adobe", "yeso", "hormigon", "chapa", "chapa_ox", "metal", "tabla", "madera", "ladrillo", "teja", "cemento", "baldosa", "bloques", "letreros", "goma", "lona", "cristal", "carton", "papeles", "oxido", "paja", "piel", "relojes", "letreros2",
+       "pisos_a", "pisos_b", "viejo", "oficina", "bajos", "bajos2", "asfalto", "acera", "pintadas", "seto", "medianera", "pared"]
 
 
 def lee(n):
@@ -201,7 +202,7 @@ def papeles():
 
 
 if __name__ == "__main__":
-    o = hace(); fs = []
+    import capas_ciudad; o = hace(); o.update(capas_ciudad.hace()); fs = []
     for i, n in enumerate(NOM):
         c, h = o[n]; a = np.dstack([np.clip(c, 0, 1), np.clip(h, 0, 1)]); a8 = (a * 255 + 0.5).astype(np.uint8)
         Image.fromarray(a8, "RGBA").save(SALE + "/%02d.webp" % i, quality=84, method=5)

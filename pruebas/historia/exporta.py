@@ -2,7 +2,7 @@
 import sys, json, importlib.util, os, time
 import numpy as np
 from mundo import *
-import casas, cabina
+import casas, cabina, ciudad
 from kit import L, fp, giro
 import ctypes as ct
 from scipy.sparse import coo_matrix
@@ -13,28 +13,33 @@ u8 = lambda a: np.clip(np.round(np.asarray(a) * 255), 0, 255).astype(np.uint8)
 
 # ------------------------------------------------------------------ edificios
 
+def empaqueta(b, k, trozo=0, centro=75.0, R=6):
+    """Mete un modelo en b y devuelve su ficha. trozo: de cuántos metros son los pedazos en que se parte (0: entero)"""
+    P, N, C_, U, M, T, ao = k.m
+    v = np.zeros(len(P), bool)
+    for a, c in k.vidrio: v[a:c] = True
+    cel = np.zeros(len(P), int)
+    if trozo:          # lo muy grande va partido en trozos de 30 m: así no se dibuja entero cuando solo se ve una calle
+        a = 0
+        for q in k.P: me = q[:, [0, 2]].mean(0); cel[a:a + len(q)] = int(np.floor((me[0] + centro) / trozo)) * 100 + int(np.floor((me[1] + centro) / trozo)); a += len(q)
+        pe = np.argsort(cel, kind="stable"); inv = np.empty(len(pe), int); inv[pe] = np.arange(len(pe)); P, N, C_, U, M, ao, v, cel = (q[pe] for q in (P, N, C_, U, M, ao, v, cel)); T = inv[T]; k.m = (P, N, C_, U, M, T, ao)
+    ar = np.linalg.norm(np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]), axis=1) / 2
+    _, w = np.unique(np.round(P * 500).astype(np.int64), axis=0, return_inverse=True); w = w.ravel(); W = w[T]; m_ = int(w.max()) + 1          # de lejos, los cacharros (trozos sueltos pequeños) ni se dibujan: van al final de la lista
+    tr = connected_components(coo_matrix((np.ones(len(W) * 2), (np.r_[W[:, 0], W[:, 1]], np.r_[W[:, 1], W[:, 2]])), (m_, m_)), directed=False)[1][W[:, 0]]; at = np.bincount(tr, ar)[tr]
+    nt_ = np.bincount(tr)[tr]; fino = (at / nt_ < .35) & (at < 40) if trozo == 64 else np.zeros(len(at), bool); cl = np.where(v[T[:, 0]], 3, np.where((at >= 3.0) & ~fino, 0, np.where((at >= 0.45) | fino & (at >= 1.5), 1, 2))); ct_ = cel[T[:, 0]]; od = np.lexsort((cl, ct_)); T, cl, ct_ = T[od], cl[od], ct_[od]; tz = []          # los cristales, al final: van en otra superficie
+    for c in np.unique(ct_):
+        i0, i1 = np.searchsorted(ct_, [c, c + 1]); v0, v1 = np.searchsorted(cel, [c, c + 1]); q = cl[i0:i1]; tz.append([int(v0), int(v1 - v0), int(i0), int(i1 - i0), int((q < 3).sum()), int((q < 1).sum()), int((q < 2).sum())])
+    no, lo = (tz[0][4], tz[0][5:7]) if len(tz) == 1 else (len(T), [])
+    o = len(b); b += P.astype("<f4").tobytes() + N.astype("<f4").tobytes() + u8(np.hstack([C_ * 0.5, ao[:, None]])).tobytes() + U.astype("<f4").tobytes()
+    m = np.stack([M[:, 0], M[:, 1] * 255, M[:, 2] * 255, M[:, 3] * 255], 1); b += np.clip(np.round(m), 0, 255).astype(np.uint8).tobytes() + T.astype("<i4").tobytes()
+    g = P.min(0), P.max(0)
+    return dict(nv=len(P), nt=len(T), no=no, l=lo, tz=tz if len(tz) > 1 else [], o=o, cajas=[round(float(v), 3) for q in k.cajas for v in q], botin=[round(float(v), 3) for q in k.botin for v in q], serv=[[q[0]] + [round(float(v), 3) for v in q[1:]] for q in k.serv], notas=[[round(float(v), 3) for v in q] for q in k.notas], R=R)
+
+
 def obra():
     b = bytearray(); d = {}; ks = {}
-    for n, f in {**casas.TODAS, **casas.MUEVE, **cabina.TODAS}.items():
-        k = f().cierra(128); P, N, C_, U, M, T, ao = k.m; ks[n] = k
-        v = np.zeros(len(P), bool)
-        for a, c in k.vidrio: v[a:c] = True
-        cel = np.zeros(len(P), int)
-        if R_DE.get(n, 0) > 40:          # lo muy grande va partido en trozos de 30 m: así no se dibuja entero cuando solo se ve una calle
-            a = 0
-            for q in k.P: me = q[:, [0, 2]].mean(0); cel[a:a + len(q)] = int(np.floor((me[0] + 75) / 30)) * 100 + int(np.floor((me[1] + 75) / 30)); a += len(q)
-            pe = np.argsort(cel, kind="stable"); inv = np.empty(len(pe), int); inv[pe] = np.arange(len(pe)); P, N, C_, U, M, ao, v, cel = (q[pe] for q in (P, N, C_, U, M, ao, v, cel)); T = inv[T]; k.m = (P, N, C_, U, M, T, ao)
-        ar = np.linalg.norm(np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]), axis=1) / 2
-        _, w = np.unique(np.round(P * 500).astype(np.int64), axis=0, return_inverse=True); w = w.ravel(); W = w[T]; m_ = int(w.max()) + 1          # de lejos, los cacharros (trozos sueltos pequeños) ni se dibujan: van al final de la lista
-        tr = connected_components(coo_matrix((np.ones(len(W) * 2), (np.r_[W[:, 0], W[:, 1]], np.r_[W[:, 1], W[:, 2]])), (m_, m_)), directed=False)[1][W[:, 0]]; at = np.bincount(tr, ar)[tr]
-        cl = np.where(v[T[:, 0]], 3, np.where(at >= 3.0, 0, np.where(at >= 0.45, 1, 2))); ct_ = cel[T[:, 0]]; od = np.lexsort((cl, ct_)); T, cl, ct_ = T[od], cl[od], ct_[od]; tz = []          # los cristales, al final: van en otra superficie
-        for c in np.unique(ct_):
-            i0, i1 = np.searchsorted(ct_, [c, c + 1]); v0, v1 = np.searchsorted(cel, [c, c + 1]); q = cl[i0:i1]; tz.append([int(v0), int(v1 - v0), int(i0), int(i1 - i0), int((q < 3).sum()), int((q < 1).sum()), int((q < 2).sum())])
-        no, lo = (tz[0][4], tz[0][5:7]) if len(tz) == 1 else (len(T), [])
-        o = len(b); b += P.astype("<f4").tobytes() + N.astype("<f4").tobytes() + u8(np.hstack([C_ * 0.5, ao[:, None]])).tobytes() + U.astype("<f4").tobytes()
-        m = np.stack([M[:, 0], M[:, 1] * 255, M[:, 2] * 255, M[:, 3] * 255], 1); b += np.clip(np.round(m), 0, 255).astype(np.uint8).tobytes() + T.astype("<i4").tobytes()
-        g = P.min(0), P.max(0)
-        d[n] = dict(nv=len(P), nt=len(T), no=no, l=lo, tz=tz if len(tz) > 1 else [], o=o, cajas=[round(float(v), 3) for q in k.cajas for v in q], botin=[round(float(v), 3) for q in k.botin for v in q], serv=[[q[0]] + [round(float(v), 3) for v in q[1:]] for q in k.serv], notas=[[round(float(v), 3) for v in q] for q in k.notas], R=R_DE.get(n, 6))
+    for n, f in {**casas.TODAS, **casas.MUEVE, **cabina.TODAS, **ciudad.SUELTOS}.items():
+        k = f().cierra(128); ks[n] = k; d[n] = empaqueta(b, k, 30 if R_DE.get(n, 0) > 40 else 0, R=R_DE.get(n, 6))
     ca = [open("/tmp/hi/capas/%02d.webp" % i, "rb").read() for i in range(len(casas.NOM))]
     d["_capas"] = []
     for c in ca:
@@ -60,9 +65,11 @@ class Puestas(xd.Puestas):
         x, z = np.atleast_1d(np.asarray(x, float)), np.atleast_1d(np.asarray(z, float)); n = len(x)
         if n == 0: return
         m = (z >= 0) & (z < LZ) & (np.abs(x) < XM - 20)
-        for t_, sx, sz, g, R, c, av, ys, _ in s.e.sitios: m &= np.hypot(x - sx, z - sz) > R + (3 if t not in ("camion", "pecio") else 14)
+        if np.ndim(s.e.urbano) and t != "hierba": m &= (s.e.N.en(s.e.urbano, x, z) < .02) & ((np.abs(x) > 15) | (z < 250) | (z > 3700))
+        for t_, sx, sz, g, R, c, av, ys, _ in s.e.sitios:
+            if t_ != 'ciudad': m &= np.hypot(x - sx, z - sz) > R + (3 if t not in ("camion", "pecio") else 14)
         if t not in ("estaca", "junco"): m &= (s.e.N.en(s.e.hondo, x, z) < -0.30) & (s.e.N.en(s.e.sen, x, z) < 0.05)
-        t = "mata" if t == "junco" else t
+        t = "mata" if t in ("junco", "hierba") else t
         if t != "estaca":
             for zn in (0.0, LZ): m &= np.hypot(x, z - zn) > 62
         g = lambda v: v if v is None or np.ndim(v) == 0 or (np.ndim(v) == 1 and len(np.atleast_1d(v)) == 3 and n != 3) else np.broadcast_to(np.asarray(v, float), (n,) + np.shape(v)[1:])[m]
@@ -72,6 +79,12 @@ class Puestas(xd.Puestas):
 
 xd.comun = comun; xd.Puestas = Puestas
 for E_, q in ((Bajada, "bajada"), (Volcan, "volcan"), (Canones, "laberinto")): E_.clave = q
+
+
+def hierbajos(p, ocupa):
+    """En la ciudad, lo que ha crecido estos años: al pie de los muros, en los patios y en los descampados"""
+    import shapely; e = p.e; r = np.random.default_rng(77); n = 90000; x, z = r.uniform(-400, 400, n), r.uniform(880, 2780, n); u = e.N.en(e.urbano, x, z); q = shapely.points(x, z); shapely.prepare(ocupa); m = (u > .9) & ~shapely.contains(ocupa, q); x, z, q = x[m], z[m], q[m]; d = shapely.distance(ocupa, q); c = .5 + .5 * np.sin(x * .07 + 2 * np.sin(z * .031)) * np.sin(z * .053); m = r.random(len(x)) < .16 * np.exp(-d / 1.3) + .15 * c ** 2; x, z = x[m], z[m]; k = len(x); print("  hierbajos", k)
+    p.pon("hierba", x, z, r.uniform(0, 6.28, k), r.uniform(.45, 1.1, k), np.stack([r.uniform(.62, 1.0, k), r.uniform(.66, .95, k), r.uniform(.45, .65, k)], 1))
 
 
 def orillas(p):
@@ -168,11 +181,20 @@ def bocas(e, k):
     return o
 
 
+def ciudad_():
+    """VALDESOL: su malla va aparte, ya partida en trozos de 64 m"""
+    t0 = time.time(); k = ciudad.levanta(); a = 0          # las texturas que se repiten, cerca de cero: así caben en 16 bits
+    for U, M in zip(k.U, k.M):
+        if casas.NOM[int(M[0][0])] not in ("pintadas", "letreros", "letreros2", "papeles", "relojes"): U -= np.round(U.mean(0))
+    k.cierra(40); b = bytearray(); d = empaqueta(b, k, 64, 1024.0, R_DE["ciudad"]); d["zonas"] = k.zonas; d["obst"] = k.obst; json.dump(d, open("/tmp/hi/ciudad.json", "w")); open("/tmp/hi/ciudad.bin", "wb").write(b); print("ciudad: %d trozos, %.1f MB en bruto, %.0f s" % (len(d["tz"]), len(b) / 1e6, time.time() - t0), flush=True); return k
+
+
 def saca(e, k, ks):
     luz_casas = sombras_de_casas(e, ks)
     if e.clave == "bajada":
         e.mar4 = e.costa(e.N); e.h += e.ALTO
     e.ORD = ORDEN[k]; e.cerca_s = getattr(e, "cerca_s", 0); p = xd.cosas(e); orillas(p)
+    if k == 4: hierbajos(p, ks["ciudad"].ocupa)
     if e.clave == "bajada":
         e.h -= e.ALTO
         for q in p.l.values():
@@ -185,6 +207,12 @@ def saca(e, k, ks):
             m = np.all(c == q, 1); cos.append([t, int(m.sum()), len(b), float(q[0] * 256 + 128), float(A[m, 7].mean()), float(q[1] * 256 + 128)]); b += A[m].astype("<f4").tobytes()
     si = []
     for s, l in zip(e.sitios, luz_casas):
+        if s[0] == "ciudad":
+            open("/tmp/hi/ciudad_sol.bin", "wb").write(l.tobytes()); l = l[:0]; c = json.load(open("/tmp/hi/ciudad.json")); pe = [q for q in c["serv"] if q[0] == "pecio"]; so = np.array(e.luz["sol"], F); kc = ks["ciudad"]; f = np.zeros(len(pe), F)
+            for dx, dz in ((-.9, -1.2), (.9, -1.2), (-.9, 1.2), (.9, 1.2)): Q = np.ascontiguousarray(np.array([[q[1] + dx, q[2] + 1.7, q[3] + dz] for q in pe]), F); nn = np.ascontiguousarray(np.tile(so / np.linalg.norm(so), (len(Q), 1)), F); o = np.empty(len(Q), F); L.prepara(fp(kc.tri), len(kc.tri)); L.sol(fp(Q), fp(nn), len(Q), fp(so), ct.c_float(.03), 6, ct.c_float(90.0), fp(o)); f += np.clip(o, 0, 1) / 4
+            som = e.N.en(e.som, np.array([q[1] for q in pe]), np.array([q[3] + s[2] for q in pe]))
+            for q, v, w in zip(pe, f, som): q[5:] = [round(float(v) * .95, 2)]
+            json.dump(c, open("/tmp/hi/ciudad.json", "w"))
         si.append([s[0], round(s[1], 2), round(s[7] - 0.03, 2), round(s[2], 2), round(s[3], 4), s[5], round(s[6], 1), len(b), len(l)]); b += np.repeat(l, 4).tobytes()
     cam = []
     for c, a in zip(e.caminos, e.ini):
@@ -198,6 +226,8 @@ def saca(e, k, ks):
 
 
 if __name__ == "__main__":
-    t0 = time.time(); ks = obra()
+    t0 = time.time()
+    if "ciudad" in sys.argv: import pickle; ks = {t: f().cierra(128) for t, f in casas.TODAS.items() if t in [q[0] for k in SOLO for q in SITIOS[k]]}
+    else: ks = obra()
     if "obra" not in sys.argv:
-        es = todo(); print("total %.1f MB en %.0f s" % (sum(saca(e, k, ks) for k, e in enumerate(es)) / 1e6, time.time() - t0))
+        ks["ciudad"] = ciudad_(); es = todo(); print("total %.1f MB en %.0f s" % (sum(saca(e, k, ks) for k, e in enumerate(es) if e is not None and (not SOLO or k == 4)) / 1e6, time.time() - t0))

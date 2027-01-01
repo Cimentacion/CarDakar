@@ -8,6 +8,7 @@ import base
 from base import *
 import etapas
 from etapas import dunas, estampa
+import ciudad_plano
 
 LZ = 4096.0
 XM = 1472.0          # medio ancho de la rejilla fina
@@ -15,16 +16,17 @@ ZM = 640.0           # lo que se mete en los vecinos
 XG = 4096.0
 FUN = 320.0          # en cuántos metros a cada lado del cruce se funden dos desiertos
 CACHE = "/tmp/hi"
+SOLO = [3, 4, 5] if "ciudad" in sys.argv else []
 os.makedirs(CACHE, exist_ok=True)
 
 ORDEN = ["Camello", "Leones", "Rayos", "Laberinto", "Sierra", "Nubes", "Muralla", "Erg", "Salar", "Blanco", "Noche", "Volcan", "Bajada"]
 # por sector: cuánto se abre cada camino (m a la izquierda + / derecha -). Uno o dos
-ABRE = {0: [0], 1: [520, -560], 2: [560, -430], 3: [430, -520], 4: [-560, 520], 5: [160], 6: [600, -520], 7: [-560, 600], 8: [620, -620], 9: [-520, 560], 10: [480, -560], 11: [0, -820], 12: [260, -420]}
+ABRE = {0: [0], 1: [520, -560], 2: [560, -430], 3: [430, -520], 4: [0], 5: [160], 6: [600, -520], 7: [-560, 600], 8: [620, -620], 9: [-520, 560], 10: [480, -560], 11: [0, -820], 12: [260, -420]}
 
 # sitios: (tipo, camino, por dónde (0..1), lado (+1 izquierda), radio de la explanada)
 R_DE = {"casa": 34, "gasolinera": 34, "taller": 32, "silo": 32, "ruina": 28, "fuerte": 36, "avion": 34, "contenedores": 30, "estacion": 32, "mina": 30, "bunker": 30, "motel": 36, "vuelco": 20, "pozo": 24, "faro": 40, "torre_agua": 24, "caravana": 22, "surtidor": 22, "ermita": 26,
         "barco": 30, "petroleo": 27, "feria": 26, "coloso": 25, "cohete": 26, "ballena": 28, "radar": 24, "descarrilado": 27, "desguace": 25,
-        "pueblo": 62, "polvorin": 32, "palacio": 32, "convoy": 27}
+        "pueblo": 62, "polvorin": 32, "palacio": 32, "convoy": 27, "ciudad": 1024}
 # (el orden no se toca: las partidas guardadas apuntan a cada sitio por su número; lo nuevo, al final)
 # un quinto número = cuántos metros más lejos del camino está
 SITIOS = {
@@ -32,7 +34,7 @@ SITIOS = {
     1: [("taller", 0, 0.0, 1), ("caravana", 0, 0.34, 1), ("feria", 0, 0.68, -1), ("descarrilado", 1, 0.28, -1), ("vuelco", 1, 0.50, 1), ("surtidor", 1, 0.74, -1), ("coloso", 0, 0.52, 1, 60), ("pueblo", 0, 0.43, 1, 640)],
     2: [("gasolinera", 0, 0.0, 1), ("estacion", 0, 0.40, -1), ("radar", 0, 0.74, 1), ("bunker", 1, 0.36, 1), ("petroleo", 1, 0.70, -1), ("polvorin", 1, 0.20, -1, 760)],
     3: [("taller", 0, 0.0, -1), ("mina", 0, 0.38, 1), ("coloso", 0, 0.70, -1), ("ermita", 1, 0.34, -1), ("surtidor", 1, 0.66, 1)],
-    4: [("motel", 0, 0.0, 1), ("cohete", 0, 0.42, -1), ("surtidor", 0, 0.72, 1), ("fuerte", 1, 0.40, 1), ("desguace", 1, 0.66, -1)],
+    4: [("motel", 0, 0.0, 1), ("ciudad", 0, 0.5, 1), ("surtidor", 0, 0.085, 1), ("cohete", 0, 0.90, -1)],          # VALDESOL: todo el sector es la ciudad
     5: [("taller", 0, 0.0, -1), ("ermita", 0, 0.26, 1), ("radar", 0, 0.52, -1), ("pozo", 0, 0.78, 1)],
     6: [("gasolinera", 0, 0.0, 1), ("avion", 0, 0.40, 1), ("petroleo", 0, 0.72, -1), ("barco", 1, 0.32, -1), ("caravana", 1, 0.62, 1), ("contenedores", 1, 0.80, -1), ("convoy", 0, 0.62, 1, 640)],
     7: [("taller", 0, 0.0, 1), ("coloso", 0, 0.34, -1), ("pozo", 0, 0.70, 1), ("avion", 1, 0.46, -1), ("surtidor", 1, 0.76, 1), ("ballena", 0, 0.52, 1, 60), ("palacio", 1, 0.28, 1, 540)],
@@ -45,7 +47,7 @@ SITIOS = {
 
 
 # ríos y charcas que cortan el paso: (centro z, medio ancho, hondo en el camino, a cuántos metros del camino está el vado, hacia qué lado)
-RIOS = {0: [(3560.0, 20.0, 0.62, 95.0, 1)], 2: [(2240.0, 24.0, 0.95, 150.0, -1)], 4: [(2130.0, 22.0, 1.05, 170.0, 1)], 8: [(3420.0, 130.0, 0.50, 0.0, 1)], 10: [(1905.0, 26.0, 1.15, 180.0, 1)], 12: [(3440.0, 46.0, 0.80, 120.0, -1)]}
+RIOS = {0: [(3560.0, 20.0, 0.62, 95.0, 1)], 2: [(2240.0, 24.0, 0.95, 150.0, -1)], 8: [(3420.0, 130.0, 0.50, 0.0, 1)], 10: [(1905.0, 26.0, 1.15, 180.0, 1)], 12: [(3440.0, 46.0, 0.80, 120.0, -1)]}
 # tramos donde aprieta el calor: (desde z, hasta z, grados que marca el termómetro)
 CALOR = {1: [(1750.0, 2850.0, 51)], 3: [(1500.0, 2700.0, 54)], 7: [(900.0, 3150.0, 58)], 9: [(1000.0, 1900.0, 53)], 11: [(1100.0, 3500.0, 63)]}
 
@@ -129,7 +131,7 @@ def camino(E, sem, abre, aro=False):
 def caminos():
     f = CACHE + "/caminos.pkl"
     if os.path.exists(f) and os.path.getmtime(f) > os.path.getmtime(__file__) - 1e9 and not os.environ.get("NUEVO"):
-        return pickle.load(open(f, "rb"))
+        o = pickle.load(open(f, "rb")); o[4] = ciudad_plano.ruta(); return o
     o = []
     for k, n in enumerate(ORDEN):
         print(k, n)
@@ -146,7 +148,7 @@ def caminos():
             m = (a[:, 1] > 700) & (a[:, 1] < LZ - 700)
             print("    entre los dos: %.0f m como poco" % d[m].min())
         o.append(l)
-    pickle.dump(o, open(f, "wb"))
+    pickle.dump(o, open(f, "wb")); o[4] = ciudad_plano.ruta()
     return o
 
 
@@ -195,6 +197,7 @@ def sitios_de(k, cams, antes=None):
     for t, c, f, la, *mas in SITIOS[k]:
         lej = mas[0] if mas else 0.0
         p = cams[c]["p"]; R = R_DE[t]; n = len(p) - 1
+        if t == "ciudad": o.append([t, 0.0, 1825.0, 0.0, R, c, float(np.argmin(np.abs(p[:, 1] - 1120)) * PASO)]); continue
         if f in (0.0, 1.0):
             if f == 1.0:
                 o.append([t, la * (R + 13.0), LZ + 26.0, None, R, c, n * PASO]); continue
@@ -252,7 +255,20 @@ class Volcan(etapas.Volcan):
     pass
 
 
-CLASE = {"Laberinto": Canones, "Bajada": Bajada, "Volcan": Volcan}
+class Ciudad(etapas.Sierra):
+    """La sierra negra con VALDESOL metida en el puerto"""
+    luz = dict(sol=sol(-52, 44), luz=lin(2.55, 2.02, 1.36), cielo=lin(0.27, 0.34, 0.45), rebote=lin(0.17, 0.135, 0.095), hor=lin(0.76, 0.66, 0.48), cen=lin(0.16, 0.29, 0.47), glow=lin(0.80, 0.58, 0.30), niebla=0.00072, baja=(0, 46, 0.0006))
+
+    def grande(s, m):
+        r = m.n(1 / 1500, 6, 0.5, s.sem, 1, wx=m.n(1 / 700, 2, 0.5, 9) * 130); h = 520 * np.clip(r - 0.16, 0, 1) ** 1.15 * (0.30 + 0.70 * S(20, 420, m.D)) + 70 * S(16, 150, m.D)
+        return relaja(lluvia(h, m.g, 260000, 3, 0.35, 0.25, 2, S(20, 60, m.D)), m.g, 1.15, 12)
+
+    def rasante(s, H): return np.zeros(len(s.r))
+
+    def saltos(s, a): return 0.0 * a
+
+
+CLASE = {"Laberinto": Canones, "Bajada": Bajada, "Volcan": Volcan, "Sierra": Ciudad}
 
 
 MONTON = {"convoy": ((-3.6, 9.4, 3.6, 4.6, .95), (5.2, -.6, 3.4, 4.8, 1.05), (-2.8, -10.6, 4.4, 4.2, 1.25), (7.6, -19.6, 4.0, 4.0, 1.1), (1.6, 21.6, 3.2, 2.4, .6), (-9.6, 23.6, 3.0, 2.4, .8), (-12.0, -9.0, 4.0, 3.6, .9))}
@@ -355,6 +371,7 @@ def crudo(k, cs):
     kb = e.borde(N); e.llano = 1 - kb
     h = mez(y + e.cama(N), h, kb)
     h = np.asarray(e.retoca(N, h, y), F)
+    if n == "Sierra": h = ciudad_plano.relieve(N, h)
     # los ríos: el cauce, con su vado a un lado del camino
     e.hondo = np.full_like(h, -9.0)
     for r in e.vados:
@@ -382,6 +399,7 @@ def crudo(k, cs):
         print("    pista a %s: %.0f m, cuesta máxima %.0f %%" % (t, L_, np.abs(np.diff(y)).max() / 2.5 * 100))
     for s_ in e.sitios:
         t, x, z, g, R, c, av = s_[:7]; lej = len(s_) > 7
+        if t == "ciudad": s_ += [0.03, False]; continue
         ys = s_.pop()[1] if lej else float(np.interp(ini[c] + av, e.av, yr)); d = np.hypot(N.X - x, N.Z - z) + N.n(1 / 26, 2, 0.5, 61) * 2.6
         q = 1 - S(R, R + (90 if lej else 30 if n not in ("Laberinto", "Nubes") else 15), d)
         h = mez(h, ys + N.n(1 / 30, 2, 0.5, 62) * 0.10 * S(R * 0.72, R, d), q); e.pad = np.maximum(e.pad, 1 - S(R - 2, R + 5, d))
@@ -393,7 +411,10 @@ def crudo(k, cs):
         h = mez(h, yn + N.n(1 / 40, 2, 0.5, 64) * 0.25, 1 - S(40, 105, d))
     e.h = h.astype(F); e.H = H1.astype(F)
     e.colores()
-    e.rgb = np.asarray(e.rgb, F); e.roca = np.asarray(e.roca, F); e.bla = np.asarray(e.bla, F)
+    e.rgb = np.asarray(e.rgb, F); e.roca = np.asarray(e.roca, F); e.bla = np.asarray(e.bla, F); e.urbano = 0.0
+    if n == "Sierra":          # en la ciudad, tierra pisada y cemento roto; arriba, en los chalets, césped seco
+        e.urbano, te = ciudad_plano.mascara(N); w = e.urbano[..., None]; v = N.n(1 / 40, 4, .55, 141)[..., None]; g = N.n(1 / 9, 3, .5, 142)[..., None]; b = np.array([.40, .345, .27], F) * (1 + .22 * v + .12 * g); c = np.array([.40, .375, .34], F) * (1 + .10 * g); q = S(.15, .45, v); b = b * (1 - q) + c * q; ce = np.array([.33, .31, .14], F) * (1 + .30 * v + .15 * g); q = np.clip(te[..., None] * .8 + S(.35, .6, -v) * .35, 0, 1); b = b * (1 - q) + ce * q
+        e.rgb = (e.rgb * (1 - w) + b * w).astype(F); e.roca = e.roca * (1 - e.urbano); e.bla = e.bla * (1 - e.urbano) + .05 * e.urbano
     # el suelo pisado de las explanadas
     p = e.pad[..., None]
     gris = e.rgb * np.array([0.80, 0.77, 0.74], F) * (0.92 + 0.10 * N.n(1 / 9, 3, 0.55, 66)[..., None])
@@ -421,12 +442,12 @@ CAMPOG = ("H", "RGB")
 
 def funde(es):
     """Cose cada desierto con sus vecinos y le pone la luz"""
+    hay = lambda j: 0 <= j < len(es) and es[j] is not None
+    crudos = [{c: getattr(e, c) for c in CAMPOS + CAMPOG} if e is not None else None for e in es]
     for k, e in enumerate(es):
-        e.CON_ROCA = getattr(e, "con_roca", True)
-    crudos = [{c: getattr(e, c) for c in CAMPOS + CAMPOG} for e in es]
-    for k, e in enumerate(es):
+        if e is None: continue
         for j, dz in ((k - 1, LZ), (k + 1, -LZ)):
-            if not 0 <= j < len(es):
+            if not hay(j):
                 continue
             for m, cp in ((e.N, CAMPOS), (e.M, CAMPOG)):
                 z = m.z0 + np.arange(m.nz) * m.g
@@ -443,12 +464,14 @@ def funde(es):
         for z, yn in ((0.0, 0.0), (LZ, 0.0 if k < 12 else 3.0 - e.ALTO)):
             d = np.hypot(N.X, N.Z - z) + N.n(1 / 34, 2, 0.5, 63, wz=k * LZ) * 5; h = mez(h, yn, 1 - S(40, 110, d))
         for j, dz in ((k - 1, -LZ), (k, 0.0), (k + 1, LZ)):
-            for t, x, z, g, R, c, av, ys, lej in (es[j].sitios if 0 <= j < len(es) else []):
+            for t, x, z, g, R, c, av, ys, lej in (es[j].sitios if hay(j) else []):
                 z = z + dz
+                if t == "ciudad": continue
                 if z < -200 or z > LZ + 200: continue
                 d = np.hypot(N.X - x, N.Z - z) + N.n(1 / 26, 2, 0.5, 61, wz=k * LZ) * 2.6
                 if j != k or z < 100: ys = 0.0 if j != k and dz > 0 or (j == k and z < 100) else ys
                 h = mez(h, ys, 1 - S(R, R + (90 if lej else 30 if ORDEN[j] not in ("Laberinto", "Nubes") else 15), d)); h = montones(t, h, N, x, z, g, ys); e.pad = np.maximum(e.pad, 1 - S(R - 2, R + 5, d))
+        if np.ndim(e.urbano): e.pad = np.maximum(e.pad, e.urbano)
         e.h = h.astype(F); ro = e.roca * (1 - e.pad); e.roca = ro.astype(F)
         # la gorda lleva lo que ha quedado en la fina
         ix = ((M.X - N.x0) / G4).round().astype(int); iz = ((M.Z - N.z0) / G4).round().astype(int)
@@ -456,13 +479,14 @@ def funde(es):
         bl = gaussian_filter(e.h, 1.6); H = e.H.copy(); H[de] = bl[iz[de], ix[de]]
         w = S(XM - 40, XM - 260, np.abs(M.X)); e.H = np.where(de, mez(e.H, H, w), e.H).astype(F)
     for k, e in enumerate(es):
+        if e is None: continue
         N, M = e.N, e.M; t0 = time.time()
         def luz(sol):
             SOM = sombra(e.H, G16, sol, 0.05, 4000.0)
             return SOM, np.minimum(sombra(e.h, G4, sol, 0.045, 420.0), np.clip(N.de(SOM, M), 0, 1) * 1.15).clip(0, 1)
         e.SOM, e.som = luz(e.luz["sol"])
         for j in (k - 1, k + 1):
-            if 0 <= j < len(es):
+            if hay(j):
                 S2, s2 = luz(es[j].luz["sol"])
                 for m, c, b in ((M, "SOM", S2), (N, "som", s2)):
                     z = m.z0 + np.arange(m.nz) * m.g; w = (S(FUN, -FUN, z) if j < k else S(LZ - FUN, LZ + FUN, z))[:, None]
@@ -476,7 +500,7 @@ def funde(es):
 def todo():
     f = CACHE + "/mundo.pkl"
     cs = caminos()
-    es = [crudo(k, cs) for k in range(13)]
+    es = [crudo(k, cs) if not SOLO or k in SOLO else None for k in range(13)]
     funde(es)
     return es
 

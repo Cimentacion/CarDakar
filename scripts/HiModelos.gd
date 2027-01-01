@@ -29,6 +29,11 @@ void vertex() {
 	luces = vec3(CUSTOM1.x, COLOR.a, CUSTOM0.w);
 #endif
 	bru = aire_hasta(CAMERA_POSITION_WORLD, mun);
+#ifndef SUELTO
+	if (mate.x > 29.5 && mate.x < 31.5) {          // asfalto y acera: van pegados al suelo; de lejos se acercan al ojo para que la tierra no asome
+		VERTEX += transpose(mat3(MODEL_MATRIX)) * (CAMERA_POSITION_WORLD - mun) * (0.018 + 0.006 * step(0.7, COLOR.r));
+	}
+#endif
 }
 void fragment() {
 	vec4 t = texture(capas, vec3(UV, mate.x));
@@ -47,7 +52,7 @@ void fragment() {
 #endif
 	vec3 v = normalize(mun - CAMERA_POSITION_WORLD);
 	float hu = pow(luces.y, 0.8);
-	vec3 l = da_luz(n, luces.x, hu) + (luz * 0.045 + cielo * 0.16 + rebote * 0.10) * (1.0 - hu * 0.6);
+	vec3 l = da_luz(n, luces.x, hu) + (luz * 0.066 + cielo * 0.23 + rebote * 0.14) * (1.0 - hu * 0.7);
 	l += bombilla_c * luces.z * bombilla * 1.7 + (cielo * 0.34 + luz * 0.10 + rebote * 0.16) * dentro * (0.45 + 0.55 * tapa);
 	if (faros + fuegos > 0) {
 		l += lampara(mun, n);
@@ -66,6 +71,59 @@ void fragment() {
 #endif
 }
 "
+
+
+## Los coches abandonados: el modelo de lejos de los de verdad, mate, con polvo encima, óxido y los cristales ciegos. Con la misma luz que las casas
+const PECIO := "
+uniform sampler2D atlas : filter_linear_mipmap, repeat_disable;
+uniform vec3 paleta[8];
+varying vec3 nor;
+varying vec3 lo;
+varying flat vec3 pin;
+varying flat float dasol;
+float az(vec3 p) { return fract(sin(dot(floor(p), vec3(12.99, 78.23, 37.72))) * 43758.5); }
+float man(vec3 p) { vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(az(p), az(p + vec3(1, 0, 0)), f.x), mix(az(p + vec3(0, 1, 0)), az(p + vec3(1, 1, 0)), f.x), f.y), mix(mix(az(p + vec3(0, 0, 1)), az(p + vec3(1, 0, 1)), f.x), mix(az(p + vec3(0, 1, 1)), az(p + vec3(1, 1, 1)), f.x), f.y), f.z); }
+void vertex() {
+	mun = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	nor = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	lo = VERTEX;
+	int i = int(INSTANCE_CUSTOM.r + 0.5);
+	pin = i == 0 ? paleta[0] : i == 1 ? paleta[1] : i == 2 ? paleta[2] : i == 3 ? paleta[3] : i == 4 ? paleta[4] : i == 5 ? paleta[5] : i == 6 ? paleta[6] : paleta[7];
+	dasol = INSTANCE_CUSTOM.g;
+	bru = aire_hasta(CAMERA_POSITION_WORLD, mun);
+}
+void fragment() {
+	vec4 t = texture(atlas, UV);
+	bool chapa = COLOR.a < 0.5;
+	vec3 c = COLOR.rgb * t.rgb;
+	float m = man(lo * 2.3 + pin * 40.0) * 0.65 + man(lo * 7.0) * 0.35;
+	if (chapa) { c = pow(c * 0.55 + 0.45, vec3(1.4)) * pin; }
+	else { c = mix(c, vec3(0.30, 0.29, 0.27), 0.16); }
+	float ox = smoothstep(0.64, 0.78, m + 0.16 * smoothstep(0.75, 0.2, lo.y)) * (chapa ? 0.9 : 0.25);
+	c = mix(c, vec3(0.34, 0.17, 0.09) * (0.7 + 0.7 * t.g), ox);
+	vec3 n = normalize(nor);
+	if (!FRONT_FACING) { n = -n; c *= 0.35; }
+	float pol = clamp(0.06 + 0.50 * smoothstep(0.35, 0.95, n.y) + 0.35 * smoothstep(0.7, 0.15, lo.y) + 0.35 * (m - 0.5), 0.0, 0.85);
+	c = mix(c, vec3(0.62, 0.51, 0.38), pol);
+	vec3 l = da_luz(n, dasol, 0.75 * mix(0.45, 1.0, smoothstep(-0.1, 0.9, lo.y))) + cielo * 0.14 + rebote * 0.12;
+	if (faros + fuegos > 0) { l += lampara(mun, n); }
+	ALBEDO = sale(claro(c) * l * bru.a + bru.rgb);
+}
+"
+
+const PINTAS := ["b9b2a2", "8c3a2c", "5d7488", "c9a24e", "6f7f62", "a9abab", "4a4f58", "b77a4a"]
+static func material_pecio() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = DK.COMUN % "cull_disabled" + PECIO
+	m.shader = Datos.cache_shader(sh)
+	m.set_shader_parameter("atlas", ModeloCoche.atlas())
+	var v := PackedVector3Array()
+	for q: String in PINTAS:
+		var c := Color.html(q)
+		v.append(Vector3(c.r, c.g, c.b))
+	m.set_shader_parameter("paleta", v)
+	return m
 
 
 static func obra() -> Resource:

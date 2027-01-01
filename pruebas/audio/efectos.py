@@ -360,6 +360,18 @@ def _ahoga():          # el motor traga agua: tose, gorgotea y se para
     return rever(satura(x,1.5)+bf(R(n),2600,8000,1)*np.exp(-((t-.95)/.4)**2)*.16,.5,.15)
 @fx
 def _vadea(): t=T(.42); n=len(t); return bf(R(n),350,3600,1)*np.exp(-((t-.10)/.07)**2)+bf(R(n),900,5200,1)*np.exp(-((t-.24)/.06)**2)*.35+np.sin(2*np.pi*(300*t+900*t*t))*cae(t,.06)*.35
+@fx
+def _arrastra():          # hierro contra el asfalto, a tirones
+    t=T(1.9); n=len(t); g=np.clip(.55+.45*np.sin(2*np.pi*2.3*t+.8*np.sin(2*np.pi*5.1*t)),0,1)*np.minimum(1,t/.08)*np.minimum(1,(1.9-t)/.35); ch=np.interp(t,np.linspace(0,1.9,40),RG.uniform(.9,1.15,40)); y=sum(np.sin(2*np.pi*np.cumsum(f*ch)/SR+2.2*np.sin(2*np.pi*f*.37*t))*a for f,a in((410,.5),(873,.32),(1490,.22),(2310,.13)))
+    return rever(satura((bf(R(n),220,2600,1)*1.3+bf(R(n),2500,7000,1)*.35+y*.42)*g,1.6),.5,.16)
+@fx
+def _porton():          # la plancha corriendo por su carril
+    t=T(6.0); n=len(t); e=np.minimum(1,t/.5)*np.minimum(1,(6-t)/.8); x=bf(R(n),35,240,1)*1.7*e
+    for d in np.cumsum(RG.uniform(.14,.24,26)): m=np.maximum(0,t-d); x+=np.where(t>d,np.sin(2*np.pi*58*m)*cae(m,.07)*.9+metal(m,(330,610,1180),.05,.16),0)*(d<5.3)
+    x+=np.sin(2*np.pi*np.cumsum(620+40*np.sin(2*np.pi*.7*t)+18*np.sin(2*np.pi*3.1*t))/SR)*.10*e*np.clip(np.sin(2*np.pi*.45*t),0,1); m=np.maximum(0,t-5.45); return rever(satura(x,1.4)+np.where(t>5.45,np.sin(barre(95,38,.06,m))*cae(m,.25)*2+metal(m,(210,480,920,1600),.3,.6),0),1.2,.25)
+@fx
+def _alarma():          # sirena antiaérea: sube, aguanta y baja
+    t=T(8.0); n=len(t); f=np.interp(t,[0,2.2,4.6,8.0],[150,455,455,140]); fa=np.cumsum(f)/SR; x=(np.sign(np.sin(2*np.pi*fa))*.35+np.sin(2*np.pi*fa)*.6+np.sin(2*np.pi*fa*1.5)*.35); return rever(bf(x,120,3200,1)*np.minimum(1,t/.4)*np.minimum(1,(8-t)/1.2)*np.interp(f,[140,455],[.35,1]),2.2,.45)
 if __name__=='__main__':
     for k,f in F.items():
         if len(sys.argv)>1 and k not in sys.argv[1:]: continue

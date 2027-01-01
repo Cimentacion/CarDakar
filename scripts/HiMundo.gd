@@ -7,7 +7,7 @@ const Hd := preload("res://scripts/HiDatos.gd")
 const Ag := preload("res://scripts/HiAgua.gd")
 const LZ := 4096.0
 const N := 13
-const NOMBRES := ["Hierba de camello", "Los leones de barro", "El wadi de los rayos", "El laberinto rojo", "La sierra negra", "El puerto de las nubes", "La muralla de polvo", "El mar de dunas", "El salar", "El desierto blanco", "La noche del erg", "El volcán", "La gran bajada"]
+const NOMBRES := ["Hierba de camello", "Los leones de barro", "El wadi de los rayos", "El laberinto rojo", "La ciudad amurallada", "El puerto de las nubes", "La muralla de polvo", "El mar de dunas", "El salar", "El desierto blanco", "La noche del erg", "El volcán", "La gran bajada"]
 const LEJOS := {"canto1": 130.0, "canto2": 130.0, "canto3": 130.0, "mata": 170.0, "tufo": 150.0, "estaca": 260.0, "huesos": 220.0, "bidon": 220.0, "hoguera": 500.0, "bengala": 500.0, "roca1": 420.0, "roca2": 420.0, "roca3": 420.0, "jaima": 700.0, "camello1": 420.0, "camello2": 420.0, "acacia": 520.0, "humo": 380.0, "camion": 520.0, "seta1": 430.0, "seta2": 360.0, "seta3": 520.0}
 const FONDO := {"nubes": 0.5, "rayos": 1.0, "volcan": 0.9, "noche": 0.0, "muralla": 0.3, "erg": 0.22, "salar": 0.4, "blanco": 0.42, "camello": 0.36, "bajada": 0.25}
 const TORMENTA := [1500.0, 2750.0]          # la muralla de polvo: entre qué metros de su sector está
@@ -150,7 +150,7 @@ func _abre(k: int, r: Resource) -> void:
 		q["sol"].resize((Mo.obra().get_meta("c_" + pru[2])["v"] as PackedVector3Array).size() * 4)
 		q["sol"].fill(235)
 	for si: Dictionary in d["sitios"]:
-		var mo: Dictionary = Mo.obra().get_meta("c_" + str(si["tipo"]))
+		var mo: Dictionary = r.get_meta("ciudad") if si["tipo"] == "ciudad" else Mo.obra().get_meta("c_" + str(si["tipo"]))
 		si["mo"] = mo
 		si["k"] = k
 		si["R"] = float(mo["R"])
@@ -318,7 +318,7 @@ func _pasos_de(d: Dictionary) -> Array:
 	for si: Dictionary in d["sitios"]:
 		var tz: Array = si["mo"].get("tz", [])
 		for i in tz.size():
-			o.append([d["k"], _levanta_trozo.bind(d, si, i)])
+			o.append([d["k"], (_levanta_trozo if si["tipo"] != "ciudad" else _levanta_barrio).bind(d, si, i)])
 		o.append([d["k"], _levanta.bind(d, si)])
 	o.append([d["k"], _remata.bind(d)])
 	return o
@@ -383,7 +383,8 @@ func _bloque(d: Dictionary, k: Vector3i, lista: Array) -> void:
 	const CANAL := Mesh.ARRAY_CUSTOM_RGBA8_UNORM
 	const BANDERAS := (CANAL << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (CANAL << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) | (CANAL << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {p * 0.16: (_idx[1][0] as PackedInt32Array).slice(0, n * int(_idx[1][1])), p * 0.42: (_idx[2][0] as PackedInt32Array).slice(0, n * int(_idx[2][1]))} if p <= 8 else {}, BANDERAS)
+	var fa := 0.14 if p <= 8 and d["clave"] == "sierra" and y1 - y0 < 5.0 and k.y * g > 600 and k.y * g < 2900 else 1.0          # el suelo de la ciudad es casi llano: con menos sobra
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {p * 0.16 * fa: (_idx[1][0] as PackedInt32Array).slice(0, n * int(_idx[1][1])), p * 0.42 * fa: (_idx[2][0] as PackedInt32Array).slice(0, n * int(_idx[2][1]))} if p <= 8 else {}, BANDERAS)
 	var ma := 6.0 + p * 1.4
 	var an := 320.0 if p <= 8 else p * 16.0
 	m.custom_aabb = AABB(Vector3(0, y0 - ma, 0), Vector3(an, y1 - y0 + ma * 2.0, an))
@@ -400,13 +401,16 @@ func _menos_hojas(m: Mesh) -> ArrayMesh:
 	var a := m.surface_get_arrays(0)
 	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 	var me := PackedInt32Array()
+	var po := PackedInt32Array()
 	for i in range(0, ix.size(), 3):
 		if (ix[i] / 6) % 2 == 0:          # seis vértices por hoja
 			me.append_array(ix.slice(i, i + 3))
+			if (ix[i] / 6) % 8 == 0:
+				po.append_array(ix.slice(i, i + 3))
 	var o := ArrayMesh.new()
 	if _baja:
 		a[Mesh.ARRAY_INDEX] = me
-	o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {} if _baja else {0.05: me}, m.surface_get_format(0) & ~0xFFF & ~Mesh.ARRAY_FLAG_USE_2D_VERTICES)
+	o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {0.06: po} if _baja else {0.05: me, 0.14: po}, m.surface_get_format(0) & ~0xFFF & ~Mesh.ARRAY_FLAG_USE_2D_VERTICES)
 	o.custom_aabb = m.get_aabb()
 	return o
 
@@ -437,6 +441,47 @@ func _levanta_trozo(d: Dictionary, si: Dictionary, i: int) -> void:
 	d["nodo"].add_child(mi)
 
 
+## Un pedazo de 64 m de la ciudad: la malla viene hecha. Las calles de lejos no se ven (hay casas delante): cuanto más bajo de gráficos, antes se quita
+func _levanta_barrio(d: Dictionary, si: Dictionary, i: int) -> void:
+	var m: ArrayMesh = si["mo"]["mallas"][i]
+	var mi := Mo.nodo(m, _m_casa, _m_vid)
+	mi.position = (si["p"] as Vector3) + (si["mo"]["centros"][i] as Vector3)
+	mi.visibility_range_end = maxf(480.0, m.get_aabb().size.y * 44.0) if not _baja else maxf(260.0, m.get_aabb().size.y * 26.0)
+	d["nodo"].add_child(mi)
+
+
+## Los coches muertos de la ciudad, juntos por modelo y por barrio (son cientos)
+func _pecios_ciudad(d: Dictionary, si: Dictionary) -> void:
+	var gr := {}
+	for q: Array in si["mo"]["serv"]:
+		if str(q[0]) != "pecio":
+			continue
+		var p := Vector3(q[1], q[2], q[3])
+		var k := [PECIOS[absi(hash([roundi(p.x * 3.0), roundi(p.z * 3.0)])) % PECIOS.size()], floori(p.x / 128.0), floori(p.z / 128.0)]
+		if not gr.has(k):
+			gr[k] = []
+		gr[k].append([p, float(q[4]), float(q[5]) if q.size() > 5 else 0.9])
+	_hay_pecio()
+	for k: Array in gr:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = ModeloCoche.malla_ia(k[0])
+		mm.instance_count = gr[k].size()
+		var c := Vector3(k[1] * 128.0 + 64.0, 0, k[2] * 128.0 + 64.0)
+		for i in gr[k].size():
+			var p: Vector3 = gr[k][i][0]
+			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, gr[k][i][1]) * Basis(Vector3.BACK, sin(p.x * 7.0) * 0.05), p - c - Vector3(0, 0.16, 0)))
+			mm.set_instance_custom_data(i, Color(absi(hash(p.z)) % 8, gr[k][i][2], 0.0, 0.0))
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.material_override = _m_pecio
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = (si["p"] as Vector3) + c
+		mi.visibility_range_end = 300.0 if not _baja else 210.0
+		d["nodo"].add_child(mi)
+
+
 func _levanta(d: Dictionary, si: Dictionary) -> void:
 	var mi: MeshInstance3D
 	if not (si["mo"].get("tz", []) as Array).is_empty():          # ya está montado a trozos
@@ -447,6 +492,8 @@ func _levanta(d: Dictionary, si: Dictionary) -> void:
 	mi.transform = Transform3D(si["b"], si["p"])
 	d["nodo"].add_child(mi)
 	si["nodo"] = mi
+	if si["tipo"] == "ciudad":
+		_pecios_ciudad(d, si)
 	_partes(d, si, mi)
 	if si["tipo"] == "cruce":
 		_letras_poste(d, si, mi)
@@ -480,25 +527,8 @@ func _partes(d: Dictionary, si: Dictionary, padre: Node3D) -> void:
 				padre.add_child(mi)
 				e["b"] = mm
 			_moviles.append(e)
-		elif t == "pecio":          # un coche muerto: el modelo de lejos de los de verdad, descolorido
-			var n := MultiMeshInstance3D.new()
-			var mm := MultiMesh.new()
-			var ti: String = PECIOS[absi(hash([roundi(p.x * 3.0), roundi(p.z * 3.0)])) % PECIOS.size()]
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.use_custom_data = true
-			mm.use_colors = true
-			mm.mesh = ModeloCoche.malla_ia(ti)
-			mm.instance_count = 1
-			mm.set_instance_transform(0, Transform3D(Basis(Vector3.UP, float(q[4])) * Basis(Vector3.BACK, sin(p.x * 7.0) * 0.05), p - Vector3(0, 0.16, 0)))
-			mm.set_instance_custom_data(0, Color(PECIO_COL[absi(hash(p.z)) % PECIO_COL.size()] + 0.0, 12.0, 1.0, 0.0))
-			mm.set_instance_color(0, Color(0.66, 0.50, 0.38))
-			n.multimesh = mm
-			if _m_pecio == null:
-				_m_pecio = ModeloCoche.material_ia().duplicate()
-				_m_pecio.set_shader_parameter("suciedad", 2.2)
-			n.material_override = _m_pecio
-			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			n.visibility_range_end = 320.0
+		elif t == "pecio" and si["tipo"] != "ciudad":          # un coche muerto: el modelo de lejos de los de verdad, descolorido
+			var n := pecio_suelto(p, float(q[4]))
 			padre.add_child(n)
 		elif t == "arde":
 			var ll := MeshInstance3D.new()
@@ -512,9 +542,34 @@ func _partes(d: Dictionary, si: Dictionary, padre: Node3D) -> void:
 			d["columna"] = (d.get("columna", []) as Array) + [[w + Vector3(0, 4.0, 0), 50.0, 0.0, Color(0, 0, 0)], [w + Vector3(0.5, 8.0, 0.5), 84.0, 0.0, Color(0.03, 0, 0)]]
 
 
+## Un coche muerto suelto: el modelo de lejos de los de verdad, descolorido
+func pecio_suelto(p: Vector3, a: float) -> MultiMeshInstance3D:
+	var n := MultiMeshInstance3D.new()
+	var mm := MultiMesh.new()
+	var ti: String = PECIOS[absi(hash([roundi(p.x * 3.0), roundi(p.z * 3.0)])) % PECIOS.size()]
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = ModeloCoche.malla_ia(ti)
+	mm.instance_count = 1
+	mm.set_instance_transform(0, Transform3D(Basis(Vector3.BACK, sin(p.x * 7.0) * 0.05), Vector3(0, -0.16, 0)))
+	mm.set_instance_custom_data(0, Color(absi(hash(p.z)) % 8, 0.9, 0.0, 0.0))
+	n.multimesh = mm
+	_hay_pecio()
+	n.material_override = _m_pecio
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.visibility_range_end = 320.0
+	n.position = p
+	n.rotation.y = a
+	return n
+
+
 const PECIOS := ["utilitario", "ranchera", "furgo", "pickup", "utilitario", "berlina31", "ranchera"]
-const PECIO_COL := [7, 10, 1, 12, 14, 0, 3]          # de la paleta de los coches
 var _m_pecio: ShaderMaterial
+func _hay_pecio() -> void:
+	if _m_pecio == null:
+		_m_pecio = Mo.material_pecio()
+		_todos.append(_m_pecio)
+		_luz_k = -1.0
 
 
 static func _sol_lleno(mo: Dictionary) -> PackedByteArray:
@@ -1105,17 +1160,33 @@ func piso(p: Vector3, escalon := 0.42) -> float:
 	var c: PackedFloat32Array = si["mo"]["cajas"]
 	var sy: float = si["p"].y
 	for i: int in si["rej"].get(Vector2i(floori(q.x / 3.0), floori(q.z / 3.0)), PackedInt32Array()):
-		var top := c[i + 1] + c[i + 4] + sy
-		if top <= h or top > p.y + escalon:
-			continue
-		var a := c[i + 6]
-		var co := cos(a)
-		var se := sin(a)
-		var dx := q.x - c[i]
-		var dz := q.z - c[i + 2]
-		if absf(dx * co - dz * se) < c[i + 3] + 0.12 and absf(dx * se + dz * co) < c[i + 5] + 0.12:
-			h = top
+		h = _pisa(c, i, q, sy, p.y + escalon, h)
+	for c2: PackedFloat32Array in _cerca_din(si, q):
+		for i in range(0, c2.size(), 7):
+			h = _pisa(c2, i, q, sy, p.y + escalon, h)
 	return h
+
+
+static func _pisa(c: PackedFloat32Array, i: int, q: Vector3, sy: float, mx: float, h: float) -> float:
+	var top := c[i + 1] + c[i + 4] + sy
+	if top <= h or top > mx:
+		return h
+	var a := c[i + 6]
+	var co := cos(a)
+	var se := sin(a)
+	var dx := q.x - c[i]
+	var dz := q.z - c[i + 2]
+	return top if absf(dx * co - dz * se) < c[i + 3] + 0.12 and absf(dx * se + dz * co) < c[i + 5] + 0.12 else h
+
+
+## Lo que se puede apartar y está por aquí (si["din"]: número → cajas; si["din_c"]: casilla de 12 m → números)
+static func _cerca_din(si: Dictionary, q: Vector3) -> Array:
+	if not si.has("din_c"):
+		return []
+	var o: Array = []
+	for n: int in si["din_c"].get(Vector2i(floori(q.x / 12.0), floori(q.z / 12.0)), []):
+		o.append(si["din"][n])
+	return o
 
 
 ## Lo lejos que llega una línea recta antes de dar en un muro o en el suelo (o max_ si no da en nada)
@@ -1136,34 +1207,11 @@ func rayo(o: Vector3, d: Vector3, max_: float) -> float:
 			var a := a_sitio(si, o)
 			var b: Vector3 = (si["bi"] as Basis) * d
 			var q: PackedFloat32Array = si["mo"]["cajas"]
-			for i in range(0, q.size(), 7):
-				var ex := q[i] - a.x
-				var ez := q[i + 2] - a.z
-				var pr := q[i + 3] + q[i + 5]
-				var di := ex * b.x + ez * b.z          # lo que queda a un lado se descarta pronto
-				if di < -pr or di > me + pr or absf(ex * b.z - ez * b.x) > pr + 0.01:
-					continue
-				var co := cos(q[i + 6])
-				var se := sin(q[i + 6])
-				var lo := Vector3(-ex * co + ez * se, a.y - q[i + 1], -ex * se - ez * co)
-				var ld := Vector3(b.x * co - b.z * se, b.y, b.x * se + b.z * co)
-				var t0 := 0.0
-				var t1 := me
-				for j in 3:
-					var h := q[i + 3 + j]
-					if absf(ld[j]) < 0.00001:
-						if absf(lo[j]) > h:
-							t1 = -1.0
-							break
-						continue
-					var u := (-h - lo[j]) / ld[j]
-					var v := (h - lo[j]) / ld[j]
-					t0 = maxf(t0, minf(u, v))
-					t1 = minf(t1, maxf(u, v))
-					if t0 > t1:
-						break
-				if t0 <= t1 and t0 < me:
-					me = t0
+			for i: int in _en_linea(si, a, b, me) if q.size() > 7000 else range(0, q.size(), 7):
+				me = minf(me, _da_en(q, i, a, b, me))
+			for c2: PackedFloat32Array in si.get("din", {}).values():          # y lo que se ha movido
+				for i in range(0, c2.size(), 7):
+					me = minf(me, _da_en(c2, i, a, b, me))
 	var s := 0.0          # y el suelo
 	while s < me:
 		var n := minf(me, s + 1.5 + s * 0.03)
@@ -1181,6 +1229,52 @@ func rayo(o: Vector3, d: Vector3, max_: float) -> float:
 	return me
 
 
+static func _da_en(q: PackedFloat32Array, i: int, a: Vector3, b: Vector3, me: float) -> float:
+	var ex := q[i] - a.x
+	var ez := q[i + 2] - a.z
+	var pr := q[i + 3] + q[i + 5]
+	var di := ex * b.x + ez * b.z          # lo que queda a un lado se descarta pronto
+	if di < -pr or di > me + pr or absf(ex * b.z - ez * b.x) > pr + 0.01:
+		return me
+	var co := cos(q[i + 6])
+	var se := sin(q[i + 6])
+	var lo := Vector3(-ex * co + ez * se, a.y - q[i + 1], -ex * se - ez * co)
+	var ld := Vector3(b.x * co - b.z * se, b.y, b.x * se + b.z * co)
+	var t0 := 0.0
+	var t1 := me
+	for j in 3:
+		var h := q[i + 3 + j]
+		if absf(ld[j]) < 0.00001:
+			if absf(lo[j]) > h:
+				return me
+			continue
+		var u := (-h - lo[j]) / ld[j]
+		var v := (h - lo[j]) / ld[j]
+		t0 = maxf(t0, minf(u, v))
+		t1 = minf(t1, maxf(u, v))
+		if t0 > t1:
+			return me
+	return minf(me, t0)
+
+
+## Las cajas de las casillas que cruza una línea (en la ciudad hay once mil: no se miran todas)
+static func _en_linea(si: Dictionary, a: Vector3, b: Vector3, me: float) -> Array:
+	var rej: Dictionary = si["rej"]
+	var o := {}
+	var l := Vector2(b.x, b.z).length() * me
+	var n := int(l / 1.4) + 1
+	var ant := Vector2i(1 << 20, 0)
+	for i in n + 1:
+		var s := me * i / n
+		var c := Vector2i(floori((a.x + b.x * s) / 3.0), floori((a.z + b.z * s) / 3.0))
+		if c == ant:
+			continue
+		ant = c
+		for j: int in rej.get(c, PackedInt32Array()):
+			o[j] = true
+	return o.keys()
+
+
 ## Empuja fuera de los muros un círculo de radio r que va de y0 a y1. Devuelve la posición corregida (en el mundo)
 func aparta(p: Vector3, r: float, y0: float, y1: float) -> Vector3:
 	var si := sitio(p, 2.0)
@@ -1190,8 +1284,16 @@ func aparta(p: Vector3, r: float, y0: float, y1: float) -> Vector3:
 	var sy: float = si["p"].y
 	var c: PackedFloat32Array = si["mo"]["cajas"]
 	for i: int in si["rej"].get(Vector2i(floori(q.x / 3.0), floori(q.z / 3.0)), PackedInt32Array()):
-		if c[i + 1] + c[i + 4] + sy < y0 or c[i + 1] - c[i + 4] + sy > y1:
-			continue
+		q = _saca(c, i, q, sy, r, y0, y1)
+	for c2: PackedFloat32Array in _cerca_din(si, q):
+		for i in range(0, c2.size(), 7):
+			q = _saca(c2, i, q, sy, r, y0, y1)
+	var o := de_sitio(si, q)
+	return Vector3(o.x, p.y, o.z)
+
+
+static func _saca(c: PackedFloat32Array, i: int, q: Vector3, sy: float, r: float, y0: float, y1: float) -> Vector3:
+	if c[i + 1] + c[i + 4] + sy >= y0 and c[i + 1] - c[i + 4] + sy <= y1:
 		var a := c[i + 6]
 		var co := cos(a)
 		var se := sin(a)
@@ -1202,13 +1304,13 @@ func aparta(p: Vector3, r: float, y0: float, y1: float) -> Vector3:
 		var ox := c[i + 3] + r - absf(lx)
 		var oz := c[i + 5] + r - absf(lz)
 		if ox <= 0.0 or oz <= 0.0:
-			continue
+			return q
 		var ex := absf(lx) - c[i + 3]
 		var ez := absf(lz) - c[i + 5]
 		if ex > 0.0 and ez > 0.0:          # en la esquina se resbala
 			var m := sqrt(ex * ex + ez * ez)
 			if m >= r:
-				continue
+				return q
 			var k := (r - m) / maxf(m, 0.001)
 			lx += signf(lx) * ex * k
 			lz += signf(lz) * ez * k
@@ -1218,8 +1320,7 @@ func aparta(p: Vector3, r: float, y0: float, y1: float) -> Vector3:
 			lz += signf(lz) * oz
 		q.x = c[i] + lx * co + lz * se
 		q.z = c[i + 2] - lx * se + lz * co
-	var o := de_sitio(si, q)
-	return Vector3(o.x, p.y, o.z)
+	return q
 
 
 func _casas(c: CocheSim) -> void:

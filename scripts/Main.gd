@@ -696,7 +696,8 @@ func _historia(que: String, mundo := {}) -> void:
 				await get_tree().process_frame
 			vistas[0]["garaje"].listo = true)
 	h.comparte.connect(func(): _compartir("sala", true))
-	await h.empieza({"local": "solo", "host": "host", "cliente": "cliente"}[modo], que == "nueva" or not h.hay_partida(), mundo)
+	h.paseo = que == "ciudad"
+	await h.empieza({"local": "solo", "host": "host", "cliente": "cliente"}[modo], que in ["nueva", "ciudad"] or not h.hay_partida(), mundo)
 	if historia != h or not is_instance_valid(h):
 		return
 	audio.carrera = h.ca
@@ -2613,6 +2614,8 @@ func _capturar(dt: float) -> void:
 		return
 	if OS.get_environment("PYC_MENU") != "":   # TODO-TESTEO: capturas del menú y la sala
 		_captura_t += dt
+		if OS.get_environment("PYC_MENU") == "historia" and _captura_t < 2.0:
+			menu_ui.ir("historia")
 		if _captura_t > 3.0 and _captura_n == 0:
 			_captura_n = 1
 			get_viewport().get_texture().get_image().save_png("%s/menu.png" % _captura)

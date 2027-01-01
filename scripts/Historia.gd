@@ -16,6 +16,7 @@ const Mu := preload("res://scripts/HiMuda.gd")
 const Armas := preload("res://scripts/HiArmas.gd")
 const Ag := preload("res://scripts/HiAgua.gd")
 const Rio := preload("res://scripts/HiRio.gd")
+const Ciudad := preload("res://scripts/HiCiudad.gd")
 const RUTA := "user://historia.dat"
 const VERSION := 1
 const LZ := 4096.0
@@ -36,6 +37,8 @@ var ban          # HiBandidos
 var ex          # HiExtra: cable, manguera y vuelta a la carretera
 var arm          # HiArmas: lo que llevo en la mano para defenderme
 var rio          # HiRio: el agua y el calor
+var ci          # HiCiudad: lo que se aparta en Valdesol
+var paseo := false          # un paseo por la ciudad desde el menú: empieza en sus puertas y no se guarda
 var capa: CanvasLayer
 var cam: Camera3D
 var plan: Array = []
@@ -150,6 +153,7 @@ func empieza(rol_: String, nueva: bool, mundo := {}) -> void:
 			c["cfg"]["hi"] = true
 		Y = E["gente"]["yo"]
 		_pon_regalos(E, float(Y.get("max", 0.0)))
+		Ciudad.estrena(E, LZ)
 	if not Y.has("armas"):          # una partida de antes: el revólver del abuelo, con tres balas
 		Y["armas"] = {"revolver": 3}
 		_arma_nueva = true
@@ -192,6 +196,9 @@ func empieza(rol_: String, nueva: bool, mundo := {}) -> void:
 	rio = Rio.new()
 	rio.h = self
 	add_child(rio)
+	ci = Ciudad.new()
+	ci.h = self
+	add_child(ci)
 	ca.process_mode = Node.PROCESS_MODE_INHERIT
 	ca.progreso = 1.0
 	cam.make_current()
@@ -236,7 +243,7 @@ func _mide_lejos() -> void:
 func _mundo_nuevo() -> Dictionary:
 	randomize()
 	var s := randi() & 0xFFFFFF
-	var o := {"v": VERSION, "semilla": s, "tomado": {}, "tanque": {}, "coches": {}, "suelo": {}, "sig": 1, "faro": false, "t": 0.0, "vendido": {}, "gente": {"yo": _yo_nuevo()}}
+	var o := {"v": VERSION, "semilla": s, "tomado": {}, "tanque": {}, "coches": {}, "suelo": {}, "sig": 1, "faro": false, "t": 0.0, "vendido": {}, "ciudad": 1, "gente": {"yo": _yo_nuevo()}}
 	# el coche del principio y, por el camino, dos abandonados en cada desierto
 	var c := Hd.coche_inicial(0)
 	c["sitio"] = [0, _casa_i(), true]
@@ -261,6 +268,12 @@ func _mundo_nuevo() -> Dictionary:
 			o["coches"][n + 1] = c
 	o["sig"] = n + 10
 	_pon_regalos(o, 0.0)
+	if paseo:
+		var z := Ciudad.K * LZ + 742.0
+		o["coches"][1].merge({"p": [-15.0, 0.3, z], "yaw": 0.0, "comb": 16.0, "aceite": 1.0, "agua": 1.0}, true)
+		o["coches"][1]["cfg"]["ruedas"] = "all_terrain"
+		var y: Dictionary = o["gente"]["yo"]
+		y.merge({"p": [-12.2, 0.1, z - 4.0], "yaw": -0.25, "dinero": 400, "armas": {"revolver": 6, "escopeta": 2}, "muni": {"balas": 9, "cartuchos": 5}, "max": float(plan[0]["largo"]) + float(plan[1]["largo"]) + float(plan[2]["largo"]) + float(plan[3]["largo"]) + 760.0}, true)
 	return o
 
 
@@ -372,7 +385,7 @@ func termina() -> void:
 
 
 func guarda() -> void:
-	if not listo or rol == "cliente":
+	if not listo or rol == "cliente" or paseo:
 		return
 	_apunta_yo()
 	for id: int in ca.vivos:
@@ -495,6 +508,7 @@ func _process(dt: float) -> void:
 	_camara(dt)
 	arm.paso(dt)
 	rio.paso(dt)
+	ci.paso(dt)
 	_haciendo(dt)
 	_otros(dt)
 	_mira_t -= dt
@@ -536,6 +550,9 @@ func _consejos(dt: float) -> void:
 			["arma", a_pie() and not (Y["armas"] as Dictionary).is_empty(), "ARMA: sacar y guardar. Las balas son contadas: no las gastes en bandidos que puedas atropellar" if pn.tactil else "Rueda o 1-4: sacar y guardar el arma · clic disparar · clic derecho apuntar · R recargar"],
 			["calor", c != null and conduce and rio.ca > 0.5, "Aquí el motor se calienta casi el doble: suelta el pie, vigila el agua y no te pares en cuesta"],
 			["rio", rio.cerca_agua, "Cuanto más aire meta el motor, más hondo puedes vadear. A un lado del camino cubre menos"],
+			["muro", ci.falta_puerta(), "El camino pasa por la ciudad. Una de las cinco bocas del muro se despeja a mano; otra, tirando del camión con el cable"],
+			["aparta", ci._dentro and not ci.cerca.is_empty(), "Lo que corta la calle se aparta a mano o, si es ligero, de un golpe con el coche. Lo que pesa, con el cable. Todo hace ruido"],
+			["tapias", ci._dentro and a_pie(), "Fíjate en los tejados y las fachadas: dicen qué es cada sitio. Muchos están tapiados, pero siempre hay por dónde colarse"],
 			["bajo", c != null and conduce and c.combustible < 2.5, "Quedan menos de 3 litros: levanta el pie y gastas menos"]]:
 		if q[1] and not q[0] in Y["tips"]:
 			Y["tips"].append(q[0])
@@ -777,7 +794,7 @@ func _ojo(dt: float) -> void:
 	if not si.is_empty():
 		var i := (mu.sec[int(si["k"])]["sitios"] as Array).find(si)
 		for q: Array in si["mo"]["serv"]:
-			if str(q[0]) in ["gasolina", "tienda", "taller", "agua", "faro"]:
+			if str(q[0]) in ["gasolina", "tienda", "taller", "agua", "faro", "manivela"]:
 				l.append([mu.de_sitio(si, Vector3(q[1], q[2], q[3])), 2.9, {"tipo": str(q[0]), "si": si, "i": i}])
 		var n := _notas_de(si)
 		var pn_ := n.size() / maxi(1, (si["mo"]["notas"] as Array).size()) as int
@@ -798,8 +815,10 @@ func _ojo(dt: float) -> void:
 	_obj = _texto_de(me)
 	if _obj.is_empty():
 		var id := _coche_al_lado()
-		if id >= 0:
+		if id >= 0 and (ci.cerca.is_empty() or ex.en_mano < 0 and ci.cerca["como"] == "cable"):
 			_obj = _texto_de({"tipo": "coche", "id": id})
+		elif not ci.cerca.is_empty():
+			_obj = ci.texto()
 		elif rio.moja > 0.05 and cab < -0.35:          # mirando al agua del río
 			_obj = _texto_de({"tipo": "agua", "si": {}})
 	if not _obj.is_empty() and pn.toma("usa"):
@@ -830,6 +849,8 @@ func _texto_de(q: Dictionary) -> Dictionary:
 			return {"t": "Banco de taller", "s": "Mejora y repara lo que lleva puesto el coche" if id >= 0 else "Acerca un coche para trabajar en él", "acc": [["E", "TALLER"]], "f": _abre_taller.bind(q["si"])}
 		"agua":
 			return {"t": "Agua", "s": "Gratis", "acc": [["E", "COGER"]], "f": _coge_agua.bind(q["si"])}
+		"manivela":
+			return ci.manivela()
 		"faro":
 			if E.get("faro", false):
 				return {"t": "El faro está encendido", "s": "", "acc": [], "f": func(): pass}
@@ -1905,7 +1926,8 @@ func _al_volante(dt: float) -> void:
 	if _prueba.has("auto"):
 		_piloto(c)
 	if _prueba.has("gas"):
-		c.gas = _prueba["gas"]
+		c.gas = maxf(0.0, _prueba["gas"])
+		c.freno = maxf(0.0, -float(_prueba["gas"]))
 	if _prueba.has("caza"):
 		var me := INF
 		for gr: Dictionary in ban._grupos.values():
@@ -1922,7 +1944,7 @@ func _al_volante(dt: float) -> void:
 	if "motor" in vh["falta"] or "ruedas" in vh["falta"]:
 		c.gas = 0.0
 	rio.al_volante(c, vh, dt)
-	if not c.motor_on and c.gas > 0.05 and c.combustible > 0.05 and not "motor" in vh["falta"] and float(vh.get("ahogado", 0.0)) <= 0.0:
+	if not c.motor_on and (c.gas > 0.05 or c.freno > 0.05 and absf(c.vf) < 0.5) and c.combustible > 0.05 and not "motor" in vh["falta"] and float(vh.get("ahogado", 0.0)) <= 0.0:
 		c.motor_on = true
 		c.suena("herramienta", 0.35, 0.7)
 	# aceite y agua: sin ellos el motor se calienta y acaba rompiéndose
@@ -2196,7 +2218,11 @@ func _botin_cerca() -> void:
 			if Vector2(si["p"].x - p.x, si["p"].z + dz - p.z).length() > float(si["R"]) + 42.0:
 				continue
 			var b: PackedFloat32Array = si["mo"]["botin"]
+			var ciu: bool = si["tipo"] == "ciudad"
+			var aq: Vector3 = mu.a_sitio(si, p)
 			for i in b.size() / 5:
+				if ciu and (absf(b[i * 5] - aq.x) > 44.0 or absf(b[i * 5 + 2] - aq.z) > 44.0):
+					continue
 				for x in nj:
 					var cl := "%d:%d:%d" % [k, s, i] + ("" if x == 0 else ":x%d" % x)
 					if E["tomado"].has(cl) or _vacios.has(cl + "/%d" % nj):
@@ -2302,7 +2328,7 @@ func _proximas(n: int) -> Array:
 ## Metros hasta la próxima parada que tiene (o podría tener) gasolina
 func _a_gasolina(px: Array) -> float:
 	for q: Array in px:
-		if q[0] in ["gasolinera", "surtidor", "descarrilado", "cisterna"] and _tanque("%d:%d" % [int(q[2]), int(q[4])], int(q[2]), int(q[4]), str(q[0])) > 0.5:
+		if q[0] in ["gasolinera", "surtidor", "descarrilado", "cisterna", "ciudad"] and _tanque("%d:%d" % [int(q[2]), int(q[4])], int(q[2]), int(q[4]), str(q[0])) > 0.5:
 			return float(q[1])
 	return 1e9
 
@@ -2328,6 +2354,9 @@ func resumen() -> Dictionary:
 		pr = "%s%s a %s" % [NOM[px[0][0]], "" if ban.vivos_en(int(px[0][2]), int(px[0][4])) == 0 or px[0][0] in Bandidos.ZOMBIS else " con bandidos", "%s km" % num(float(px[0][1]) / 1000.0) if float(px[0][1]) >= 950.0 else "%d m" % (int(float(px[0][1]) / 10.0) * 10)]
 		if float(px[0][5]) > 70.0:
 			pr += (" · pista de %s km a la " % num(float(px[0][5]) / 1000.0) if px[0][0] in Hd.LEJOS else " · fuera, a la ") + ("izquierda" if int(px[0][6]) > 0 else "derecha")
+	var sa: float = ci.salida()
+	if sa > 0.0:          # dentro de la ciudad, lo que importa es salir
+		pr = "Valdesol · la puerta del norte, a %s" % ("%s km" % num(sa / 1000.0) if sa >= 950.0 else "%d m" % (int(sa / 10.0) * 10))
 	var au := autonomia() if not a_pie() else -1.0
 	return {"auton": au, "corto": au >= 0.0 and (px.is_empty() or au * 1000.0 < _a_gasolina(px) + 150.0), "dinero": floorf(float(Y["dinero"])), "frac": clampf(float(Y.get("av", 0.0)) / tot, 0.0, 1.0), "marcas": ma, "otros": otros, "nombres": nombres, "prox": pr, "sala": Red.codigo if rol == "host" and gente.is_empty() else "", "carre": ex.rumbo(), "band": ban.quedan, "z": ban.son_z, "dano": ban.dano, "arma": arm.cuadro()}
 
@@ -2676,6 +2705,8 @@ func _pasa(d: Dictionary) -> void:
 			ban.ha_pasado(d)
 		"pum":
 			arm.ha_pasado(d)
+		"aparta", "cabo":
+			ci.ha_pasado(d)
 		"faro":
 			E["faro"] = true
 			_enciende_haz()
@@ -3251,6 +3282,25 @@ func _guion(dt: float) -> void:
 				_prueba.erase("espera")
 			"escala":          # sube la escalera del faro dando vueltas a esta distancia del centro
 				_prueba["escala"] = [float(q[2]), float(q[3])]
+			"trasto":          # trasto:n  → delante del trasto n de la ciudad, mirándolo (trasto:n:lista los dice todos)
+				if q[2] == "todos":
+					for w: Dictionary in ci.l:
+						_pide({"q": "aparta", "n": w["i"], "f": 1.0})
+				elif q[2] == "l":
+					for w: Dictionary in (ci.l if q.size() < 4 else [ci.l[int(q[3])]]):
+						print("HI TRASTO ", w["i"], " ", w["t"], " ", w["como"], " ", (w["p"] as Vector3).round(), " f=", w["f"])
+				elif int(q[2]) < ci.l.size():
+					var w: Dictionary = ci.l[int(q[2])]
+					var b: Vector3 = (w["b"] as Vector3) - (w["a"] as Vector3)
+					b = Vector3(b.x, 0, b.z).normalized() * (1.0 if w["como"] != "cable" else -1.0)
+					var r := 0.4
+					while ci._lejos(w, (w["a"] as Vector3) - b * r) < 0.7:
+						r += 0.1
+					r += float(q[3]) if q.size() > 3 else 0.0
+					p = mu.de_sitio(ci.si, (w["a"] as Vector3) - b * r)
+					p.y = mu.piso(p + Vector3(0, 0.8, 0), 0.6)
+					yaw = atan2(b.x, b.z)
+					cab = -0.25
 			"botin":          # se planta delante de la cosa n que se vea por aquí y la mira
 				var l: Array = _vistas.keys()
 				l.sort()

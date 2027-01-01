@@ -469,6 +469,8 @@ func _historia(S: Vector2) -> void:
 		y += 98.0 * e
 	_boton("hist:nueva", Rect2(r.position.x, y, r.size.x, (60.0 if hay else 88.0) * e), AZULADO if hay else AMBAR, Color.WHITE if hay else TINTA, ("¿SEGURO? SE BORRA LA OTRA" if _confirmar_nueva > 0.0 else "EMPEZAR DE CERO") if hay else "EMPEZAR EL VIAJE", "", 20 if hay else 28, "", "mas")
 	y += (72.0 if hay else 100.0) * e
+	_boton("hist:ciudad", Rect2(r.position.x, y, r.size.x, 62.0 * e), Color(0.34, 0.20, 0.16), Color.WHITE, "IR DIRECTO A VALDESOL", "La ciudad amurallada, desde sus puertas. Tu viaje no se toca", 20, "s:chatarra")
+	y += 74.0 * e
 	if online_ok:
 		_boton("hist:amigo", Rect2(r.position.x, y, r.size.x, 72.0 * e), Color(0.16, 0.42, 0.27), Color.WHITE, "JUGAR CON UN AMIGO", "Abre tu viaje: aparecerá a tu lado", 21, "", "gente")
 		y += 86.0 * e

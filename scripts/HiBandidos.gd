@@ -14,7 +14,7 @@ const CORREA := 105.0          # lo más que se alejan de su sitio
 const MODOS := ["anda", "ataca", "apunta", "aire", "zombi", "muerde"]
 ## Los sitios apartados tienen dueño siempre: cuántos
 const FIJOS := {"pueblo": 20, "palacio": 9, "polvorin": 6, "convoy": 4}
-const ZOMBIS := ["pueblo", "palacio"]
+const ZOMBIS := ["pueblo", "palacio", "ciudad"]
 const VIDA := {"bandido": 1.5, "tirador": 1.5, "zombi": 2.0, "zombi_m": 1.6, "zombi_p": 2.4}
 
 var h          # Historia.gd
@@ -144,7 +144,9 @@ func paso(dt: float) -> void:
 			quedan += n
 			son_z = son_z or g["z"]
 			if g["z"]:
-				if not _avisado.has(gid) and (g["o"] as Vector3).distance_to(h.p) < float(g["R"]) + 55.0:
+				if g.has("cen"):          # en la ciudad ya lo dice la puerta
+					pass
+				elif not _avisado.has(gid) and (g["o"] as Vector3).distance_to(h.p) < float(g["R"]) + 55.0:
 					_avisado[gid] = true
 					h.pn.titulo(str(Hd.NOM[h.plan[int(gid.get_slice(":", 0))]["sitios"][int(gid.get_slice(":", 1))][0]]), "Los que quedan no duermen. El ruido los despierta")
 					Audio.ui("zombi3", 0.6)
@@ -191,6 +193,9 @@ func _despierta() -> void:
 			continue
 		var l: Array = mu.sec[k]["sitios"]
 		for i in l.size():
+			if l[i]["tipo"] == "ciudad":
+				_despierta_ciudad(k, i, l[i])
+				continue
 			var gid := "%d:%d" % [k, i]
 			var n := _cuantos(k, i)
 			if n == 0 or _grupos.has(gid) and _grupos[gid]["l"].size() >= n:
@@ -201,11 +206,48 @@ func _despierta() -> void:
 			_monta(gid, l[i], o, n, k)
 	for gid: String in _grupos.keys():
 		var g: Dictionary = _grupos[gid]
-		if (g["o"] as Vector3).distance_to(h.p) > VIVE + 70.0 or not mu.sec.has(int(gid.get_slice(":", 0))):
+		if (g["o"] as Vector3).distance_to(h.p) > float(g.get("vive", VIVE + 70.0)) or not mu.sec.has(int(gid.get_slice(":", 0))):
 			for b: Dictionary in g["l"]:
 				if b["n"] != null:
 					(b["n"] as Node).queue_free()
 			_grupos.erase(gid)
+
+
+## En la ciudad van por corros ("sector:sitio:corro"): solo viven los que pillan cerca, y nunca más de CABEN a la vez
+const CABEN := 46
+
+func _despierta_ciudad(k: int, i: int, si: Dictionary) -> void:
+	var a: Vector3 = mu.a_sitio(si, h.p)
+	var ce: Array = []
+	var zo: Array = si["mo"]["zonas"]
+	for z in zo.size():
+		var q: Array = zo[z]
+		var m := Vector2(float(q[0]) - a.x, float(q[2]) - a.z).length() - float(q[3])
+		if m < 78.0:
+			ce.append([m, z])
+	ce.sort_custom(func(x, y): return x[0] < y[0])
+	var suma := 0
+	for g: Dictionary in _grupos.values():
+		for b: Dictionary in g["l"]:
+			suma += int(not b["muerto"])
+	for c: Array in ce:
+		var q: Array = zo[c[1]]
+		var gid := "%d:%d:%d" % [k, i, c[1]]
+		var n := mini(30, int(q[4]) + (clampi(int(h.E.get("njug", 1)), 1, 4) - 1) * 2)
+		if _grupos.has(gid) and _grupos[gid]["l"].size() >= n:
+			continue
+		var m := int(_muertos().get(gid, 0))
+		var vi := 0
+		for w in n:
+			vi += int(not m & (1 << w))
+		if vi == 0:
+			continue
+		if suma + vi > CABEN:
+			break
+		suma += vi
+		if not _grupos.has(gid):
+			_grupos[gid] = {"l": [], "o": mu.de_sitio(si, Vector3(q[0], q[1], q[2])), "R": float(q[3]), "k": k, "z": true, "cen": Vector3(q[0], q[1], q[2]), "vive": 125.0 + float(q[3])}
+		_monta_z(gid, _grupos[gid], si, _grupos[gid]["o"], n, m)
 
 
 func _monta(gid: String, si: Dictionary, o: Vector3, n: int, k: int) -> void:
@@ -238,9 +280,9 @@ func _monta_z(gid: String, g: Dictionary, si: Dictionary, o: Vector3, n: int, m:
 		var w := o
 		for _a in 40:
 			var an := rng.randf() * TAU
-			var r := float(si["R"]) * 0.94 * sqrt(rng.randf())
-			w = mu.de_sitio(si, Vector3(sin(an) * r, 0, cos(an) * r))
-			w.y = mu.piso(Vector3(w.x, float(si["p"].y) + 0.4, w.z), 0.6)
+			var r := float(g["R"]) * 0.94 * sqrt(rng.randf())
+			w = mu.de_sitio(si, (g.get("cen", Vector3.ZERO) as Vector3) + Vector3(sin(an) * r, 0, cos(an) * r))
+			w.y = mu.piso(Vector3(w.x, o.y + 0.4, w.z), 0.6)
 			var z: Vector3 = mu.aparta(w, 0.45, w.y + 0.3, w.y + 1.6)
 			if Vector2(z.x - w.x, z.z - w.z).length() < 0.02 and absf(w.y - o.y) < 2.5 and mu._estorba(w + Vector3(0, 0.4, 0), 0.5).x > 0.0 and w.distance_to(h.p) > 16.0:
 				break

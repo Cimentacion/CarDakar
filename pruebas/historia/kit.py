@@ -6,7 +6,7 @@ from capas import NOM, LETRAS, LETRAS2, PAPEL, RELOJ
 F = np.float32
 CAPA = {n: i for i, n in enumerate(NOM)}
 ESC = {"adobe": 2.6, "yeso": 3.2, "hormigon": 4.0, "chapa": 1.5, "chapa_ox": 1.5, "metal": 1.8, "tabla": 1.1, "madera": 1.0, "ladrillo": 2.3, "teja": 3.0, "cemento": 4.5, "baldosa": 1.7, "bloques": 2.7,
-       "goma": 0.7, "lona": 1.6, "cristal": 1.6, "carton": 0.6, "oxido": 1.6, "paja": 1.0, "piel": 0.4, "letreros": 1.0, "letreros2": 1.0, "papeles": 1.0, "relojes": 1.0}
+       "goma": 0.7, "lona": 1.6, "cristal": 1.6, "carton": 0.6, "oxido": 1.6, "paja": 1.0, "piel": 0.4, "letreros": 1.0, "letreros2": 1.0, "papeles": 1.0, "relojes": 1.0, "pisos_a": 6.4, "pisos_b": 6.4, "viejo": 6.4, "oficina": 6.4, "bajos": 6.4, "bajos2": 6.4, "asfalto": 5.0, "acera": 2.4, "pintadas": 1.0, "seto": 1.6, "medianera": 3.2, "pared": 4.0}
 L = ct.CDLL("/tmp/hi/rayos.so")
 fp = lambda a: a.ctypes.data_as(ct.POINTER(ct.c_float))
 B = (1.0, 1.0, 1.0)
@@ -24,7 +24,7 @@ class K:
         s.n = 0
         s.R, s.o = np.eye(3), np.zeros(3); s._pl = []
         s.cajas, s.botin, s.serv, s.luces, s.notas, s.vidrio = [], [], [], [], [], []
-        s.paso = 1.15
+        s.paso = 1.15; s.ampl = {}
 
     # --- dónde
     def en(s, x=0, y=0, z=0, a=0.0, R=None):
@@ -55,7 +55,7 @@ class K:
         a, b = np.meshgrid(np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1)); a, b = a.ravel(), b.ravel()
         P = o + a[:, None] * u + b[:, None] * v; n = np.cross(u, v); n = n / np.linalg.norm(n)
         if uv is None:
-            e = ESC[capa]; d = s.r.random(2) if capa not in ("baldosa",) else np.zeros(2); x, y = a * lu / e + d[0], -b * lv / e + d[1]
+            e = ESC[capa] * s.ampl.get(capa, 1.0); d = s.r.random(2) if capa not in ("baldosa",) else np.zeros(2); x, y = a * lu / e + d[0], -b * lv / e + d[1]
             if gira: x, y = y, x
         else:
             x, y = uv[0] + (uv[2] - uv[0]) * a, uv[3] + (uv[1] - uv[3]) * b
@@ -80,6 +80,7 @@ class K:
             if sol: s.choque(0, 0, 0, w, h, d)
 
     def cil(s, a, b, r0, r1=None, n=12, capa="metal", tin=B, tapas=(True, True), sol=False, capaT=None, tinT=None, partes=1, **q):
+        if s.ampl: q_ = max(r0, r1 or 0); n = 3 if q_ < .03 else min(n, 5) if q_ < .12 else min(n, 8) if q_ < .4 else min(n, 14) if q_ < 2 else n; tapas = tapas if q_ > .03 else (False, False)          # (la ciudad va ligera)
         a, b = np.asarray(a, float), np.asarray(b, float); r1 = r0 if r1 is None else r1; e = b - a; h = np.linalg.norm(e); e = e / h
         x = np.cross(e, [0, 0, 1.0] if abs(e[2]) < 0.9 else [1.0, 0, 0]); x /= np.linalg.norm(x); y = np.cross(e, x)
         f = np.linspace(0, 2 * np.pi, n + 1); d = np.cos(f)[:, None] * x + np.sin(f)[:, None] * y
@@ -101,6 +102,7 @@ class K:
 
     def bola(s, c, r, capa="metal", tin=B, n=12, m=7, corte=1.0, **q):
         """Esfera (o casquete, corte<1) de radio r (o rx, ry, rz)"""
+        if s.ampl: q_ = float(np.max(r)); n, m = (min(n, 5), min(m, 4)) if q_ < .12 else (min(n, 9), min(m, 6)) if q_ < .8 else (n, m)
         r = np.broadcast_to(np.asarray(r, float), (3,)); u, v = np.meshgrid(np.linspace(0, 2 * np.pi, n + 1), np.linspace(0, np.pi * corte, m + 1)); u, v = u.ravel(), v.ravel()
         d = np.stack([np.sin(v) * np.sin(u), np.cos(v), np.sin(v) * np.cos(u)], 1); nn = d / r; nn /= np.linalg.norm(nn, axis=1, keepdims=True)
         i = np.arange((n + 1) * (m + 1)).reshape(m + 1, n + 1); A, C_, D, E = i[:-1, :-1].ravel(), i[:-1, 1:].ravel(), i[1:, :-1].ravel(), i[1:, 1:].ravel(); t = np.concatenate([np.stack([A, C_, E], 1), np.stack([A, E, D], 1)])
@@ -108,6 +110,7 @@ class K:
 
     def aro(s, c, eje, R, r, n=16, m=8, capa="goma", tin=B, ancho=1.0, **q):
         """Toro (neumático)"""
+        if s.ampl: n, m = (min(n, 10), min(m, 5)) if R < 1 else (min(n, 16), min(m, 6)); m = 3 if r < .03 else m
         e = np.asarray(eje, float); e = e / np.linalg.norm(e); x = np.cross(e, [0, 0, 1.0] if abs(e[2]) < 0.9 else [1.0, 0, 0]); x /= np.linalg.norm(x); y = np.cross(e, x)
         u, v = np.meshgrid(np.linspace(0, 2 * np.pi, n + 1), np.linspace(0, 2 * np.pi, m + 1)); u, v = u.ravel()[:, None], v.ravel()[:, None]; d = np.cos(u) * x + np.sin(u) * y; nn = np.cos(v) * d + np.sin(v) * e
         P = np.asarray(c) + d * (R + r * np.cos(v)) + e * r * ancho * np.sin(v); i = np.arange((n + 1) * (m + 1)).reshape(m + 1, n + 1); A, C_, D, E = i[:-1, :-1].ravel(), i[:-1, 1:].ravel(), i[1:, :-1].ravel(), i[1:, 1:].ravel()
@@ -143,7 +146,7 @@ class K:
                 for a0, a1 in zip(cs[::2], cs[1::2]): s.rect((a0, 0, Z + 0.012), (a1 - a0, 0, 0), (0, zocalo[0], 0), fuera, zocalo[1]); s.rect((a0, zocalo[0], Z + 0.012), (a1 - a0, 0, 0), (0, 0, -0.012), fuera, zocalo[1], paso=9)
 
     def _roto(s, l, gr, fuera, dentro, tin, tind, huecos, alto):
-        n = max(2, int(l / 0.42)); x = np.linspace(0, l, n + 1); Z = gr / 2
+        n = max(2, int(l / (0.42 if not s.ampl else 0.8))); x = np.linspace(0, l, n + 1); Z = gr / 2
         for h_ in huecos:
             for q in h_[:2]: x[np.argmin(np.abs(x - q))] = q
         t = np.array([alto(a / l) for a in x])
@@ -153,7 +156,7 @@ class K:
                 ya, yb = (t[i], t[i + 1]) if y1 is None else (y1, y1)
                 if min(ya, yb) <= y0 + 0.03: continue
                 for z, sg, c, k in ((Z, 1, fuera, tin), (-Z, -1, dentro, tind)):
-                    nv = max(1, int(np.ceil((max(ya, yb) - y0) / 0.9))); P = [(a, y0 + (b - y0) * j / nv, z) for j in range(nv + 1) for a, b in ((a0, ya), (a1, yb))]; e = ESC[c]; P = np.array(P, float)
+                    nv = max(1, int(np.ceil((max(ya, yb) - y0) / (0.9 if not s.ampl else 2.6)))); P = [(a, y0 + (b - y0) * j / nv, z) for j in range(nv + 1) for a, b in ((a0, ya), (a1, yb))]; e = ESC[c]; P = np.array(P, float)
                     P[:, 2] += sg * 0.03 * np.sin(P[:, 0] * 5.1 + P[:, 1] * 3.7 + sg); q = np.arange(nv)[:, None] * 2 + np.array([[0, 1, 3, 0, 3, 2]])
                     s.pon(P, np.tile([0, 0, sg], (len(P), 1)), np.stack([P[:, 0] / e * sg, -P[:, 1] / e], 1), q, c, k)
                 s.rect((a0, ya, Z), (a1 - a0, yb - ya, 0), (0, 0, -gr), fuera, tin); s.choque(m, y0, 0, a1 - a0, min(ya, yb) - y0, gr)

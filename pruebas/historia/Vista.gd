@@ -30,6 +30,8 @@ func _ready() -> void:
 	add_child(cam)
 	mu.quien = func(): return cam.position
 	var sale := OS.get_environment("SALE")
+	if OS.get_environment("LODN") != "":
+		get_viewport().mesh_lod_threshold = float(OS.get_environment("LODN"))
 	var i := 0
 	var tmp: Array = []
 	for v in OS.get_environment("VI").split(";", false):
@@ -125,5 +127,39 @@ func _ready() -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/%02d.png" % [sale, i])
 		print("VISTA %d draws=%d prims=%d fps %s" % [i, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), v])
+		if OS.get_environment("DESGLOSE") != "":
+			for u in [0.0, 1.0, 4.0, 20.0]:
+				get_viewport().mesh_lod_threshold = u
+				for _f in 3:
+					await get_tree().process_frame
+				await RenderingServer.frame_post_draw
+				print("VISTA LOD ", u, " ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " viewport ", get_viewport().get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME))
+			get_viewport().mesh_lod_threshold = 1.0
+			var me: Mesh = mu.sec[4]["sitios"][1]["mo"]["mallas"][120]
+			print("VISTA LODS ", (RenderingServer.mesh_get_surface(me.get_rid(), 0).get("lods", []) as Array).map(func(x): return [x["edge_length"], x["index_data"].size()]), " ", me.surface_get_array_index_len(0))
+			var gr := {"suelo": [], "casas": [], "pecios": [], "cosas": [], "resto": []}
+			for n in mu.sec[k]["nodo"].get_children() + (mu.sec[k - 1]["nodo"].get_children() if mu.sec.has(k - 1) else []) + (mu.sec[k + 1]["nodo"].get_children() if mu.sec.has(k + 1) else []):
+				var q2 := "resto"
+				if n is MultiMeshInstance3D:
+					q2 = "pecios" if n.material_override == mu._m_pecio else "cosas"
+				elif n is MeshInstance3D:
+					q2 = "casas" if n.get_surface_override_material(0) == mu._m_casa else "suelo"
+				gr[q2].append(n)
+			var ant := int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+			var antd := int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+			for g: String in gr:
+				for n in gr[g]:
+					n.visible = false
+				for _f in 3:
+					await get_tree().process_frame
+				await RenderingServer.frame_post_draw
+				var a := int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+				var b := int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+				print("VISTA   ", g, " ", ant - a, " en ", antd - b)
+				ant = a
+				antd = b
+			for g: String in gr:
+				for n in gr[g]:
+					n.visible = true
 		i += 1
 	get_tree().quit()

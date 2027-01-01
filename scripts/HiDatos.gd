@@ -7,7 +7,7 @@ const COCHES := ["cajon", "ranchera", "utilitario", "furgo", "funebre", "pickup"
 const NOM := {"gasolinera": "Gasolinera", "surtidor": "Surtidor", "taller": "Taller", "casa": "La casa del abuelo", "torre_agua": "Depósito de agua", "ruina": "Ruinas", "silo": "Silos", "caravana": "Caravana", "vuelco": "Camión volcado",
 	"estacion": "Estación", "pozo": "Pozo", "bunker": "Búnker", "contenedores": "Contenedores", "mina": "Mina", "motel": "Motel", "fuerte": "Fuerte", "avion": "Avión estrellado", "ermita": "Ermita", "faro": "El faro",
 	"barco": "Carguero varado", "petroleo": "Pozo en llamas", "feria": "Parque abandonado", "coloso": "El coloso", "cohete": "El cohete", "ballena": "Esqueleto gigante", "radar": "Radiotelescopio", "descarrilado": "Tren descarrilado", "desguace": "Desguace",
-	"pueblo": "Las Ánimas", "polvorin": "Polvorín militar", "palacio": "Hotel Oriente", "convoy": "Convoy perdido"}
+	"pueblo": "Las Ánimas", "polvorin": "Polvorín militar", "palacio": "Hotel Oriente", "convoy": "Convoy perdido", "ciudad": "Valdesol, la ciudad"}
 ## Los que quedan muy apartados: lo mejor del desierto, y nadie te asegura la gasolina de la vuelta
 const LEJOS := ["pueblo", "polvorin", "palacio", "convoy"]
 const PRIMERO := "todoterreno"
@@ -227,15 +227,17 @@ static func botin(semilla: int, k: int, s: int, i: int, tipo: String, q: int, n 
 		if q == 3:
 			return "c:garrafa:%d" % roundi(rng.randf_range(2.8, 5.6) * (1.0 if k < 6 else 0.75))
 		return _elige(rng, _bolsa(rng.randf() < 0.45), mini(13, k + (4 if not apartado else 6))) if rng.randf() < (0.72 if not apartado else 0.85) else "c:dinero:%d" % int((90.0 + 45.0 * k) * rng.randf_range(0.8, 1.3))
+	if tipo == "ciudad" and hash([semilla, i, x, "v"]) % 100 < (52 if not g else 40):          # la ciudad es grande: más de la mitad ya está rebuscado
+		return ""
 	rng.seed = hash([semilla, k, s, i, "b"]) if x == 0 else hash([semilla, k, s, i, "b", x])
 	if rng.randf() < ((0.16 if not g else 0.10) if n < 2 else 0.0) + (0.52 if x > 0 else 0.0):
 		return ""
-	var pe := mini(12, k + {"bunker": 2, "fuerte": 1, "avion": 2, "mina": 1, "taller": 1, "contenedores": 1, "desguace": 1, "barco": 1, "cohete": 2, "radar": 2, "coloso": 1, "petroleo": 1, "pueblo": 2, "polvorin": 4, "palacio": 4, "convoy": 3}.get(tipo, 0))
+	var pe := mini(12, k + {"bunker": 2, "fuerte": 1, "avion": 2, "mina": 1, "taller": 1, "contenedores": 1, "desguace": 1, "barco": 1, "cohete": 2, "radar": 2, "coloso": 1, "petroleo": 1, "pueblo": 2, "polvorin": 4, "palacio": 4, "convoy": 3, "ciudad": 3}.get(tipo, 0))
 	var a := rng.randf()
 	if tipo == "casa" and k == 0:          # el principio: lo justo para salir
 		return ["c:aceite", "c:dinero:40", "c:agua", "p:filtro", "c:kit", "n:embrague"][i % 6] if not g else ["c:garrafa:4", "n:caja", "c:rueda", "r:mixtas"][i % 4]
 	if g:
-		var bid := {"gasolinera": 0.30, "surtidor": 0.34, "silo": 0.26, "vuelco": 0.26, "caravana": 0.24, "descarrilado": 0.30, "petroleo": 0.34, "pueblo": 0.14, "polvorin": 0.10, "palacio": 0.08, "convoy": 0.22}.get(tipo, 0.17) as float
+		var bid := {"gasolinera": 0.30, "surtidor": 0.34, "silo": 0.26, "vuelco": 0.26, "caravana": 0.24, "descarrilado": 0.30, "petroleo": 0.34, "pueblo": 0.14, "polvorin": 0.10, "palacio": 0.08, "convoy": 0.22, "ciudad": 0.12}.get(tipo, 0.17) as float
 		if a < bid:          # casi todos los bidones están a medias o secos (pero sirven para llevar)
 			return "c:garrafa:%d" % [0, 0, 1, 2, 2, 3, 4, 6][rng.randi() % 8]
 		if a < bid + 0.10:
